@@ -26,7 +26,12 @@ const model = (id: string, efforts = ALL, defaultEffort?: string): ModelOption =
   ...(defaultEffort ? { defaultEffort } : {}),
 });
 
-const codex = [model("gpt-6.1-sol", [...ALL, "ultra"], "low"), model("gpt-6.1-terra"), model("gpt-6-luna")];
+const codex = [
+  model("gpt-6.2-sol", [...ALL, "ultra"], "low"),
+  model("gpt-6.1-terra"),
+  model("gpt-6.1-sol", [...ALL, "ultra"], "low"),
+  model("gpt-6-luna"),
+];
 const claude = [
   model("claude-fable-5-2"),
   model("claude-opus-5-5"),
@@ -43,10 +48,16 @@ describe("the three choices", () => {
     };
     expect(run("fast", "codex")).toBe("gpt-6-luna medium");
     expect(run("balanced", "codex")).toBe("gpt-6.1-terra medium");
-    expect(run("thorough", "codex")).toBe("gpt-6.1-sol high");
+    expect(run("thorough", "codex")).toBe("gpt-6.2-sol high");
     expect(run("fast", "claude")).toBe("claude-haiku-5-5 medium");
     expect(run("balanced", "claude")).toBe("claude-sonnet-5-5 high");
     expect(run("thorough", "claude")).toBe("claude-opus-5-5 high");
+  });
+
+  it("runs Thorough on the newest Sol on offer when Codex doesn't list GPT-6.2 Sol, as an older Codex doesn't", () => {
+    const without = codex.filter((m) => m.id !== "gpt-6.2-sol");
+    const found = resolvePreset("thorough", "codex", without);
+    expect([found?.model.id, found?.effort]).toEqual(["gpt-6.1-sol", "high"]);
   });
 
   it("falls back to Sonnet at xhigh when Opus isn't offered, as on a plan without it", () => {
@@ -212,7 +223,7 @@ describe("pickOn", () => {
     expect([found?.ai, found?.provider, found?.model.id, found?.effort]).toEqual([
       "chatgpt",
       "codex",
-      "gpt-6.1-sol",
+      "gpt-6.2-sol",
       "high",
     ]);
   });
@@ -357,5 +368,9 @@ describe("choiceFromModel", () => {
     // Balanced ran at high in 0.0.24-dev only.
     expect(choiceFromModel("gpt-6.1-terra", "high")).toBe("balanced");
     expect(choiceFromModel("gpt-6.1-terra", "low")).toBe("custom");
+    expect(choiceFromModel("gpt-6.2-sol", "high")).toBe("thorough");
+    // Thorough ran on GPT-6.1 Sol up to 0.0.36-dev.
+    expect(choiceFromModel("gpt-6.1-sol", "high")).toBe("thorough");
+    expect(choiceFromModel("gpt-6.1-sol", "medium")).toBe("custom");
   });
 });

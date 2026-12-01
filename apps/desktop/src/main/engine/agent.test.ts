@@ -497,7 +497,7 @@ describe("AgentEngine", () => {
       if (provider === "claude")
         return list(over.claudeModels ?? ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]);
       if (over.codexFails) throw new Error("codex isn't answering");
-      return list(["gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna"]);
+      return list(["gpt-6.2-sol", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6-luna"]);
     };
     return new AgentEngine(funnel, () => "it", {
       ai: async () => over.ai ?? "chatgpt",
@@ -519,7 +519,7 @@ describe("AgentEngine", () => {
           await engine.defaults({ ai, model: ai === "claude" ? "claude-opus-5-5" : "gpt-6.1-sol", effort: "max" }),
         ).toMatchObject({ effort: "xhigh" });
       // The three choices don't use it either way.
-      expect(await engine.defaults({ preset: "thorough" })).toMatchObject({ model: "gpt-6.1-sol", effort: "high" });
+      expect(await engine.defaults({ preset: "thorough" })).toMatchObject({ model: "gpt-6.2-sol", effort: "high" });
     },
   );
 
@@ -561,7 +561,7 @@ describe("AgentEngine", () => {
     const codex = engineWithModels();
     expect(await codex.defaults()).toMatchObject({ model: "gpt-6.1-terra", effort: "medium" });
     expect(await codex.defaults({ preset: "fast" })).toMatchObject({ model: "gpt-6-luna", effort: "medium" });
-    expect(await codex.defaults({ preset: "thorough" })).toMatchObject({ model: "gpt-6.1-sol", effort: "high" });
+    expect(await codex.defaults({ preset: "thorough" })).toMatchObject({ model: "gpt-6.2-sol", effort: "high" });
     const claude = engineWithModels({ ai: "claude" });
     expect(await claude.defaults({ preset: "fast" })).toEqual({
       provider: "claude",
@@ -631,7 +631,12 @@ describe("AgentEngine", () => {
     const choices = await engine.choices();
     expect(choices).toMatchObject({ ai: "claude", provider: "claude" });
     expect(choices.lists.map((l) => l.ai)).toEqual(["claude", "chatgpt"]);
-    expect(choices.lists[1]?.models.map((m) => m.id)).toEqual(["gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna"]);
+    expect(choices.lists[1]?.models.map((m) => m.id)).toEqual([
+      "gpt-6.2-sol",
+      "gpt-6.1-terra",
+      "gpt-6.1-sol",
+      "gpt-6-luna",
+    ]);
     expect(choices.lists[0]?.models[0]).toMatchObject({ efforts: ["low", "medium", "high", "xhigh", "max"] });
   });
 

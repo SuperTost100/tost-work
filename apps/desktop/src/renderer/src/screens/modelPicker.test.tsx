@@ -48,7 +48,7 @@ describe("the model picker under the task box", () => {
       await open({ level });
       expect((await choice(/Fast/)).textContent).toContain("GPT-6 Luna · medium");
       expect((await choice(/Balanced/)).textContent).toContain("GPT-6.1 Terra · medium");
-      expect((await choice(/Thorough/)).textContent).toContain("GPT-6.1 Sol · high");
+      expect((await choice(/Thorough/)).textContent).toContain("GPT-6.2 Sol · high");
     },
   );
 
@@ -59,7 +59,7 @@ describe("the model picker under the task box", () => {
     await waitFor(async () => expect((await api.settings.get()).modelPick).toEqual({ preset: "thorough" }));
     await start("Write a proposal for Alpi Logistica");
     const [task] = await api.tasks.list();
-    expect(task).toMatchObject({ provider: "codex", model: "gpt-6.1-sol", effort: "high", choice: "thorough" });
+    expect(task).toMatchObject({ provider: "codex", model: "gpt-6.2-sol", effort: "high", choice: "thorough" });
   });
 
   it("starts on the middle choice when nothing was picked", async () => {
@@ -225,7 +225,7 @@ describe("the model picker under the task box", () => {
     await click(await screen.findByRole("button", { name: "Start" }));
     // The sample task stops at its first question.
     await waitFor(async () => expect((await api.tasks.get(saved.id))?.status).toBe("needs-you"));
-    expect(await api.tasks.get(saved.id)).toMatchObject({ model: "gpt-6.1-sol", effort: "high" });
+    expect(await api.tasks.get(saved.id)).toMatchObject({ model: "gpt-6.2-sol", effort: "high" });
   });
 
   it("does not show up on a task that is running", async () => {
@@ -307,7 +307,7 @@ describe("the model picker under the task box", () => {
       render(<Root api={api} />);
       await click(picker(/AI for this task/));
       expect((await choice(/Fast/)).textContent).toContain("GPT-6 Luna · medium");
-      expect((await choice(/Thorough/)).textContent).toContain("GPT-6.1 Sol · high");
+      expect((await choice(/Thorough/)).textContent).toContain("GPT-6.2 Sol · high");
     });
 
     it("keeps the lines that loaded when a later call is rejected", async () => {

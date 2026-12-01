@@ -73,7 +73,8 @@ export const limitChoices = (choices: ModelChoices, level: Level): ModelChoices 
 
 /**
  * What each choice runs on (Tost's decision, #196). Balanced on ChatGPT ran at high in 0.0.24-dev and went back to
- * medium in 0.0.25-dev: high barely reasoned more, and the early stops came from the instructions.
+ * medium in 0.0.25-dev: high barely reasoned more, and the early stops came from the instructions. Thorough on ChatGPT
+ * ran on GPT-6.1 Sol up to 0.0.36-dev, and on GPT-6.2 Sol since 0.0.37-dev.
  */
 export const PRESET_MODELS: Record<Preset, Record<AgentProvider, { model: string; effort: string }>> = {
   fast: {
@@ -85,7 +86,7 @@ export const PRESET_MODELS: Record<Preset, Record<AgentProvider, { model: string
     claude: { model: "claude-sonnet-5-5", effort: "high" },
   },
   thorough: {
-    codex: { model: "gpt-6.1-sol", effort: "high" },
+    codex: { model: "gpt-6.2-sol", effort: "high" },
     claude: { model: "claude-opus-5-5", effort: "high" },
   },
 };
@@ -136,9 +137,10 @@ export function providerDefault(provider: AgentProvider, models: ModelOption[]):
 
 /**
  * The model and level behind a choice on one AI, from the models it offers. A level the model doesn't offer becomes
- * the nearest one it does. A model that isn't offered, as on a ChatGPT Go plan without GPT-6.1 Terra and Sol, is
- * replaced so that each choice still runs at its own level and shows what it runs:
- * - the newest offered model of the same family, such as GPT-5.6 Terra for GPT-6.1 Terra;
+ * the nearest one it does. A model that isn't offered, as on a ChatGPT Go plan without GPT-6.1 Terra and GPT-6.2 Sol,
+ * is replaced so that each choice still runs at its own level and shows what it runs:
+ * - the newest offered model of the same family, such as GPT-5.6 Terra for GPT-6.1 Terra, or GPT-6.1 Sol for GPT-6.2
+ *   Sol on a Codex that doesn't list GPT-6.2 Sol yet;
  * - otherwise, for Claude's thorough choice without any Opus, Sonnet at "xhigh" (Opus uses a Pro plan's limits
  *   quickly);
  * - otherwise the model the next quicker choice runs on, at this choice's level;
@@ -205,10 +207,12 @@ export const SAMPLE_CHOICES: ModelChoices = (() => {
       {
         ai: "chatgpt",
         provider: "codex",
+        // Some of the models Codex 0.166 lists, in its order: GPT-6.2 Sol first, and GPT-6.1 Sol still there.
         models: [
+          model("gpt-6.2-sol", "GPT-6.2-Sol"),
           model("gpt-6.1-terra", "GPT-6.1-Terra"),
-          model("gpt-6-luna", "GPT-6-Luna"),
           model("gpt-6.1-sol", "GPT-6.1-Sol"),
+          model("gpt-6-luna", "GPT-6-Luna"),
         ],
       },
       {
@@ -321,6 +325,7 @@ export function choiceFromModel(model: string, effort: string): Choice {
 /** What a choice ran on before it changed, so older tasks still show the choice they were started on. */
 const EARLIER_MODELS: Partial<Record<Preset, { model: string; effort: string }[]>> = {
   balanced: [{ model: "gpt-6.1-terra", effort: "high" }],
+  thorough: [{ model: "gpt-6.1-sol", effort: "high" }],
 };
 
 /**
