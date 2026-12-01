@@ -413,6 +413,14 @@ describe("the signed-in account", () => {
       expect(redactText(kept, [], linux), kept).toBe(kept);
   });
 
+  it("finds Claude Code's folder name for a home with a dot, an underscore or a space in it", () => {
+    // Claude Code turns every character that isn't a letter or a digit into a dash.
+    const dotted = homePattern("/home/anna.smith_b");
+    expect(redactText("projects/-home-anna-smith-b-Work/log", [], dotted)).toBe("projects/~-Work/log");
+    const spaced = homePattern("C:\\Users\\Anna Smith");
+    expect(redactText('"C--Users-Anna-Smith-Work"', [], spaced)).toBe('"~-Work"');
+  });
+
   it("leaves a path or a name that ends like a short home alone", () => {
     const short = homePattern("/config");
     for (const kept of [".git/config", "src/config/index.ts", "/etc/app/config", "--config", "C:\\\\proj\\\\config"])

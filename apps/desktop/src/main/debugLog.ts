@@ -62,7 +62,8 @@ const NAME_CHAR = "\\p{L}\\p{N}_.";
  * name on the computer. It is built from the folder's parts, with any run of backslashes or forward slashes between
  * them, so it finds the path as it is, with forward slashes, and inside JSON at any depth, where each level doubles
  * the backslashes. A Windows drive is found as C: and as Git Bash writes it, /c or //c. Claude Code's project folder
- * names, where the separators are dashes (/home/anna/Work becomes -home-anna-Work), are found too.
+ * names, where every character that isn't a letter or a digit is a dash (/home/anna.b/Work becomes
+ * -home-anna-b-Work), are found too.
  *
  * A match doesn't start inside a name or a path: with a home of /config, .git/config, src/config and --config stay as
  * they are. It may start after an escape such as \n in JSON or a terminal colour code, which end in a letter. It
@@ -78,7 +79,7 @@ export function homePattern(home: string): RegExp | null {
   const drive = /^[a-z]:$/i.test(root) ? root[0] : null;
   const start = drive ? `(?:${drive}:|${leading}${drive})[\\\\/]+` : root ? `${literal(root)}[\\\\/]+` : leading;
   const path = start + names.map(literal).join("[\\\\/]+");
-  const dashed = literal(home.replace(/[\\/:]/g, "-"));
+  const dashed = literal(home.replace(/[^a-zA-Z0-9]/g, "-"));
   const before = `(?:(?<![${NAME_CHAR}-])|(?<=\\\\[nrt]|\\[[\\d;]*m))`;
   return new RegExp(`${before}(?:${path}|${dashed})(?![${NAME_CHAR}])`, "giu");
 }

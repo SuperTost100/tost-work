@@ -117,6 +117,25 @@ describe("preview loading", () => {
     expect(loaded.html).toContain('<img src="data:image/png;base64,iVBORw0KGgo=" alt="Chart">');
   });
 
+  it("shows a task list's boxes in a Markdown preview, read-only, and no other form control", async () => {
+    const md =
+      '- [x] done\n- [ ] to do\n\n<input type="text" value="typed"><input type="checkbox" onclick="x()" name="n">';
+    const loaded = await load({ name: "x.md", ext: "md", bytes: new TextEncoder().encode(md) });
+    if (loaded.kind !== "html") throw new Error("expected html");
+    const box = document.createElement("div");
+    box.innerHTML = loaded.html;
+    const inputs = Array.from(box.querySelectorAll("input"));
+    expect(inputs.map((i) => [i.type, i.checked, i.disabled])).toEqual([
+      ["checkbox", true, true],
+      ["checkbox", false, true],
+      ["checkbox", false, true],
+    ]);
+    for (const input of inputs)
+      expect(input.getAttributeNames().sort()).toEqual(
+        input.checked ? ["checked", "disabled", "type"] : ["disabled", "type"],
+      );
+  });
+
   it("keeps a link in a Markdown preview only when it's a web address, and opens it in the browser", async () => {
     const md = [
       "[site](https://example.com/page)",

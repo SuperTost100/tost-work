@@ -73,9 +73,11 @@ const MARKDOWN_TAGS = [
   "summary",
   "div",
   "span",
+  // Only as a task list's box: see markdownPurifier.
+  "input",
 ];
-/** Alignment of table cells, where a numbered list starts, and what links and images need. */
-const MARKDOWN_ATTRS = ["href", "src", "alt", "title", "align", "start", "colspan", "rowspan"];
+/** Alignment of table cells, where a numbered list starts, a task list's boxes, and what links and images need. */
+const MARKDOWN_ATTRS = ["href", "src", "alt", "title", "align", "start", "colspan", "rowspan", "type", "checked"];
 
 /**
  * A link in a preview keeps its address only when it's an absolute https one, and opens in a new window, which the
@@ -96,8 +98,14 @@ let purifier: ReturnType<typeof import("dompurify").default> | undefined;
 function markdownPurifier(DOMPurify: typeof import("dompurify").default) {
   if (!purifier) {
     purifier = DOMPurify(window);
+    // The one form control a preview shows is the box of a task list ("- [x] done"), and it can't be changed.
+    purifier.addHook("uponSanitizeElement", (node) => {
+      if (node.nodeName === "INPUT" && (node as Element).getAttribute("type") !== "checkbox")
+        node.parentNode?.removeChild(node);
+    });
     purifier.addHook("afterSanitizeAttributes", (node) => {
       if (node.nodeName === "A") keepWebLink(node as Element);
+      if (node.nodeName === "INPUT") (node as Element).setAttribute("disabled", "");
     });
   }
   return purifier;

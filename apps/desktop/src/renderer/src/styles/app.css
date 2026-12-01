@@ -5180,6 +5180,8 @@ fieldset.fld {
 .pv-docx {
   padding: 16px;
   background: var(--panel);
+  /* Content wider than the box, such as a fixed-width table, scrolls into view. Without this it would be cut off. */
+  overflow: auto;
   contain: paint;
 }
 .pv-docx section.docx {
