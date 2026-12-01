@@ -42,12 +42,24 @@ export function isAppPage(url: string, page: AppPage = APP_PAGE): boolean {
 }
 
 /**
- * What happens to a link or a navigation to `url`, asked by a page at `from`: the app's own page stays, an https link
- * from the app's own page goes to the user's browser, and anything else is blocked.
+ * Whether `url` is a reload of the app's page at `from`: the same page with the same query and hash. Another address
+ * of the page changes what the window is, since the menu-bar panel is the page with #panel.
+ */
+function isReload(url: string, from: string, page: AppPage): boolean {
+  if (!isAppPage(url, page) || !isAppPage(from, page)) return false;
+  const to = new URL(url);
+  const now = new URL(from);
+  return to.search === now.search && to.hash === now.hash;
+}
+
+/**
+ * What happens to a link or a navigation to `url`, asked by a page at `from`: a reload of the app's own page stays, an
+ * https link from the app's own page goes to the user's browser, and anything else is blocked, other addresses of the
+ * app's page included. `pnpm dev` reloads the page at its own address, so it stays.
  */
 export function linkAction(url: string, from: string, page: AppPage = APP_PAGE): "stay" | "browser" | "block" {
-  if (isAppPage(url, page)) return "stay";
-  if (!isAppPage(from, page)) return "block";
+  if (isReload(url, from, page)) return "stay";
+  if (isAppPage(url, page) || !isAppPage(from, page)) return "block";
   try {
     return new URL(url).protocol === "https:" ? "browser" : "block";
   } catch {
@@ -59,9 +71,10 @@ export function linkAction(url: string, from: string, page: AppPage = APP_PAGE):
 const schemeOf = (url: string) => url.split(":")[0]?.slice(0, 20);
 
 /**
- * Keeps a window's web contents on the app's own page: a link or a page that tries to load anything else, in any frame,
- * is stopped, and an https link from the app's page opens in the user's browser instead. New windows are never opened.
- * Calls from code (loadURL, reload) aren't navigations a page asks for, so the PDF print window still loads its file.
+ * Keeps a window's web contents on the app's own page, at the address it shows: a link or a page that tries to load
+ * anything else, in any frame, is stopped, and an https link from the app's page opens in the user's browser instead.
+ * New windows are never opened. Calls from code (loadURL, reload) aren't navigations a page asks for, so the panel
+ * still loads its #panel address and the PDF print window its file.
  */
 export function keepOnAppPage(
   contents: WebContents,
