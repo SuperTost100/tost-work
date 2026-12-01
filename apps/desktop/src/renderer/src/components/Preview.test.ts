@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { utils, write } from "xlsx";
-import { load } from "./Preview";
+import { confineDocx, load } from "./Preview";
 
 describe("preview loading", () => {
   it("keeps empty cells so values stay in their columns", async () => {
@@ -56,6 +56,130 @@ describe("preview loading", () => {
     if (loaded.kind !== "html") throw new Error("expected html");
     expect(loaded.html).toContain("<h1");
     expect(loaded.html).not.toMatch(/onerror|<script/);
+  });
+
+  it("keeps everything that could style or lay out the app out of a Markdown preview", async () => {
+    const md = [
+      "# Notes",
+      "",
+      "<style>aside, nav { outline: 3px solid red !important; }</style>",
+      '<link rel="stylesheet" href="https://example.com/x.css"><base href="https://example.com/"><meta http-equiv="refresh" content="0">',
+      '<form action="https://example.com/"><input name="q"><textarea></textarea><select><option>a</option></select><button>Send</button></form>',
+      '<p style="position: fixed; inset: 0" class="btn" id="root" data-state="open" aria-hidden="true">Text</p>',
+      "",
+    ].join("\n");
+    const loaded = await load({ name: "x.md", ext: "md", bytes: new TextEncoder().encode(md) });
+    if (loaded.kind !== "html") throw new Error("expected html");
+    for (const banned of ["<style", "<link", "<base", "<meta", "<form", "<input", "<textarea", "<select", "<button"])
+      expect(loaded.html).not.toContain(banned);
+    for (const attr of ["style=", "class=", "id=", "data-", "aria-"]) expect(loaded.html).not.toContain(attr);
+    expect(loaded.html).toContain("<p>Text</p>");
+  });
+
+  it("still draws headings, lists, tables, code, quotes and images in a Markdown preview", async () => {
+    const md = [
+      "# Title",
+      "## Part",
+      "- one",
+      "- two",
+      "",
+      "1. first",
+      "",
+      "| Name | Days |",
+      "| :--- | ---: |",
+      "| Analysis | 4 |",
+      "",
+      "```js",
+      "const a = 1;",
+      "```",
+      "",
+      "> A quote",
+      "",
+      "![Chart](data:image/png;base64,iVBORw0KGgo=)",
+    ].join("\n");
+    const loaded = await load({ name: "x.md", ext: "md", bytes: new TextEncoder().encode(md) });
+    if (loaded.kind !== "html") throw new Error("expected html");
+    for (const tag of [
+      "<h1>",
+      "<h2>",
+      "<ul>",
+      "<ol>",
+      "<li>",
+      "<table>",
+      "<th",
+      "<td",
+      "<pre>",
+      "<code>",
+      "<blockquote>",
+    ])
+      expect(loaded.html).toContain(tag);
+    expect(loaded.html).toContain('<td align="right">4</td>');
+    expect(loaded.html).toContain('<img src="data:image/png;base64,iVBORw0KGgo=" alt="Chart">');
+  });
+
+  it("keeps a link in a Markdown preview only when it's a web address, and opens it in the browser", async () => {
+    const md = [
+      "[site](https://example.com/page)",
+      "[Empty link]()",
+      "[panel view](index.html?x=1#panel)",
+      "[hash](#panel)",
+      "[plain](http://example.com/)",
+      "[relative](notes/other.md)",
+      "[mail](mailto:someone@example.com)",
+      "[file](file:///etc/passwd)",
+      '<a href="javascript:alert(1)">script</a>',
+    ].join("\n\n");
+    const loaded = await load({ name: "x.md", ext: "md", bytes: new TextEncoder().encode(md) });
+    if (loaded.kind !== "html") throw new Error("expected html");
+    const box = document.createElement("div");
+    box.innerHTML = loaded.html;
+    const links = Array.from(box.querySelectorAll("a"));
+    expect(links.map((a) => a.textContent)).toEqual([
+      "site",
+      "Empty link",
+      "panel view",
+      "hash",
+      "plain",
+      "relative",
+      "mail",
+      "file",
+      "script",
+    ]);
+    const [site, ...others] = links;
+    expect(site?.getAttribute("href")).toBe("https://example.com/page");
+    expect(site?.getAttribute("target")).toBe("_blank");
+    expect(site?.getAttribute("rel")).toBe("noopener noreferrer");
+    for (const a of others) expect(a.getAttributeNames(), a.textContent ?? "").toEqual([]);
+  });
+
+  it("scopes a Word document's styles to its preview and keeps its links and names to itself", () => {
+    const root = document.createElement("div");
+    root.innerHTML = [
+      "<style>p.docx_a { color: red; } aside, nav { outline: 3px solid red; } :root { counter-reset: docx-num-1-0 0; }",
+      "@font-face { font-family: Inter; src: url(x.ttf); }</style>",
+      '<section class="docx"><p class="docx_a btn first-row" id="root">Text',
+      '<a href="https://example.com/">site</a><a href="#_Toc1">heading</a><a href="">empty</a></p></section>',
+    ].join("");
+    confineDocx(root);
+    const styles = root.querySelectorAll("style");
+    expect(styles).toHaveLength(1);
+    const css = styles[0]?.textContent ?? "";
+    expect(css.startsWith("@scope {")).toBe(true);
+    expect(css.trimEnd().endsWith("}")).toBe(true);
+    expect(css).toContain("p.docx_a");
+    expect(css).toContain(":scope { counter-reset: docx-num-1-0 0; }");
+    expect(css).not.toContain(":root");
+    expect(css).not.toContain("@font-face");
+    // The rules are nested in @scope, so `aside, nav` can only reach elements inside the preview.
+    expect(css.indexOf("aside")).toBeGreaterThan(css.indexOf("@scope {"));
+    const p = root.querySelector("p");
+    expect(p?.getAttribute("class")).toBe("docx_a first-row");
+    expect(p?.hasAttribute("id")).toBe(false);
+    const [site, heading, empty] = Array.from(root.querySelectorAll("a"));
+    expect(site?.getAttribute("target")).toBe("_blank");
+    expect(site?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(heading?.hasAttribute("href")).toBe(false);
+    expect(empty?.hasAttribute("href")).toBe(false);
   });
 
   it("says there's no preview for unknown kinds", async () => {

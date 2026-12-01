@@ -22,6 +22,135 @@ const MAX_ROWS = 200;
 const IMAGE = new Set(["png", "jpg", "jpeg", "gif", "webp"]);
 const TEXT = new Set(["txt", "json", "log", "xml", "html", "csv-raw"]);
 
+/**
+ * What a Markdown preview keeps. Agents write these files, and so can anyone who puts a file in a project folder, so
+ * the preview keeps text formatting, tables, images and links, and nothing that can style or lay out the app around
+ * it: no style elements or attributes, no classes or ids that the app's own CSS would pick up, no forms. A main
+ * element in the file would also be a second main landmark inside the app's own.
+ */
+const MARKDOWN_TAGS = [
+  "p",
+  "br",
+  "hr",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "strong",
+  "em",
+  "b",
+  "i",
+  "u",
+  "s",
+  "del",
+  "ins",
+  "mark",
+  "sub",
+  "sup",
+  "kbd",
+  "code",
+  "pre",
+  "blockquote",
+  "ul",
+  "ol",
+  "li",
+  "dl",
+  "dt",
+  "dd",
+  "a",
+  "img",
+  "table",
+  "caption",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "th",
+  "td",
+  "details",
+  "summary",
+  "div",
+  "span",
+];
+/** Alignment of table cells, where a numbered list starts, and what links and images need. */
+const MARKDOWN_ATTRS = ["href", "src", "alt", "title", "align", "start", "colspan", "rowspan"];
+
+/**
+ * A link in a preview keeps its address only when it's an absolute https one, and opens in a new window, which the
+ * main process hands to the browser. Any other link, such as an empty one, one to another file or to a part of the
+ * app's own page, is shown as its text and does nothing when clicked.
+ */
+function keepWebLink(a: Element): void {
+  if (URL.parse(a.getAttribute("href") ?? "")?.protocol === "https:") {
+    a.setAttribute("target", "_blank");
+    a.setAttribute("rel", "noopener noreferrer");
+    return;
+  }
+  for (const name of ["href", "target", "rel"]) a.removeAttribute(name);
+}
+
+let purifier: ReturnType<typeof import("dompurify").default> | undefined;
+/** A DOMPurify of the preview's own, so its link hook doesn't touch the answers sanitised elsewhere in the app. */
+function markdownPurifier(DOMPurify: typeof import("dompurify").default) {
+  if (!purifier) {
+    purifier = DOMPurify(window);
+    purifier.addHook("afterSanitizeAttributes", (node) => {
+      if (node.nodeName === "A") keepWebLink(node as Element);
+    });
+  }
+  return purifier;
+}
+
+/** The class names docx-preview gives table cells for Word's conditional formatting. */
+const DOCX_TABLE_CLASSES = new Set([
+  "first-row",
+  "last-row",
+  "first-col",
+  "last-col",
+  "odd-col",
+  "even-col",
+  "odd-row",
+  "even-row",
+  "ne-cell",
+  "nw-cell",
+  "se-cell",
+  "sw-cell",
+]);
+
+/**
+ * Keeps a Word document that docx-preview drew into `root` to its own box. docx-preview writes the document's styles
+ * as style elements with selectors and values taken from the file, so a crafted document could write a rule for any
+ * element of the app. Each rule is read back through the CSS parser and nested in one @scope with no selector, which
+ * reaches only the style element's parent, `root`, and what's inside it. Rules for :root, which docx-preview uses for
+ * list counters, apply to `root` instead, and fonts the document embeds are dropped, since a font face would apply to
+ * the whole app. Class names that aren't docx-preview's own and ids go, so the app's CSS and code don't pick up the
+ * document's elements, and links keep only web addresses. The CSS of `.pv-docx` clips what's drawn to the box.
+ */
+export function confineDocx(root: HTMLElement): void {
+  const rules: string[] = [];
+  for (const style of Array.from(root.querySelectorAll("style"))) {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(style.textContent ?? "");
+    for (const rule of Array.from(sheet.cssRules)) {
+      if (!(rule instanceof CSSStyleRule)) continue;
+      rules.push(rule.selectorText === ":root" ? `:scope { ${rule.style.cssText} }` : rule.cssText);
+    }
+    style.remove();
+  }
+  for (const el of Array.from(root.querySelectorAll("*"))) {
+    el.removeAttribute("id");
+    const classes = Array.from(el.classList);
+    const own = classes.filter((name) => name.startsWith("docx") || DOCX_TABLE_CLASSES.has(name));
+    if (own.length !== classes.length) el.setAttribute("class", own.join(" "));
+    if (el.localName === "a") keepWebLink(el);
+  }
+  const scoped = document.createElement("style");
+  scoped.textContent = `@scope {\n${rules.join("\n")}\n}`;
+  root.prepend(scoped);
+}
+
 /** Turns a file into something the preview can draw. Each library loads only when a file of its kind opens. */
 export async function load(file: FileContent): Promise<Loaded> {
   const { ext, bytes } = file;
@@ -55,9 +184,12 @@ export async function load(file: FileContent): Promise<Loaded> {
   }
   if (ext === "md" || ext === "markdown") {
     const [{ marked }, { default: DOMPurify }] = await Promise.all([import("marked"), import("dompurify")]);
-    // Agents write this Markdown, so its HTML is sanitised before it reaches the page.
-    // A main element in the file would be a second main landmark inside the app's own.
-    const html = DOMPurify.sanitize(await marked.parse(new TextDecoder().decode(bytes)), { FORBID_TAGS: ["main"] });
+    const html = markdownPurifier(DOMPurify).sanitize(await marked.parse(new TextDecoder().decode(bytes)), {
+      ALLOWED_TAGS: MARKDOWN_TAGS,
+      ALLOWED_ATTR: MARKDOWN_ATTRS,
+      ALLOW_DATA_ATTR: false,
+      ALLOW_ARIA_ATTR: false,
+    });
     return { kind: "html", html };
   }
   if (IMAGE.has(ext)) return { kind: "image", url: URL.createObjectURL(new Blob([bytes as BlobPart])) };
@@ -84,8 +216,10 @@ function Docx({ bytes, onError }: { bytes: Uint8Array; onError: OnError }) {
           inWrapper: false,
           breakPages: true,
           ignoreLastRenderedPageBreak: true,
+          ignoreFonts: true,
         });
-        if (alive) el.replaceChildren(...staging.childNodes);
+        confineDocx(staging);
+        if (alive) el.replaceChildren(staging);
       })
       .catch((err: unknown) => alive && onError(err));
     return () => {
