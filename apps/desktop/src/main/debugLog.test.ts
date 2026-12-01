@@ -1,16 +1,34 @@
 /** @vitest-environment node */
-import { mkdtemp, readdir, readFile, stat, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import { type EventLine, OUTPUT_MAX } from "../shared/debug";
 import { DEFAULT_SETTINGS } from "../shared/model";
-import { DebugLogs, redactText, redactValue, settingChanges } from "./debugLog";
+import { DebugLogs, findAccountValues, homePattern, redactText, redactValue, settingChanges } from "./debugLog";
+import { logsZip } from "./exportLogs";
 
 const COURSE_KEY = "sk-ant-api03-Abcdefghijklmnopqrstuvwxyz0123456789";
 const OPENAI_KEY = "sk-proj-Zyxwvutsrqponmlkjihgfedcba9876543210";
 const PLAIN_KEY = "sk-Qwertyuiopasdfghjkl1234567890";
 const SERVER_TOKEN = "f3b1c2d4-mcp-session-token-9a8b7c6d";
+// Invented account values, shaped like Codex's.
+const ACCOUNT_EMAIL = "someone@example.com";
+const ACCOUNT_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+/** Codex's answer to account/read, as cli-funnel sends it in a `raw` event in verbose mode. */
+const ACCOUNT_READ = {
+  id: 7,
+  result: {
+    account: { type: "chatgpt", email: ACCOUNT_EMAIL, planType: "plus", workspaceName: null },
+    requiresOpenaiAuth: true,
+    workspaceRouting: {
+      chatgptAccountId: ACCOUNT_ID,
+      backendOrigin: "https://chatgpt.com",
+      accountRoutingOverride: "personal",
+    },
+  },
+};
 
 async function logs(on = true, limits?: { task: number; app: number }) {
   const dir = await mkdtemp(join(tmpdir(), "tw-debug-"));
@@ -272,5 +290,271 @@ describe("snapshot", () => {
   it("is empty when nothing was ever logged", async () => {
     const { debug } = await logs(false);
     expect(await debug.snapshot()).toEqual({ files: [], leftOut: 0 });
+  });
+});
+
+describe("the signed-in account", () => {
+  it("masks the account fields of a value and keeps the plan and the rest", () => {
+    const found = new Set<string>();
+    const masked = redactValue(ACCOUNT_READ, [], found, null) as typeof ACCOUNT_READ;
+    expect(masked.result.account).toEqual({
+      type: "chatgpt",
+      email: "[redacted]",
+      planType: "plus",
+      workspaceName: null,
+    });
+    expect(masked.result.workspaceRouting).toEqual({
+      chatgptAccountId: "[redacted]",
+      backendOrigin: "https://chatgpt.com",
+      accountRoutingOverride: "personal",
+    });
+    expect([...found].sort()).toEqual([ACCOUNT_ID, ACCOUNT_EMAIL].sort());
+  });
+
+  it("masks an address inside a longer string, and account fields written as JSON in a line of text", () => {
+    expect(redactText(`Signed in as ${ACCOUNT_EMAIL} (plus).`, [], null)).toBe("Signed in as [redacted] (plus).");
+    expect(redactText("Contact Giulia.Rossi+work@mail.example.co.uk, thanks", [], null)).toBe(
+      "Contact [redacted], thanks",
+    );
+    const line = `stderr: {"user_id":"u-12345678","org_id":42,"accountId":"${ACCOUNT_ID}","plan":"pro"}`;
+    const found = new Set<string>();
+    findAccountValues(line, found);
+    expect([...found].sort()).toEqual([ACCOUNT_ID, "u-12345678"].sort());
+    expect(redactText(line, [], null)).toBe(
+      'stderr: {"user_id":"[redacted]","org_id":"[redacted]","accountId":"[redacted]","plan":"pro"}',
+    );
+  });
+
+  it("masks the account values it was given wherever they appear", () => {
+    expect(redactText(`GET /accounts/${ACCOUNT_ID}/usage`, [ACCOUNT_ID], null)).toBe("GET /accounts/[redacted]/usage");
+  });
+
+  it("leaves packages, versions, plugin ids and logins without a domain alone, and masks a login with one", () => {
+    const kept = "npm i @types/node react@19.3.1; plugin cc-plugin-privacy@builtin; ssh admin@nas; see @anna";
+    expect(redactText(kept, [], null)).toBe(kept);
+    // A pattern can't tell git's login from a person's address, so the safe side is to mask it.
+    expect(redactText("remote git@github.com:owner/repo.git", [], null)).toBe("remote [redacted]:owner/repo.git");
+  });
+
+  it("writes the home folder as ~ in each form it takes, and only that folder", () => {
+    const linux = homePattern("/home/anna");
+    expect(redactText("cwd /home/anna/Documents/Report and /home/annabella/x", [], linux)).toBe(
+      "cwd ~/Documents/Report and /home/annabella/x",
+    );
+    expect(redactText("projects/-home-anna-Documents-Report/x.jsonl", [], linux)).toBe(
+      "projects/~-Documents-Report/x.jsonl",
+    );
+    const windows = homePattern("C:\\Users\\Anna");
+    expect(redactText("C:\\Users\\Anna\\Documents", [], windows)).toBe("~\\Documents");
+    // In a JSON file the backslashes are doubled; some tools write forward slashes; the case can differ.
+    expect(redactText('{"cwd":"C:\\\\Users\\\\Anna\\\\Documents"}', [], windows)).toBe('{"cwd":"~\\\\Documents"}');
+    expect(redactText("c:/users/anna/Documents", [], windows)).toBe("~/Documents");
+    expect(homePattern("/")).toBeNull();
+  });
+
+  it("leaves text with none of these unchanged", () => {
+    const line = JSON.stringify({
+      type: "raw",
+      data: {
+        method: "account/rateLimits/updated",
+        params: { rateLimits: { planType: "plus", primary: { usedPercent: 4 } } },
+      },
+      at: "2026-12-01T10:00:00.000Z",
+    });
+    expect(redactText(line, [], homePattern("/home/anna"))).toBe(line);
+    expect(redactValue(JSON.parse(line), [], new Set(), homePattern("/home/anna"))).toEqual(JSON.parse(line));
+  });
+
+  it("never reaches a task's raw log, and later lines don't show its id either", async () => {
+    const { dir, debug } = await logs();
+    const log = debug.forTask("t1");
+    log.write({ type: "raw", provider: "codex", source: "stdout", data: ACCOUNT_READ });
+    log.write({
+      type: "raw",
+      provider: "codex",
+      source: "stderr",
+      data: `GET /backend-api/accounts/${ACCOUNT_ID}/usage`,
+    });
+    debug.app("info", `Signed in as ${ACCOUNT_EMAIL}`);
+    await debug.flush();
+    const raw = await readFile(join(dir, "tasks", "t1.raw.jsonl"), "utf8");
+    const app = await readFile(join(dir, "app.log"), "utf8");
+    for (const text of [raw, app]) for (const value of [ACCOUNT_EMAIL, ACCOUNT_ID]) expect(text).not.toContain(value);
+    // What a bug report needs stays.
+    expect(raw).toContain('"planType":"plus"');
+    expect(raw).toContain('"backendOrigin":"https://chatgpt.com"');
+  });
+
+  it("masks a value an account field shows in the rest of the same entry", async () => {
+    const masked = JSON.stringify(
+      redactValue({ text: `id ${ACCOUNT_ID}`, accountId: ACCOUNT_ID }, [], new Set(), null),
+    );
+    expect(masked).not.toContain(ACCOUNT_ID);
+    const { dir, debug } = await logs();
+    debug.app("info", `Account ${ACCOUNT_ID} read`, { accountId: ACCOUNT_ID });
+    await debug.flush();
+    expect(await readFile(join(dir, "app.log"), "utf8")).not.toContain(ACCOUNT_ID);
+  });
+
+  it("remembers an account value from a JSON field inside a string for the lines after it", async () => {
+    const { dir, debug } = await logs();
+    const log = debug.forTask("t1");
+    log.write({ type: "raw", provider: "codex", source: "stdout", data: JSON.stringify({ accountId: ACCOUNT_ID }) });
+    log.write({ type: "raw", provider: "codex", source: "stderr", data: `GET /accounts/${ACCOUNT_ID}/usage` });
+    await debug.flush();
+    const raw = await readFile(join(dir, "tasks", "t1.raw.jsonl"), "utf8");
+    expect(raw).not.toContain(ACCOUNT_ID);
+    expect(raw).toContain("/accounts/[redacted]/usage");
+  });
+
+  it("masks a number an account field showed, and leaves other numbers alone", () => {
+    const found = new Set<string>();
+    redactValue({ accountId: 123456789 }, [], found, null);
+    expect(redactValue({ value: 123456789, count: 12345678, small: 42 }, [], found, null)).toEqual({
+      value: "[redacted]",
+      count: 12345678,
+      small: 42,
+    });
+  });
+
+  it("masks a whole JSON number in an account field, and remembers the id it stands for", () => {
+    const found = new Set<string>();
+    const line = '{"accountId":1.23456789e8,"count":3}';
+    findAccountValues(line, found);
+    expect(found.has("123456789")).toBe(true);
+    expect(redactText(line, [], null)).toBe('{"accountId":"[redacted]","count":3}');
+  });
+
+  it("keeps the JSON in a string valid when an account field holds a number seen before", () => {
+    const found = new Set<string>();
+    const entry = { accountId: 1.23456789e8, data: '{"accountId":1.23456789e8,"count":3,"again":"id 123456789"}' };
+    const masked = redactValue(entry, [], found, null) as { data: string };
+    expect(JSON.parse(masked.data)).toEqual({ accountId: "[redacted]", count: 3, again: "id [redacted]" });
+  });
+
+  it("masks an account value used as a name under env or headers", () => {
+    const masked = redactValue({ accountId: ACCOUNT_ID, headers: { [ACCOUNT_ID]: "x" } }, [], undefined, null);
+    expect(masked).toEqual({ accountId: "[redacted]", headers: { "[redacted]": "[redacted]" } });
+  });
+
+  it("masks a learned name four levels of JSON down, when written and in the zip", async () => {
+    const name = 'Private "Q" Person';
+    const deep = [1, 2, 3].reduce((text) => JSON.stringify({ wrapped: text }), JSON.stringify({ note: `by ${name}` }));
+    expect(JSON.stringify(redactValue({ workspaceName: name, data: deep }, [], undefined, null))).not.toContain(
+      "Private",
+    );
+    const { dir, debug } = await logs();
+    await mkdir(join(dir, "tasks"), { recursive: true });
+    const old = [
+      { type: "raw", data: { workspaceName: name } },
+      { type: "raw", data: deep },
+    ];
+    await writeFile(join(dir, "tasks", "t1.raw.jsonl"), old.map((l) => `${JSON.stringify(l)}\n`).join(""));
+    const { files } = await debug.snapshot();
+    for (const file of files) expect(file.data.toString("utf8")).not.toContain("Private");
+  });
+
+  it("masks an account value used as a property name", () => {
+    const masked = redactValue(
+      { accountId: ACCOUNT_ID, accounts: { [ACCOUNT_ID]: { planType: "plus" } } },
+      [],
+      undefined,
+      null,
+    );
+    expect(JSON.stringify(masked)).not.toContain(ACCOUNT_ID);
+    expect(masked).toEqual({ accountId: "[redacted]", accounts: { "[redacted]": { planType: "plus" } } });
+  });
+
+  it("masks a learned name where JSON escapes its quotes, when written and in the zip", async () => {
+    const name = 'Private "Q" Person';
+    // Written now: the field shows the name, and a string holds JSON that repeats it with its quotes escaped.
+    const entry = { workspaceName: name, data: JSON.stringify({ note: `signed in as ${name}` }) };
+    expect(JSON.stringify(redactValue(entry, [], undefined, null))).not.toContain("Private");
+    // Written by an earlier build: the same, in a file, where each string is one level further down.
+    const { dir, debug } = await logs();
+    await mkdir(join(dir, "tasks"), { recursive: true });
+    const old = [
+      { type: "raw", data: { workspaceName: name }, at: "2026-11-10T09:00:00.000Z" },
+      {
+        type: "raw",
+        data: JSON.stringify({ params: JSON.stringify({ note: `signed in as ${name}` }) }),
+        at: "2026-11-10T09:00:01.000Z",
+      },
+    ];
+    await writeFile(join(dir, "tasks", "t1.raw.jsonl"), old.map((l) => `${JSON.stringify(l)}\n`).join(""));
+    const { files } = await debug.snapshot();
+    for (const file of files) expect(file.data.toString("utf8")).not.toContain("Private");
+  });
+
+  it("masks account fields in JSON stored inside a JSON string, at one and two levels", () => {
+    const name = 'Test "Q" Person\\';
+    const inner = JSON.stringify({
+      accountId: ACCOUNT_ID,
+      full_name: name,
+      workspaceName: "Acme",
+      planType: "plus",
+      org_id: 42,
+    });
+    const once = JSON.stringify({ type: "raw", data: inner });
+    const twice = JSON.stringify({ type: "raw", data: JSON.stringify({ params: inner }) });
+    for (const line of [once, twice]) {
+      const found = new Set<string>();
+      findAccountValues(line, found);
+      // A quote and a backslash inside a value don't end it early, and the value is found as it was.
+      expect([...found]).toEqual([ACCOUNT_ID, name]);
+      const masked = redactText(line, [], null);
+      for (const value of [ACCOUNT_ID, "Acme", ":42", "Person"]) expect(masked).not.toContain(value);
+      expect(masked).toContain("plus");
+      // Still JSON, with the mask at the same level of escaping as the value it replaced.
+      const data = JSON.parse(masked).data as string;
+      expect(data).toContain('"workspaceName');
+      expect(() => JSON.parse(data)).not.toThrow();
+    }
+  });
+
+  it("masks in the zip an account id that only an escaped JSON string showed", async () => {
+    const { dir, debug } = await logs();
+    await mkdir(join(dir, "tasks"), { recursive: true });
+    const old = [
+      { type: "raw", source: "stdout", data: JSON.stringify(ACCOUNT_READ), at: "2026-11-10T09:00:00.000Z" },
+      { type: "raw", source: "stderr", data: `account ${ACCOUNT_ID} ok`, at: "2026-11-10T09:00:01.000Z" },
+    ];
+    await writeFile(join(dir, "tasks", "t1.raw.jsonl"), old.map((l) => `${JSON.stringify(l)}\n`).join(""));
+    await writeFile(
+      join(dir, "app.log"),
+      `2026-11-10T09:00:00.000Z [info] Read ${JSON.stringify({ body: JSON.stringify({ chatgptAccountId: ACCOUNT_ID }) })}\n`,
+    );
+    const { files } = await debug.snapshot();
+    for (const file of files) {
+      const text = file.data.toString("utf8");
+      for (const value of [ACCOUNT_EMAIL, ACCOUNT_ID]) expect(text).not.toContain(value);
+    }
+    expect(await readFile(join(dir, "tasks", "t1.raw.jsonl"), "utf8")).toContain(ACCOUNT_ID);
+  });
+
+  it("is masked in the zip when an earlier build wrote it to disk", async () => {
+    const { dir, debug } = await logs();
+    await mkdir(join(dir, "tasks"), { recursive: true });
+    const old = [
+      { type: "raw", provider: "codex", source: "stdout", data: ACCOUNT_READ, at: "2026-11-10T09:00:00.000Z" },
+      {
+        type: "raw",
+        provider: "codex",
+        source: "stderr",
+        data: `account ${ACCOUNT_ID} ok`,
+        at: "2026-11-10T09:00:01.000Z",
+      },
+    ];
+    await writeFile(join(dir, "tasks", "t1.raw.jsonl"), old.map((l) => `${JSON.stringify(l)}\n`).join(""));
+    await writeFile(join(dir, "app.log"), `2026-11-10T09:00:00.000Z [info] Signed in as ${ACCOUNT_EMAIL}\n`);
+    const { files } = await debug.snapshot();
+    const zip = await JSZip.loadAsync(await logsZip(files, {}));
+    for (const name of ["app.log", "tasks/t1.raw.jsonl"]) {
+      const text = (await zip.file(name)?.async("string")) ?? "";
+      expect(text.length).toBeGreaterThan(0);
+      for (const value of [ACCOUNT_EMAIL, ACCOUNT_ID]) expect(text).not.toContain(value);
+    }
+    // The file on disk is left as it was.
+    expect(await readFile(join(dir, "tasks", "t1.raw.jsonl"), "utf8")).toContain(ACCOUNT_EMAIL);
   });
 });
