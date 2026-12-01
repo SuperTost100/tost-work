@@ -15,8 +15,7 @@ export const LEGAL_SOURCES: Record<LegalDoc, Record<Language, string>> = {
 
 /**
  * One document as HTML. The text is ours and ships with the app, so it needs no sanitizing. Its links get
- * `target="_blank"`, because the window only hands https links to the browser through window.open: a plain link
- * would load the page inside the app.
+ * `target="_blank"`, so they open in the user's browser as a new window; the main process never opens one in the app.
  */
 export function legalHtml(doc: LegalDoc, lang: Language): string {
   const html = marked.parse(LEGAL_SOURCES[doc][lang], { async: false, gfm: true }) as string;
