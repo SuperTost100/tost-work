@@ -34,11 +34,11 @@ const ACCOUNT_FIELD = new RegExp(`^(?:${ACCOUNT_NAMES})$`, "i");
  * The same field written as JSON inside a line of text, with a string or a number. When that JSON is stored inside a
  * JSON string, as in a log line whose `data` is what a CLI printed, its quotes are escaped: \"accountId\":\"…\", and
  * a level further down \\\"accountId\\\":… The backslashes before the name's quote (group 2) come back before each
- * quote of the field. Group 3 holds a string value as written, group 4 a number. Below the top level, a quote inside
+ * quote of the field. Group 3 holds a string value as written, group 4 a number, whole: 1.5e8 is one number. Below the top level, a quote inside
  * the value has backslashes before it too, so the value ends at the first closing quote that a delimiter follows.
  */
 const ACCOUNT_JSON_FIELD = new RegExp(
-  `((?<!\\\\)(\\\\*)"(?:${ACCOUNT_NAMES})\\2"\\s*:\\s*)(?:\\2"((?:\\\\.|[^"\\\\\\n])*?)\\2"(?:(?<!\\\\")|(?=\\s*[,}\\]\\\\]|$))|(-?\\d+))`,
+  `((?<!\\\\)(\\\\*)"(?:${ACCOUNT_NAMES})\\2"\\s*:\\s*)(?:\\2"((?:\\\\.|[^"\\\\\\n])*?)\\2"(?:(?<!\\\\")|(?=\\s*[,}\\]\\\\]|$))|(-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?))`,
   "gi",
 );
 /**
@@ -101,7 +101,11 @@ export function findAccountValues(value: unknown, found: Set<string>): void {
   };
   const walk = (v: unknown): void => {
     if (typeof v === "string") {
-      for (const m of v.matchAll(ACCOUNT_JSON_FIELD)) remember(m[4] ?? decodeField(m[3] ?? "", m[2]?.length ?? 0));
+      for (const m of v.matchAll(ACCOUNT_JSON_FIELD)) {
+        if (m[4] === undefined) remember(decodeField(m[3] ?? "", m[2]?.length ?? 0));
+        // As written, and as the number reads elsewhere: 1.23456789e8 is the id 123456789.
+        else for (const n of [m[4], Number.isSafeInteger(Number(m[4])) ? String(Number(m[4])) : null]) remember(n);
+      }
     } else if (v instanceof Error) walk([v.message, v.stack]);
     else if (Array.isArray(v)) v.forEach(walk);
     else if (typeof v === "object" && v !== null) {
@@ -113,6 +117,23 @@ export function findAccountValues(value: unknown, found: Set<string>): void {
     }
   };
   walk(value);
+}
+
+/**
+ * Each learned account value, and how it reads inside a JSON string up to three levels down, where a quote or a
+ * backslash in it is escaped: a workspace named Studio "Uno" is Studio \"Uno\" in a string a CLI printed, and one
+ * level further down in the file that line is saved to. Values without such characters read the same at every level.
+ */
+function withEscaped(values: Iterable<string>): string[] {
+  const forms = new Set<string>();
+  for (const value of values) {
+    let form = value;
+    for (let level = 0; level < 4; level++) {
+      forms.add(form);
+      form = JSON.stringify(form).slice(1, -1);
+    }
+  }
+  return [...forms];
 }
 
 /**
@@ -151,7 +172,7 @@ export function redactValue(
   home: RegExp | null = HOME,
 ): unknown {
   findAccountValues(value, found);
-  const all = [...secrets, ...found];
+  const all = [...secrets, ...withEscaped(found)];
   const walk = (v: unknown): unknown => {
     if (typeof v === "string") return redactText(v, all, home);
     // An account id can be a number, and a field not named like one can repeat it.
@@ -161,11 +182,13 @@ export function redactValue(
     if (typeof v !== "object" || v === null) return v;
     const out: Record<string, unknown> = {};
     for (const [key, field] of Object.entries(v)) {
-      if (SECRET_FIELD.test(key)) out[key] = MASK;
-      else if (ACCOUNT_FIELD.test(key) && (typeof field === "string" || typeof field === "number")) out[key] = MASK;
+      // A property's name can be an account value too, as in a list keyed by account id.
+      const name = redactText(key, all, home);
+      if (SECRET_FIELD.test(key)) out[name] = MASK;
+      else if (ACCOUNT_FIELD.test(key) && (typeof field === "string" || typeof field === "number")) out[name] = MASK;
       else if (NAMED_VALUES.test(key) && typeof field === "object" && field !== null)
-        out[key] = Object.fromEntries(Object.keys(field).map((name) => [name, MASK]));
-      else out[key] = walk(field);
+        out[name] = Object.fromEntries(Object.keys(field).map((inner) => [inner, MASK]));
+      else out[name] = walk(field);
     }
     return out;
   };
@@ -286,7 +309,7 @@ export class DebugLogs {
       // The message is masked with what the detail shows, and the detail with what the message shows.
       findAccountValues(message, this.known);
       const extra = detail === undefined ? "" : ` ${JSON.stringify(redactValue(detail, secrets, this.known))}`;
-      const line = `${at} [${level}] ${redactText(message, [...secrets, ...this.known])}${extra}\n`;
+      const line = `${at} [${level}] ${redactText(message, [...secrets, ...withEscaped(this.known)])}${extra}\n`;
       await mkdir(this.dir, { recursive: true });
       const size = await this.sizeOf(this.appFile);
       const bytes = Buffer.byteLength(line);
@@ -357,7 +380,7 @@ export class DebugLogs {
     }
     const known = new Set(this.known);
     for (const file of read) findAccountValues(file.text, known);
-    const secrets = [...this.secrets(), ...known];
+    const secrets = [...this.secrets(), ...withEscaped(known)];
     const files = read.map(({ name, text }) => ({ name, data: Buffer.from(redactText(text, secrets)) }));
     return { files, leftOut };
   }

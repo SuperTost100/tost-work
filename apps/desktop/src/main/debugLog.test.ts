@@ -417,6 +417,46 @@ describe("the signed-in account", () => {
     });
   });
 
+  it("masks a whole JSON number in an account field, and remembers the id it stands for", () => {
+    const found = new Set<string>();
+    const line = '{"accountId":1.23456789e8,"count":3}';
+    findAccountValues(line, found);
+    expect(found.has("123456789")).toBe(true);
+    expect(redactText(line, [], null)).toBe('{"accountId":"[redacted]","count":3}');
+  });
+
+  it("masks an account value used as a property name", () => {
+    const masked = redactValue(
+      { accountId: ACCOUNT_ID, accounts: { [ACCOUNT_ID]: { planType: "plus" } } },
+      [],
+      undefined,
+      null,
+    );
+    expect(JSON.stringify(masked)).not.toContain(ACCOUNT_ID);
+    expect(masked).toEqual({ accountId: "[redacted]", accounts: { "[redacted]": { planType: "plus" } } });
+  });
+
+  it("masks a learned name where JSON escapes its quotes, when written and in the zip", async () => {
+    const name = 'Private "Q" Person';
+    // Written now: the field shows the name, and a string holds JSON that repeats it with its quotes escaped.
+    const entry = { workspaceName: name, data: JSON.stringify({ note: `signed in as ${name}` }) };
+    expect(JSON.stringify(redactValue(entry, [], undefined, null))).not.toContain("Private");
+    // Written by an earlier build: the same, in a file, where each string is one level further down.
+    const { dir, debug } = await logs();
+    await mkdir(join(dir, "tasks"), { recursive: true });
+    const old = [
+      { type: "raw", data: { workspaceName: name }, at: "2026-11-10T09:00:00.000Z" },
+      {
+        type: "raw",
+        data: JSON.stringify({ params: JSON.stringify({ note: `signed in as ${name}` }) }),
+        at: "2026-11-10T09:00:01.000Z",
+      },
+    ];
+    await writeFile(join(dir, "tasks", "t1.raw.jsonl"), old.map((l) => `${JSON.stringify(l)}\n`).join(""));
+    const { files } = await debug.snapshot();
+    for (const file of files) expect(file.data.toString("utf8")).not.toContain("Private");
+  });
+
   it("masks account fields in JSON stored inside a JSON string, at one and two levels", () => {
     const name = 'Test "Q" Person\\';
     const inner = JSON.stringify({
