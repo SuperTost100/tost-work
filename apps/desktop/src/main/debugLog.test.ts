@@ -425,6 +425,35 @@ describe("the signed-in account", () => {
     expect(redactText(line, [], null)).toBe('{"accountId":"[redacted]","count":3}');
   });
 
+  it("keeps the JSON in a string valid when an account field holds a number seen before", () => {
+    const found = new Set<string>();
+    const entry = { accountId: 1.23456789e8, data: '{"accountId":1.23456789e8,"count":3,"again":"id 123456789"}' };
+    const masked = redactValue(entry, [], found, null) as { data: string };
+    expect(JSON.parse(masked.data)).toEqual({ accountId: "[redacted]", count: 3, again: "id [redacted]" });
+  });
+
+  it("masks an account value used as a name under env or headers", () => {
+    const masked = redactValue({ accountId: ACCOUNT_ID, headers: { [ACCOUNT_ID]: "x" } }, [], undefined, null);
+    expect(masked).toEqual({ accountId: "[redacted]", headers: { "[redacted]": "[redacted]" } });
+  });
+
+  it("masks a learned name four levels of JSON down, when written and in the zip", async () => {
+    const name = 'Private "Q" Person';
+    const deep = [1, 2, 3].reduce((text) => JSON.stringify({ wrapped: text }), JSON.stringify({ note: `by ${name}` }));
+    expect(JSON.stringify(redactValue({ workspaceName: name, data: deep }, [], undefined, null))).not.toContain(
+      "Private",
+    );
+    const { dir, debug } = await logs();
+    await mkdir(join(dir, "tasks"), { recursive: true });
+    const old = [
+      { type: "raw", data: { workspaceName: name } },
+      { type: "raw", data: deep },
+    ];
+    await writeFile(join(dir, "tasks", "t1.raw.jsonl"), old.map((l) => `${JSON.stringify(l)}\n`).join(""));
+    const { files } = await debug.snapshot();
+    for (const file of files) expect(file.data.toString("utf8")).not.toContain("Private");
+  });
+
   it("masks an account value used as a property name", () => {
     const masked = redactValue(
       { accountId: ACCOUNT_ID, accounts: { [ACCOUNT_ID]: { planType: "plus" } } },

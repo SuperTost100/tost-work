@@ -75,12 +75,20 @@ export function homePattern(home: string): RegExp | null {
 const HOME = homePattern(homedir());
 
 /**
+ * How many levels of JSON inside JSON an account value is followed through: read from a field that deep, and looked
+ * for elsewhere in the form it takes that deep. A log goes three deep (the saved line, what the CLI printed in it, a
+ * payload inside that), so five leaves room. A field further down still has its own value masked.
+ */
+const JSON_LEVELS = 5;
+
+/**
  * A string value that ACCOUNT_JSON_FIELD found, decoded once per level of JSON it sits in: no backslash before its
- * quote is one level, one backslash two, three backslashes three. Null when it doesn't decode.
+ * quote is one level, one backslash two, three backslashes three. Null when it doesn't decode, or sits deeper than
+ * JSON_LEVELS.
  */
 function decodeField(written: string, backslashes: number): string | null {
   const levels = Math.log2(backslashes + 1) + 1;
-  if (!Number.isInteger(levels)) return null;
+  if (!Number.isInteger(levels) || levels > JSON_LEVELS) return null;
   let value = written;
   try {
     for (let i = 0; i < levels; i++) value = JSON.parse(`"${value}"`) as string;
@@ -120,7 +128,7 @@ export function findAccountValues(value: unknown, found: Set<string>): void {
 }
 
 /**
- * Each learned account value, and how it reads inside a JSON string up to three levels down, where a quote or a
+ * Each learned account value as it is, and as it reads inside a JSON string at each of JSON_LEVELS, where a quote or a
  * backslash in it is escaped: a workspace named Studio "Uno" is Studio \"Uno\" in a string a CLI printed, and one
  * level further down in the file that line is saved to. Values without such characters read the same at every level.
  */
@@ -128,7 +136,7 @@ function withEscaped(values: Iterable<string>): string[] {
   const forms = new Set<string>();
   for (const value of values) {
     let form = value;
-    for (let level = 0; level < 4; level++) {
+    for (let level = 0; level <= JSON_LEVELS; level++) {
       forms.add(form);
       form = JSON.stringify(form).slice(1, -1);
     }
@@ -146,16 +154,18 @@ export function redactText(
   secrets: Iterable<string | undefined> = [],
   home: RegExp | null = HOME,
 ): string {
-  const masked = redact(text, [...secrets])
+  // Account fields before the values are masked one by one: a number would lose its place as a JSON value otherwise,
+  // {"accountId":[redacted]}, and the line would no longer parse.
+  const fields = text.replace(
+    ACCOUNT_JSON_FIELD,
+    (_all, start: string, backslashes: string) => `${start}${backslashes}"${MASK}${backslashes}"`,
+  );
+  const masked = redact(fields, [...secrets])
     // JSON fields first: the patterns for environment values and headers stop at a space or an escaped quote, and
     // run first they would mask a field's start and leave its end.
     .replace(SECRET_JSON_FIELD, `$1"${MASK}"`)
     .replace(ENV_SECRET, `$1=${MASK}`)
     .replace(AUTH_HEADER, `$1$2${MASK}`)
-    .replace(
-      ACCOUNT_JSON_FIELD,
-      (_all, start: string, backslashes: string) => `${start}${backslashes}"${MASK}${backslashes}"`,
-    )
     .replace(EMAIL, MASK);
   return home ? masked.replace(home, "~") : masked;
 }
@@ -187,7 +197,7 @@ export function redactValue(
       if (SECRET_FIELD.test(key)) out[name] = MASK;
       else if (ACCOUNT_FIELD.test(key) && (typeof field === "string" || typeof field === "number")) out[name] = MASK;
       else if (NAMED_VALUES.test(key) && typeof field === "object" && field !== null)
-        out[name] = Object.fromEntries(Object.keys(field).map((inner) => [inner, MASK]));
+        out[name] = Object.fromEntries(Object.keys(field).map((inner) => [redactText(inner, all, home), MASK]));
       else out[name] = walk(field);
     }
     return out;
