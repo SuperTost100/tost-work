@@ -21,15 +21,17 @@
 
 - **Thorough on ChatGPT runs on GPT-6.2 Sol:** the Thorough choice with ChatGPT now uses GPT-6.2 Sol instead of GPT-6.1 Sol, still at High. If your ChatGPT plan or ChatGPT's program doesn't offer GPT-6.2 Sol yet, Thorough keeps the model it used before. Tasks you started on Thorough earlier still say Thorough.
 - **Updated components:** Tost Work now runs on Electron 45.5.0 and reaches ChatGPT and Claude through cli-funnel 1.0.0. Nothing changes in how you use it.
-- **Links in a file's preview open in your browser:** a link in the preview of a file, such as one a task wrote, now opens the page in your browser. Before, it could load the website inside Tost Work's window, with no way back to the app.
-- **Logs without your account:** with debug on, the logs of a ChatGPT task held the email address you're signed in to ChatGPT with. The logs no longer keep it, or any other email address, and they write your home folder as ~. Export logs also masks the logs written by earlier versions as it puts them in the zip.
+- **Web links in a file's preview open in your browser:** a web link (https) in the preview of a file, such as one a task wrote, now opens the page in your browser, and other links do nothing. Before, a link could load the website inside Tost Work's window, with no way back to the app.
+- **A previewed file can't change how Tost Work looks:** a file shown in a preview can no longer restyle or cover the app around it, such as its sidebar or its buttons.
+- **Logs without your account:** with debug on, the logs of a ChatGPT task held the email address you're signed in to ChatGPT with. The logs no longer keep it, or any other email address, and they write your home folder as ~. "Export logs" also masks the logs written by earlier versions as it puts them in the zip.
 
 ### it
 
 - **Approfondito con ChatGPT usa GPT-6.2 Sol:** la scelta Approfondito con ChatGPT ora usa GPT-6.2 Sol al posto di GPT-6.1 Sol, sempre con ragionamento Alto. Se il tuo piano di ChatGPT o il programma di ChatGPT non offrono ancora GPT-6.2 Sol, Approfondito continua a usare il modello di prima. Le attività che hai avviato prima su Approfondito continuano a indicare Approfondito.
 - **Componenti aggiornati:** Tost Work ora gira su Electron 45.5.0 e comunica con ChatGPT e Claude tramite cli-funnel 1.0.0. Nel modo di usarlo non cambia nulla.
-- **I link nell'anteprima di un file si aprono nel browser:** un link nell'anteprima di un file, per esempio uno scritto da un'attività, ora apre la pagina nel browser. Prima poteva caricare il sito dentro la finestra di Tost Work, senza un modo per tornare all'app.
-- **Log senza il tuo account:** con il debug attivo, i log di un'attività con ChatGPT contenevano l'indirizzo email con cui hai effettuato l'accesso a ChatGPT. Ora i log non lo conservano più, come nessun altro indirizzo email, e scrivono la tua cartella Home come ~. Esporta i log oscura anche i log scritti dalle versioni precedenti mentre li mette nello zip.
+- **I link web nell'anteprima di un file si aprono nel browser:** un link web (https) nell'anteprima di un file, per esempio uno scritto da un'attività, ora apre la pagina nel browser, mentre gli altri link non fanno nulla. Prima un link poteva caricare il sito dentro la finestra di Tost Work, senza un modo per tornare all'app.
+- **Un file in anteprima non cambia l'aspetto di Tost Work:** un file mostrato in un'anteprima non può più cambiare lo stile dell'app intorno a sé o coprirne parti, come la barra laterale o i pulsanti.
+- **Log senza il tuo account:** con il debug attivo, i log di un'attività con ChatGPT contenevano l'indirizzo email con cui hai effettuato l'accesso a ChatGPT. Ora i log non conservano più né quello né altri indirizzi email, e scrivono la tua cartella Home come ~. «Esporta i log» oscura anche i log scritti dalle versioni precedenti mentre li mette nello zip.
 
 ## 0.0.36-dev
 
