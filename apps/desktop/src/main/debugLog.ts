@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, open, readdir, readFile, rename, rm, stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { redact } from "cli-funnel";
 import { cutOutput, type LogLine } from "../shared/debug";
@@ -22,35 +23,112 @@ const AUTH_HEADER =
   /\b(authorization|proxy-authorization|x-api-key)(["']?\s*[:=]\s*["']?)(?:(?:bearer|basic|token)\s+)?[^\s"',;}]+/gi;
 
 /**
- * Text with credentials masked: the secrets given, and what cli-funnel's redact finds (keys shaped like sk-…,
- * Bearer values, credentials and query strings in URLs), plus credential-named variables and headers.
+ * The names of fields that say who is signed in, such as Codex's answer to `account/read`:
+ * `{"account":{"email":…,"workspaceName":…},"workspaceRouting":{"chatgptAccountId":…}}`. The plan type, the sign-in
+ * method and the rate limits aren't among them: a bug report needs them, and they don't say who the user is.
  */
-export function redactText(text: string, secrets: (string | undefined)[] = []): string {
-  return (
-    redact(text, secrets)
+const ACCOUNT_NAMES =
+  "e-?mail(?:[-_]?address)?|full[-_]?name|(?:chatgpt[-_]?)?(?:account|user|org|organi[sz]ation|workspace)[-_]?(?:id|uuid|name)";
+const ACCOUNT_FIELD = new RegExp(`^(?:${ACCOUNT_NAMES})$`, "i");
+/** The same field written as JSON inside a line of text, with a string or a number. */
+const ACCOUNT_JSON_FIELD = new RegExp(`("(?:${ACCOUNT_NAMES})"\\s*:\\s*)("(?:\\\\.|[^"\\\\])*"|-?\\d+)`, "gi");
+/**
+ * Anything shaped like an email address. The domain needs a dot and a final part of letters, so a package such as
+ * @types/node, a version such as react@19.3.1 or a plugin id such as cc-plugin-privacy@builtin stays readable. A
+ * login in a URL, such as git@github.com, is masked too: a pattern can't tell it from a person's address.
+ */
+const EMAIL =
+  /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}(?![\p{L}\p{N}-])/gu;
+/**
+ * An account value is masked by value too once a field has shown it, so it can't come back elsewhere in the line or
+ * in a later one. Shorter ones aren't, since masking them by value would hit unrelated text.
+ */
+const KNOWN_MIN = 8;
+
+/**
+ * The pattern that finds the home folder in the forms it takes in a log: as it is, in JSON with its backslashes
+ * doubled, with forward slashes, and as Claude Code names a project's folder after its path (/home/anna/Work becomes
+ * -home-anna-Work). The home folder's name is usually the user's name on the computer.
+ */
+export function homePattern(home: string): RegExp | null {
+  if (home.length < 2) return null;
+  const forms = new Set([
+    home,
+    home.replaceAll("\\", "\\\\"),
+    home.replaceAll("\\", "/"),
+    home.replace(/[\\/:]/g, "-"),
+  ]);
+  const escaped = [...forms].sort((a, b) => b.length - a.length).map((f) => f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  // Not followed by more of a name, so /home/anna doesn't match /home/annabella.
+  return new RegExp(`(?:${escaped.join("|")})(?![\\p{L}\\p{N}_.])`, "giu");
+}
+
+const HOME = homePattern(homedir());
+
+/** Masks account fields in a line of text, adding the values long enough to mask by value to `found`. */
+function maskAccountFields(text: string, found?: Set<string>): string {
+  return text.replace(ACCOUNT_JSON_FIELD, (_all, start: string, value: string) => {
+    const plain = value.startsWith('"') ? value.slice(1, -1) : value;
+    if (found && plain.length >= KNOWN_MIN) found.add(plain);
+    return `${start}"${MASK}"`;
+  });
+}
+
+/** Adds to `found` the account values that the account fields in `text` show. */
+export function findAccountValues(text: string, found: Set<string>): void {
+  maskAccountFields(text, found);
+}
+
+/**
+ * Text with credentials and the signed-in account masked: the secrets given, and what cli-funnel's redact finds (keys
+ * shaped like sk-…, Bearer values, credentials and query strings in URLs), plus credential-named variables and headers,
+ * account fields, email addresses, and the user's home folder, which names them, written as ~.
+ */
+export function redactText(
+  text: string,
+  secrets: Iterable<string | undefined> = [],
+  home: RegExp | null = HOME,
+): string {
+  const masked = maskAccountFields(
+    redact(text, [...secrets])
       // JSON fields first: the patterns for environment values and headers stop at a space or an escaped quote, and
       // run first they would mask a field's start and leave its end.
       .replace(SECRET_JSON_FIELD, `$1"${MASK}"`)
       .replace(ENV_SECRET, `$1=${MASK}`)
-      .replace(AUTH_HEADER, `$1$2${MASK}`)
-  );
+      .replace(AUTH_HEADER, `$1$2${MASK}`),
+  ).replace(EMAIL, MASK);
+  return home ? masked.replace(home, "~") : masked;
 }
 
-/** A value with every credential masked, in its strings and in fields named like one. */
-export function redactValue(value: unknown, secrets: (string | undefined)[] = []): unknown {
-  if (typeof value === "string") return redactText(value, secrets);
-  if (value instanceof Error)
-    return redactValue({ name: value.name, message: value.message, stack: value.stack }, secrets);
-  if (Array.isArray(value)) return value.map((v) => redactValue(v, secrets));
-  if (typeof value !== "object" || value === null) return value;
-  const out: Record<string, unknown> = {};
-  for (const [key, v] of Object.entries(value)) {
-    if (SECRET_FIELD.test(key)) out[key] = MASK;
-    else if (NAMED_VALUES.test(key) && typeof v === "object" && v !== null)
-      out[key] = Object.fromEntries(Object.keys(v).map((name) => [name, MASK]));
-    else out[key] = redactValue(v, secrets);
-  }
-  return out;
+/**
+ * A value with every credential and account detail masked, in its strings and in fields named like one. The account
+ * values long enough to mask by value go into `found`, for the lines after it.
+ */
+export function redactValue(
+  value: unknown,
+  secrets: Iterable<string | undefined> = [],
+  found?: Set<string>,
+  home: RegExp | null = HOME,
+): unknown {
+  const all = [...secrets];
+  const walk = (v: unknown): unknown => {
+    if (typeof v === "string") return redactText(v, all, home);
+    if (v instanceof Error) return walk({ name: v.name, message: v.message, stack: v.stack });
+    if (Array.isArray(v)) return v.map(walk);
+    if (typeof v !== "object" || v === null) return v;
+    const out: Record<string, unknown> = {};
+    for (const [key, field] of Object.entries(v)) {
+      if (SECRET_FIELD.test(key)) out[key] = MASK;
+      else if (ACCOUNT_FIELD.test(key) && (typeof field === "string" || typeof field === "number")) {
+        if (found && String(field).length >= KNOWN_MIN) found.add(String(field));
+        out[key] = MASK;
+      } else if (NAMED_VALUES.test(key) && typeof field === "object" && field !== null)
+        out[key] = Object.fromEntries(Object.keys(field).map((name) => [name, MASK]));
+      else out[key] = walk(field);
+    }
+    return out;
+  };
+  return walk(value);
 }
 
 /** Settings the user types in. A change to one is logged, but what it says is not: it's about the user, not the app. */
@@ -112,6 +190,8 @@ export class DebugLogs {
   private sizes = new Map<string, number>();
   private capped = new Set<string>();
   private reported = false;
+  /** Account values an account field showed, masked by value in every line after it. */
+  private known = new Set<string>();
 
   constructor(
     private dir: string,
@@ -149,7 +229,7 @@ export class DebugLogs {
         this.enqueue(async () => {
           const file = line.type === "raw" ? this.rawFile(taskId) : this.taskFile(taskId);
           all ??= [...secrets, ...this.secrets()];
-          const masked = redactValue({ ...line, at }, all);
+          const masked = redactValue({ ...line, at }, [...all, ...this.known], this.known);
           await this.appendCapped(file, `${JSON.stringify(masked)}\n`, at);
         });
       },
@@ -161,8 +241,8 @@ export class DebugLogs {
     if (!this.on()) return;
     const at = this.now();
     this.enqueue(async () => {
-      const secrets = this.secrets();
-      const extra = detail === undefined ? "" : ` ${JSON.stringify(redactValue(detail, secrets))}`;
+      const secrets = [...this.secrets(), ...this.known];
+      const extra = detail === undefined ? "" : ` ${JSON.stringify(redactValue(detail, secrets, this.known))}`;
       const line = `${at} [${level}] ${redactText(message, secrets)}${extra}\n`;
       await mkdir(this.dir, { recursive: true });
       const size = await this.sizeOf(this.appFile);
@@ -187,8 +267,10 @@ export class DebugLogs {
   }
 
   /**
-   * The log files for the export, as they are on disk: the app logs, then the task logs newest first, up to `budget`
-   * bytes in all, since each is read into memory and zipped there. `leftOut` counts the older task logs past it.
+   * The log files for the export: the app logs, then the task logs newest first, up to `budget` bytes in all, since
+   * each is read into memory and zipped there. `leftOut` counts the older task logs past it. Each file is masked again
+   * as it is read, since builds before 0.0.37 wrote the signed-in account into the raw logs; the files on disk stay as
+   * they are. An account value any file shows is masked in all of them.
    */
   async snapshot(budget = EXPORT_BUDGET): Promise<{ files: LogFile[]; leftOut: number }> {
     await this.flush();
@@ -214,7 +296,7 @@ export class DebugLogs {
     };
     const apps = await list(this.dir, APP_LOG, "");
     const tasks = (await list(join(this.dir, "tasks"), TASK_LOG, "tasks/")).sort((a, b) => b.at - a.at);
-    const files: LogFile[] = [];
+    const read: { name: string; text: string }[] = [];
     let total = 0;
     let leftOut = 0;
     for (const file of [...apps, ...tasks]) {
@@ -225,11 +307,15 @@ export class DebugLogs {
       try {
         const data = await readFile(file.path);
         total += data.length;
-        files.push({ name: file.name, data });
+        read.push({ name: file.name, text: data.toString("utf8") });
       } catch (err) {
         if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
       }
     }
+    const known = new Set(this.known);
+    for (const file of read) findAccountValues(file.text, known);
+    const secrets = [...this.secrets(), ...known];
+    const files = read.map(({ name, text }) => ({ name, data: Buffer.from(redactText(text, secrets)) }));
     return { files, leftOut };
   }
 
