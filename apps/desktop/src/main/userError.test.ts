@@ -6,6 +6,7 @@ import { SandboxNotReady, UserError, userMessage } from "./userError";
 const handlers = new Map<string, (...args: unknown[]) => unknown>();
 vi.mock("electron", () => ({
   app: { getLocale: () => "en-US" },
+  BrowserWindow: { fromWebContents: () => ({}) },
   clipboard: {},
   dialog: {},
   ipcMain: {
@@ -55,6 +56,7 @@ describe("UserError", () => {
 describe("errors from the IPC handlers", () => {
   async function failure(language: "en" | "it"): Promise<string> {
     const { registerIpc } = await import("./ipc");
+    const { appPageUrl } = await import("./appPage");
     const store = { getSettings: () => ({ language }), getTask: () => undefined };
     const debug = { app: () => {} };
     // Only what the follow-up handler touches before it refuses the empty message.
@@ -77,7 +79,9 @@ describe("errors from the IPC handlers", () => {
     const followUp = handlers.get(IPC.tasksFollowUp);
     if (!followUp) throw new Error("the follow-up handler isn't registered");
     try {
-      await followUp({}, "t1", "   ");
+      // A call from the app's own page, in its window's main frame, as the sender check wants.
+      const frame = { url: appPageUrl() };
+      await followUp({ sender: { mainFrame: frame }, senderFrame: frame }, "t1", "   ");
     } catch (err) {
       return (err as Error).message;
     }

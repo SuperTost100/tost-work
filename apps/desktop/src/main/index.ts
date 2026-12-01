@@ -4,7 +4,6 @@ import { createFunnel } from "cli-funnel";
 import {
   app,
   BrowserWindow,
-  ipcMain,
   Menu,
   Notification,
   nativeImage,
@@ -24,6 +23,7 @@ import { needsUnconfinedOk } from "../shared/sandbox";
 import { Accounts } from "./accounts";
 import { giveAgentsOwnHomes } from "./agentHomes";
 import { menuTemplate, nextTextSize, textMenuTemplate } from "./appMenu";
+import { appIpc, appPageUrl, keepOnAppPage } from "./appPage";
 import { checkClaudeFolder, leavesFolderOut } from "./claudeFolder";
 import { type CodexHook, codexHookCheck } from "./codexHook";
 import { DebugLogs } from "./debugLog";
@@ -92,6 +92,13 @@ const PRELOAD = () => join(import.meta.dirname, "../preload/index.cjs");
 
 // The app's debug log, once the settings say whether debug is on. Nothing is written before that.
 let appLog: AppLog = () => {};
+const log: AppLog = (level, message, detail) => appLog(level, message, detail);
+
+// Every window, the PDF print window included, stays on its page: links go to the user's browser, never inside the
+// app. Set before any window exists, so none is left out.
+app.on("web-contents-created", (_e, contents) => keepOnAppPage(contents, log));
+// The window's channels answer only the app's own page, as the ones in ipc.ts do.
+const ipc = appIpc(log);
 
 /** Errors and warnings from a window's console, and a window that crashed, go to the app's debug log. */
 function logWindow(win: BrowserWindow, name: string): void {
@@ -107,9 +114,7 @@ function logWindow(win: BrowserWindow, name: string): void {
 
 /** Loads the interface in a window; the menu-bar panel is the same page, told apart by its hash. */
 function loadPage(win: BrowserWindow, hash?: string): void {
-  const devUrl = process.env.ELECTRON_RENDERER_URL;
-  if (devUrl) void win.loadURL(hash ? `${devUrl}#${hash}` : devUrl);
-  else void win.loadFile(join(import.meta.dirname, "../renderer/index.html"), hash ? { hash } : undefined);
+  void win.loadURL(appPageUrl(hash));
 }
 
 /** The panel the menu-bar icon opens: no frame, over other windows, gone as soon as the user clicks elsewhere. */
@@ -137,7 +142,6 @@ function createPanel(width: number, height: number): BrowserWindow {
   // was clicked. shortcut: with the window open, the panel may not show over another app in full screen; switch to
   // `type: "panel"` if that turns out to matter.
   if (isMac) win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
-  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   logWindow(win, "Menu-bar panel");
   loadPage(win, "panel");
   return win;
@@ -186,12 +190,6 @@ function createWindow(store: Store): BrowserWindow {
     // Where it was asked for, so one opened from the keyboard comes up at the field rather than at the pointer.
     if (items.length)
       Menu.buildFromTemplate(items).popup({ window: win, x: params.x, y: params.y, sourceType: params.menuSourceType });
-  });
-
-  // Links open in the user's browser, never inside the app.
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("https://")) void shell.openExternal(url);
-    return { action: "deny" };
   });
 
   logWindow(win, "Window");
@@ -325,7 +323,7 @@ app.whenReady().then(async () => {
   // Brings the window back, making it again if it was closed; with a task, the window opens it, as a notification
   // click asks. A window that's still loading isn't listening yet, so the task waits here until the window asks.
   let pendingTask: string | null = null;
-  ipcMain.handle(IPC.takePendingTask, () => {
+  ipc.handle(IPC.takePendingTask, () => {
     const id = pendingTask;
     pendingTask = null;
     return id;
@@ -343,8 +341,8 @@ app.whenReady().then(async () => {
   const showTask = (taskId: string) => showWindow(taskId);
   // Questions for the window's own card. It shows the window first: quitting from the menu bar can find it hidden.
   const questions = new WindowQuestions();
-  ipcMain.handle(IPC.takeQuestions, (e) => questions.take(e.sender));
-  ipcMain.on(IPC.answerQuestion, (e, id: unknown, answer: unknown) => questions.answer(e.sender, id, answer));
+  ipc.handle(IPC.takeQuestions, (e) => questions.take(e.sender));
+  ipc.on(IPC.answerQuestion, (e, id: unknown, answer: unknown) => questions.answer(e.sender, id, answer));
   const askInWindow = (question: Omit<WindowQuestion, "id">): Promise<QuestionAnswer> => {
     showWindow();
     return mainWindow ? questions.ask(mainWindow.webContents, question) : Promise.resolve("no");
@@ -353,7 +351,7 @@ app.whenReady().then(async () => {
   // A page that has loaded may still not be listening: only once it asks for the waiting action is it.
   let pendingMenu: MenuAction | null = null;
   const listening = new WeakSet<Electron.WebContents>();
-  ipcMain.handle(IPC.takePendingMenu, (e) => {
+  ipc.handle(IPC.takePendingMenu, (e) => {
     listening.add(e.sender);
     const action = pendingMenu;
     pendingMenu = null;
@@ -545,15 +543,15 @@ app.whenReady().then(async () => {
     panel.show();
     panel.focus();
   };
-  ipcMain.on(IPC.panelOpen, (_e, target: unknown) => {
+  ipc.on(IPC.panelOpen, (_e, target: unknown) => {
     hidePanel();
     const t = typeof target === "object" && target !== null ? (target as Record<string, unknown>) : {};
     if (typeof t.taskId === "string" && t.taskId.length <= 100) showWindow(t.taskId);
     else if (t.action === "new-task" || t.action === "settings") showWindowWith(t.action);
     else showWindow();
   });
-  ipcMain.on(IPC.panelQuit, () => app.quit());
-  ipcMain.on(IPC.panelFit, (_e, height: unknown) => {
+  ipc.on(IPC.panelQuit, () => app.quit());
+  ipc.on(IPC.panelFit, (_e, height: unknown) => {
     if (typeof height !== "number" || !Number.isFinite(height)) return;
     panelHeight = Math.round(Math.min(Math.max(height, 120), 900));
     placePanel();
@@ -631,7 +629,7 @@ app.whenReady().then(async () => {
   };
   refreshMenu();
   // The window says when a task opens, closes or stops working; anything but two booleans is ignored.
-  ipcMain.on(IPC.menuState, (_e, state: unknown) => {
+  ipc.on(IPC.menuState, (_e, state: unknown) => {
     const s = state as Partial<MenuState> | null;
     if (typeof s?.task !== "boolean" || typeof s.running !== "boolean") return;
     if (s.task === taskState.task && s.running === taskState.running) return;
