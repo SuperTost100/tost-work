@@ -15,6 +15,18 @@
   wait here until the release bumps the version.
 -->
 
+## 0.0.37-dev
+
+### en
+
+- **Thorough on ChatGPT runs on GPT-6.2 Sol:** the Thorough choice with ChatGPT now uses GPT-6.2 Sol instead of GPT-6.1 Sol, still at High. If your ChatGPT plan or ChatGPT's program doesn't offer GPT-6.2 Sol yet, Thorough runs on GPT-6.1 Sol as before. Tasks you started on Thorough earlier still say Thorough.
+- **Updated components:** Tost Work now runs on Electron 45.5.0 and reaches ChatGPT and Claude through cli-funnel 1.0.0. Nothing changes in how you use it.
+
+### it
+
+- **Approfondito con ChatGPT usa GPT-6.2 Sol:** la scelta Approfondito con ChatGPT ora usa GPT-6.2 Sol al posto di GPT-6.1 Sol, sempre con ragionamento Alto. Se il tuo piano di ChatGPT o il programma di ChatGPT non offrono ancora GPT-6.2 Sol, Approfondito usa GPT-6.1 Sol come prima. Le attività che hai avviato prima su Approfondito continuano a indicare Approfondito.
+- **Componenti aggiornati:** Tost Work ora gira su Electron 45.5.0 e comunica con ChatGPT e Claude tramite cli-funnel 1.0.0. Nel modo di usarlo non cambia nulla.
+
 ## 0.0.36-dev
 
 ### en
