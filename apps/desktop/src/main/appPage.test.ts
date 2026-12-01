@@ -53,10 +53,23 @@ describe("isAppPage", () => {
 });
 
 describe("linkAction", () => {
-  it("keeps the app's own page, with a hash too", () => {
+  it("lets the app's own page reload the address it shows", () => {
     expect(linkAction(page, page, built)).toBe("stay");
-    expect(linkAction(`${page}#settings`, page, built)).toBe("stay");
+    expect(linkAction(`${page}#panel`, `${page}#panel`, built)).toBe("stay");
     expect(linkAction("http://localhost:5173/", "http://localhost:5173/", dev)).toBe("stay");
+    expect(linkAction("http://localhost:5173/#panel", "http://localhost:5173/#panel", dev)).toBe("stay");
+  });
+
+  it("blocks a move to another address of the app's own page", () => {
+    expect(linkAction(`${page}#settings`, page, built)).toBe("block");
+    expect(linkAction(`${page}#panel`, page, built)).toBe("block");
+    expect(linkAction(`${page}?x=1#panel`, page, built)).toBe("block");
+    expect(linkAction(`${page}?x=1`, page, built)).toBe("block");
+    // An empty link in the panel goes to the page without its hash.
+    expect(linkAction(page, `${page}#panel`, built)).toBe("block");
+    expect(linkAction("http://localhost:5173/#panel", "http://localhost:5173/", dev)).toBe("block");
+    // The app's page from a page that isn't the app's, such as the PDF print window.
+    expect(linkAction(page, "file:///tmp/tost-work-pdf-1/page.html", built)).toBe("block");
   });
 
   it("sends https links from the app's page to the browser", () => {
@@ -114,12 +127,20 @@ describe("keepOnAppPage", () => {
     return { ...c, opened, log };
   };
 
-  it("lets the app's page reload or change its hash", () => {
-    const { fire, opened } = setup();
+  it("lets the app's page reload, and stops it going to another address of itself", () => {
+    const { fire, opened, log } = setup();
     expect(fire("will-frame-navigate", page)).toBe(false);
-    expect(fire("will-frame-navigate", `${page}#panel`)).toBe(false);
     expect(fire("will-redirect", page)).toBe(false);
+    expect(fire("will-frame-navigate", `${page}?x=1#panel`)).toBe(true);
+    expect(fire("will-frame-navigate", `${page}#panel`)).toBe(true);
     expect(opened).toEqual([]);
+    expect(log).toHaveBeenCalledWith("warn", "Blocked a navigation", { scheme: "file", mainFrame: true });
+  });
+
+  it("lets the panel reload its own address", () => {
+    const { fire } = setup(`${page}#panel`);
+    expect(fire("will-frame-navigate", `${page}#panel`)).toBe(false);
+    expect(fire("will-frame-navigate", page)).toBe(true);
   });
 
   it("stops a link to a website and opens it in the browser", () => {
