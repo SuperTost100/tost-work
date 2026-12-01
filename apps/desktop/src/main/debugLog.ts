@@ -54,22 +54,33 @@ const EMAIL =
  */
 const KNOWN_MIN = 8;
 
+/** A character that is part of a name or a path segment. A match never starts or ends next to one. */
+const NAME_CHAR = "\\p{L}\\p{N}_.";
+
 /**
- * The pattern that finds the home folder in the forms it takes in a log: as it is, in JSON with its backslashes
- * doubled, with forward slashes, and as Claude Code names a project's folder after its path (/home/anna/Work becomes
- * -home-anna-Work). The home folder's name is usually the user's name on the computer.
+ * The pattern that finds the home folder in a log and writes it as ~. The home folder's name is usually the user's
+ * name on the computer. It is built from the folder's parts, with any run of backslashes or forward slashes between
+ * them, so it finds the path as it is, with forward slashes, and inside JSON at any depth, where each level doubles
+ * the backslashes. A Windows drive is found as C: and as Git Bash writes it, /c or //c. Claude Code's project folder
+ * names, where the separators are dashes (/home/anna/Work becomes -home-anna-Work), are found too.
+ *
+ * A match doesn't start inside a name or a path: with a home of /config, .git/config, src/config and --config stay as
+ * they are. It may start after an escape such as \n in JSON or a terminal colour code, which end in a letter. It
+ * doesn't end inside a name either, so /home/anna doesn't match /home/annabella.
  */
 export function homePattern(home: string): RegExp | null {
-  if (home.length < 2) return null;
-  const forms = new Set([
-    home,
-    home.replaceAll("\\", "\\\\"),
-    home.replaceAll("\\", "/"),
-    home.replace(/[\\/:]/g, "-"),
-  ]);
-  const escaped = [...forms].sort((a, b) => b.length - a.length).map((f) => f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  // Not followed by more of a name, so /home/anna doesn't match /home/annabella.
-  return new RegExp(`(?:${escaped.join("|")})(?![\\p{L}\\p{N}_.])`, "giu");
+  const [root = "", ...rest] = home.split(/[\\/]+/);
+  const names = rest.filter(Boolean);
+  if (names.length === 0) return null;
+  const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // A run of separators that starts the match doesn't start in the middle of a longer run.
+  const leading = "(?<![\\\\/])[\\\\/]+";
+  const drive = /^[a-z]:$/i.test(root) ? root[0] : null;
+  const start = drive ? `(?:${drive}:|${leading}${drive})[\\\\/]+` : root ? `${literal(root)}[\\\\/]+` : leading;
+  const path = start + names.map(literal).join("[\\\\/]+");
+  const dashed = literal(home.replace(/[\\/:]/g, "-"));
+  const before = `(?:(?<![${NAME_CHAR}-])|(?<=\\\\[nrt]|\\[[\\d;]*m))`;
+  return new RegExp(`${before}(?:${path}|${dashed})(?![${NAME_CHAR}])`, "giu");
 }
 
 const HOME = homePattern(homedir());
@@ -274,6 +285,8 @@ export class DebugLogs {
     private secrets: () => (string | undefined)[] = () => [],
     private now: () => string = () => new Date().toISOString(),
     private limits: LogLimits = LIMITS,
+    /** The home folder to write as ~, from homePattern. */
+    private home: RegExp | null = HOME,
   ) {
     this.appFile = join(dir, "app.log");
   }
@@ -303,7 +316,7 @@ export class DebugLogs {
         this.enqueue(async () => {
           const file = line.type === "raw" ? this.rawFile(taskId) : this.taskFile(taskId);
           all ??= [...secrets, ...this.secrets()];
-          const masked = redactValue({ ...line, at }, all, this.known);
+          const masked = redactValue({ ...line, at }, all, this.known, this.home);
           await this.appendCapped(file, `${JSON.stringify(masked)}\n`, at);
         });
       },
@@ -318,8 +331,9 @@ export class DebugLogs {
       const secrets = this.secrets();
       // The message is masked with what the detail shows, and the detail with what the message shows.
       findAccountValues(message, this.known);
-      const extra = detail === undefined ? "" : ` ${JSON.stringify(redactValue(detail, secrets, this.known))}`;
-      const line = `${at} [${level}] ${redactText(message, [...secrets, ...withEscaped(this.known)])}${extra}\n`;
+      const extra =
+        detail === undefined ? "" : ` ${JSON.stringify(redactValue(detail, secrets, this.known, this.home))}`;
+      const line = `${at} [${level}] ${redactText(message, [...secrets, ...withEscaped(this.known)], this.home)}${extra}\n`;
       await mkdir(this.dir, { recursive: true });
       const size = await this.sizeOf(this.appFile);
       const bytes = Buffer.byteLength(line);
@@ -391,7 +405,7 @@ export class DebugLogs {
     const known = new Set(this.known);
     for (const file of read) findAccountValues(file.text, known);
     const secrets = [...this.secrets(), ...withEscaped(known)];
-    const files = read.map(({ name, text }) => ({ name, data: Buffer.from(redactText(text, secrets)) }));
+    const files = read.map(({ name, text }) => ({ name, data: Buffer.from(redactText(text, secrets, this.home)) }));
     return { files, leftOut };
   }
 

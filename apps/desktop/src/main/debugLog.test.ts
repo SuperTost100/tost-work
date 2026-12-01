@@ -287,6 +287,27 @@ describe("snapshot", () => {
     expect(leftOut).toBe(1);
   });
 
+  it("masks the home folder in a file on disk where JSON doubled its backslashes twice", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "tw-debug-"));
+    const debug = new DebugLogs(
+      dir,
+      () => true,
+      () => [],
+      undefined,
+      undefined,
+      homePattern("C:\\Users\\anna"),
+    );
+    await mkdir(join(dir, "tasks"), { recursive: true });
+    // What a CLI printed holds a command with the path in it, so on disk each separator has four backslashes.
+    const printed = JSON.stringify({ command: 'cmd /c "dir C:\\Users\\anna\\Documents"' });
+    await writeFile(join(dir, "tasks", "t1.raw.jsonl"), `${JSON.stringify({ type: "raw", data: printed })}\n`);
+    expect(await readFile(join(dir, "tasks", "t1.raw.jsonl"), "utf8")).toContain("C:\\\\\\\\Users\\\\\\\\anna");
+    const { files } = await debug.snapshot();
+    const text = files[0]?.data.toString("utf8") ?? "";
+    expect(text).not.toMatch(/anna/i);
+    expect(text).toContain("~\\\\\\\\Documents");
+  });
+
   it("is empty when nothing was ever logged", async () => {
     const { debug } = await logs(false);
     expect(await debug.snapshot()).toEqual({ files: [], leftOut: 0 });
@@ -350,6 +371,53 @@ describe("the signed-in account", () => {
     expect(redactText('{"cwd":"C:\\\\Users\\\\Anna\\\\Documents"}', [], windows)).toBe('{"cwd":"~\\\\Documents"}');
     expect(redactText("c:/users/anna/Documents", [], windows)).toBe("~/Documents");
     expect(homePattern("/")).toBeNull();
+  });
+
+  it("masks a Windows home however deep in JSON it sits, and as Git Bash writes it", () => {
+    const windows = homePattern("C:\\Users\\anna");
+    const cases: [string, string][] = [
+      ["C:\\Users\\anna\\x", "~\\x"],
+      ['"C:\\\\Users\\\\anna\\\\x"', '"~\\\\x"'],
+      // A path inside a command inside JSON inside the saved line.
+      ['\\"cd C:\\\\\\\\Users\\\\\\\\anna\\\\\\\\x\\"', '\\"cd ~\\\\\\\\x\\"'],
+      ["C:\\\\\\\\\\\\\\\\Users\\\\\\\\\\\\\\\\anna", "~"],
+      ["C:/Users/anna/x", "~/x"],
+      ["cd /c/Users/anna/x", "cd ~/x"],
+      ["cd //c/Users/anna/x", "cd ~/x"],
+      ["cd /C/users/Anna", "cd ~"],
+      ["file:///C:/Users/anna/x", "file:///~/x"],
+      ["projects/C--Users-anna-Work/x.jsonl", "projects/~-Work/x.jsonl"],
+      ["line one\\nC:\\\\Users\\\\anna\\\\x", "line one\\n~\\\\x"],
+    ];
+    for (const [text, masked] of cases) expect(redactText(text, [], windows), text).toBe(masked);
+    // Another user's folder, and the same names in the middle of another path, stay.
+    for (const kept of ["C:\\Users\\annabella", "D:\\backup\\C\\Users\\anna", "/mnt/c/Users/anna"])
+      expect(redactText(kept, [], windows), kept).toBe(kept);
+  });
+
+  it("masks a POSIX home in each spelling", () => {
+    const linux = homePattern("/home/anna");
+    const cases: [string, string][] = [
+      ["file:///home/anna/x", "file:~/x"],
+      ['"/home/anna/x"', '"~/x"'],
+      ["cd /home/anna", "cd ~"],
+      ["HOME=/home/anna", "HOME=~"],
+      ['"/home//anna/x"', '"~/x"'],
+      ["\\\\/home\\\\/anna", "~"],
+      ["out\\n/home/anna/x", "out\\n~/x"],
+      ["\u001b[32m/home/anna/x", "\u001b[32m~/x"],
+      ["projects/-home-anna-Work/x.jsonl", "projects/~-Work/x.jsonl"],
+    ];
+    for (const [text, masked] of cases) expect(redactText(text, [], linux), text).toBe(masked);
+    for (const kept of ["/srv/home/anna", "x/home/anna", "/home/anna.bak", "/home/annabella"])
+      expect(redactText(kept, [], linux), kept).toBe(kept);
+  });
+
+  it("leaves a path or a name that ends like a short home alone", () => {
+    const short = homePattern("/config");
+    for (const kept of [".git/config", "src/config/index.ts", "/etc/app/config", "--config", "C:\\\\proj\\\\config"])
+      expect(redactText(kept, [], short), kept).toBe(kept);
+    expect(redactText('{"cwd":"/config/project"}', [], short)).toBe('{"cwd":"~/project"}');
   });
 
   it("leaves text with none of these unchanged", () => {
