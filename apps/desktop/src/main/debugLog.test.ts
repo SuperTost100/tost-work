@@ -385,6 +385,84 @@ describe("the signed-in account", () => {
     expect(raw).toContain('"backendOrigin":"https://chatgpt.com"');
   });
 
+  it("masks a value an account field shows in the rest of the same entry", async () => {
+    const masked = JSON.stringify(
+      redactValue({ text: `id ${ACCOUNT_ID}`, accountId: ACCOUNT_ID }, [], new Set(), null),
+    );
+    expect(masked).not.toContain(ACCOUNT_ID);
+    const { dir, debug } = await logs();
+    debug.app("info", `Account ${ACCOUNT_ID} read`, { accountId: ACCOUNT_ID });
+    await debug.flush();
+    expect(await readFile(join(dir, "app.log"), "utf8")).not.toContain(ACCOUNT_ID);
+  });
+
+  it("remembers an account value from a JSON field inside a string for the lines after it", async () => {
+    const { dir, debug } = await logs();
+    const log = debug.forTask("t1");
+    log.write({ type: "raw", provider: "codex", source: "stdout", data: JSON.stringify({ accountId: ACCOUNT_ID }) });
+    log.write({ type: "raw", provider: "codex", source: "stderr", data: `GET /accounts/${ACCOUNT_ID}/usage` });
+    await debug.flush();
+    const raw = await readFile(join(dir, "tasks", "t1.raw.jsonl"), "utf8");
+    expect(raw).not.toContain(ACCOUNT_ID);
+    expect(raw).toContain("/accounts/[redacted]/usage");
+  });
+
+  it("masks a number an account field showed, and leaves other numbers alone", () => {
+    const found = new Set<string>();
+    redactValue({ accountId: 123456789 }, [], found, null);
+    expect(redactValue({ value: 123456789, count: 12345678, small: 42 }, [], found, null)).toEqual({
+      value: "[redacted]",
+      count: 12345678,
+      small: 42,
+    });
+  });
+
+  it("masks account fields in JSON stored inside a JSON string, at one and two levels", () => {
+    const name = 'Test "Q" Person\\';
+    const inner = JSON.stringify({
+      accountId: ACCOUNT_ID,
+      full_name: name,
+      workspaceName: "Acme",
+      planType: "plus",
+      org_id: 42,
+    });
+    const once = JSON.stringify({ type: "raw", data: inner });
+    const twice = JSON.stringify({ type: "raw", data: JSON.stringify({ params: inner }) });
+    for (const line of [once, twice]) {
+      const found = new Set<string>();
+      findAccountValues(line, found);
+      // A quote and a backslash inside a value don't end it early, and the value is found as it was.
+      expect([...found]).toEqual([ACCOUNT_ID, name]);
+      const masked = redactText(line, [], null);
+      for (const value of [ACCOUNT_ID, "Acme", ":42", "Person"]) expect(masked).not.toContain(value);
+      expect(masked).toContain("plus");
+      // Still JSON, with the mask at the same level of escaping as the value it replaced.
+      const data = JSON.parse(masked).data as string;
+      expect(data).toContain('"workspaceName');
+      expect(() => JSON.parse(data)).not.toThrow();
+    }
+  });
+
+  it("masks in the zip an account id that only an escaped JSON string showed", async () => {
+    const { dir, debug } = await logs();
+    await mkdir(join(dir, "tasks"), { recursive: true });
+    const old = [
+      { type: "raw", source: "stdout", data: JSON.stringify(ACCOUNT_READ), at: "2026-11-10T09:00:00.000Z" },
+      { type: "raw", source: "stderr", data: `account ${ACCOUNT_ID} ok`, at: "2026-11-10T09:00:01.000Z" },
+    ];
+    await writeFile(join(dir, "tasks", "t1.raw.jsonl"), old.map((l) => `${JSON.stringify(l)}\n`).join(""));
+    await writeFile(
+      join(dir, "app.log"),
+      `2026-11-10T09:00:00.000Z [info] Read ${JSON.stringify({ body: JSON.stringify({ chatgptAccountId: ACCOUNT_ID }) })}\n`,
+    );
+    const { files } = await debug.snapshot();
+    for (const file of files) {
+      const text = file.data.toString("utf8");
+      for (const value of [ACCOUNT_EMAIL, ACCOUNT_ID]) expect(text).not.toContain(value);
+    }
+    expect(await readFile(join(dir, "tasks", "t1.raw.jsonl"), "utf8")).toContain(ACCOUNT_ID);
+  });
+
   it("is masked in the zip when an earlier build wrote it to disk", async () => {
     const { dir, debug } = await logs();
     await mkdir(join(dir, "tasks"), { recursive: true });
