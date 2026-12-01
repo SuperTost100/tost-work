@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { release, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";
-import { app, type BrowserWindow, clipboard, dialog, ipcMain, Menu, type OpenDialogOptions, shell } from "electron";
+import { app, type BrowserWindow, clipboard, dialog, Menu, type OpenDialogOptions, shell } from "electron";
 import {
   IPC,
   type NewProjectInput,
@@ -29,6 +29,7 @@ import { choiceOf } from "../shared/modelChoice";
 import { removalText } from "../shared/projectText";
 import { type MenuItem, taskMenuItems } from "../shared/taskMenu";
 import type { Accounts } from "./accounts";
+import { appIpc } from "./appPage";
 import type { DebugLogs } from "./debugLog";
 import { type TaskRunner, withFiles } from "./engine/runner";
 import type { EventLog } from "./eventLog";
@@ -78,9 +79,11 @@ export function registerIpc(
   /** "Report this result", which checks what the window sends it. */
   reports: ResultReports,
 ): void {
-  // A handler that fails goes to the app's debug log too, and on to the window as before.
-  const handle = (channel: string, listener: Parameters<typeof ipcMain.handle>[1]) =>
-    ipcMain.handle(channel, async (e, ...args) => {
+  // Every channel answers only the app's own page (see appIpc). A handler that fails goes to the app's debug log too,
+  // and on to the window as before.
+  const ipc = appIpc((level, message, detail) => debug.app(level, message, detail));
+  const handle = (channel: string, listener: Parameters<typeof ipc.handle>[1]) =>
+    ipc.handle(channel, async (e, ...args) => {
       try {
         return await listener(e, ...args);
       } catch (err) {
@@ -457,7 +460,7 @@ export function registerIpc(
     await saveZip(t("settings.exportLogs"), logsZipName(__APP_VERSION__, new Date()), data);
   });
   // A screen the window opened, for the app log while debug is on. Only a name and ids, never a title or a file.
-  ipcMain.on(IPC.debugScreen, (_e, route: unknown) => {
+  ipc.on(IPC.debugScreen, (_e, route: unknown) => {
     if (typeof route !== "object" || route === null) return;
     const detail: Record<string, string> = {};
     for (const [key, value] of Object.entries(route))

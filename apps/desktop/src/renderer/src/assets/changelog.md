@@ -19,13 +19,15 @@
 
 ### en
 
-- **Thorough on ChatGPT runs on GPT-6.2 Sol:** the Thorough choice with ChatGPT now uses GPT-6.2 Sol instead of GPT-6.1 Sol, still at High. If your ChatGPT plan or ChatGPT's program doesn't offer GPT-6.2 Sol yet, Thorough runs on GPT-6.1 Sol as before. Tasks you started on Thorough earlier still say Thorough.
+- **Thorough on ChatGPT runs on GPT-6.2 Sol:** the Thorough choice with ChatGPT now uses GPT-6.2 Sol instead of GPT-6.1 Sol, still at High. If your ChatGPT plan or ChatGPT's program doesn't offer GPT-6.2 Sol yet, Thorough keeps the model it used before. Tasks you started on Thorough earlier still say Thorough.
 - **Updated components:** Tost Work now runs on Electron 45.5.0 and reaches ChatGPT and Claude through cli-funnel 1.0.0. Nothing changes in how you use it.
+- **Links in a file's preview open in your browser:** a link in the preview of a file, such as one a task wrote, now opens the page in your browser. Before, it could load the website inside Tost Work's window, with no way back to the app.
 
 ### it
 
-- **Approfondito con ChatGPT usa GPT-6.2 Sol:** la scelta Approfondito con ChatGPT ora usa GPT-6.2 Sol al posto di GPT-6.1 Sol, sempre con ragionamento Alto. Se il tuo piano di ChatGPT o il programma di ChatGPT non offrono ancora GPT-6.2 Sol, Approfondito usa GPT-6.1 Sol come prima. Le attività che hai avviato prima su Approfondito continuano a indicare Approfondito.
+- **Approfondito con ChatGPT usa GPT-6.2 Sol:** la scelta Approfondito con ChatGPT ora usa GPT-6.2 Sol al posto di GPT-6.1 Sol, sempre con ragionamento Alto. Se il tuo piano di ChatGPT o il programma di ChatGPT non offrono ancora GPT-6.2 Sol, Approfondito continua a usare il modello di prima. Le attività che hai avviato prima su Approfondito continuano a indicare Approfondito.
 - **Componenti aggiornati:** Tost Work ora gira su Electron 45.5.0 e comunica con ChatGPT e Claude tramite cli-funnel 1.0.0. Nel modo di usarlo non cambia nulla.
+- **I link nell'anteprima di un file si aprono nel browser:** un link nell'anteprima di un file, per esempio uno scritto da un'attività, ora apre la pagina nel browser. Prima poteva caricare il sito dentro la finestra di Tost Work, senza un modo per tornare all'app.
 
 ## 0.0.36-dev
 
