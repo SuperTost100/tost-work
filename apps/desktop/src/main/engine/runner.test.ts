@@ -272,7 +272,7 @@ describe("TaskRunner when a project's folder is gone", () => {
     await runner.start(task.id);
     expect(store.getTask(task.id)).toMatchObject({
       status: "failed",
-      error: `This task's folder isn't there any more: ${folder}. It may have been moved or renamed, or the disk or cloud drive it's on isn't connected. Put it back where it was, or make a new project on the folder where it is now.`,
+      error: `This task's folder isn't there any more: ${folder}. It may have been moved or renamed, or the disk or cloud drive it's on isn't connected. Put it back where it was, or choose the folder again on the project's page.`,
     });
     expect(runs).toEqual([]);
     expect(await there(folder)).toBe(false);
@@ -284,7 +284,7 @@ describe("TaskRunner when a project's folder is gone", () => {
     const task = runner.create({ projectId: "p", brief: "Riassumi i preventivi", workdir: folder });
     await runner.start(task.id);
     expect(store.getTask(task.id)?.error).toBe(
-      `La cartella di questa attività non c'è più: ${folder}. Forse è stata spostata o rinominata, oppure il disco o il servizio cloud su cui si trova non è collegato. Rimettila dov'era, oppure crea un nuovo progetto sulla cartella nella sua nuova posizione.`,
+      `La cartella di questa attività non c'è più: ${folder}. Forse è stata spostata o rinominata, oppure il disco o il servizio cloud su cui si trova non è collegato. Rimettila dov'era, oppure scegli di nuovo la cartella nella pagina del progetto.`,
     );
   });
 
@@ -312,6 +312,114 @@ describe("TaskRunner when a project's folder is gone", () => {
     await runner.start(task.id);
     expect(store.getTask(task.id)?.error).toContain(`This task's folder isn't there any more: ${folder}.`);
     expect(runs).toEqual([]);
+  });
+
+  it("says to start a new task when the project now uses another folder", async () => {
+    const { store, runner, runs } = recording();
+    const root = await parent();
+    const folder = join(root, "Business");
+    await mkdir(folder);
+    store.saveProject({
+      id: "p",
+      name: "Business",
+      description: "",
+      folder,
+      instructions: "",
+      createdAt: "2026-12-01T09:00:00.000Z",
+    });
+    const task = runner.create({ projectId: "p", brief: "Sum up the quotes", workdir: folder });
+    expect((await runner.start(task.id)).status).toBe("done");
+    // The folder is renamed, and the user chooses it again on the project's page.
+    const moved = join(root, "Business 2026");
+    await rename(folder, moved);
+    const project = store.getProject("p");
+    if (!project) throw new Error("The project is gone");
+    store.saveProject({ ...project, folder: moved });
+    runner.followUp(task.id, "Add the totals");
+    const after = await runner.start(task.id, "Add the totals");
+    expect(after).toMatchObject({
+      status: "failed",
+      error: `This task worked in a folder that isn't there any more: ${folder}. The project now uses another folder, so start a new task in the project.`,
+      workdir: folder,
+    });
+    expect(runs).toEqual([task.id]);
+    expect(await there(folder)).toBe(false);
+  });
+
+  it("says that in Italian too", async () => {
+    const { store, runner } = recording("it");
+    const root = await parent();
+    const moved = join(root, "Attività 2026");
+    await mkdir(moved);
+    const folder = join(root, "Attività");
+    store.saveProject({
+      id: "p",
+      name: "Attività",
+      description: "",
+      folder: moved,
+      instructions: "",
+      createdAt: "2026-12-01T09:00:00.000Z",
+    });
+    const task = runner.create({ projectId: "p", brief: "Riassumi i preventivi", workdir: folder });
+    await runner.start(task.id);
+    expect(store.getTask(task.id)?.error).toBe(
+      `Questa attività lavorava in una cartella che non c'è più: ${folder}. Il progetto ora usa un'altra cartella: avvia una nuova attività nel progetto.`,
+    );
+  });
+
+  it("moves the tasks saved for later with the project's folder, and leaves the ones that ran", async () => {
+    const { store, runner, runs } = recording();
+    const root = await parent();
+    const folder = join(root, "Business");
+    await mkdir(folder);
+    store.saveProject({
+      id: "p",
+      name: "Business",
+      description: "",
+      folder,
+      instructions: "",
+      createdAt: "2026-12-01T09:00:00.000Z",
+    });
+    const ran = runner.create({ projectId: "p", brief: "Sum up the quotes", workdir: folder });
+    expect((await runner.start(ran.id)).status).toBe("done");
+    const elsewhere = join(root, "price list.pdf");
+    const saved = runner.create({
+      projectId: "p",
+      brief: "Check the totals",
+      workdir: folder,
+      attachments: [join(folder, "quotes", "may.xlsx"), elsewhere],
+    });
+    // The folder is renamed, and the user chooses it again on the project's page.
+    const moved = join(root, "Business 2026");
+    await rename(folder, moved);
+    runner.moveDrafts("p", folder, moved);
+    // The file attached from inside the folder moved with it. The one from elsewhere didn't.
+    const files = [join(moved, "quotes", "may.xlsx"), elsewhere];
+    expect(store.getTask(saved.id)).toMatchObject({ status: "draft", workdir: moved, attachments: files });
+    expect(store.getTask(saved.id)?.messages[0]?.attachments).toEqual(files);
+    expect(store.getTask(ran.id)?.workdir).toBe(folder);
+    const project = store.getProject("p");
+    if (!project) throw new Error("The project is gone");
+    store.saveProject({ ...project, folder: moved });
+    await runner.startSaved(saved.id, async (t) => t.attachments);
+    await waitFor(() => store.getTask(saved.id)?.status === "done");
+    expect(runs).toEqual([ran.id, saved.id]);
+  });
+
+  it("points at the project's page while the project's own folder is gone too", async () => {
+    const { store, runner } = recording();
+    const folder = await gone();
+    store.saveProject({
+      id: "p",
+      name: "Business",
+      description: "",
+      folder: join(await parent(), "Elsewhere"),
+      instructions: "",
+      createdAt: "2026-12-01T09:00:00.000Z",
+    });
+    const task = runner.create({ projectId: "p", brief: "Sum up the quotes", workdir: folder });
+    await runner.start(task.id);
+    expect(store.getTask(task.id)?.error).toContain(`This task's folder isn't there any more: ${folder}.`);
   });
 
   it("leaves a quick task's folder to the engine", async () => {

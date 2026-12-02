@@ -7,7 +7,16 @@
 // - a CLI that is installing: the same preload makes the AI's status "not installed" and its install never finish;
 // - the Linux sandbox notice: the app runs on a PATH that has no bubblewrap or socat, which the real check finds;
 // - tasks that can't start: rows saved into the throwaway database, with the app's own Italian sentence.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -334,6 +343,19 @@ await page.waitForSelector("text=Tost");
   await safe("project page", async () => {
     await page.locator(".pcard").first().click({ timeout: 3000 });
     await shot(page, "project");
+  });
+  // The folder renamed on disk: the page says so when the window gets the focus back, and the name goes back after.
+  await safe("project folder missing", async () => {
+    const moved = `${folder} (rinominata)`;
+    renameSync(folder, moved);
+    try {
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await page.getByText(italian("project.folderMissing")).waitFor({ timeout: 3000 });
+      await shot(page, "project-folder-missing");
+    } finally {
+      renameSync(moved, folder);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    }
   });
 }
 

@@ -1,9 +1,14 @@
 /** @vitest-environment node */
-import { describe, expect, it } from "vitest";
+import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, mergeSettings, PASTED_MAX_BYTES, type Project } from "../shared/model";
 import {
   absolutePath,
   droppedInput,
+  folderThere,
+  movedFolder,
   oneLine,
   paths,
   pickInput,
@@ -255,5 +260,83 @@ describe("settingsPatch", () => {
     expect(() => settingsPatch({ language: "fr" })).toThrow(/en, it or null/);
     expect(() => settingsPatch({ setupDone: "yes" })).toThrow(/true or false/);
     expect(() => settingsPatch(["name"])).toThrow(/object/);
+  });
+});
+
+describe("movedFolder", () => {
+  const roots: string[] = [];
+  afterAll(() => Promise.all(roots.map((r) => rm(r, { recursive: true }))));
+  /** A project on "Quotes" in a fresh temporary folder, with that folder renamed to "Quotes 2026" when `renamed`. */
+  const place = async (renamed = true) => {
+    const root = await mkdtemp(join(tmpdir(), "tw-moved-"));
+    roots.push(root);
+    const before = join(root, "Quotes");
+    const after = join(root, "Quotes 2026");
+    await mkdir(before);
+    if (renamed) await rename(before, after);
+    const project: Project = {
+      id: "p1",
+      name: "Quotes",
+      description: "",
+      folder: before,
+      instructions: "",
+      createdAt: "2026-12-01T09:00:00.000Z",
+    };
+    return { root, project, after };
+  };
+
+  it("takes the folder the user chose when the project's own is gone", async () => {
+    const { project, after } = await place();
+    expect(await movedFolder(project, after)).toBe(after);
+  });
+
+  it("refuses while the project's folder is still there, and says so", async () => {
+    const { project, root } = await place(false);
+    const other = join(root, "Other");
+    await mkdir(other);
+    await expect(movedFolder(project, other)).rejects.toThrow(
+      `This project's folder is there again: ${project.folder}. Nothing changed.`,
+    );
+  });
+
+  it("refuses a folder that isn't there", async () => {
+    const { project, root } = await place();
+    await expect(movedFolder(project, join(root, "Nowhere"))).rejects.toThrow("folder must be a folder that exists");
+  });
+
+  it("refuses a file", async () => {
+    const { project, root } = await place();
+    const file = join(root, "notes.txt");
+    await writeFile(file, "");
+    await expect(movedFolder(project, file)).rejects.toThrow("folder must be a folder that exists");
+  });
+
+  it("refuses the gone folder itself", async () => {
+    const { project } = await place();
+    await expect(movedFolder(project, project.folder)).rejects.toThrow("folder must be a folder that exists");
+  });
+
+  it("refuses what isn't an absolute path", async () => {
+    const { project } = await place();
+    await expect(movedFolder(project, "Quotes 2026")).rejects.toThrow("folder must be an absolute path");
+    await expect(movedFolder(project, "")).rejects.toThrow("folder must be an absolute path");
+    await expect(movedFolder(project, 42)).rejects.toThrow("folder must be text");
+    await expect(movedFolder(project, null)).rejects.toThrow("folder must be text");
+    await expect(movedFolder(project, `/${"a".repeat(5000)}`)).rejects.toThrow("folder is too long");
+  });
+});
+
+describe("folderThere", () => {
+  it("is true for a folder, and false for a missing path, a file and a path through a file", async () => {
+    const root = await mkdtemp(join(tmpdir(), "tw-there-"));
+    try {
+      await writeFile(join(root, "notes.txt"), "");
+      expect(await folderThere(root)).toBe(true);
+      expect(await folderThere(join(root, "Nowhere"))).toBe(false);
+      expect(await folderThere(join(root, "notes.txt"))).toBe(false);
+      expect(await folderThere(join(root, "notes.txt", "inside"))).toBe(false);
+    } finally {
+      await rm(root, { recursive: true });
+    }
   });
 });

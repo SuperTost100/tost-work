@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { messageHtml, messagePlain } from "@/components/AgentMessage";
 import { type Attachments, Composer } from "@/components/Composer";
 import { TaskTag } from "@/components/TaskTag";
@@ -25,6 +25,8 @@ export function Project({
   onDescribed,
   onEditInstructions,
   modelPicker,
+  folderThere,
+  onChooseFolder,
 }: {
   project: ProjectT;
   tasks: Task[];
@@ -51,9 +53,14 @@ export function Project({
   onEditInstructions: () => void;
   /** The AI and model for the task about to start, under the task box. */
   modelPicker?: React.ReactNode;
+  /** Whether the project's folder is there. Missing in a window without the app behind it. */
+  folderThere?: () => Promise<boolean>;
+  /** Lets the user choose the folder again, while it's gone. */
+  onChooseFolder: () => void;
 }) {
   const t = useT();
   const mine = tasks.filter((x) => x.projectId === project.id);
+  const folderGone = useFolderGone(project.folder, folderThere);
   // Right-click opens the same menu as the … button, as in Finder.
   const contextMenu = (e: MouseEvent) => {
     e.preventDefault();
@@ -164,11 +171,48 @@ export function Project({
               <span className="grow">
                 <span className="k">{t("project.folder")}</span>
                 <span className="v">{project.folder}</span>
+                {/* Always in the page, so a screen reader hears the warning when it appears. */}
+                <span role="status">{folderGone && <span className="v gone">{t("project.folderMissing")}</span>}</span>
               </span>
+              {folderGone && (
+                <button type="button" className="act" onClick={onChooseFolder}>
+                  {t("project.chooseFolder")}
+                </button>
+              )}
             </div>
           </aside>
         </div>
       </div>
     </main>
   );
+}
+
+/**
+ * Whether the project's folder is gone, checked when the page opens, when the folder changes and whenever the window
+ * gets the focus back, since the user may have renamed or put back the folder meanwhile. Only the latest check counts.
+ */
+function useFolderGone(folder: string, folderThere?: () => Promise<boolean>): boolean {
+  // The folder the last check found missing, so a newly chosen folder shows as there until its own check answers.
+  const [goneFolder, setGoneFolder] = useState<string | null>(null);
+  const check = useRef(folderThere);
+  check.current = folderThere;
+  const latest = useRef(0);
+  useEffect(() => {
+    const look = () => {
+      const n = ++latest.current;
+      void check.current?.().then(
+        (there) => n === latest.current && setGoneFolder(there ? null : folder),
+        // A folder the app can't check, for example one it may not read, isn't offered for a change: the task says
+        // what's wrong when it runs.
+        () => n === latest.current && setGoneFolder(null),
+      );
+    };
+    look();
+    window.addEventListener("focus", look);
+    return () => {
+      window.removeEventListener("focus", look);
+      latest.current++;
+    };
+  }, [folder]);
+  return goneFolder === folder;
 }

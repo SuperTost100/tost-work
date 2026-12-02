@@ -268,6 +268,8 @@ const en = {
   "project.instructions": "Instructions",
   "project.instructionsEmpty": "None yet",
   "project.folder": "Folder",
+  "project.folderMissing": "Folder not found",
+  "project.chooseFolder": "Choose the folder",
   "project.open": "Open",
   "project.edit": "Edit",
   "dialog.newProject": "New project",
@@ -714,7 +716,10 @@ const en = {
   "error.courseKeyGone": "The course key isn't there any more. Paste it again in Settings, AI accounts.",
   "error.taskKeyGone": "This task ran on the course key, which isn't there any more. Paste it again in Settings.",
   "error.folderGone":
-    "This task's folder isn't there any more: {folder}. It may have been moved or renamed, or the disk or cloud drive it's on isn't connected. Put it back where it was, or make a new project on the folder where it is now.",
+    "This task's folder isn't there any more: {folder}. It may have been moved or renamed, or the disk or cloud drive it's on isn't connected. Put it back where it was, or choose the folder again on the project's page.",
+  "error.folderMoved":
+    "This task worked in a folder that isn't there any more: {folder}. The project now uses another folder, so start a new task in the project.",
+  "error.folderStillThere": "This project's folder is there again: {folder}. Nothing changed.",
   "error.notRunning": "That task isn't running",
   "error.alreadyRunning": "This task is already running",
   "error.alreadyStarted": "This task has already started",
@@ -1068,6 +1073,8 @@ const it: Record<MessageKey, string> = {
   "project.instructions": "Istruzioni",
   "project.instructionsEmpty": "Nessuna per ora",
   "project.folder": "Cartella",
+  "project.folderMissing": "Cartella non trovata",
+  "project.chooseFolder": "Scegli la cartella",
   "project.open": "Apri",
   "project.edit": "Modifica",
   "dialog.newProject": "Nuovo progetto",
@@ -1517,7 +1524,10 @@ const it: Record<MessageKey, string> = {
   "error.taskKeyGone":
     "Questa attività usava la chiave del corso, che non c'è più. Incollala di nuovo in Impostazioni.",
   "error.folderGone":
-    "La cartella di questa attività non c'è più: {folder}. Forse è stata spostata o rinominata, oppure il disco o il servizio cloud su cui si trova non è collegato. Rimettila dov'era, oppure crea un nuovo progetto sulla cartella nella sua nuova posizione.",
+    "La cartella di questa attività non c'è più: {folder}. Forse è stata spostata o rinominata, oppure il disco o il servizio cloud su cui si trova non è collegato. Rimettila dov'era, oppure scegli di nuovo la cartella nella pagina del progetto.",
+  "error.folderMoved":
+    "Questa attività lavorava in una cartella che non c'è più: {folder}. Il progetto ora usa un'altra cartella: avvia una nuova attività nel progetto.",
+  "error.folderStillThere": "La cartella del progetto è di nuovo al suo posto: {folder}. Non è cambiato niente.",
   "error.notRunning": "Quell'attività non è in corso",
   "error.alreadyRunning": "Questa attività è già in corso",
   "error.alreadyStarted": "Questa attività è già partita",

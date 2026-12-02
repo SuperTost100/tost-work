@@ -66,6 +66,8 @@ export type MemoryApi = TostWorkApi & {
   emit(id: string, e: EngineEvent): void;
   /** What the next task or skill menu returns, as if the user had picked it. */
   pickInMenu(action: SkillMenuAction | TaskMenuAction | null): void;
+  /** Project folders that aren't there, as when the user renamed one on disk. */
+  missingFolders: Set<string>;
   /** What the next project menu returns, as if the user had picked it. */
   pickInProjectMenu(action: ProjectMenuAction | null): void;
   /** Picks an item in the menu bar, as the user would. */
@@ -280,6 +282,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     pickInProjectMenu: (action) => {
       projectMenuPick = action;
     },
+    missingFolders: new Set(),
     versions: { app: "0.0.1", electron: "test" },
     onMenu: (l) => {
       menuListeners.add(l);
@@ -432,11 +435,21 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       update: async (id, patch) => {
         const project = projects.find((p) => p.id === id);
         if (!project) throw new Error("That project doesn't exist");
+        // As the app: a new folder only while the project's own is gone, and only one that's there.
+        if (patch.folder !== undefined && !api.missingFolders.has(project.folder))
+          throw new Error(translate("en", "error.folderStillThere", { folder: project.folder }));
+        if (patch.folder !== undefined && api.missingFolders.has(patch.folder))
+          throw new Error("folder must be a folder that exists");
         const name = patch.name?.trim();
         if (patch.name !== undefined && !name) throw new Error("A project needs a name");
         const next = { ...project, ...patch, ...(name ? { name } : {}) };
         projects = projects.map((p) => (p.id === id ? next : p));
         return next;
+      },
+      folderThere: async (id) => {
+        const project = projects.find((p) => p.id === id);
+        if (!project) throw new Error("That project doesn't exist");
+        return !api.missingFolders.has(project.folder);
       },
       reveal: async () => {},
       removalText: async (id) => {
