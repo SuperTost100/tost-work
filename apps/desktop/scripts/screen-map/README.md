@@ -51,6 +51,9 @@ changing the app, and the map marks them in the section's note and the frame nam
   leave them out of the task (from Claude Code 2.1.325 on, such a folder works), the message naming both files, ChatGPT's step check failing because Codex isn't installed, and a
   Claude task stopped on a missing socat. The window then shows them as it does for a real failure.
 
+- **A project folder that's gone** (section "projects", frame `project-folder-missing`): the capture renames the
+  project's folder on disk for that one frame, then gives it back its name.
+
 The frames for a state the platform doesn't have are named for it (`windows-…`, `linux-…`), and the page title says which
 platform the rest were captured on. The Linux sandbox frames read this computer's PATH and `/etc/os-release`, so capture
 on a Linux computer that has `bwrap`, `socat`, `node`, `claude` and `codex` on its PATH.

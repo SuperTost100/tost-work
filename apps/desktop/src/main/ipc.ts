@@ -52,7 +52,18 @@ import { checkSandbox, type SandboxSystem } from "./sandbox";
 import type { GuideText, SkillFolder } from "./skills";
 import type { Store } from "./store/store";
 import { UserError, userMessage } from "./userError";
-import { absolutePath, droppedInput, oneLine, paths, pickInput, placedTask, settingsPatch, text } from "./validate";
+import {
+  absolutePath,
+  droppedInput,
+  folderThere,
+  movedFolder,
+  oneLine,
+  paths,
+  pickInput,
+  placedTask,
+  settingsPatch,
+  text,
+} from "./validate";
 
 /** How much of the events log a problem report carries, so the bug form's link stays under GitHub's limit. */
 const EVENTS_IN_REPORT = 3000;
@@ -363,10 +374,13 @@ export function registerIpc(
       { label: t("menu.removeProject"), action: "remove" },
     ]);
   });
-  handle(IPC.projectsUpdate, (_e, id: unknown, patch: unknown) => {
-    const project = projectOf(id);
+  handle(IPC.projectsUpdate, async (_e, id: unknown, patch: unknown) => {
     if (typeof patch !== "object" || patch === null || Array.isArray(patch)) throw new Error("patch must be an object");
     const input = patch as Record<string, unknown>;
+    // A new folder only for a project whose folder is gone (see movedFolder). The project is read again after the
+    // check, so a rename saved meanwhile stays.
+    const folder = Object.hasOwn(input, "folder") ? await movedFolder(projectOf(id), input.folder) : undefined;
+    const project = projectOf(id);
     const next = { ...project };
     for (const key of Object.keys(input)) {
       if (key === "name") {
@@ -375,11 +389,15 @@ export function registerIpc(
       } else if (key === "description")
         next.description = oneLine(text(input.description, "description", DESCRIPTION_MAX));
       else if (key === "instructions") next.instructions = text(input.instructions, "instructions");
+      else if (key === "folder" && folder !== undefined) next.folder = folder;
       else throw new Error(`Unknown project field: ${key}`);
     }
     store.saveProject(next);
     return next;
   });
+  // For the project's page, which offers to choose the folder again while it's gone. By id, so the window can't ask
+  // about any other path.
+  handle(IPC.projectsFolderThere, (_e, id: unknown) => folderThere(projectOf(id).folder));
   handle(IPC.projectsReveal, async (_e, id: unknown) => {
     const error = await shell.openPath(projectOf(id).folder);
     if (error) throw new Error(error);

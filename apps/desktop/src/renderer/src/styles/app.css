@@ -1952,6 +1952,10 @@ textarea {
   padding: 4px 6px;
   border-radius: 6px;
 }
+/* The project's folder, when it isn't where the project expects it. */
+.setrow .v.gone {
+  color: var(--need);
+}
 .setrow .act:hover {
   background: var(--hover);
   color: var(--ink);

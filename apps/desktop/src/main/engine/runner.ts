@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { lstat, stat } from "node:fs/promises";
+import { lstat } from "node:fs/promises";
 import { basename } from "node:path";
 import { type Language, trashName } from "../../shared/i18n";
 import type { AgentProvider, Approval, Decision, EngineEvent, KeptCopy, Project, Task } from "../../shared/model";
@@ -16,20 +16,22 @@ import { applyEvent, resume } from "../../shared/reduce";
 import type { Guard } from "../guard";
 import type { Store } from "../store/store";
 import { SandboxNotReady, UserError, userMessage } from "../userError";
+import { folderThere } from "../validate";
 import { noteText } from "./activity";
 import type { Engine } from "./engine";
 
 /**
- * Throws when a project's folder isn't there any more, or isn't a folder, which happens when it was moved or renamed or
- * its drive was disconnected. The app never makes it again: the agent would work in an empty folder, away from the
- * user's files. A quick task's folder is the app's own, made before its first run, so it isn't checked here.
+ * Throws when a project task's folder isn't there any more, or isn't a folder, which happens when it was moved or
+ * renamed or its drive was disconnected. The app never makes it again: the agent would work in an empty folder, away
+ * from the user's files. When the user has since chosen another folder for the project, the task keeps its own, so it
+ * says to start a new task there. A quick task's folder is the app's own, made before its first run, so it isn't
+ * checked here.
  */
-async function projectFolderThere(folder: string): Promise<void> {
-  const found = await stat(folder).catch((err: NodeJS.ErrnoException) => {
-    if (err.code === "ENOENT" || err.code === "ENOTDIR") return null;
-    throw err;
-  });
-  if (!found?.isDirectory()) throw new UserError("error.folderGone", { folder });
+async function taskFolderThere(workdir: string, project: Project | null): Promise<void> {
+  if (await folderThere(workdir)) return;
+  if (project && project.folder !== workdir && (await folderThere(project.folder)))
+    throw new UserError("error.folderMoved", { folder: workdir });
+  throw new UserError("error.folderGone", { folder: workdir });
 }
 
 export interface NewTask {
@@ -235,7 +237,7 @@ export class TaskRunner {
       });
       // Before the engine, so before anything that reads the folder (the step check, Claude Code's settings, the
       // sandbox, the file list), each of which would fail on a missing one with a sentence about something else.
-      if (task.projectId !== null) await projectFolderThere(workdir);
+      if (task.projectId !== null) await taskFolderThere(workdir, project);
       for await (const sent of this.engine.run({ task, project, workdir, followUp, signal: controller.signal })) {
         // A reply already waits for the next run, so this run's end isn't the task's: it stays running.
         if (sent.type === "done" && this.queued.has(taskId)) continue;

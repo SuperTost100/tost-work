@@ -28,6 +28,8 @@ export interface ProjectPatch {
   name?: string;
   description?: string;
   instructions?: string;
+  /** Only while the project's folder is gone: the folder the user chose instead. */
+  folder?: string;
 }
 
 export interface NewTaskInput {
@@ -202,8 +204,13 @@ export interface TostWorkApi {
     pickFolder(defaultPath?: string): Promise<string | null>;
     /** Shows the project's menu where the pointer is, and resolves with what the user picked, or null. */
     menu(id: string): Promise<ProjectMenuAction | null>;
-    /** Saves the fields given, the name or the instructions the AI reads in every task. */
+    /**
+     * Saves the fields given: the name, the description, the instructions the AI reads in every task, or, only while
+     * the project's folder is gone, the folder the user chose instead.
+     */
     update(id: string, patch: ProjectPatch): Promise<Project>;
+    /** Whether the project's folder is there and is a folder. It isn't once it was moved or renamed. */
+    folderThere(id: string): Promise<boolean>;
     /** Opens the project's folder. */
     reveal(id: string): Promise<void>;
     /** What to say before removing the project: the question, and what goes with it and what stays. */
@@ -455,6 +462,7 @@ export const IPC = {
   projectsPickFolder: "projects:pick-folder",
   projectsMenu: "projects:menu",
   projectsUpdate: "projects:update",
+  projectsFolderThere: "projects:folder-there",
   projectsReveal: "projects:reveal",
   projectsRemovalText: "projects:removal-text",
   projectsRemove: "projects:remove",

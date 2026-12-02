@@ -171,6 +171,17 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     setDescribingProject(null);
     if (description !== null && api) void api.projects.update(id, { description }).then(updateProject, report);
   };
+  // Cancel in the picker changes nothing. Once the project has its new folder, its page shows it as there again, and
+  // the focus goes to the task box, as the button it was on is gone.
+  const chooseFolder = (id: string) => {
+    if (!api) return;
+    void (async () => {
+      const folder = await api.projects.pickFolder();
+      if (!folder) return;
+      updateProject(await api.projects.update(id, { folder }));
+      focusComposer();
+    })().catch(report);
+  };
   const dropProject = (id: string) => {
     // Its tasks and jobs go with it, so whatever of them is open, or picked, must not stay.
     const taskIds = tasks.filter((x) => x.projectId === id).map((x) => x.id);
@@ -578,6 +589,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         onDescribed={(description) => describeProject(project.id, description)}
         onEditInstructions={() => setInstructionsFor(project.id)}
         modelPicker={modelPicker}
+        folderThere={api ? () => api.projects.folderThere(project.id) : undefined}
+        onChooseFolder={() => chooseFolder(project.id)}
       />
     ) : null;
   } else if (route.name === "task") {
