@@ -69,7 +69,7 @@ const en = {
   "result.whatSendAttached":
     "{maker} also receives the whole conversation, with the files and pages the task read, and {ai}'s technical logs. It may contain your clients' data.",
   "result.whatEmail":
-    "Your mail app opens with an email to {maker}, already written in English: the kind of problem, your note, the AI and model, and the app's version. The task's text isn't in it unless you add it. If it doesn't open, the card then gives you the address and the email's text to copy.",
+    "Your mail app opens with an email to {maker}, already written in English: the kind of problem, your note, and the AI and model. The task's text isn't in it unless you add it. If it doesn't open, the card then gives you the address and the email's text to copy.",
   "result.whatForm":
     "{maker}'s report form opens in your browser. Copy your note there: Tost Work sends nothing itself.",
   "result.send": "Send to {maker}",
@@ -713,6 +713,8 @@ const en = {
   "error.briefNeeded": "A task needs a brief",
   "error.courseKeyGone": "The course key isn't there any more. Paste it again in Settings, AI accounts.",
   "error.taskKeyGone": "This task ran on the course key, which isn't there any more. Paste it again in Settings.",
+  "error.folderGone":
+    "This task's folder isn't there any more: {folder}. It may have been moved or renamed, or the disk or cloud drive it's on isn't connected. Put it back where it was, or make a new project on the folder where it is now.",
   "error.notRunning": "That task isn't running",
   "error.alreadyRunning": "This task is already running",
   "error.alreadyStarted": "This task has already started",
@@ -864,7 +866,7 @@ const it: Record<MessageKey, string> = {
   "result.whatSendAttached":
     "{maker} riceve anche tutta la conversazione, con i file e le pagine che l'attività ha letto, e i log tecnici di {ai}. Può contenere dati dei tuoi clienti.",
   "result.whatEmail":
-    "Si apre la tua app di posta con un'email {a} {maker} già scritta, in inglese: il tipo di problema, la tua nota, l'AI e il modello e la versione dell'app. Il testo dell'attività non c'è, a meno che tu non lo aggiunga. Se non si apre, la scheda ti dà poi l'indirizzo e il testo dell'email da copiare.",
+    "Si apre la tua app di posta con un'email {a} {maker} già scritta, in inglese: il tipo di problema, la tua nota, l'AI e il modello. Il testo dell'attività non c'è, a meno che tu non lo aggiunga. Se non si apre, la scheda ti dà poi l'indirizzo e il testo dell'email da copiare.",
   "result.whatForm":
     "Si apre nel browser il modulo di {maker} per le segnalazioni. Copia lì la tua nota: Tost Work non invia niente da solo.",
   "result.send": "Invia {a} {maker}",
@@ -1514,6 +1516,8 @@ const it: Record<MessageKey, string> = {
   "error.courseKeyGone": "La chiave del corso non c'è più. Incollala di nuovo in Impostazioni, Account AI.",
   "error.taskKeyGone":
     "Questa attività usava la chiave del corso, che non c'è più. Incollala di nuovo in Impostazioni.",
+  "error.folderGone":
+    "La cartella di questa attività non c'è più: {folder}. Forse è stata spostata o rinominata, oppure il disco o il servizio cloud su cui si trova non è collegato. Rimettila dov'era, oppure crea un nuovo progetto sulla cartella nella sua nuova posizione.",
   "error.notRunning": "Quell'attività non è in corso",
   "error.alreadyRunning": "Questa attività è già in corso",
   "error.alreadyStarted": "Questa attività è già partita",
