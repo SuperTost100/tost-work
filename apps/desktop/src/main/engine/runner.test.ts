@@ -1,8 +1,8 @@
 /** @vitest-environment node */
-import { mkdtemp, symlink } from "node:fs/promises";
+import { access, mkdir, mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import type { EngineEvent, Task } from "../../shared/model";
 import { PRESET_MODELS } from "../../shared/modelChoice";
 import { Store } from "../store/store";
@@ -222,6 +222,103 @@ describe("TaskRunner when a run fails with a message for the user", () => {
       status: "failed",
       error: "Questa attività usava la chiave del corso, che non c'è più. Incollala di nuovo in Impostazioni.",
     });
+  });
+});
+
+describe("TaskRunner when a project's folder is gone", () => {
+  const recording = (language: "en" | "it" = "en") => {
+    const runs: string[] = [];
+    const engine: Engine = {
+      defaults: async () => ({ provider: "codex", model: "m", effort: "low" }),
+      choices: async () => ({ ai: "chatgpt", provider: "codex", lists: [] }),
+      async *run({ task }: RunContext) {
+        runs.push(task.id);
+        yield { type: "done" } satisfies EngineEvent;
+      },
+      answer: () => false,
+      decide: () => false,
+    };
+    const store = new Store(":memory:");
+    const runner = new TaskRunner(
+      store,
+      engine,
+      () => {},
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => language,
+    );
+    return { store, runner, runs };
+  };
+  const parents: string[] = [];
+  const parent = async () => {
+    const made = await mkdtemp(join(tmpdir(), "tw-gone-"));
+    parents.push(made);
+    return made;
+  };
+  afterAll(() => Promise.all(parents.map((p) => rm(p, { recursive: true }))));
+  const gone = async () => join(await parent(), "Business", "AI");
+  const there = (path: string) =>
+    access(path).then(
+      () => true,
+      () => false,
+    );
+
+  it("fails a new task with a sentence that names the folder, before the engine starts, and never makes the folder", async () => {
+    const { store, runner, runs } = recording();
+    const folder = await gone();
+    const task = runner.create({ projectId: "p", brief: "Sum up the quotes", workdir: folder });
+    await runner.start(task.id);
+    expect(store.getTask(task.id)).toMatchObject({
+      status: "failed",
+      error: `This task's folder isn't there any more: ${folder}. It may have been moved or renamed, or the disk or cloud drive it's on isn't connected. Put it back where it was, or make a new project on the folder where it is now.`,
+    });
+    expect(runs).toEqual([]);
+    expect(await there(folder)).toBe(false);
+  });
+
+  it("says it in the app's language", async () => {
+    const { store, runner } = recording("it");
+    const folder = await gone();
+    const task = runner.create({ projectId: "p", brief: "Riassumi i preventivi", workdir: folder });
+    await runner.start(task.id);
+    expect(store.getTask(task.id)?.error).toBe(
+      `La cartella di questa attività non c'è più: ${folder}. Forse è stata spostata o rinominata, oppure il disco o il servizio cloud su cui si trova non è collegato. Rimettila dov'era, oppure crea un nuovo progetto sulla cartella nella sua nuova posizione.`,
+    );
+  });
+
+  it("fails a follow-up when the folder was renamed after the first run", async () => {
+    const { runner, runs } = recording();
+    const root = await parent();
+    const folder = join(root, "Business");
+    await mkdir(folder);
+    const task = runner.create({ projectId: "p", brief: "Sum up the quotes", workdir: folder });
+    expect((await runner.start(task.id)).status).toBe("done");
+    await rename(folder, join(root, "Business 2026"));
+    runner.followUp(task.id, "Add the totals");
+    const after = await runner.start(task.id, "Add the totals");
+    expect(after.status).toBe("failed");
+    expect(after.error).toContain(`This task's folder isn't there any more: ${folder}.`);
+    expect(runs).toEqual([task.id]);
+    expect(await there(folder)).toBe(false);
+  });
+
+  it("fails when the folder's path is now a file", async () => {
+    const { store, runner, runs } = recording();
+    const folder = join(await parent(), "AI");
+    await writeFile(folder, "");
+    const task = runner.create({ projectId: "p", brief: "Sum up the quotes", workdir: folder });
+    await runner.start(task.id);
+    expect(store.getTask(task.id)?.error).toContain(`This task's folder isn't there any more: ${folder}.`);
+    expect(runs).toEqual([]);
+  });
+
+  it("leaves a quick task's folder to the engine", async () => {
+    const { runner, runs } = recording();
+    const task = runner.create({ projectId: null, brief: "Sum up the quotes", workdir: await gone() });
+    expect((await runner.start(task.id)).status).toBe("done");
+    expect(runs).toEqual([task.id]);
   });
 });
 
@@ -914,8 +1011,10 @@ describe("renaming and deleting tasks", () => {
 describe("stopping a project's tasks", () => {
   it("stops the working and the waiting ones and waits for their runs, so none comes back after the delete", async () => {
     const { store, runner } = setup();
-    store.saveProject({ id: "p", name: "P", description: "", folder: "/p", instructions: "", createdAt: "2026-10-01" });
-    const mine = runner.create({ projectId: "p", brief: "Write a proposal", workdir: "/p" });
+    // The project's folder is checked before a run starts, so it has to be there.
+    const folder = await mkdtemp(join(tmpdir(), "tw-project-"));
+    store.saveProject({ id: "p", name: "P", description: "", folder, instructions: "", createdAt: "2026-10-01" });
+    const mine = runner.create({ projectId: "p", brief: "Write a proposal", workdir: folder });
     const other = runner.create({ projectId: null, brief: "Write a proposal", workdir: "/q" });
     const runs = [runner.start(mine.id), runner.start(other.id)];
     await waitFor(() => store.getTask(mine.id)?.status === "needs-you");
@@ -931,6 +1030,7 @@ describe("stopping a project's tasks", () => {
     await Promise.all(runs);
     expect(store.getTask(mine.id)).toBeUndefined();
     expect(store.getTask(other.id)).toBeDefined();
+    await rm(folder, { recursive: true });
   });
   it("won't remove a project while one of its done tasks puts a file back, and takes tasks again after", async () => {
     const store = new Store(":memory:");
@@ -1080,7 +1180,8 @@ describe("tasks saved for later", () => {
 
   it("starts once, however fast the clicks, and not again after it started", async () => {
     const { runner, runs } = counting();
-    const saved = runner.create({ projectId: "p", brief: "Write it", workdir: "/p" });
+    const folder = await mkdtemp(join(tmpdir(), "tw-project-"));
+    const saved = runner.create({ projectId: "p", brief: "Write it", workdir: folder });
     const keep = async (t: Task) => t.attachments;
     const [first, second] = await Promise.allSettled([
       runner.startSaved(saved.id, keep),
@@ -1091,6 +1192,7 @@ describe("tasks saved for later", () => {
     await waitFor(() => runs.length === 1);
     await expect(runner.startSaved(saved.id, keep)).rejects.toThrow(/already started/);
     expect(runs).toHaveLength(1);
+    await rm(folder, { recursive: true });
   });
 
   it("copies nothing when the engine can't start, and takes no follow-up before it starts", async () => {

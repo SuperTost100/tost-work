@@ -713,6 +713,8 @@ const en = {
   "error.briefNeeded": "A task needs a brief",
   "error.courseKeyGone": "The course key isn't there any more. Paste it again in Settings, AI accounts.",
   "error.taskKeyGone": "This task ran on the course key, which isn't there any more. Paste it again in Settings.",
+  "error.folderGone":
+    "This task's folder isn't there any more: {folder}. It may have been moved or renamed, or the disk or cloud drive it's on isn't connected. Put it back where it was, or make a new project on the folder where it is now.",
   "error.notRunning": "That task isn't running",
   "error.alreadyRunning": "This task is already running",
   "error.alreadyStarted": "This task has already started",
@@ -1514,6 +1516,8 @@ const it: Record<MessageKey, string> = {
   "error.courseKeyGone": "La chiave del corso non c'è più. Incollala di nuovo in Impostazioni, Account AI.",
   "error.taskKeyGone":
     "Questa attività usava la chiave del corso, che non c'è più. Incollala di nuovo in Impostazioni.",
+  "error.folderGone":
+    "La cartella di questa attività non c'è più: {folder}. Forse è stata spostata o rinominata, oppure il disco o il servizio cloud su cui si trova non è collegato. Rimettila dov'era, oppure crea un nuovo progetto sulla cartella nella sua nuova posizione.",
   "error.notRunning": "Quell'attività non è in corso",
   "error.alreadyRunning": "Questa attività è già in corso",
   "error.alreadyStarted": "Questa attività è già partita",
