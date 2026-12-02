@@ -69,7 +69,7 @@ const en = {
   "result.whatSendAttached":
     "{maker} also receives the whole conversation, with the files and pages the task read, and {ai}'s technical logs. It may contain your clients' data.",
   "result.whatEmail":
-    "Your mail app opens with an email to {maker}, already written in English: the kind of problem, your note, the AI and model, and the app's version. The task's text isn't in it unless you add it. If it doesn't open, the card then gives you the address and the email's text to copy.",
+    "Your mail app opens with an email to {maker}, already written in English: the kind of problem, your note, and the AI and model. The task's text isn't in it unless you add it. If it doesn't open, the card then gives you the address and the email's text to copy.",
   "result.whatForm":
     "{maker}'s report form opens in your browser. Copy your note there: Tost Work sends nothing itself.",
   "result.send": "Send to {maker}",
@@ -866,7 +866,7 @@ const it: Record<MessageKey, string> = {
   "result.whatSendAttached":
     "{maker} riceve anche tutta la conversazione, con i file e le pagine che l'attività ha letto, e i log tecnici di {ai}. Può contenere dati dei tuoi clienti.",
   "result.whatEmail":
-    "Si apre la tua app di posta con un'email {a} {maker} già scritta, in inglese: il tipo di problema, la tua nota, l'AI e il modello e la versione dell'app. Il testo dell'attività non c'è, a meno che tu non lo aggiunga. Se non si apre, la scheda ti dà poi l'indirizzo e il testo dell'email da copiare.",
+    "Si apre la tua app di posta con un'email {a} {maker} già scritta, in inglese: il tipo di problema, la tua nota, l'AI e il modello. Il testo dell'attività non c'è, a meno che tu non lo aggiunga. Se non si apre, la scheda ti dà poi l'indirizzo e il testo dell'email da copiare.",
   "result.whatForm":
     "Si apre nel browser il modulo di {maker} per le segnalazioni. Copia lì la tua nota: Tost Work non invia niente da solo.",
   "result.send": "Invia {a} {maker}",

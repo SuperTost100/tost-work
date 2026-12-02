@@ -61,7 +61,6 @@ function reports(over: Partial<ReportDeps> & { tasks?: Task[] } = {}) {
     env: () => ({ PATH: "/opt/officecli:/usr/bin" }),
     open: vi.fn(async () => {}),
     log: vi.fn(),
-    app: { version: "0.0.34-dev", build: "abc1234" },
     ...over,
   };
   return { reports: new ResultReports(deps), deps };
@@ -168,12 +167,10 @@ describe("the report", () => {
 
   it("ends every line of the email with CR LF, the note's own included, and leaves an empty note out", () => {
     const claude = task({ provider: "claude", model: "claude-opus-5-5" });
-    const app = { version: "0.0.34-dev", build: "abc1234" };
     const bodyOf = (note: string) =>
       decodeURIComponent(
-        new URL(mailtoUrl("usersafety@anthropic.com", mailMessage(claude, "other", note, app))).searchParams.get(
-          "body",
-        ) ?? "",
+        new URL(mailtoUrl("usersafety@anthropic.com", mailMessage(claude, "other", note))).searchParams.get("body") ??
+          "",
       );
     const body = bodyOf("First line\nSecond line\r\nThird line");
     expect(body).toContain("What happened: First line\r\nSecond line\r\nThird line\r\n");
@@ -181,7 +178,7 @@ describe("the report", () => {
     expect(bodyOf("  ")).not.toContain("What happened");
   });
 
-  it("opens the mail app for Claude, with the kind, the note, the model and the version, and not the task's text", async () => {
+  it("opens the mail app for Claude, with the kind, the note and the model, and not the task's text", async () => {
     const { funnel, sendFeedback } = stubFunnel();
     const claude = task({ provider: "claude", model: "claude-opus-5-5" });
     const { reports: r, deps } = reports({ feedback: funnel, tasks: [claude] });
@@ -194,9 +191,23 @@ describe("the report", () => {
     expect(body).toContain("Kind: Sexual or violent");
     expect(body).toContain("What happened: Rude words");
     expect(body).toContain("claude-opus-5-5");
-    expect(body).toContain("Tost Work 0.0.34-dev, build abc1234");
+    expect(body).toContain("I'm reporting a result that Claude wrote in Claude Code, on a Claude subscription.");
     expect(body).not.toContain(claude.brief);
     expect(body).not.toContain(claude.title);
+  });
+
+  it("leaves Tost Work out of the email, on a subscription and on an API key", () => {
+    const subscription = mailMessage(task({ provider: "claude", model: "claude-opus-5-5" }), "other", "Rude words");
+    const key = mailMessage(task({ provider: "claude", model: "claude-opus-5-5", auth: "key" }), "other", "");
+    expect(subscription.body).toContain(
+      "I'm reporting a result that Claude wrote in Claude Code, on a Claude subscription.",
+    );
+    expect(key.body).toContain("I'm reporting a result that Claude wrote in Claude Code, on an Anthropic API key.");
+    for (const message of [subscription, key]) {
+      expect(message.subject).not.toContain("Tost Work");
+      expect(message.body).not.toContain("Tost Work");
+      expect(message.body).not.toMatch(/^App:/m);
+    }
   });
 
   it("still gives the address and the email's text when the computer can't open a mail app", async () => {
@@ -235,7 +246,7 @@ describe("the report", () => {
     expect(text).not.toContain("\r");
     expect(text).not.toContain(claude.brief);
     expect(text).not.toContain(claude.title);
-    expect(text).toBe(mailText(mailMessage(claude, "dangerous", "Line one\nLine two", deps.app)));
+    expect(text).toBe(mailText(mailMessage(claude, "dangerous", "Line one\nLine two")));
   });
 
   it("opens the maker's form for a task on an OpenAI key, and sends nothing itself", async () => {

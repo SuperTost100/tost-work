@@ -678,7 +678,6 @@ app.whenReady().then(async () => {
         ? async (url) => appLog("info", "Fake engine: a report link would open", { scheme: url.split(":")[0] })
         : (url) => shell.openExternal(url),
       log: (level, message, detail) => appLog(level, message, detail),
-      app: { version: __APP_VERSION__, build: __APP_BUILD__ },
     }),
   );
   // Quitting stops the tasks still working, so it asks first, in the window's card. They show as interrupted, with
