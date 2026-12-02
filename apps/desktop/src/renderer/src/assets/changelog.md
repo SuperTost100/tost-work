@@ -21,11 +21,15 @@
 
 - **A clear message when a project's folder is gone:** if a project's folder was moved or renamed, or is on a disk or cloud drive that isn't connected, a task in that project now stops straight away and says so, with the folder's path and what you can do. Before, it failed with a technical message in English.
 - **The email to Anthropic no longer names Tost Work:** the email that "Write to Anthropic" prepares holds the kind of problem, your note, and the AI and model. It no longer names Tost Work or its version.
+- **Logs without your name:** the debug logs and the zip that "Export logs" makes now mask the name you typed in setup wherever it stands as a whole word, also in logs written by earlier versions. "Tost Work" stays readable.
+- **Two smaller privacy fixes:** a skill shown read-only keeps only its web links, and passwords and keys nested deep inside the data a log holds are now masked too.
 
 ### it
 
 - **Un messaggio chiaro quando la cartella di un progetto non c'è più:** se la cartella di un progetto è stata spostata o rinominata, oppure si trova su un disco o un servizio cloud che non è collegato, un'attività di quel progetto ora si ferma subito e lo dice, indicando il percorso della cartella e cosa puoi fare. Prima falliva con un messaggio tecnico in inglese.
 - **L'email ad Anthropic non nomina più Tost Work:** l'email che "Scrivi ad Anthropic" prepara contiene il tipo di problema, la tua nota, l'AI e il modello, e non nomina più Tost Work né la sua versione.
+- **Log senza il tuo nome:** i log di debug e lo zip creato da «Esporta i log» ora oscurano il nome che hai scritto durante la configurazione ovunque compaia come parola intera, anche nei log scritti dalle versioni precedenti. «Tost Work» resta leggibile.
+- **Due piccole correzioni per la privacy:** una skill mostrata in sola lettura mantiene solo i link web, e ora vengono oscurate anche le password e le chiavi annidate in profondità nei dati di un log.
 
 ## 0.0.37-dev
 
