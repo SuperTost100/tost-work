@@ -120,6 +120,7 @@ const api: TostWorkApi = {
     pickFolder: (defaultPath) => ipcRenderer.invoke(IPC.projectsPickFolder, defaultPath),
     menu: (id) => ipcRenderer.invoke(IPC.projectsMenu, id),
     update: (id, patch) => ipcRenderer.invoke(IPC.projectsUpdate, id, patch),
+    folderThere: (id) => ipcRenderer.invoke(IPC.projectsFolderThere, id),
     reveal: (id) => ipcRenderer.invoke(IPC.projectsReveal, id),
     removalText: (id) => ipcRenderer.invoke(IPC.projectsRemovalText, id),
     remove: (id) => ipcRenderer.invoke(IPC.projectsRemove, id),

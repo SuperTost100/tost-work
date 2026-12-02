@@ -20,11 +20,13 @@
 ### en
 
 - **A clear message when a project's folder is gone:** if a project's folder was moved or renamed, or is on a disk or cloud drive that isn't connected, a task in that project now stops straight away and says so, with the folder's path and what you can do. Before, it failed with a technical message in English.
+- **Choose a project's folder again:** when a project's folder has been moved or renamed, the Folder row on the project's page says the folder isn't found and offers "Choose the folder". Pick the folder where it is now, and the project keeps its name, instructions, scheduled jobs and tasks, and new tasks work there. A task from before keeps its old folder, so a follow-up on it asks you to start a new task in the project.
 - **The email to Anthropic no longer names Tost Work:** the email that "Write to Anthropic" prepares holds the kind of problem, your note, and the AI and model. It no longer names Tost Work or its version.
 
 ### it
 
 - **Un messaggio chiaro quando la cartella di un progetto non c'è più:** se la cartella di un progetto è stata spostata o rinominata, oppure si trova su un disco o un servizio cloud che non è collegato, un'attività di quel progetto ora si ferma subito e lo dice, indicando il percorso della cartella e cosa puoi fare. Prima falliva con un messaggio tecnico in inglese.
+- **Scegli di nuovo la cartella di un progetto:** quando la cartella di un progetto è stata spostata o rinominata, la riga Cartella nella pagina del progetto dice che la cartella non si trova e propone "Scegli la cartella". Scegli la cartella dove si trova ora: il progetto mantiene nome, istruzioni, lavori pianificati e attività, e le nuove attività lavorano lì. Un'attività di prima resta legata alla vecchia cartella, quindi se le scrivi ancora ti chiede di avviarne una nuova nel progetto.
 - **L'email ad Anthropic non nomina più Tost Work:** l'email che "Scrivi ad Anthropic" prepara contiene il tipo di problema, la tua nota, l'AI e il modello, e non nomina più Tost Work né la sua versione.
 
 ## 0.0.37-dev

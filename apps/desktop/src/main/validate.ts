@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import type { NewTaskInput } from "../shared/api";
 import {
@@ -75,6 +76,29 @@ export const droppedInput = (v: unknown): Dropped[] => {
     return { name: name && name !== "." && name !== ".." ? name : "pasted", bytes: input.bytes };
   });
 };
+
+/**
+ * Whether the path is there and is a folder. A missing path, or one that runs through a file, is not. Any other error,
+ * such as a folder the app may not read, is thrown, so it isn't taken for a missing folder.
+ */
+export async function folderThere(path: string): Promise<boolean> {
+  const found = await stat(path).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT" || err.code === "ENOTDIR") return null;
+    throw err;
+  });
+  return found?.isDirectory() ?? false;
+}
+
+/**
+ * The folder the user chose for a project whose folder is gone. It's refused while the project's folder is there,
+ * because then the tasks still work where they are, and it must be a folder that exists, as the picker gives.
+ */
+export async function movedFolder(project: Project, v: unknown): Promise<string> {
+  const folder = absolutePath(v, "folder");
+  if (await folderThere(project.folder)) throw new UserError("error.folderStillThere", { folder: project.folder });
+  if (!(await folderThere(folder))) throw new Error("folder must be a folder that exists");
+  return folder;
+}
 
 /** A new task's brief, project and files, checked the same way whether it starts now or is saved for later. */
 export type PlacedInput = Required<Pick<NewTaskInput, "brief" | "projectId" | "attachments">>;
