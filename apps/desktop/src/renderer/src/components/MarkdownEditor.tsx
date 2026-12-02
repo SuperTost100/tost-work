@@ -8,18 +8,40 @@ import {
   serializerCtx,
 } from "@milkdown/kit/core";
 import { history } from "@milkdown/kit/plugin/history";
-import { commonmark, toggleEmphasisCommand, toggleStrongCommand } from "@milkdown/kit/preset/commonmark";
+import {
+  commonmark,
+  headingAttr,
+  headingSchema,
+  toggleEmphasisCommand,
+  toggleStrongCommand,
+} from "@milkdown/kit/preset/commonmark";
 import { gfm, toggleStrikethroughCommand } from "@milkdown/kit/preset/gfm";
 import { setBlockType } from "@milkdown/kit/prose/commands";
 import type { Node as ProseNode, ResolvedPos } from "@milkdown/kit/prose/model";
 import { liftListItem, wrapInList } from "@milkdown/kit/prose/schema-list";
 import { type Command, type EditorState, Plugin, PluginKey } from "@milkdown/kit/prose/state";
-import type { EditorView } from "@milkdown/kit/prose/view";
+import type { EditorView, MarkViewConstructor } from "@milkdown/kit/prose/view";
 import { $prose, callCommand, replaceAll } from "@milkdown/kit/utils";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/lib/Icon";
 import { useT } from "@/lib/useT";
 import type { MessageKey } from "../../../shared/i18n";
+import { keepWebLink } from "./Preview";
+
+/** A link in read-only text, drawn as the previews draw one: see keepWebLink. */
+const webLink: MarkViewConstructor = (mark) => {
+  const a = document.createElement("a");
+  a.setAttribute("href", String(mark.attrs.href ?? ""));
+  if (mark.attrs.title) a.setAttribute("title", String(mark.attrs.title));
+  keepWebLink(a);
+  return { dom: a };
+};
+
+/**
+ * How marks are drawn. While the text can be edited, links are drawn as Milkdown draws them, and a click on one only
+ * moves the caret. Only what's shown changes: the text, and so the file, keeps every link's address.
+ */
+const markViews = (readOnly: boolean): Record<string, MarkViewConstructor> => (readOnly ? { link: webLink } : {});
 
 /** Puts a new text in the editor without it counting as the user's edit. */
 function replaceQuietly(made: Editor, text: string, replacing: { current: boolean }): void {
@@ -440,9 +462,16 @@ export function MarkdownEditor({
         ctx.set(defaultValueCtx, last.current);
         // "-" for bullets and rules, as people and agents usually write them.
         ctx.update(remarkStringifyOptionsCtx, (o) => ({ ...o, bullet: "-" as const, rule: "-" as const }));
+        // Milkdown gives each heading an id made from its text, so a heading "root" would take the id the app's page
+        // is mounted on. Nothing links to a heading, so they get none.
+        ctx.update(headingSchema.key, (schema) => (c) => ({
+          ...schema(c),
+          toDOM: (node) => [`h${node.attrs.level}`, c.get(headingAttr.key)(node), 0],
+        }));
         ctx.update(editorViewOptionsCtx, (o) => ({
           ...o,
           editable: () => !latest.current.readOnly,
+          markViews: markViews(latest.current.readOnly),
           // The view's own handler comes before the presets' keymaps, which would split the line on Enter or join the
           // item to the one above on Backspace.
           handleKeyDown: (view, event) => slashKeys(view, event) || backspaceOutOfList(view, event),
@@ -493,7 +522,15 @@ export function MarkdownEditor({
   }, [value]);
 
   useEffect(() => {
-    editor.current?.action((ctx) => ctx.get(editorViewCtx).setProps({ editable: () => !readOnly }));
+    editor.current?.action((ctx) => {
+      const view = ctx.get(editorViewCtx);
+      // The view reads its mark views again only when nodeViews changes too, and then draws the text anew with them.
+      view.setProps({
+        editable: () => !readOnly,
+        markViews: markViews(readOnly),
+        nodeViews: { ...view.props.nodeViews },
+      });
+    });
   }, [readOnly]);
 
   const run = (command: Parameters<typeof callCommand>[0]) => () => {

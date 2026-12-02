@@ -8,7 +8,8 @@ import { sentText } from "../../../shared/jobText";
 /** Simple Markdown to safe HTML: line breaks are kept, and links stay as their text, since a click would open them inside the app. */
 export function messageHtml(text: string): string {
   const html = marked.parse(text, { async: false, gfm: true, breaks: true }) as string;
-  // Only text formatting, and no attributes: nothing in a message can load a resource or style itself.
+  // Only text formatting, and no attributes: nothing in a message can load a resource or style itself. DOMPurify keeps
+  // data- and aria- attributes unless told not to, whatever ALLOWED_ATTR says.
   return DOMPurify.sanitize(html, {
     ALLOWED_TAGS: [
       "p",
@@ -38,6 +39,8 @@ export function messageHtml(text: string): string {
       "td",
     ],
     ALLOWED_ATTR: [],
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false,
   });
 }
 
