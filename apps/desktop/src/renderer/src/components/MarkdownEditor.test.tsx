@@ -110,6 +110,39 @@ describe("MarkdownEditor", () => {
     await waitFor(() => expect(box.querySelector("h1")?.textContent).toBe("Excel"));
   });
 
+  it("keeps only a web link's address while read-only, opening it in a new window", async () => {
+    const text = "[web](https://example.com/a) [file](./notes.md) [empty]() [part](#root) [mail](mailto:x@example.com)";
+    const { rerender } = render(<MarkdownEditor value={text} label="Guide" readOnly onChange={() => {}} />);
+    const box = await started("Guide");
+    const links = () => Object.fromEntries(Array.from(box.querySelectorAll("a"), (a) => [a.textContent, a]));
+    await waitFor(() => expect(Object.keys(links())).toHaveLength(5));
+    const web = links().web;
+    expect(web?.getAttribute("href")).toBe("https://example.com/a");
+    expect(web?.getAttribute("target")).toBe("_blank");
+    expect(web?.getAttribute("rel")).toBe("noopener noreferrer");
+    for (const name of ["file", "empty", "part", "mail"]) expect(links()[name]?.hasAttribute("href"), name).toBe(false);
+    // Made editable, the links show as written again, and the text keeps every address.
+    rerender(<MarkdownEditor value={text} label="Guide" onChange={() => {}} />);
+    await waitFor(() => expect(links().file?.getAttribute("href")).toBe("./notes.md"));
+    rerender(<MarkdownEditor value={text} label="Guide" readOnly onChange={() => {}} />);
+    await waitFor(() => expect(links().file?.hasAttribute("href")).toBe(false));
+  });
+
+  it("gives headings no id, so one can't take an id the app's page uses", async () => {
+    render(<MarkdownEditor value={"# root\n\n## root\n\ntext"} label="Guide" readOnly onChange={() => {}} />);
+    const box = await started("Guide");
+    await waitFor(() => expect(box.querySelectorAll("h1, h2")).toHaveLength(2));
+    expect(box.querySelectorAll("[id]")).toHaveLength(0);
+    const seen: string[] = [];
+    const editor = createRef<Editor>();
+    render(<MarkdownEditor value="text" label="Steps" editorRef={editor} onChange={(m) => seen.push(m)} />);
+    const steps = await started("Steps");
+    await caretAt(editor.current, "text");
+    await type(editor.current, "# root ");
+    await waitFor(() => expect(steps.querySelector("h1")).not.toBeNull());
+    expect(steps.querySelectorAll("[id]")).toHaveLength(0);
+  });
+
   it("shows the bubble over selected text, and makes it bold", async () => {
     const seen: string[] = [];
     const editor = createRef<Editor>();

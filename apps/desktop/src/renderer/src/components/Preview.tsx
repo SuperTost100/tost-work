@@ -80,11 +80,11 @@ const MARKDOWN_TAGS = [
 const MARKDOWN_ATTRS = ["href", "src", "alt", "title", "align", "start", "colspan", "rowspan", "type", "checked"];
 
 /**
- * A link in a preview keeps its address only when it's an absolute https one, and opens in a new window, which the
- * main process hands to the browser. Any other link, such as an empty one, one to another file or to a part of the
- * app's own page, is shown as its text and does nothing when clicked.
+ * A link in a preview, or in a skill shown read-only, keeps its address only when it's an absolute https one, and
+ * opens in a new window, which the main process hands to the browser. Any other link, such as an empty one, one to
+ * another file or to a part of the app's own page, is shown as its text and does nothing when clicked.
  */
-function keepWebLink(a: Element): void {
+export function keepWebLink(a: Element): void {
   if (URL.parse(a.getAttribute("href") ?? "")?.protocol === "https:") {
     a.setAttribute("target", "_blank");
     a.setAttribute("rel", "noopener noreferrer");

@@ -17,6 +17,14 @@ describe("messageHtml", () => {
     expect(html).toContain("qui");
   });
 
+  it("keeps no data- or aria- attribute, on a tag it keeps or one it drops", () => {
+    const html = messageHtml(
+      '<span data-x="1" aria-label="y">Uno</span> <strong data-x="1" aria-label="y">due</strong>',
+    );
+    expect(html).not.toMatch(/data-|aria-/);
+    expect(html).toContain("Uno <strong>due</strong>");
+  });
+
   it("keeps out every tag that could load something, such as a video poster", () => {
     const html = messageHtml(
       '<video poster="https://e.com/p.png" src="https://e.com/v.mp4"></video><audio src="x"></audio>Testo',

@@ -1,12 +1,20 @@
 /** @vitest-environment node */
-import { mkdir, mkdtemp, readdir, readFile, stat, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import JSZip from "jszip";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { type EventLine, OUTPUT_MAX } from "../shared/debug";
 import { DEFAULT_SETTINGS } from "../shared/model";
-import { DebugLogs, findAccountValues, homePattern, redactText, redactValue, settingChanges } from "./debugLog";
+import {
+  DebugLogs,
+  findAccountValues,
+  homePattern,
+  namePattern,
+  redactText,
+  redactValue,
+  settingChanges,
+} from "./debugLog";
 import { logsZip } from "./exportLogs";
 
 const COURSE_KEY = "sk-ant-api03-Abcdefghijklmnopqrstuvwxyz0123456789";
@@ -30,13 +38,25 @@ const ACCOUNT_READ = {
   },
 };
 
-async function logs(on = true, limits?: { task: number; app: number }) {
+/** The folders the tests made, removed after each. */
+const made: string[] = [];
+afterEach(async () => {
+  await Promise.all(made.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+});
+
+async function tempDir() {
   const dir = await mkdtemp(join(tmpdir(), "tw-debug-"));
-  const state = { on };
+  made.push(dir);
+  return dir;
+}
+
+async function logs(on = true, limits?: { task: number; app: number }) {
+  const dir = await tempDir();
+  const state: { on: boolean; name?: string } = { on };
   const debug = new DebugLogs(
     dir,
     () => state.on,
-    () => [COURSE_KEY],
+    () => ({ secrets: [COURSE_KEY], name: state.name }),
     () => "2026-11-02T10:00:00.000Z",
     limits,
   );
@@ -91,6 +111,25 @@ describe("redaction", () => {
     // And before environment values, whose mask would otherwise eat the field's start and leave its end.
     const env = redactText('{"cmd":"API_KEY=abc","password":"correct horse battery"}');
     expect(env).not.toContain("horse battery");
+  });
+
+  it("masks a credential field in JSON stored inside a JSON string, at each level, and keeps the JSON valid", () => {
+    const inner = JSON.stringify({ password: 'hunter"2', access_token: "tok-123456", sessionId: "s-123", n: 7 });
+    const once = JSON.stringify({ type: "raw", data: inner });
+    const twice = JSON.stringify({ type: "raw", data: JSON.stringify({ params: inner }) });
+    for (const line of [once, twice]) {
+      const masked = redactText(line, [], null);
+      for (const secret of ["hunter", "tok-123456"]) expect(masked, line).not.toContain(secret);
+      expect(masked).toContain("s-123");
+      let data: unknown = JSON.parse(masked).data;
+      if (line === twice) data = JSON.parse(data as string).params;
+      expect(JSON.parse(data as string)).toEqual({
+        password: "[redacted]",
+        access_token: "[redacted]",
+        sessionId: "s-123",
+        n: 7,
+      });
+    }
   });
 
   it("masks a secret given by value even when it doesn't look like a key", () => {
@@ -288,11 +327,11 @@ describe("snapshot", () => {
   });
 
   it("masks the home folder in a file on disk where JSON doubled its backslashes twice", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "tw-debug-"));
+    const dir = await tempDir();
     const debug = new DebugLogs(
       dir,
       () => true,
-      () => [],
+      () => ({ secrets: [] }),
       undefined,
       undefined,
       homePattern("C:\\Users\\anna"),
@@ -632,5 +671,120 @@ describe("the signed-in account", () => {
     }
     // The file on disk is left as it was.
     expect(await readFile(join(dir, "tasks", "t1.raw.jsonl"), "utf8")).toContain(ACCOUNT_EMAIL);
+  });
+});
+
+describe("the user's name", () => {
+  it("masks the name as a whole word in the user's text and in an AI's answer", () => {
+    const ada = namePattern("Ada");
+    expect(redactText("Write a letter signed Ada, and call me Ada.", [], null, ada)).toBe(
+      "Write a letter signed [redacted], and call me [redacted].",
+    );
+    expect(redactText("Here's the draft, Ada! (Ada's version)", [], null, ada)).toBe(
+      "Here's the draft, [redacted]! ([redacted]'s version)",
+    );
+    // Inside another word, or with other capitals, it isn't the name.
+    for (const kept of ["Adagio", "Canada", "ada", "ADA", "Adaline", "CanAda"])
+      expect(redactText(kept, [], null, ada), kept).toBe(kept);
+  });
+
+  it("leaves the product's name readable when the name is Tost", () => {
+    const tost = namePattern("Tost");
+    const kept = [
+      "Tost Work 0.0.37-dev started",
+      "/Applications/Tost Work.app/Contents",
+      "/home/x/.config/tost-work/logs",
+      "Tost.Work-0.0.38-dev.dmg",
+      "Tost-Work-Setup.exe",
+      "Tostapane",
+      "TostWork",
+    ];
+    for (const text of kept) expect(redactText(text, [], null, tost), text).toBe(text);
+    expect(redactText("Tost asked for a Workshop", [], null, tost)).toBe("[redacted] asked for a Workshop");
+    expect(redactText("Hi Tost, Tost Work is ready", [], null, tost)).toBe("Hi [redacted], Tost Work is ready");
+  });
+
+  it("finds a name with accents as a whole word", () => {
+    const noe = namePattern("Noè");
+    expect(redactText("Caro Noè, ecco il testo per Noè.", [], null, noe)).toBe(
+      "Caro [redacted], ecco il testo per [redacted].",
+    );
+    for (const kept of ["Noèmi", "SNoè"]) expect(redactText(kept, [], null, noe), kept).toBe(kept);
+  });
+
+  it("masks a name of several words as a phrase and word by word, and skips short ones", () => {
+    const full = namePattern("  Ada   Tost ");
+    expect(redactText("Signed: Ada Tost. Ada wrote it, Tost read it.", [], null, full)).toBe(
+      "Signed: [redacted]. [redacted] wrote it, [redacted] read it.",
+    );
+    // A word under three letters is masked only as part of the phrase.
+    const short = namePattern("Al Tost");
+    expect(redactText("Al Tost, Al and Tost", [], null, short)).toBe("[redacted], Al and [redacted]");
+    expect(namePattern("Al")).toBeNull();
+    expect(namePattern("")).toBeNull();
+    expect(namePattern(undefined)).toBeNull();
+    expect(redactText("Al wrote to Al", [], null, namePattern("Al"))).toBe("Al wrote to Al");
+  });
+
+  it("masks the name in values at any depth, in property names and in JSON inside a string", () => {
+    const ada = namePattern("Ada");
+    const deep = [1, 2].reduce((text) => JSON.stringify({ wrapped: text }), JSON.stringify({ note: "line\nAda" }));
+    const masked = redactValue(
+      { text: "for Ada", nested: { list: ["Ada", { Ada: 1 }] }, data: deep, Adagio: "Adagio" },
+      [],
+      new Set(),
+      null,
+      ada,
+    );
+    const text = JSON.stringify(masked);
+    expect(text).not.toMatch(/\bAda\b/);
+    expect(masked).toMatchObject({ text: "for [redacted]", nested: { list: ["[redacted]", { "[redacted]": 1 }] } });
+    // Still JSON, and another word that starts like the name stays.
+    expect(() => JSON.parse(JSON.parse(JSON.parse((masked as { data: string }).data).wrapped).wrapped)).not.toThrow();
+    expect(text).toContain('"Adagio":"Adagio"');
+  });
+
+  it("masks the name in every line written, read from the settings each time", async () => {
+    const { dir, debug, state } = await logs();
+    state.name = "Ada";
+    debug.forTask("t1").write({ type: "user", text: "Ada needs a summary" });
+    debug.forTask("t1").write({ type: "text.delta", text: "Sure, Ada. Here it is." });
+    debug.app("info", "Task for Ada started", { title: "Ada's report" });
+    await debug.flush();
+    const task = await readFile(join(dir, "tasks", "t1.jsonl"), "utf8");
+    const app = await readFile(join(dir, "app.log"), "utf8");
+    for (const text of [task, app]) expect(text).not.toMatch(/\bAda\b/);
+    expect(task).toContain("Sure, [redacted]. Here it is.");
+    expect(app).toContain('Task for [redacted] started {"title":"[redacted]\'s report"}');
+  });
+
+  it("is masked in the zip when an earlier build wrote it to disk, and the product's name stays", async () => {
+    const { dir, debug, state } = await logs();
+    await mkdir(join(dir, "tasks"), { recursive: true });
+    const old = [
+      { type: "user", text: "Hi, I'm Tost.\nTost here again", at: "2026-11-10T09:00:00.000Z" },
+      { type: "raw", data: JSON.stringify({ text: "Ciao Tost!" }), at: "2026-11-10T09:00:01.000Z" },
+    ];
+    await writeFile(join(dir, "tasks", "t1.jsonl"), old.map((l) => `${JSON.stringify(l)}\n`).join(""));
+    await writeFile(join(dir, "app.log"), "2026-11-10T09:00:00.000Z [info] Tost Work 0.0.37-dev started for Tost\n");
+    state.name = "Tost";
+    const { files } = await debug.snapshot();
+    const zip = await JSZip.loadAsync(await logsZip(files, {}));
+    const task = (await zip.file("tasks/t1.jsonl")?.async("string")) ?? "";
+    const app = (await zip.file("app.log")?.async("string")) ?? "";
+    expect(task).not.toContain("Tost");
+    expect(task).toContain("I'm [redacted].\\n[redacted] here again");
+    expect(task).toContain("Ciao [redacted]!");
+    expect(app).toBe("2026-11-10T09:00:00.000Z [info] Tost Work 0.0.37-dev started for [redacted]\n");
+    // The file on disk is left as it was.
+    expect(await readFile(join(dir, "app.log"), "utf8")).toContain("for Tost");
+  });
+
+  it("leaves a two-letter name alone in the logs", async () => {
+    const { dir, debug, state } = await logs();
+    state.name = "Al";
+    debug.app("info", "Al asked for help");
+    await debug.flush();
+    expect(await readFile(join(dir, "app.log"), "utf8")).toContain("[info] Al asked for help");
   });
 });

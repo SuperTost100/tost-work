@@ -11,8 +11,6 @@ const MASK = "[redacted]";
 const SECRET_NAMES =
   "api[-_]?key|x-api-key|authorization|proxy-authorization|cookie|set-cookie|password|passwd|secret|client[-_]?secret|token|(?:access|refresh|id|auth|session|bearer)[-_]?token|course[-_]?key";
 const SECRET_FIELD = new RegExp(`^(?:${SECRET_NAMES})$`, "i");
-/** The same field written as JSON inside a line of text, such as a CLI's stderr: `"password":"…"`. */
-const SECRET_JSON_FIELD = new RegExp(`("(?:${SECRET_NAMES})"\\s*:\\s*)"(?:\\\\.|[^"\\\\])*"`, "gi");
 /** Fields holding a set of named values, such as a process's environment, where any value may be a credential. */
 const NAMED_VALUES = /^(env|headers)$/i;
 /** An environment variable named like a credential, as `env` or a script prints it: OPENAI_API_KEY=… */
@@ -31,16 +29,22 @@ const ACCOUNT_NAMES =
   "e-?mail(?:[-_]?address)?|full[-_]?name|(?:chatgpt[-_]?)?(?:account|user|org|organi[sz]ation|workspace)[-_]?(?:id|uuid|name)";
 const ACCOUNT_FIELD = new RegExp(`^(?:${ACCOUNT_NAMES})$`, "i");
 /**
- * The same field written as JSON inside a line of text, with a string or a number. When that JSON is stored inside a
- * JSON string, as in a log line whose `data` is what a CLI printed, its quotes are escaped: \"accountId\":\"…\", and
- * a level further down \\\"accountId\\\":… The backslashes before the name's quote (group 2) come back before each
- * quote of the field. Group 3 holds a string value as written, group 4 a number, whole: 1.5e8 is one number. Below the top level, a quote inside
- * the value has backslashes before it too, so the value ends at the first closing quote that a delimiter follows.
+ * A field with one of `names` written as JSON inside a line of text, with a string or a number. When that JSON is
+ * stored inside a JSON string, as in a log line whose `data` is what a CLI printed, its quotes are escaped:
+ * \"accountId\":\"…\", and a level further down \\\"accountId\\\":… The backslashes before the name's quote (group 2)
+ * come back before each quote of the field. Group 3 holds a string value as written, group 4 a number, whole: 1.5e8 is
+ * one number. Below the top level, a quote inside the value has backslashes before it too, so the value ends at the
+ * first closing quote that a delimiter follows.
  */
-const ACCOUNT_JSON_FIELD = new RegExp(
-  `((?<!\\\\)(\\\\*)"(?:${ACCOUNT_NAMES})\\2"\\s*:\\s*)(?:\\2"((?:\\\\.|[^"\\\\\\n])*?)\\2"(?:(?<!\\\\")|(?=\\s*[,}\\]\\\\]|$))|(-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?))`,
-  "gi",
-);
+function jsonField(names: string): RegExp {
+  return new RegExp(
+    `((?<!\\\\)(\\\\*)"(?:${names})\\2"\\s*:\\s*)(?:\\2"((?:\\\\.|[^"\\\\\\n])*?)\\2"(?:(?<!\\\\")|(?=\\s*[,}\\]\\\\]|$))|(-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?))`,
+    "gi",
+  );
+}
+const ACCOUNT_JSON_FIELD = jsonField(ACCOUNT_NAMES);
+/** A credential field written as JSON inside a line of text, such as a CLI's stderr: `"password":"…"`, at any depth. */
+const SECRET_JSON_FIELD = jsonField(SECRET_NAMES);
 /**
  * Anything shaped like an email address. The domain needs a dot and a final part of letters, so a package such as
  * @types/node, a version such as react@19.3.1 or a plugin id such as cc-plugin-privacy@builtin stays readable. A
@@ -56,6 +60,14 @@ const KNOWN_MIN = 8;
 
 /** A character that is part of a name or a path segment. A match never starts or ends next to one. */
 const NAME_CHAR = "\\p{L}\\p{N}_.";
+
+/** Text as a regular expression that matches it literally. */
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/**
+ * Where a match may start: not inside a word, but after an escape such as \n in JSON or a terminal colour code, which
+ * end in a letter.
+ */
+const AFTER_ESCAPE = "(?<=\\\\[nrt]|\\[[\\d;]*m)";
 
 /**
  * The pattern that finds the home folder in a log and writes it as ~. The home folder's name is usually the user's
@@ -73,18 +85,43 @@ export function homePattern(home: string): RegExp | null {
   const [root = "", ...rest] = home.split(/[\\/]+/);
   const names = rest.filter(Boolean);
   if (names.length === 0) return null;
-  const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // A run of separators that starts the match doesn't start in the middle of a longer run.
   const leading = "(?<![\\\\/])[\\\\/]+";
   const drive = /^[a-z]:$/i.test(root) ? root[0] : null;
   const start = drive ? `(?:${drive}:|${leading}${drive})[\\\\/]+` : root ? `${literal(root)}[\\\\/]+` : leading;
   const path = start + names.map(literal).join("[\\\\/]+");
   const dashed = literal(home.replace(/[^a-zA-Z0-9]/g, "-"));
-  const before = `(?:(?<![${NAME_CHAR}-])|(?<=\\\\[nrt]|\\[[\\d;]*m))`;
+  const before = `(?:(?<![${NAME_CHAR}-])|${AFTER_ESCAPE})`;
   return new RegExp(`${before}(?:${path}|${dashed})(?![${NAME_CHAR}])`, "giu");
 }
 
 const HOME = homePattern(homedir());
+
+/** A letter, an accent written as a mark of its own, or a digit: the characters a word is made of. */
+const WORD_CHAR = "\\p{L}\\p{M}\\p{N}";
+/** A name, or a word of one, with fewer letters than this isn't masked: it would hit ordinary words. */
+const NAME_MIN = 3;
+
+/**
+ * The pattern that finds the name the user typed in setup, so a log can mask it where their own text or an AI's answer
+ * repeats it. It matches the name as a whole word, with the same capitals, and, for a name of several words, the whole
+ * phrase and each word of three letters or more on its own. Where the name is followed by Work, with a space, a dot, a
+ * dash or an underscore between them or nothing, it's the product's name and stays: Tost Work, Tost.Work-0.0.38.dmg.
+ * Null for a name too short to mask.
+ */
+export function namePattern(name: string | undefined): RegExp | null {
+  const whole = (name ?? "").trim().replace(/\s+/g, " ");
+  const parts = [whole, ...whole.split(" ")].filter((part) => (part.match(/\p{L}/gu)?.length ?? 0) >= NAME_MIN);
+  if (parts.length === 0) return null;
+  // Longest first, so the whole phrase is masked once rather than word by word. Inside JSON a quote or a backslash in
+  // the name is escaped, so each form it takes there is looked for too.
+  const forms = withEscaped(parts)
+    .sort((a, b) => b.length - a.length)
+    .map((form) => literal(form).replace(/ /g, "\\s+"));
+  const before = `(?:(?<![${WORD_CHAR}])|${AFTER_ESCAPE})`;
+  const after = `(?![${WORD_CHAR}])(?![\\s._-]?Work(?![${WORD_CHAR}]))`;
+  return new RegExp(`${before}(?:${forms.join("|")})${after}`, "gu");
+}
 
 /**
  * How many levels of JSON inside JSON an account value is followed through: read from a field that deep, and looked
@@ -159,44 +196,45 @@ function withEscaped(values: Iterable<string>): string[] {
 /**
  * Text with credentials and the signed-in account masked: the secrets given, and what cli-funnel's redact finds (keys
  * shaped like sk-…, Bearer values, credentials and query strings in URLs), plus credential-named variables and headers,
- * account fields, email addresses, and the user's home folder, which names them, written as ~.
+ * account fields, email addresses, the user's home folder, which names them, written as ~, and the user's name, found
+ * by `name` from namePattern.
  */
 export function redactText(
   text: string,
   secrets: Iterable<string | undefined> = [],
   home: RegExp | null = HOME,
+  name: RegExp | null = null,
 ): string {
-  // Account fields before the values are masked one by one: a number would lose its place as a JSON value otherwise,
-  // {"accountId":[redacted]}, and the line would no longer parse.
-  const fields = text.replace(
-    ACCOUNT_JSON_FIELD,
-    (_all, start: string, backslashes: string) => `${start}${backslashes}"${MASK}${backslashes}"`,
-  );
+  // JSON fields before anything else. A number would lose its place as a JSON value once the values are masked one
+  // by one, {"accountId":[redacted]}, and the line would no longer parse. And the patterns for environment values and
+  // headers stop at a space or an escaped quote, so run first they would mask a field's start and leave its end.
+  const field = (_all: string, start: string, backslashes: string) => `${start}${backslashes}"${MASK}${backslashes}"`;
+  const fields = text.replace(ACCOUNT_JSON_FIELD, field).replace(SECRET_JSON_FIELD, field);
   const masked = redact(fields, [...secrets])
-    // JSON fields first: the patterns for environment values and headers stop at a space or an escaped quote, and
-    // run first they would mask a field's start and leave its end.
-    .replace(SECRET_JSON_FIELD, `$1"${MASK}"`)
     .replace(ENV_SECRET, `$1=${MASK}`)
     .replace(AUTH_HEADER, `$1$2${MASK}`)
     .replace(EMAIL, MASK);
-  return home ? masked.replace(home, "~") : masked;
+  // The name after the home folder, whose path may hold it.
+  const local = home ? masked.replace(home, "~") : masked;
+  return name ? local.replace(name, MASK) : local;
 }
 
 /**
- * A value with every credential and account detail masked, in its strings and in fields named like one. The account
- * values the whole value shows are collected first, so a string that repeats one is masked even when the field showing
- * it comes later. Those long enough to mask by value stay in `found`, for the lines after it.
+ * A value with every credential and account detail masked, in its strings and in fields named like one, and the
+ * user's name masked where `name` finds it. The account values the whole value shows are collected first, so a string
+ * that repeats one is masked even when the field showing it comes later. Those long enough to mask by value stay in `found`, for the lines after it.
  */
 export function redactValue(
   value: unknown,
   secrets: Iterable<string | undefined> = [],
   found = new Set<string>(),
   home: RegExp | null = HOME,
+  name: RegExp | null = null,
 ): unknown {
   findAccountValues(value, found);
   const all = [...secrets, ...withEscaped(found)];
   const walk = (v: unknown): unknown => {
-    if (typeof v === "string") return redactText(v, all, home);
+    if (typeof v === "string") return redactText(v, all, home, name);
     // An account id can be a number, and a field not named like one can repeat it.
     if (typeof v === "number") return found.has(String(v)) ? MASK : v;
     if (v instanceof Error) return walk({ name: v.name, message: v.message, stack: v.stack });
@@ -205,12 +243,12 @@ export function redactValue(
     const out: Record<string, unknown> = {};
     for (const [key, field] of Object.entries(v)) {
       // A property's name can be an account value too, as in a list keyed by account id.
-      const name = redactText(key, all, home);
-      if (SECRET_FIELD.test(key)) out[name] = MASK;
-      else if (ACCOUNT_FIELD.test(key) && (typeof field === "string" || typeof field === "number")) out[name] = MASK;
+      const masked = redactText(key, all, home, name);
+      if (SECRET_FIELD.test(key)) out[masked] = MASK;
+      else if (ACCOUNT_FIELD.test(key) && (typeof field === "string" || typeof field === "number")) out[masked] = MASK;
       else if (NAMED_VALUES.test(key) && typeof field === "object" && field !== null)
-        out[name] = Object.fromEntries(Object.keys(field).map((inner) => [redactText(inner, all, home), MASK]));
-      else out[name] = walk(field);
+        out[masked] = Object.fromEntries(Object.keys(field).map((inner) => [redactText(inner, all, home, name), MASK]));
+      else out[masked] = walk(field);
     }
     return out;
   };
@@ -254,6 +292,14 @@ export interface TaskLog {
   write<L extends { type: string }>(line: L): void;
 }
 
+/** What the user gave that every line is masked of, read each time so a new course key or name is covered. */
+export interface UserText {
+  /** Secrets such as the course key. */
+  secrets: (string | undefined)[];
+  /** The name the user typed in setup. */
+  name?: string;
+}
+
 export interface LogLimits {
   /** Past this, a task's log gets one line saying so and nothing more. */
   task: number;
@@ -282,8 +328,7 @@ export class DebugLogs {
   constructor(
     private dir: string,
     private on: () => boolean,
-    /** Secrets to mask in every line, such as the course key, read each time so a new key is covered. */
-    private secrets: () => (string | undefined)[] = () => [],
+    private user: () => UserText = () => ({ secrets: [] }),
     private now: () => string = () => new Date().toISOString(),
     private limits: LogLimits = LIMITS,
     /** The home folder to write as ~, from homePattern. */
@@ -309,15 +354,18 @@ export class DebugLogs {
   /** A writer for one run of a task. `secrets` are the run's own, such as its tool server token. */
   forTask(taskId: string, secrets: (string | undefined)[] = []): TaskLog {
     // Read once per run rather than per line: reading the course key decrypts it.
-    let all: (string | undefined)[] | null = null;
+    let mask: { all: (string | undefined)[]; name: RegExp | null } | null = null;
     return {
       write: (line) => {
         if (!this.on()) return;
         const at = this.now();
         this.enqueue(async () => {
           const file = line.type === "raw" ? this.rawFile(taskId) : this.taskFile(taskId);
-          all ??= [...secrets, ...this.secrets()];
-          const masked = redactValue({ ...line, at }, all, this.known, this.home);
+          if (!mask) {
+            const user = this.user();
+            mask = { all: [...secrets, ...user.secrets], name: namePattern(user.name) };
+          }
+          const masked = redactValue({ ...line, at }, mask.all, this.known, this.home, mask.name);
           await this.appendCapped(file, `${JSON.stringify(masked)}\n`, at);
         });
       },
@@ -329,12 +377,14 @@ export class DebugLogs {
     if (!this.on()) return;
     const at = this.now();
     this.enqueue(async () => {
-      const secrets = this.secrets();
+      const { secrets, name: typed } = this.user();
+      const name = namePattern(typed);
       // The message is masked with what the detail shows, and the detail with what the message shows.
       findAccountValues(message, this.known);
       const extra =
-        detail === undefined ? "" : ` ${JSON.stringify(redactValue(detail, secrets, this.known, this.home))}`;
-      const line = `${at} [${level}] ${redactText(message, [...secrets, ...withEscaped(this.known)], this.home)}${extra}\n`;
+        detail === undefined ? "" : ` ${JSON.stringify(redactValue(detail, secrets, this.known, this.home, name))}`;
+      const text = redactText(message, [...secrets, ...withEscaped(this.known)], this.home, name);
+      const line = `${at} [${level}] ${text}${extra}\n`;
       await mkdir(this.dir, { recursive: true });
       const size = await this.sizeOf(this.appFile);
       const bytes = Buffer.byteLength(line);
@@ -360,8 +410,8 @@ export class DebugLogs {
   /**
    * The log files for the export: the app logs, then the task logs newest first, up to `budget` bytes in all, since
    * each is read into memory and zipped there. `leftOut` counts the older task logs past it. Each file is masked again
-   * as it is read, since builds before 0.0.37 wrote the signed-in account into the raw logs; the files on disk stay as
-   * they are. An account value any file shows is masked in all of them.
+   * as it is read, since builds before 0.0.37 wrote the signed-in account into the raw logs and earlier builds didn't
+   * mask the user's name; the files on disk stay as they are. An account value any file shows is masked in all of them.
    */
   async snapshot(budget = EXPORT_BUDGET): Promise<{ files: LogFile[]; leftOut: number }> {
     await this.flush();
@@ -405,8 +455,13 @@ export class DebugLogs {
     }
     const known = new Set(this.known);
     for (const file of read) findAccountValues(file.text, known);
-    const secrets = [...this.secrets(), ...withEscaped(known)];
-    const files = read.map(({ name, text }) => ({ name, data: Buffer.from(redactText(text, secrets, this.home)) }));
+    const user = this.user();
+    const secrets = [...user.secrets, ...withEscaped(known)];
+    const typed = namePattern(user.name);
+    const files = read.map(({ name, text }) => ({
+      name,
+      data: Buffer.from(redactText(text, secrets, this.home, typed)),
+    }));
     return { files, leftOut };
   }
 
