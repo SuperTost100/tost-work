@@ -367,6 +367,31 @@ describe("TaskRunner when a project's folder is gone", () => {
     );
   });
 
+  it("starts a task saved for later in the folder the project uses now", async () => {
+    const { store, runner, runs } = recording();
+    const root = await parent();
+    const folder = join(root, "Business");
+    const moved = join(root, "Business 2026");
+    await mkdir(moved);
+    store.saveProject({
+      id: "p",
+      name: "Business",
+      description: "",
+      folder,
+      instructions: "",
+      createdAt: "2026-12-01T09:00:00.000Z",
+    });
+    // Saved while the project was on its first folder, which was renamed before the task started.
+    const saved = runner.create({ projectId: "p", brief: "Sum up the quotes", workdir: folder });
+    const project = store.getProject("p");
+    if (!project) throw new Error("The project is gone");
+    store.saveProject({ ...project, folder: moved });
+    const started = await runner.startSaved(saved.id, async (t) => t.attachments);
+    expect(started.workdir).toBe(moved);
+    await waitFor(() => store.getTask(saved.id)?.status === "done");
+    expect(runs).toEqual([saved.id]);
+  });
+
   it("points at the project's page while the project's own folder is gone too", async () => {
     const { store, runner } = recording();
     const folder = await gone();

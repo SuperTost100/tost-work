@@ -344,8 +344,12 @@ export class TaskRunner {
       if (task.projectId && this.removing.has(task.projectId)) throw new UserError("error.noProject");
       const at = this.now();
       const { auth: _auth, ...rest } = task;
+      // A task that hasn't run works where its project is now: the user may have chosen the project's folder again
+      // since it was saved.
+      const project = task.projectId ? this.store.getProject(task.projectId) : undefined;
       this.save({
         ...rest,
+        ...(project ? { workdir: project.folder } : {}),
         provider,
         ...(auth === "key" ? { auth: "key" as const } : {}),
         model,
