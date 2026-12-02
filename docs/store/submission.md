@@ -7,13 +7,13 @@ The steps to send the first Store submission of Tost Work, for a private audienc
 
 ## The build to submit
 
-The build is 0.0.37-dev, made from `main` at `8047383`:
+The build is 0.0.38-dev, made from `main` at `a09ff20`:
 
 | What | Value |
 | --- | --- |
-| Tost Work version | `0.0.37-dev` |
-| Store version in the package | `1.0.37.0` (from `node apps/desktop/scripts/store-version.mjs 0.0.37-dev`, which prints `1.0.37`, and the Store adds the last `.0`) |
-| Package file | `Tost Work 1.0.37.appx`, in the artifact [`tost-work-store-0.0.37-dev-8047383`](https://github.com/SuperTost100/tost-work/actions/runs/46672838429/artifacts/15502006458) of the Package workflow's "Microsoft Store package" job. GitHub keeps it until 2026-12-15 and asks for a sign-in to download it. After that date, run the Package workflow on the tag `v0.0.37-dev`, which points at `8047383` (`gh workflow run package.yml --ref v0.0.37-dev`): a run on `main` would build a later commit |
+| Tost Work version | `0.0.38-dev` |
+| Store version in the package | `1.0.38.0` (from `node apps/desktop/scripts/store-version.mjs 0.0.38-dev`, which prints `1.0.38`, and the Store adds the last `.0`) |
+| Package file | `Tost Work 1.0.38.appx`, in the artifact [`tost-work-store-0.0.38-dev-a09ff20`](https://github.com/SuperTost100/tost-work/actions/runs/46860746220/artifacts/15592473395) of the Package workflow's "Microsoft Store package" job. GitHub keeps it until 2026-12-16 and asks for a sign-in to download it. After that date, run the Package workflow on the tag `v0.0.38-dev`, which points at `a09ff20` (`gh workflow run package.yml --ref v0.0.38-dev`): a run on `main` would build a later commit |
 
 The package is the unsigned `.appx` the CI job uploads, not the test-signed copy it installs. Microsoft signs it: "Your MSIX and AppX packages don't have to be signed with a certificate rooted in a trusted certificate authority when submitting to the Microsoft Store" ([package requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements)).
 

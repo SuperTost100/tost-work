@@ -10,7 +10,7 @@ Microsoft's pages give no length limit for the notes field. If Partner Center re
 ## Notes for certification
 
 ```text
-Notes written on [FILL IN: date, e.g. 2026-11-12]. Package version 1.0.37.0, which is Tost Work 0.0.37-dev, a test build for a private group of testers.
+Notes written on [FILL IN: date, e.g. 2026-11-12]. Package version 1.0.38.0, which is Tost Work 0.0.38-dev, a test build for a private group of testers.
 
 WHAT THE APP IS
 Tost Work is a free, open-source desktop app (MIT licence, github.com/SuperTost100/tost-work) for doing everyday office work with AI on the user's own files. The user picks a project folder and writes a request; the AI makes or changes Word, Excel, PowerPoint and PDF files in that folder, asks when it needs a decision, and shows every file it changed.
@@ -99,7 +99,7 @@ The data folder stays after an uninstall. The privacy notice tells users which f
 For use only if Partner Center refuses the long notes. It shortens the safety details and leaves out the startup task.
 
 ```text
-Notes written on [FILL IN: date]. Package 1.0.37.0 = Tost Work 0.0.37-dev, a test build for a private group of testers.
+Notes written on [FILL IN: date]. Package 1.0.38.0 = Tost Work 0.0.38-dev, a test build for a private group of testers.
 
 Tost Work is a free, open-source app (github.com/SuperTost100/tost-work) that runs OpenAI's Codex CLI or Anthropic's Claude Code on the user's PC to make and change office files in a folder the user picks. It needs the user's own ChatGPT or Claude account, or an API key.
 

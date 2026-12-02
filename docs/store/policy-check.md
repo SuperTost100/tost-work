@@ -1,6 +1,6 @@
 # What Microsoft will check
 
-This is the Microsoft Store Policies read against Tost Work as it is on `main` at `8047383` (0.0.37-dev, the build to submit). Four points can fail certification: the `unvirtualizedResources` capability, where reports of AI results go, the installs of Codex and Claude Code, and test access for the reviewers. They come first, and each has the fallback to use if Microsoft says no.
+This is the Microsoft Store Policies read against Tost Work as it is on `main` at `a09ff20` (0.0.38-dev, the build to submit). Four points can fail certification: the `unvirtualizedResources` capability, where reports of AI results go, the installs of Codex and Claude Code, and test access for the reviewers. They come first, and each has the fallback to use if Microsoft says no.
 
 The policies read are **version 7.20, published 2026-09-15, in force since 2026-10-22** ([Microsoft Store Policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)). The Partner Center pages were read on 2026-11-11 at learn.microsoft.com and in their source repository, [MicrosoftDocs/windows-dev-docs](https://github.com/MicrosoftDocs/windows-dev-docs), last updated 2026-10-14. Policy quotes below are exact.
 
