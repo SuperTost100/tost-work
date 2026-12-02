@@ -326,7 +326,9 @@ export function maskAcrossRecords(text: string, patterns: [RegExp, string][]): s
         else walk(field, at);
       }
     };
-    walk(record, "");
+    // Under the record's type, so a user's message and the answer after it, which both hold a `text`, aren't joined.
+    const type = (record as { type?: unknown } | null | undefined)?.type;
+    walk(record, typeof type === "string" ? type : "");
     for (const path of [...runs.keys()]) if (!strings.has(path)) end(path);
     for (const [path, piece] of strings) {
       const run = runs.get(path);
@@ -348,9 +350,20 @@ function maskRun(run: Piece[], patterns: [RegExp, string][]): number[] {
     length += piece.text.length;
   }
   const joined = run.map((piece) => piece.text).join("");
+  // The pieces that hold text, in order. A long answer has thousands and every one can hold a match, so the piece at
+  // an offset is found by halving, not by going through them all.
+  const held = run.flatMap((piece, i) => (piece.text.length > 0 ? [i] : []));
   // The piece that holds the character at `offset`.
-  const pieceAt = (offset: number) =>
-    run.findLastIndex((piece, i) => (starts[i] ?? 0) <= offset && piece.text.length > 0);
+  const pieceAt = (offset: number) => {
+    let low = 0;
+    let high = held.length - 1;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if ((starts[held[middle] ?? 0] ?? 0) <= offset) low = middle;
+      else high = middle - 1;
+    }
+    return held[low] ?? -1;
+  };
   const matches = patterns
     .flatMap(([pattern, mask]) =>
       [...joined.matchAll(pattern)].map((m) => ({ from: m.index, to: m.index + m[0].length, mask })),
@@ -500,7 +513,10 @@ export class DebugLogs {
           const file = line.type === "raw" ? this.rawFile(taskId) : this.taskFile(taskId);
           all ??= [...secrets, ...this.user.secrets()];
           const masked = redactValue({ ...line, at }, all, this.known, this.home, this.nameNow());
-          await this.appendCapped(file, `${JSON.stringify(masked)}\n`, at);
+          // The type is the app's own word, which the debug view reads the line by, so a name that happens to be a
+          // word of it, such as "tool", doesn't change it.
+          const kept = { ...(masked as object), type: line.type };
+          await this.appendCapped(file, `${JSON.stringify(kept)}\n`, at);
         });
       },
     };

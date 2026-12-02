@@ -10,6 +10,7 @@ import {
   DebugLogs,
   findAccountValues,
   homePattern,
+  maskAcrossRecords,
   namePattern,
   redactText,
   redactValue,
@@ -899,6 +900,40 @@ describe("the user's name", () => {
     // What isn't a piece of a match stays as written.
     expect(raw.find((l) => l.provider === "codex")?.data.params).toMatchObject({ threadId: "th-1", itemId: "i-1" });
     expect(task[0]).toMatchObject({ type: "run", provider: "codex" });
+  });
+
+  it("joins the pieces of one answer only, not a user's message and the answer after it", async () => {
+    const { dir, debug, state } = await logs();
+    await mkdir(join(dir, "tasks"), { recursive: true });
+    const lines = [
+      { type: "user", text: "A" },
+      { type: "text.delta", text: "da!" },
+      { type: "text.delta", text: " Hi A" },
+      { type: "text.delta", text: "da" },
+    ];
+    await writeFile(join(dir, "tasks", "t1.jsonl"), lines.map((l) => `${JSON.stringify(l)}\n`).join(""));
+    state.name = "Ada";
+    const { files } = await debug.snapshot();
+    const read = (files[0]?.data.toString("utf8") ?? "").trim().split("\n");
+    expect(read.map((l) => JSON.parse(l).text)).toEqual(["A", "da!", " Hi [redacted]", ""]);
+  });
+
+  it("goes through a long answer whose every piece holds a match without slowing down", () => {
+    const name = namePattern("Ada");
+    if (!name) throw new Error("no pattern");
+    const text = `${Array.from({ length: 60_000 }, () => '{"type":"text.delta","text":"Ada "}').join("\n")}\n`;
+    // Each match sits inside one piece, so nothing changes here: redactText masks those.
+    expect(maskAcrossRecords(text, [[name, "[redacted]"]])).toBe(text);
+  });
+
+  it("keeps a line's type as the app wrote it when the name is a word of it", async () => {
+    const { dir, debug, state } = await logs();
+    state.name = "tool";
+    const log = debug.forTask("t1");
+    log.write({ type: "tool.end", id: "c1", output: "the tool ran" });
+    await debug.flush();
+    const line = JSON.parse((await readFile(join(dir, "tasks", "t1.jsonl"), "utf8")).trim());
+    expect(line).toMatchObject({ type: "tool.end", output: "the [redacted] ran" });
   });
 
   it("leaves a two-letter name alone in the logs", async () => {
