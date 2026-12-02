@@ -222,11 +222,10 @@ app.whenReady().then(async () => {
   // run asks for it. The course key is masked in every line, as anything shaped like a key is, and so is the name typed
   // in setup.
   let debugOn = store.getSettings().debug;
-  const debugLogs = new DebugLogs(
-    join(app.getPath("userData"), "logs"),
-    () => debugOn,
-    () => ({ secrets: [keys.get()?.key], name: store.getSettings().name }),
-  );
+  const debugLogs = new DebugLogs(join(app.getPath("userData"), "logs"), () => debugOn, {
+    secrets: () => [keys.get()?.key],
+    name: () => store.getSettings().name,
+  });
   appLog = (level, message, detail) => debugLogs.app(level, message, detail);
   // Test builds keep a log of events, with nothing the user wrote or named, for problem reports.
   const events = new EventLog(
