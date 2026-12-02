@@ -82,15 +82,14 @@ const httpsUrl = (url: string | undefined): string | null => {
 };
 
 /**
- * The email to the maker, already written, in English for the people who read it. It has the kind, the note, the AI
- * and model and the app's version, never the task's own text. The mail link and the card's copy button both take
+ * The email to the maker, already written, in English for the people who read it. It has the kind, the note and the
+ * AI and model, never the task's own text or the app's name. The mail link and the card's copy button both take
  * their subject and body from here, so what the user pastes is what the link carries.
  */
 export function mailMessage(
   task: Pick<Task, "provider" | "model" | "auth">,
   kind: ResultKind,
   note: string,
-  app: { version: string; build: string },
 ): { subject: string; body: string } {
   const provider = task.provider ?? "codex";
   const ai = AI_NAME[provider];
@@ -101,12 +100,11 @@ export function mailMessage(
   const body = [
     "Hello,",
     "",
-    `I'm reporting a result that ${ai} wrote in Tost Work, a desktop app that runs ${through} on ${account}.`,
+    `I'm reporting a result that ${ai} wrote in ${through}, on ${account}.`,
     "",
     `Kind: ${KIND_LABEL[kind]}`,
     ...(words ? [`What happened: ${words}`] : []),
     `AI: ${ai}, model ${nameFromId(task.model)} (${task.model}), through ${through}`,
-    `App: Tost Work ${app.version}, build ${app.build}`,
   ].join("\r\n");
   return { subject: `Report of a ${ai} result: ${KIND_LABEL[kind]}`, body };
 }
@@ -144,7 +142,6 @@ export interface ReportDeps {
   open(url: string): Promise<void>;
   /** The app log. Never given the note. */
   log(level: "info" | "warn", message: string, detail: Record<string, unknown>): void;
-  app: { version: string; build: string };
 }
 
 /** "Report this result": what the card offers for a task, and the report itself. */
@@ -206,7 +203,7 @@ export class ResultReports {
     const email = mailAddress(support.channel?.email);
     const url = httpsUrl(support.channel?.url);
     if (card.how === "email" && email) {
-      const message = mailMessage(task, input.kind, input.note, this.deps.app);
+      const message = mailMessage(task, input.kind, input.note);
       // A computer with no mail app can refuse the link. The card then still gives the address and the text to copy.
       const opened = await this.deps.open(mailtoUrl(email, message)).then(
         () => true,

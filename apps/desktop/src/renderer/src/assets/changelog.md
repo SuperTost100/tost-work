@@ -15,6 +15,18 @@
   wait here until the release bumps the version.
 -->
 
+## 0.0.38-dev
+
+### en
+
+- **A clear message when a project's folder is gone:** if a project's folder was moved or renamed, or is on a disk or cloud drive that isn't connected, a task in that project now stops straight away and says so, with the folder's path and what you can do. Before, it failed with a technical message in English.
+- **The email to Anthropic no longer names Tost Work:** the email that "Write to Anthropic" prepares holds the kind of problem, your note, and the AI and model. It no longer names Tost Work or its version.
+
+### it
+
+- **Un messaggio chiaro quando la cartella di un progetto non c'è più:** se la cartella di un progetto è stata spostata o rinominata, oppure si trova su un disco o un servizio cloud che non è collegato, un'attività di quel progetto ora si ferma subito e lo dice, indicando il percorso della cartella e cosa puoi fare. Prima falliva con un messaggio tecnico in inglese.
+- **L'email ad Anthropic non nomina più Tost Work:** l'email che "Scrivi ad Anthropic" prepara contiene il tipo di problema, la tua nota, l'AI e il modello, e non nomina più Tost Work né la sua versione.
+
 ## 0.0.37-dev
 
 ### en

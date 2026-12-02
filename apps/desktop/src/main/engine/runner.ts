@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { lstat } from "node:fs/promises";
+import { lstat, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import { type Language, trashName } from "../../shared/i18n";
 import type { AgentProvider, Approval, Decision, EngineEvent, KeptCopy, Project, Task } from "../../shared/model";
@@ -18,6 +18,19 @@ import type { Store } from "../store/store";
 import { SandboxNotReady, UserError, userMessage } from "../userError";
 import { noteText } from "./activity";
 import type { Engine } from "./engine";
+
+/**
+ * Throws when a project's folder isn't there any more, or isn't a folder, which happens when it was moved or renamed or
+ * its drive was disconnected. The app never makes it again: the agent would work in an empty folder, away from the
+ * user's files. A quick task's folder is the app's own, made before its first run, so it isn't checked here.
+ */
+async function projectFolderThere(folder: string): Promise<void> {
+  const found = await stat(folder).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT" || err.code === "ENOTDIR") return null;
+    throw err;
+  });
+  if (!found?.isDirectory()) throw new UserError("error.folderGone", { folder });
+}
 
 export interface NewTask {
   projectId: string | null;
@@ -220,6 +233,9 @@ export class TaskRunner {
         effort: task.effort,
         workdir,
       });
+      // Before the engine, so before anything that reads the folder (the step check, Claude Code's settings, the
+      // sandbox, the file list), each of which would fail on a missing one with a sentence about something else.
+      if (task.projectId !== null) await projectFolderThere(workdir);
       for await (const sent of this.engine.run({ task, project, workdir, followUp, signal: controller.signal })) {
         // A reply already waits for the next run, so this run's end isn't the task's: it stays running.
         if (sent.type === "done" && this.queued.has(taskId)) continue;
