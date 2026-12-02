@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { lstat } from "node:fs/promises";
-import { basename } from "node:path";
+import { basename, join, relative } from "node:path";
 import { type Language, trashName } from "../../shared/i18n";
 import type { AgentProvider, Approval, Decision, EngineEvent, KeptCopy, Project, Task } from "../../shared/model";
 import { answersText, BRIEF_MAX, questionItems } from "../../shared/model";
@@ -13,6 +13,7 @@ import {
   PRESET_MODELS,
 } from "../../shared/modelChoice";
 import { applyEvent, resume } from "../../shared/reduce";
+import { inside } from "../files";
 import type { Guard } from "../guard";
 import type { Store } from "../store/store";
 import { SandboxNotReady, UserError, userMessage } from "../userError";
@@ -344,12 +345,8 @@ export class TaskRunner {
       if (task.projectId && this.removing.has(task.projectId)) throw new UserError("error.noProject");
       const at = this.now();
       const { auth: _auth, ...rest } = task;
-      // A task that hasn't run works where its project is now: the user may have chosen the project's folder again
-      // since it was saved.
-      const project = task.projectId ? this.store.getProject(task.projectId) : undefined;
       this.save({
         ...rest,
-        ...(project ? { workdir: project.folder } : {}),
         provider,
         ...(auth === "key" ? { auth: "key" as const } : {}),
         model,
@@ -401,6 +398,19 @@ export class TaskRunner {
       ],
       updatedAt: at,
     });
+  }
+
+  /**
+   * Moves a project's tasks saved for later to the folder the user chose again for it, along with the files attached
+   * from inside the old folder, which moved with it. They haven't run, so nothing else ties them to the old place. A
+   * task that ran keeps its folder, and one that is starting right now is left alone.
+   */
+  moveDrafts(projectId: string, from: string, to: string): void {
+    for (const task of this.store.listProjectTasks(projectId)) {
+      if (task.status !== "draft" || this.starting.has(task.id)) continue;
+      const attachments = task.attachments.map((path) => (inside(from, path) ? join(to, relative(from, path)) : path));
+      this.updateDraft(task.id, { brief: task.brief, projectId, workdir: to, attachments });
+    }
   }
 
   /** Marks a finished task's work as looked at, so it's no longer "to check". Its place in Recent stays where it was. */

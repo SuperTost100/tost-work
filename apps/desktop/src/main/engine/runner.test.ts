@@ -367,12 +367,11 @@ describe("TaskRunner when a project's folder is gone", () => {
     );
   });
 
-  it("starts a task saved for later in the folder the project uses now", async () => {
+  it("moves the tasks saved for later with the project's folder, and leaves the ones that ran", async () => {
     const { store, runner, runs } = recording();
     const root = await parent();
     const folder = join(root, "Business");
-    const moved = join(root, "Business 2026");
-    await mkdir(moved);
+    await mkdir(folder);
     store.saveProject({
       id: "p",
       name: "Business",
@@ -381,15 +380,30 @@ describe("TaskRunner when a project's folder is gone", () => {
       instructions: "",
       createdAt: "2026-12-01T09:00:00.000Z",
     });
-    // Saved while the project was on its first folder, which was renamed before the task started.
-    const saved = runner.create({ projectId: "p", brief: "Sum up the quotes", workdir: folder });
+    const ran = runner.create({ projectId: "p", brief: "Sum up the quotes", workdir: folder });
+    expect((await runner.start(ran.id)).status).toBe("done");
+    const elsewhere = join(root, "price list.pdf");
+    const saved = runner.create({
+      projectId: "p",
+      brief: "Check the totals",
+      workdir: folder,
+      attachments: [join(folder, "quotes", "may.xlsx"), elsewhere],
+    });
+    // The folder is renamed, and the user chooses it again on the project's page.
+    const moved = join(root, "Business 2026");
+    await rename(folder, moved);
+    runner.moveDrafts("p", folder, moved);
+    // The file attached from inside the folder moved with it. The one from elsewhere didn't.
+    const files = [join(moved, "quotes", "may.xlsx"), elsewhere];
+    expect(store.getTask(saved.id)).toMatchObject({ status: "draft", workdir: moved, attachments: files });
+    expect(store.getTask(saved.id)?.messages[0]?.attachments).toEqual(files);
+    expect(store.getTask(ran.id)?.workdir).toBe(folder);
     const project = store.getProject("p");
     if (!project) throw new Error("The project is gone");
     store.saveProject({ ...project, folder: moved });
-    const started = await runner.startSaved(saved.id, async (t) => t.attachments);
-    expect(started.workdir).toBe(moved);
+    await runner.startSaved(saved.id, async (t) => t.attachments);
     await waitFor(() => store.getTask(saved.id)?.status === "done");
-    expect(runs).toEqual([saved.id]);
+    expect(runs).toEqual([ran.id, saved.id]);
   });
 
   it("points at the project's page while the project's own folder is gone too", async () => {

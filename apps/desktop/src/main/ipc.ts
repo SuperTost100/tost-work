@@ -393,6 +393,8 @@ export function registerIpc(
       else throw new Error(`Unknown project field: ${key}`);
     }
     store.saveProject(next);
+    // Tasks saved for later haven't run, so they go where the project is now. The ones that ran keep their folder.
+    if (next.folder !== project.folder) runner.moveDrafts(project.id, project.folder, next.folder);
     return next;
   });
   // For the project's page, which offers to choose the folder again while it's gone. By id, so the window can't ask
