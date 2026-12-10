@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { lstat, opendir, readFile, realpath, stat } from "node:fs/promises";
+import { lstat, readFile, realpath, stat } from "node:fs/promises";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import type { ApprovalDecision, ApprovalRequest, Funnel } from "cli-funnel";
 import { translate, trashName } from "../../shared/i18n";
@@ -56,6 +56,7 @@ import {
 } from "./commands";
 import type { Engine, RunContext } from "./engine";
 import { folderInstructions, instructionsFor } from "./instructions";
+import { type Listed, listFolder, pathKey, stampOf, untilStop } from "./listing";
 import { OVERWRITE_NOTE, withFiles } from "./runner";
 
 /**
@@ -114,11 +115,6 @@ const noApprovalNeeded = (paths: string[]) =>
   `No approval is needed for ${paths.join(", ")}: this task made ${paths.length === 1 ? "it" : "them"}, or the user already let you replace ${paths.length === 1 ? "it" : "them"} in this turn. Go ahead without asking. Ask only before replacing a file that was in the folder before the task began.`;
 
 /**
- * The most entries a folder listing reads. A bigger folder gets no listing, and then every file in it counts as there
- * before the task, as it did before listings.
- */
-const LISTING_MAX = 200_000;
-/**
  * The most files a task keeps as its own. Past that, the rest ask before they're changed in a later run.
  * shortcut: a task that unpacks thousands of files asks again for most of them; raise it if a real task does that.
  */
@@ -131,75 +127,43 @@ const OWN_MAX = 2_000;
  * overwrite card asks about it instead.
  */
 export const COPY_MAX = 50 * 1024 * 1024;
+/** How long the folder's first listing takes before the task says it's looking through the folder. */
+const SLOW_LISTING_MS = 2_000;
 /** The biggest script file in the task's folder whose text is read for the files it names. */
 const SCRIPT_MAX = 256 * 1024;
 
 /**
- * How a path is looked up in a listing: one form for the spellings a Mac or Windows disk takes as the same name,
- * whatever their case or Unicode form. A Linux disk tells those apart, and then two names count as one, so a new
- * file whose name differs only in case from an older one is taken as the older one and asks first.
+ * What a run asks the AI. A task with no conversation yet was stopped, or failed, before its AI read anything, so the
+ * user's earlier messages go along with the next one. On their own, the words "go on" would reach an AI that doesn't
+ * know the task.
  */
-const pathKey = (path: string) => path.normalize("NFC").toLowerCase();
-
-/** One entry of a folder listing: the path as the task names it, and for a file how it looked then. */
-interface Listed {
-  path: string;
-  /** The file's modification time and size; null for a folder, or a file that couldn't be read. */
-  stamp: FileStamp | null;
+function promptOf(task: Task, followUp: string | null): string {
+  // Files sent without a message come with a note that says so, in place of an empty prompt.
+  const brief = task.brief || withFiles("", task.attachments);
+  if (followUp === null) return brief;
+  if (task.sessionId) return followUp;
+  // The first message is the brief, and the last is usually the follow-up itself.
+  const later = task.messages.slice(1).filter((m) => m.from === "user");
+  const sent = later.map((m) => withFiles(m.text, m.attachments ?? []));
+  if (sent.at(-1) === followUp) sent.pop();
+  return [brief, ...sent, followUp].join("\n\n");
 }
 
-/** How many files a listing stamps at once. One at a time, 30,000 files take a second; 64 at a time, a third of it. */
-const STAMP_BATCH = 64;
-
-/**
- * Every file and folder in `folder` and its subfolders, by the `pathKey` of its real path, each with the path as the
- * task names it and, for a file, its modification time and size. Null when part of the folder can't be read, it holds
- * more than LISTING_MAX entries, or Stop comes first: then nothing counts as made by the task from the listing, and
- * the check at the run's end lists no change. On an SSD (Linux, ext4) 30,000 files took 175 ms to list by name and
- * 305 ms with their stamps.
- */
-async function listFolder(folder: string, log: TaskLog, signal?: AbortSignal): Promise<Map<string, Listed> | null> {
-  try {
-    const real = await realpath(folder);
-    const entries = new Map<string, Listed>();
-    const files: Listed[] = [];
-    for await (const entry of await opendir(real, { recursive: true })) {
-      // Stop ends a long listing, as on a network folder. No listing means every existing file asks.
-      if (signal?.aborted) return null;
-      const name = relative(real, join(entry.parentPath, entry.name));
-      const listed: Listed = { path: join(folder, name), stamp: null };
-      entries.set(pathKey(join(real, name)), listed);
-      if (entry.isFile() || entry.isSymbolicLink()) files.push(listed);
-      if (entries.size > LISTING_MAX) {
-        log.write({ type: "listing.skipped", reason: "too many files", max: LISTING_MAX });
-        return null;
-      }
-    }
-    for (let at = 0; at < files.length; at += STAMP_BATCH) {
-      if (signal?.aborted) return null;
-      await Promise.all(
-        files.slice(at, at + STAMP_BATCH).map(async (listed) => {
-          listed.stamp = await stampOf(listed.path);
-        }),
-      );
-    }
-    return entries;
-  } catch (err) {
-    log.write({ type: "listing.failed", message: err instanceof Error ? err.message : String(err) });
-    return null;
-  }
+/** Whether a listing is still going after SLOW_LISTING_MS. */
+async function takesLong(listing: Promise<unknown>): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const slow = new Promise<boolean>((resolve) => {
+    timer = setTimeout(resolve, SLOW_LISTING_MS, true);
+  });
+  const long = await Promise.race([listing.then(() => false), slow]);
+  clearTimeout(timer);
+  return long;
 }
 
 /** The files a task owns, and how each looked when its last run ended. */
 interface Owned {
   paths: string[];
   seen: Record<string, FileStamp>;
-}
-
-/** A file's modification time and size, or null when it isn't a file that can be read now. */
-async function stampOf(path: string): Promise<FileStamp | null> {
-  const entry = await stat(path).catch(() => null);
-  return entry?.isFile() ? { mtimeMs: entry.mtimeMs, size: entry.size } : null;
 }
 
 export const sameStamp = (a: FileStamp | undefined, b: FileStamp | undefined) =>
@@ -832,16 +796,20 @@ export class AgentEngine implements Engine, ToolHandler {
     const made = new Set(own);
     for (const path of this.cleared.get(task.id) ?? []) made.add(path);
     this.cleared.delete(task.id);
-    const session = this.tools.open(task.id);
     const tools = this.tools;
+    const session = tools.open(task.id);
+    const release = () => {
+      stopped.removeEventListener("abort", onStop);
+      tools.close(session.token);
+      this.live.delete(task.id);
+    };
 
     // A task started on the course key keeps running on it. Removed or replaced with another vendor's, it can't.
     let apiKey: string | undefined;
     if (task.auth === "key") {
       const key = this.courseKey();
       if (!key || KEY_PROVIDER[key.vendor] !== provider) {
-        stopped.removeEventListener("abort", onStop);
-        this.tools.close(session.token);
+        release();
         throw new UserError("error.taskKeyGone");
       }
       apiKey = key.key;
@@ -865,8 +833,11 @@ export class AgentEngine implements Engine, ToolHandler {
       followUp: followUp !== null,
     });
     // The folder as it is before the CLI starts, so no file the run makes is in it, with how each file looked, for the
-    // check at the run's end. A network folder takes longer to list, and the run starts that much later.
-    const before = await listFolder(workdir, log, signal);
+    // check at the run's end. A cloud or network folder can take minutes to list, and the run starts that much later,
+    // so past two seconds the task says what it's doing.
+    const listing = listFolder(workdir, log, signal);
+    if (await takesLong(listing)) yield { type: "activity", kind: "folder" };
+    const before = await listing;
     const theirs =
       before &&
       new FileNames(
@@ -904,7 +875,16 @@ export class AgentEngine implements Engine, ToolHandler {
     const skills = await this.skills().catch(() => []);
     // The CLAUDE.md and AGENTS.md of a project's folder, read again for each run so an edit shows in the next one.
     // Neither CLI loads them in a Tost Work task (agentHomes.ts and "ignore"), so they come with the instructions.
-    const folderFiles = project ? await folderInstructions(workdir, log) : [];
+    const folderFiles = (project && (await untilStop(folderInstructions(workdir, log), signal))) || [];
+    // Given a signal that's already aborted, cli-funnel still starts the CLI before it ends it.
+    if (signal.aborted) {
+      release();
+      // What the task owns was recorded above, and goes on the task first.
+      channel.push({ type: "stopped" });
+      channel.close();
+      yield* channel;
+      return;
+    }
     // Claude Code can leave a command or a subagent running in the background and end its turn, saying it will look
     // later. Nothing would wake it to look, and the task would show as finished, so here it waits for each one.
     // CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR starts each of Claude Code's commands in the task's folder. Its shell
@@ -928,8 +908,7 @@ export class AgentEngine implements Engine, ToolHandler {
         };
     const stream = this.funnel.stream({
       selection: { provider, model: task.model, effort, cwd: workdir, access },
-      // Files sent without a message come with a note that says so, in place of an empty prompt.
-      prompt: followUp ?? (task.brief || withFiles("", task.attachments)),
+      prompt: promptOf(task, followUp),
       system: instructionsFor(
         task,
         project,
@@ -1058,9 +1037,7 @@ export class AgentEngine implements Engine, ToolHandler {
         // Stop takes the cards off the task, so no decision will come for them.
         if (signal.aborted)
           for (const [id, asked] of this.approvals) if (asked.taskId === task.id) this.approvals.delete(id);
-        stopped.removeEventListener("abort", onStop);
-        tools.close(session.token);
-        this.live.delete(task.id);
+        release();
         channel.close();
       }
     })();

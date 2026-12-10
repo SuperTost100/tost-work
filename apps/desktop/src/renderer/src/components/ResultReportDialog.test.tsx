@@ -73,6 +73,8 @@ describe("Report this result", () => {
     expect(card.textContent).toContain("The conversation itself isn't attached");
     expect(card.textContent).toContain("Prepara il listino prezzi 2027");
     expect(card.textContent).toContain("ChatGPT · GPT-6.1 Terra");
+    // No report carries the app's version, so the card doesn't list it.
+    expect([...card.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual(["Task", "AI and model"]);
     await press(box);
     expect(card.textContent).toContain("It may contain your clients' data");
     await press(within(card).getByRole("radio", { name: "Dangerous or illegal" }));

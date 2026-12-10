@@ -1,6 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useContext, useEffect, useId, useRef, useState } from "react";
-import { versionLabel } from "@/lib/changelog";
 import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
 import { Spinner } from "@/lib/Spinner";
@@ -206,10 +205,6 @@ export function ResultReportDialog({
                   <dt>{t("result.ai")}</dt>
                   <dd>
                     {card.ai} · {nameFromId(card.model)}
-                  </dd>
-                  <dt>{t("report.version")}</dt>
-                  <dd>
-                    {versionLabel(__APP_VERSION__)} · build {__APP_BUILD__}
                   </dd>
                 </dl>
                 {card.how === "send" && (
