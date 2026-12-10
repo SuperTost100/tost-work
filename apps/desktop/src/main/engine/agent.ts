@@ -132,6 +132,23 @@ const SLOW_LISTING_MS = 2_000;
 /** The biggest script file in the task's folder whose text is read for the files it names. */
 const SCRIPT_MAX = 256 * 1024;
 
+/**
+ * What a run asks the AI. A task with no conversation yet was stopped, or failed, before its AI read anything, so the
+ * user's earlier messages go along with the next one. On their own, the words "go on" would reach an AI that doesn't
+ * know the task.
+ */
+function promptOf(task: Task, followUp: string | null): string {
+  // Files sent without a message come with a note that says so, in place of an empty prompt.
+  const brief = task.brief || withFiles("", task.attachments);
+  if (followUp === null) return brief;
+  if (task.sessionId) return followUp;
+  // The first message is the brief, and the last is usually the follow-up itself.
+  const later = task.messages.slice(1).filter((m) => m.from === "user");
+  const sent = later.map((m) => withFiles(m.text, m.attachments ?? []));
+  if (sent.at(-1) === followUp) sent.pop();
+  return [brief, ...sent, followUp].join("\n\n");
+}
+
 /** Whether a listing is still going after SLOW_LISTING_MS. */
 async function takesLong(listing: Promise<unknown>): Promise<boolean> {
   let timer: NodeJS.Timeout | undefined;
@@ -888,8 +905,7 @@ export class AgentEngine implements Engine, ToolHandler {
         };
     const stream = this.funnel.stream({
       selection: { provider, model: task.model, effort, cwd: workdir, access },
-      // Files sent without a message come with a note that says so, in place of an empty prompt.
-      prompt: followUp ?? (task.brief || withFiles("", task.attachments)),
+      prompt: promptOf(task, followUp),
       system: instructionsFor(
         task,
         project,

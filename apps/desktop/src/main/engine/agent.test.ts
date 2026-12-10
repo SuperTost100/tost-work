@@ -523,6 +523,29 @@ describe("AgentEngine", () => {
     },
   );
 
+  it("sends the brief with the next message when the AI never read it, as after a Stop before it started", async () => {
+    const { run, inputs } = setup(async () => ({ text: "ok" }));
+    const at = "2026-12-10T10:00:00.000Z";
+    const stopped = task({
+      attachments: ["/w/copy/prices.xlsx"],
+      messages: [
+        { from: "user", text: "Write the proposal", at, attachments: ["/home/me/prices.xlsx"] },
+        { from: "user", text: "Keep it short", at, followUp: true, attachments: ["/w/notes.txt"] },
+        { from: "user", text: "Go on", at, followUp: true },
+      ],
+    });
+    await run(stopped, "Go on");
+    expect(inputs[0]?.prompt).toBe(
+      "Write the proposal\n\nKeep it short\n\nFiles I attached to this message:\n- /w/notes.txt\n\nGo on",
+    );
+    // A prompt that isn't one of the user's messages comes after them too.
+    await run(task(), "The user wants to keep a.txt.");
+    expect(inputs[1]?.prompt).toBe("Write the proposal\n\nThe user wants to keep a.txt.");
+    // With a conversation to go back to, the AI has read the rest.
+    await run({ ...stopped, sessionId: "s1" }, "Go on");
+    expect(inputs[2]?.prompt).toBe("Go on");
+  });
+
   it("runs a task started at Maximum on the nearest level its model offers once the level is below Expert", async () => {
     let level: Level = "advanced";
     const { funnel, inputs } = fakeFunnel(async () => ({ text: "ok" }));
