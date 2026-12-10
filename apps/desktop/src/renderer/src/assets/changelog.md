@@ -15,6 +15,18 @@
   wait here until the release bumps the version.
 -->
 
+## 0.0.39-dev
+
+### en
+
+- **Tasks in a cloud folder no longer freeze the app:** starting a task in a project on Google Drive or another cloud or network folder could freeze Tost Work for a long time. Now you can keep using the app while the task reads the folder, and Stop works at once. If that takes more than a couple of seconds, the task says "Looking through the folder".
+- **A shorter report card:** the card of "Report this result" no longer shows the app's version, which isn't part of the report.
+
+### it
+
+- **Le attività in una cartella cloud non bloccano più l'app:** avviare un'attività in un progetto che sta su Google Drive, o in un'altra cartella cloud o di rete, poteva bloccare Tost Work a lungo. Ora puoi continuare a usare l'app mentre l'attività legge la cartella, e il pulsante Interrompi funziona subito. Se ci vuole più di un paio di secondi, nell'attività compare «Guardo nella cartella».
+- **Una scheda più breve per le segnalazioni:** la scheda di «Segnala questo risultato» non mostra più la versione dell'app, che non fa parte della segnalazione.
+
 ## 0.0.38-dev
 
 ### en
