@@ -879,7 +879,10 @@ export class AgentEngine implements Engine, ToolHandler {
     // Given a signal that's already aborted, cli-funnel still starts the CLI before it ends it.
     if (signal.aborted) {
       release();
-      yield { type: "stopped" };
+      // What the task owns was recorded above, and goes on the task first.
+      channel.push({ type: "stopped" });
+      channel.close();
+      yield* channel;
       return;
     }
     // Claude Code can leave a command or a subagent running in the background and end its turn, saying it will look

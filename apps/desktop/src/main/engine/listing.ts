@@ -44,11 +44,11 @@ let reading = 0;
 const queue: (() => void)[] = [];
 
 /** Does one read for a listing once fewer than READS_IN_ALL are under way. */
-async function inTurn(read: () => Promise<void>): Promise<void> {
+async function inTurn<T>(read: () => Promise<T>): Promise<T> {
   if (reading < READS_IN_ALL) reading++;
   else await new Promise<void>((turn) => queue.push(turn));
   try {
-    await read();
+    return await read();
   } finally {
     // The turn goes straight to the next one waiting, so the count stays as it is.
     const next = queue.shift();
@@ -109,7 +109,7 @@ export async function listFolder(
 
 async function readFolder(folder: string, log: TaskLog, signal: AbortSignal): Promise<Map<string, Listed> | null> {
   try {
-    const real = await realpath(folder);
+    const real = await inTurn(() => realpath(folder));
     const entries = new Map<string, Listed>();
     const files: Listed[] = [];
     let count = 0;

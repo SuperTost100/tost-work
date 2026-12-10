@@ -208,7 +208,7 @@ describe("a task in a folder that's slow to list", () => {
     const runner = new TaskRunner(store, engine, () => {});
     const { id } = runner.create({ projectId: "p", brief: "Prepara il preventivo", workdir: folder });
     const get = () => store.getTask(id) as Task;
-    return { runner, id, get, started, closed, end };
+    return { runner, store, id, get, started, closed, end };
   }
   const shown = (task: Task) => (task.activity ?? []).map((line) => line.kind);
 
@@ -260,13 +260,18 @@ describe("a task in a folder that's slow to list", () => {
     ["after them", 2_100],
   ] as const)
     it(`stops at once, ${when}, without starting the AI`, async () => {
-      const { runner, id, get, started, closed, end } = setup();
+      const { runner, store, id, get, started, closed, end } = setup();
+      // A file an earlier run made, which the user has saved since.
+      const saved = join(folder, "Note.txt");
+      await writeFile(saved, "the user's");
+      store.saveTask({ ...get(), own: [saved], ownSeen: { [saved]: { mtimeMs: 1, size: 1 } } });
       const run = runner.start(id);
       await until(() => disk.waiting === 1);
       vi.advanceTimersByTime(wait);
       await turns();
       runner.stop(id);
       expect((await run).status).toBe("stopped");
+      expect(get().own).toEqual([]);
       expect(shown(get())).toEqual(wait ? ["folder"] : []);
       expect(disk.waiting).toBe(1);
       expect(closed).toEqual(["tok"]);
