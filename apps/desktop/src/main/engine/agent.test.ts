@@ -917,7 +917,7 @@ describe("AgentEngine", () => {
         project,
         workdir,
         followUp: null,
-        signal: AbortSignal.abort(),
+        signal: new AbortController().signal,
       }));
     };
     return { workdir, inputs, run };
