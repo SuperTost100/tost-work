@@ -18,7 +18,14 @@ const cspInBuild = (): Plugin => ({
 });
 
 export default defineConfig({
-  main: { define: buildInfo, plugins: [licensesPlugin({ write: false })] },
+  main: {
+    define: buildInfo,
+    plugins: [licensesPlugin({ write: false })],
+    // listingHelper runs in a process of its own (engine/listing.ts), so it needs its own file.
+    build: {
+      rollupOptions: { input: { index: "src/main/index.ts", listingHelper: "src/main/engine/listingHelper.ts" } },
+    },
+  },
   preload: {
     define: buildInfo,
     plugins: [licensesPlugin({ write: false })],

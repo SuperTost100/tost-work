@@ -1,7 +1,10 @@
 /** @vitest-environment node */
-import { mkdir, mkdtemp, opendir, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { type ChildProcess, execFileSync, fork } from "node:child_process";
+import { closeSync, constants, openSync, rmSync, writeSync } from "node:fs";
+import { mkdir, mkdtemp, opendir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Task } from "../../shared/model";
 import { Store } from "../store/store";
@@ -9,46 +12,64 @@ import { AgentEngine, type AgentFunnel } from "./agent";
 import { listFolder, pathKey } from "./listing";
 import { TaskRunner } from "./runner";
 
-// The disk with folders that answer late, as a cloud folder's do: a folder in `held` is read only once `open` is called.
-const disk = vi.hoisted(() => ({
-  held: new Map<string, { wait: Promise<Error | undefined>; open: (err?: Error) => void }>(),
-  /** How many reads wait on a folder in `held`, and the most at once. */
-  waiting: 0,
-  most: 0,
-}));
-vi.mock("node:fs/promises", async () => {
-  const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
-  const readdir = async (path: string, options: { withFileTypes: true }) => {
-    const held = disk.held.get(path);
-    if (held) {
-      disk.most = Math.max(disk.most, ++disk.waiting);
-      const err = await held.wait;
-      disk.waiting--;
-      if (err) throw err;
-    }
-    return actual.readdir(path, options);
+// The helper is the real one, unless a test names a stand-in. In the real one a folder can be made to hang, see `hold`.
+const helpers = vi.hoisted(() => ({ preload: "", standIn: "", started: [] as ChildProcess[] }));
+vi.mock("node:child_process", async () => {
+  const actual = await vi.importActual<typeof import("node:child_process")>("node:child_process");
+  const fork = (helper: string, options: object) => {
+    const started = actual.fork(helpers.standIn || helper, { ...options, execArgv: ["--require", helpers.preload] });
+    helpers.started.push(started);
+    return started;
   };
-  return { ...actual, readdir, default: { ...actual, readdir } };
+  return { ...actual, fork, default: { ...actual, fork } };
 });
 
-/** Makes reads of a folder wait until the returned function is called, with the error they end in if any. */
-function hold(path: string): (err?: Error) => void {
-  let open: (err?: Error) => void = () => {};
-  const wait = new Promise<Error | undefined>((resolve) => {
-    open = resolve;
-  });
-  disk.held.set(path, { wait, open });
-  return open;
+/** Where `hold` puts its named pipes. The helper reads the pipe with a folder's name, if there is one, before the folder. */
+let gates: string;
+
+/** Makes the helper's read of every folder with this name hang, as a network folder's can, in the middle of a system call. */
+function hold(name: string) {
+  const gate = join(gates, name);
+  execFileSync("mkfifo", [gate]);
+  let pipe: number | null = null;
+  return {
+    /** Waits until the helper hangs on it. */
+    async reached() {
+      await until(() => {
+        try {
+          // Only opens once something is reading the pipe.
+          pipe ??= openSync(gate, constants.O_WRONLY | constants.O_NONBLOCK);
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code !== "ENXIO") throw err;
+        }
+        return pipe !== null;
+      });
+    },
+    /** Lets the read go on, or end in this error. */
+    open(err = "") {
+      rmSync(gate);
+      if (pipe === null) return;
+      if (err) writeSync(pipe, err);
+      closeSync(pipe);
+    },
+  };
 }
 
-/** Lets the disk and everything waiting on it move on: each turn waits for a read of its own. */
-const turns = async (count = 50) => {
-  for (let n = 0; n < count; n++) await stat(tmpdir());
-};
-const until = async (there: () => boolean) => {
-  for (let n = 0; n < 5000 && !there(); n++) await turns(1);
+/** A stand-in for the helper, which runs this code. */
+async function standIn(code: string) {
+  helpers.standIn = join(gates, "stand-in.mjs");
+  await writeFile(helpers.standIn, code);
+}
+
+async function until(there: () => boolean) {
+  for (const start = performance.now(); performance.now() - start < 4_000 && !there(); ) await wait(5);
   expect(there()).toBe(true);
-};
+}
+/** How a helper ended: killed by a signal, or with an exit code. */
+async function ended(helper: ChildProcess | undefined) {
+  await until(() => helper?.exitCode !== null || helper?.signalCode !== null);
+  return helper?.signalCode ?? helper?.exitCode;
+}
 
 const running = () => new AbortController().signal;
 let folder: string;
@@ -57,15 +78,34 @@ const log = { write: (line: object) => void lines.push(line as Record<string, un
 
 beforeEach(async () => {
   folder = await realpath(await mkdtemp(join(tmpdir(), "tw-listing-")));
+  gates = await mkdtemp(join(tmpdir(), "tw-gates-"));
   lines = [];
-  disk.most = 0;
+  helpers.started = [];
+  helpers.standIn = "";
+  helpers.preload = join(gates, "preload.cjs");
+  await writeFile(
+    helpers.preload,
+    `const { existsSync } = require("node:fs");
+    const disk = require("node:fs/promises");
+    const { basename, join } = require("node:path");
+    const { readdir, readFile } = disk;
+    disk.readdir = async (path, options) => {
+      const gate = join(${JSON.stringify(gates)}, basename(path));
+      const err = existsSync(gate) ? await readFile(gate, "utf8") : "";
+      if (err) throw new Error(err);
+      return readdir(path, options);
+    };
+    require("node:module").syncBuiltinESMExports();`,
+  );
 });
 afterEach(async () => {
   vi.useRealTimers();
-  for (const { open } of disk.held.values()) open();
-  disk.held.clear();
-  await turns();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  // However a listing went, no helper is left.
+  for (const helper of helpers.started) await ended(helper);
   await rm(folder, { recursive: true });
+  await rm(gates, { recursive: true });
 });
 
 describe("a folder's listing", () => {
@@ -114,65 +154,144 @@ describe("a folder's listing", () => {
     expect([...(listed ?? new Map()).keys()].sort()).toEqual(all.sort());
   });
 
-  it("leaves the app running while it reads the subfolders", async () => {
-    for (let n = 0; n < 100; n++) await mkdir(join(folder, `sub ${n}`));
-    let went = 0;
-    let going = true;
-    const turn = () => {
-      went++;
-      if (going) setImmediate(turn);
-    };
-    setImmediate(turn);
+  it("takes names with spaces, quotes, accents and line breaks", async () => {
+    const work = join(folder, 'L\'Offerta "finale"\nè già 100%');
+    const inside = join(work, "perché no\u2028", "$(date) `x` \\ 👍.txt");
+    await mkdir(join(inside, ".."), { recursive: true });
+    await writeFile(inside, "v1");
+    const listed = await listFolder(work, log, running());
+    expect([...(listed ?? new Map()).values()]).toEqual([
+      { path: join(inside, ".."), stamp: null },
+      { path: inside, stamp: { mtimeMs: expect.any(Number), size: 2 } },
+    ]);
+  });
+
+  it("has all of a folder that comes in several messages, and nothing of an empty one", async () => {
+    const names = Array.from({ length: 2_100 }, (_, n) => `sub ${n}`);
+    for (const name of names) await mkdir(join(folder, name));
     const listed = await listFolder(folder, log, running());
-    going = false;
-    expect(listed?.size).toBe(100);
-    // Read on the main thread, as a recursive opendir does, the 100 folders pass in a handful of turns.
-    expect(went).toBeGreaterThan(50);
+    expect([...(listed ?? new Map()).keys()].sort()).toEqual(names.map((name) => pathKey(join(folder, name))).sort());
+    expect((await listFolder(join(folder, "sub 7"), log, running()))?.size).toBe(0);
   });
 
-  it("keeps a thread free for the rest of the app, however many listings wait", async () => {
-    const late: string[] = [];
-    for (const task of ["a", "b", "c"])
-      for (let n = 0; n < 4; n++) {
-        const path = join(folder, task, `slow ${n}`);
-        await mkdir(path, { recursive: true });
-        hold(path);
-        late.push(path);
-      }
-    const first = listFolder(join(folder, "a"), log, running());
-    await until(() => disk.waiting === 2);
-    await turns();
-    // One listing leaves room for another.
-    expect(disk.waiting).toBe(2);
-    const rest = ["b", "c"].map((task) => listFolder(join(folder, task), log, running()));
-    await until(() => disk.waiting === 3);
-    await turns();
-    for (const path of late) disk.held.get(path)?.open();
-    expect((await Promise.all([first, ...rest])).map((listed) => listed?.size)).toEqual([4, 4, 4]);
-    expect(disk.most).toBe(3);
+  it("is missing for a folder with too many entries, and says so in the log", async () => {
+    for (const name of ["a", "b", "c"]) await mkdir(join(folder, name));
+    const helper = fork(join(import.meta.dirname, "listingHelper.ts"), {});
+    const answer = new Promise((resolve) => helper.once("message", resolve));
+    helper.send({ folder, max: 2 });
+    expect(await answer).toEqual({ real: folder, total: 3 });
+    helper.kill("SIGKILL");
+
+    await standIn("process.on('message', ({ max }) => process.send({ real: '/', total: max + 1 }))");
+    expect(await listFolder(folder, log, running())).toBeNull();
+    expect(lines).toEqual([{ type: "listing.skipped", reason: "too many files", max: 200_000 }]);
   });
 
-  it("ends at once when Stop comes during a read, and says nothing when that read fails later", async () => {
-    const slow = join(folder, "slow");
-    await mkdir(slow);
-    const open = hold(slow);
+  it("ends at once when Stop comes while a read hangs, and the helper with it", async () => {
+    await mkdir(join(folder, "slow"));
+    const slow = hold("slow");
     const stop = new AbortController();
     const listing = listFolder(folder, log, stop.signal);
-    await until(() => disk.waiting === 1);
+    await slow.reached();
     stop.abort();
     expect(await listing).toBeNull();
-    expect(disk.waiting).toBe(1);
-    open(new Error("EIO"));
-    await turns();
-    expect(disk.waiting).toBe(0);
+    expect(await ended(helpers.started[0])).toBe("SIGKILL");
     expect(lines).toEqual([]);
+  });
+
+  it("isn't held up by others that were stopped while they hung", async () => {
+    await mkdir(join(folder, "slow"));
+    await mkdir(join(folder, "other", "sub"), { recursive: true });
+    const slow = hold("slow");
+    const stop = new AbortController();
+    const hung = [1, 2, 3].map(() => listFolder(join(folder, "slow"), log, stop.signal));
+    await until(() => helpers.started.length === 3);
+    await slow.reached();
+    stop.abort();
+    expect(await Promise.all(hung)).toEqual([null, null, null]);
+    expect((await listFolder(join(folder, "other"), log, running()))?.size).toBe(1);
   });
 
   it("is missing when a subfolder can't be read, and says so in the log", async () => {
     for (const name of ["a", "b", "c"]) await mkdir(join(folder, name));
-    hold(join(folder, "b"))(new Error("EACCES: permission denied"));
-    expect(await listFolder(folder, log, running())).toBeNull();
+    const b = hold("b");
+    const listing = listFolder(folder, log, running());
+    await b.reached();
+    b.open("EACCES: permission denied");
+    expect(await listing).toBeNull();
     expect(lines).toEqual([{ type: "listing.failed", message: "EACCES: permission denied" }]);
+  });
+
+  it("is missing when the folder isn't there", async () => {
+    expect(await listFolder(join(folder, "gone"), log, running())).toBeNull();
+    expect(lines).toEqual([
+      { type: "listing.failed", message: `ENOENT: no such file or directory, realpath '${join(folder, "gone")}'` },
+    ]);
+  });
+});
+
+describe("the helper that lists a folder", () => {
+  it("ends when the app is gone, even while a read hangs", async () => {
+    await mkdir(join(folder, "slow"));
+    const slow = hold("slow");
+    const listing = listFolder(folder, log, running());
+    await slow.reached();
+    helpers.started[0]?.disconnect();
+    expect(await ended(helpers.started[0])).toBe("SIGKILL");
+    expect(await listing).toBeNull();
+  });
+
+  it("has nothing of the app's environment, so no token or key", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-test");
+    await standIn("process.on('message', () => process.send({ failed: Object.keys(process.env).join() }))");
+    await listFolder(folder, log, running());
+    const [names] = lines.map((line) => line.message);
+    expect(names).toContain("UV_THREADPOOL_SIZE");
+    expect(names).not.toContain("ANTHROPIC_API_KEY");
+    expect(names).not.toContain("HOME");
+  });
+
+  for (const [what, code, message] of [
+    ["can't start", "import './not-there.mjs'", "The listing helper ended early (1)"],
+    ["crashes", "process.on('message', () => { throw new Error('crash') })", "The listing helper ended early (1)"],
+    ["is killed", "process.kill(process.pid, 'SIGKILL')", "The listing helper ended early (SIGKILL)"],
+    [
+      "ends partway",
+      "process.send({ real: '/', total: 2 }); process.disconnect()",
+      "The listing helper ended early (0)",
+    ],
+    ["sends words", "process.send('garbage')", expect.any(String)],
+    ["sends nothing", "process.send(null)", expect.any(String)],
+    ["sends entries of no folder", "process.send({ entries: [['a']] })", expect.any(String)],
+    [
+      "sends entries that aren't",
+      "process.send({ real: '/', total: 1 }); process.send({ entries: [7] })",
+      expect.any(String),
+    ],
+  ] as const)
+    it(`leaves the listing missing when it ${what}`, async () => {
+      await standIn(code);
+      expect(await listFolder(folder, log, running())).toBeNull();
+      expect(lines).toEqual([{ type: "listing.failed", message }]);
+    });
+
+  it("leaves the listing missing when there's no program to run", async () => {
+    vi.spyOn(process, "execPath", "get").mockReturnValue(join(folder, "not there"));
+    expect(await listFolder(folder, log, running())).toBeNull();
+    expect(lines).toEqual([{ type: "listing.failed", message: expect.stringContaining("ENOENT") }]);
+  });
+
+  it("is killed on Stop even when all of it hangs", async () => {
+    const stuck = hold("stuck");
+    await standIn(`import { readFileSync } from "node:fs";
+      readFileSync(${JSON.stringify(join(gates, "stuck"))});`);
+    const stop = new AbortController();
+    const listing = listFolder(folder, log, stop.signal);
+    await stuck.reached();
+    stop.abort();
+    expect(await listing).toBeNull();
+    expect(await ended(helpers.started[0])).toBe("SIGKILL");
+    expect(lines).toEqual([]);
   });
 });
 
@@ -212,26 +331,26 @@ describe("a task in a folder that's slow to list", () => {
   }
   const shown = (task: Task) => (task.activity ?? []).map((line) => line.kind);
 
-  let open: (err?: Error) => void;
+  let slow: ReturnType<typeof hold>;
   beforeEach(async () => {
     await mkdir(join(folder, "slow"));
-    open = hold(join(folder, "slow"));
+    slow = hold("slow");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   });
 
   it("says it's looking through the folder after two seconds, before the AI starts", async () => {
     const { runner, id, get, started, closed, end } = setup();
     const run = runner.start(id);
-    await until(() => disk.waiting === 1);
+    await slow.reached();
     vi.advanceTimersByTime(1_900);
-    await turns();
+    await wait(20);
     expect(shown(get())).toEqual([]);
     vi.advanceTimersByTime(200);
     await until(() => shown(get()).length > 0);
     expect(shown(get())).toEqual(["folder"]);
     expect(get().status).toBe("running");
     expect(started).toEqual([]);
-    open();
+    slow.open();
     await until(() => get().sessionId === "s1");
     end();
     expect((await run).status).toBe("done");
@@ -241,21 +360,21 @@ describe("a task in a folder that's slow to list", () => {
 
   it("says nothing when the listing is quick, or when it's the one at the run's end that's slow", async () => {
     const { runner, id, get, started, end } = setup();
-    open();
+    slow.open();
     const run = runner.start(id);
     await until(() => started.length === 1);
     expect(vi.getTimerCount()).toBe(0);
-    const last = hold(join(folder, "slow"));
+    const last = hold("slow");
     end();
-    await until(() => disk.waiting === 1);
+    await last.reached();
     vi.advanceTimersByTime(60_000);
-    await turns();
-    last();
+    await wait(20);
+    last.open();
     expect((await run).status).toBe("done");
     expect(shown(get())).toEqual([]);
   });
 
-  for (const [when, wait] of [
+  for (const [when, ms] of [
     ["before the two seconds", 0],
     ["after them", 2_100],
   ] as const)
@@ -266,19 +385,18 @@ describe("a task in a folder that's slow to list", () => {
       await writeFile(saved, "the user's");
       store.saveTask({ ...get(), own: [saved], ownSeen: { [saved]: { mtimeMs: 1, size: 1 } } });
       const run = runner.start(id);
-      await until(() => disk.waiting === 1);
-      vi.advanceTimersByTime(wait);
-      await turns();
+      await slow.reached();
+      vi.advanceTimersByTime(ms);
+      await wait(20);
       runner.stop(id);
       expect((await run).status).toBe("stopped");
       expect(get().own).toEqual([]);
-      expect(shown(get())).toEqual(wait ? ["folder"] : []);
-      expect(disk.waiting).toBe(1);
+      expect(shown(get())).toEqual(ms ? ["folder"] : []);
+      expect(await ended(helpers.started.at(-1))).toBe("SIGKILL");
       expect(closed).toEqual(["tok"]);
       expect(vi.getTimerCount()).toBe(0);
-      // The read that was left answers, and nothing starts then either.
-      open();
-      await turns();
+      slow.open();
+      await wait(20);
       expect(started).toEqual([]);
       expect(get().status).toBe("stopped");
       // The same task runs on the next message.
@@ -291,15 +409,15 @@ describe("a task in a folder that's slow to list", () => {
 
   it("stops at once when the listing at the run's end is slow", async () => {
     const { runner, id, started, closed, end } = setup();
-    open();
+    slow.open();
     const run = runner.start(id);
     await until(() => started.length === 1);
-    hold(join(folder, "slow"));
+    slow = hold("slow");
     end();
-    await until(() => disk.waiting === 1);
+    await slow.reached();
     runner.stop(id);
     expect((await run).status).toBe("done");
-    expect(disk.waiting).toBe(1);
+    expect(await ended(helpers.started.at(-1))).toBe("SIGKILL");
     expect(closed).toEqual(["tok"]);
   });
 });

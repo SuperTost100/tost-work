@@ -1,8 +1,9 @@
-import type { Dirent } from "node:fs";
-import { readdir, realpath, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { type ChildProcess, fork } from "node:child_process";
+import { stat } from "node:fs/promises";
+import { extname, join } from "node:path";
 import type { FileStamp } from "../../shared/model";
 import type { TaskLog } from "../debugLog";
+import type { Answer, Question } from "./listingHelper";
 
 /**
  * The most entries a folder listing reads. A bigger folder gets no listing, and then every file in it counts as there
@@ -10,15 +11,20 @@ import type { TaskLog } from "../debugLog";
  */
 const LISTING_MAX = 200_000;
 
+/** listingHelper.ts, which the build puts next to the main process's file as .js. The tests run the .ts. */
+const HELPER = join(import.meta.dirname, `listingHelper${extname(import.meta.filename)}`);
+
 /**
- * How many reads a listing has waiting on the disk at once, and how many all listings have together. Node does the
- * app's file work on four threads, and a read of a cloud or network folder can hold one for seconds, so listings
- * never take all four, and one task's listing leaves a turn for another's. On an SSD (Linux, ext4) 30,000 files in
- * 300 folders take 520 ms, and 300 ms with 64 reads at once, which would leave the rest of the app waiting behind a
- * slow folder.
+ * All of the helper's environment, so no token or key the app has is in it. Node reads files on four threads, and
+ * sixteen read a slow folder in a quarter of the time: 605 subfolders that answer in 250 ms each take 9.8 s, not 38.
+ * On a fast disk the number makes little difference.
  */
-const READS_EACH = 2;
-const READS_IN_ALL = 3;
+const helperEnv = () => ({
+  ELECTRON_RUN_AS_NODE: "1",
+  UV_THREADPOOL_SIZE: "16",
+  // Where an AppImage keeps libraries the app's executable may need to start.
+  ...(process.env.LD_LIBRARY_PATH ? { LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH } : {}),
+});
 
 /**
  * How a path is looked up in a listing: one form for the spellings a Mac or Windows disk takes as the same name,
@@ -40,43 +46,6 @@ export async function stampOf(path: string): Promise<FileStamp | null> {
   return entry?.isFile() ? { mtimeMs: entry.mtimeMs, size: entry.size } : null;
 }
 
-let reading = 0;
-const queue: (() => void)[] = [];
-
-/** Does one read for a listing once fewer than READS_IN_ALL are under way. */
-async function inTurn<T>(read: () => Promise<T>): Promise<T> {
-  if (reading < READS_IN_ALL) reading++;
-  else await new Promise<void>((turn) => queue.push(turn));
-  try {
-    return await read();
-  } finally {
-    // The turn goes straight to the next one waiting, so the count stays as it is.
-    const next = queue.shift();
-    if (next) next();
-    else reading--;
-  }
-}
-
-/** Reads every item, READS_EACH at a time, until one fails or Stop comes. */
-async function readAll<T>(items: T[], signal: AbortSignal, read: (item: T, at: number) => Promise<void>) {
-  let next = 0;
-  const reader = async () => {
-    while (next < items.length && !signal.aborted) {
-      const at = next++;
-      try {
-        // Stop can come while a read waits its turn.
-        await inTurn(async () => {
-          if (!signal.aborted) await read(items[at] as T, at);
-        });
-      } catch (err) {
-        next = items.length;
-        throw err;
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: READS_EACH }, reader));
-}
-
 /** The result of `work`, or null as soon as Stop comes, without waiting for the read it's in the middle of. */
 export function untilStop<T>(work: Promise<T>, signal: AbortSignal): Promise<T | null> {
   return new Promise((resolve, reject) => {
@@ -93,10 +62,14 @@ export function untilStop<T>(work: Promise<T>, signal: AbortSignal): Promise<T |
  * more than LISTING_MAX entries, or Stop comes first: then nothing counts as made by the task from the listing, and
  * the check at the run's end lists no change.
  *
- * Each folder is read with its own asynchronous call. Node's recursive opendir reads the subfolders on the main
- * thread, so on a cloud or network folder the whole app froze until the last one answered. There's no time limit:
- * without the listing the app can't tell the user's files from the task's, and keeps no copies before commands. Stop
- * ends it at once.
+ * A process of its own reads the folder (listingHelper.ts), because a read of a cloud or network folder can hang, and
+ * one that hangs in the app's process keeps one of its few file threads until it answers, even after Stop. The
+ * process is the app's own executable run as Node, which reads faster than the app's main process or Electron's
+ * utilityProcess, where each read also waits for Electron's message loop. On a Mac, Electron's `fork` runs the Helper
+ * inside the app, so no second icon shows in the Dock and macOS asks for access to a folder in Tost Work's name.
+ *
+ * There's no time limit: without the listing the app can't tell the user's files from the task's, and keeps no copies
+ * before commands. Stop kills the process at once, and the process ends by itself when the app does.
  */
 export async function listFolder(
   folder: string,
@@ -104,49 +77,57 @@ export async function listFolder(
   signal: AbortSignal,
 ): Promise<Map<string, Listed> | null> {
   if (signal.aborted) return null;
-  return untilStop(readFolder(folder, log, signal), signal);
-}
-
-async function readFolder(folder: string, log: TaskLog, signal: AbortSignal): Promise<Map<string, Listed> | null> {
+  let helper: ChildProcess | undefined;
   try {
-    const real = await inTurn(() => realpath(folder));
-    const entries = new Map<string, Listed>();
-    const files: Listed[] = [];
-    let count = 0;
-    // The folders of one level at a time, so the entries come in the same order however long each folder takes.
-    let level = [""];
-    while (level.length) {
-      const found: Dirent[][] = [];
-      await readAll(level, signal, async (dir, at) => {
-        if (count > LISTING_MAX) return;
-        const here = await readdir(join(real, dir), { withFileTypes: true });
-        count += here.length;
-        found[at] = here;
-      });
-      if (signal.aborted) return null;
-      if (count > LISTING_MAX) {
-        log.write({ type: "listing.skipped", reason: "too many files", max: LISTING_MAX });
-        return null;
-      }
-      const below: string[] = [];
-      for (const [at, dir] of level.entries())
-        for (const entry of found[at] ?? []) {
-          const name = join(dir, entry.name);
-          const listed: Listed = { path: join(folder, name), stamp: null };
-          entries.set(pathKey(join(real, name)), listed);
-          if (entry.isDirectory()) below.push(name);
-          else if (entry.isFile() || entry.isSymbolicLink()) files.push(listed);
-        }
-      level = below;
-    }
-    await readAll(files, signal, async (listed) => {
-      listed.stamp = await stampOf(listed.path);
+    helper = fork(HELPER, {
+      env: helperEnv(),
+      execArgv: [],
+      stdio: ["ignore", "ignore", "ignore", "ipc"],
+      windowsHide: true,
+      signal,
+      killSignal: "SIGKILL",
     });
-    return signal.aborted ? null : entries;
+    const entries = await answerOf(helper, folder);
+    if (!entries) log.write({ type: "listing.skipped", reason: "too many files", max: LISTING_MAX });
+    return entries;
   } catch (err) {
-    // A read left behind by Stop can still fail, after the run has ended.
     if (!signal.aborted)
       log.write({ type: "listing.failed", message: err instanceof Error ? err.message : String(err) });
     return null;
+  } finally {
+    helper?.kill("SIGKILL");
   }
+}
+
+/** The helper's listing of `folder`, or null when it holds too many entries. Rejects if the helper fails or is killed. */
+function answerOf(helper: ChildProcess, folder: string): Promise<Map<string, Listed> | null> {
+  return new Promise((resolve, reject) => {
+    const entries = new Map<string, Listed>();
+    let real: string;
+    let left: number;
+    const take = (answer: Answer) => {
+      if ("failed" in answer) throw new Error(answer.failed);
+      if ("real" in answer) {
+        real = answer.real;
+        left = answer.total;
+        if (left > LISTING_MAX) return resolve(null);
+      } else
+        for (const [name, mtimeMs, size] of answer.entries) {
+          left--;
+          const stamp = mtimeMs === undefined || size === undefined ? null : { mtimeMs, size };
+          entries.set(pathKey(join(real, name)), { path: join(folder, name), stamp });
+        }
+      if (left === 0) resolve(entries);
+    };
+    helper.on("message", (answer: Answer) => {
+      try {
+        take(answer);
+      } catch (err) {
+        reject(err);
+      }
+    });
+    helper.on("error", reject);
+    helper.on("exit", (code, killed) => reject(new Error(`The listing helper ended early (${killed ?? code})`)));
+    helper.send({ folder, max: LISTING_MAX } satisfies Question);
+  });
 }
