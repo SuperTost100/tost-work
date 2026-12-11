@@ -38,17 +38,18 @@ async function list(folder: string, max: number): Promise<void> {
   const found: { name: string; file: boolean }[] = [];
   // The folders of one level at a time, so the entries come in the same order however long each folder takes.
   let level = [""];
-  while (level.length) {
+  while (level.length && found.length <= max) {
     const below: string[] = [];
     for await (const folders of inBatches(level, async (dir) => {
       const here = await readdir(join(real, dir), { withFileTypes: true });
       return here.map((entry) => ({ name: join(dir, entry.name), entry }));
-    }))
+    })) {
       for (const { name, entry } of folders.flat()) {
         found.push({ name, file: entry.isFile() || entry.isSymbolicLink() });
         if (entry.isDirectory()) below.push(name);
       }
-    if (found.length > max) break;
+      if (found.length > max) break;
+    }
     level = below;
   }
   send({ real, total: found.length });
