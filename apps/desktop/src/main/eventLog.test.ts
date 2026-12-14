@@ -101,7 +101,7 @@ describe("the events log of a test build", () => {
       log.app("started", { version: "0.0.28-dev", build: "c4d9a86", n: i, pad: "x".repeat(40) });
     await log.tail(1);
     expect(statSync(path).size).toBeLessThanOrEqual(512 * 1024);
-    expect((await log.tail(10_000)).endsWith("n=5999 pad=" + "x".repeat(40))).toBe(true);
+    expect((await log.tail(10_000)).endsWith(`n=5999 pad=${"x".repeat(40)}`)).toBe(true);
   });
 
   it("reports nothing in a stable build, even from a file an earlier test build left", async () => {
