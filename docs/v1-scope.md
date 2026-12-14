@@ -254,4 +254,4 @@ The interface ships in Italian and English. Setup takes the language from the sy
 
 ## Releases
 
-Alpha builds are GitHub pre-releases, downloaded by hand. The app starts updating itself at 0.1.0.
+Alpha builds are GitHub pre-releases, downloaded by hand. The app starts updating itself at 0.2.0 (#149).
