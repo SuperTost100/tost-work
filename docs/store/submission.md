@@ -13,7 +13,7 @@ The build is 0.1.0-alpha, made from `main` at `0230547`:
 | --- | --- |
 | Tost Work version | `0.1.0-alpha` |
 | Store version in the package | `1.0.100.0` (from `node apps/desktop/scripts/store-version.mjs 0.1.0-alpha`, which prints `1.0.100`, and the Store adds the last `.0`) |
-| Package file | `Tost Work 1.0.100.appx`, in the artifact [`tost-work-store-0.1.0-alpha-0230547`](https://github.com/SuperTost100/tost-work/actions/runs/49346664117/artifacts/16787977894) of the Package workflow's "Microsoft Store package" job. GitHub keeps it until 2026-12-28 and asks for a sign-in to download it. After that date, run the Package workflow on the tag `v0.1.0-alpha`, which points at `0230547` (`gh workflow run package.yml --ref v0.1.0-alpha`): a run on `main` would build a later commit |
+| Package file | `Tost Work 1.0.100.appx`, in the artifact [`tost-work-store-0.1.0-alpha-0230547`](https://github.com/SuperTost100/tost-work/actions/runs/49346664117/artifacts/16787977894) of the Package workflow's "Microsoft Store package" job. GitHub keeps it until 2026-12-28 at 17:23 UTC and asks for a sign-in to download it. Once it has expired, run the Package workflow on the tag `v0.1.0-alpha`, which points at `0230547` (`gh workflow run package.yml --ref v0.1.0-alpha`): a run on `main` would build a later commit |
 
 The package is the unsigned `.appx` the CI job uploads, not the test-signed copy it installs. Microsoft signs it: "Your MSIX and AppX packages don't have to be signed with a certificate rooted in a trusted certificate authority when submitting to the Microsoft Store" ([package requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements)).
 
