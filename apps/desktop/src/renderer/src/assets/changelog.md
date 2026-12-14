@@ -15,6 +15,26 @@
   wait here until the release bumps the version.
 -->
 
+## 0.1.0-alpha
+
+### en
+
+- **The first alpha of Tost Work:** a desktop app that has ChatGPT or Claude do real work on your documents, through the official Codex and Claude Code programs and your own subscription or API key. It's in Italian and English and runs on Mac, Windows and Linux.
+- **Projects and tasks:** a task in a project works inside the project's folder. The AI makes and changes Word, Excel, PowerPoint and PDF files there, asks you questions when it needs a decision, and ends with the files it touched, a preview of each one and a check against what you asked.
+- **Earlier versions kept:** when the AI replaces or deletes one of your files with its own tools, or with a command that names the file, Tost Work keeps the previous version, which you can restore with one click, or moves the file to the Trash. Most of those commands ask you first. A script that goes through the whole folder can still change files without a copy, so keep a backup of the folders that matter.
+- **Quick edit, Skills, Jobs and the Board:** drop a file and say what to change, and the AI works on a copy of it. Skills are instructions the AI follows, which you write yourself or start from the built-in guides. Jobs run requests that repeat on a schedule, and the Board shows every task.
+- **Your level, your sections:** setup asks how you use AI today, from Beginner to Expert, and shows the sections that fit. The optional sections can be turned on or off in Settings.
+- **Still an alpha:** some bugs are known and listed on GitHub. Tost Work doesn't update itself yet, so download each new version from the releases page.
+
+### it
+
+- **La prima alpha di Tost Work:** un'app per computer che fa lavorare ChatGPT o Claude sui tuoi documenti, attraverso i programmi ufficiali Codex e Claude Code e il tuo abbonamento o la tua chiave API. È in italiano e in inglese e funziona su Mac, Windows e Linux.
+- **Progetti e attività:** un'attività di un progetto lavora dentro la cartella del progetto. L'AI crea e modifica lì file Word, Excel, PowerPoint e PDF, ti fa domande quando deve prendere una decisione e alla fine mostra i file che ha toccato, un'anteprima di ognuno e un controllo rispetto a quello che avevi chiesto.
+- **Le versioni precedenti restano:** quando l'AI sostituisce o elimina uno dei tuoi file con i suoi strumenti, o con un comando che nomina il file, Tost Work conserva la versione precedente, che puoi ripristinare con un clic, oppure sposta il file nel Cestino. La maggior parte di questi comandi ti chiede prima il permesso. Uno script che passa in rassegna tutta la cartella può comunque modificare dei file senza farne una copia, quindi tieni un backup delle cartelle importanti.
+- **Modifica veloce, Skill, Lavori pianificati e Bacheca:** trascina un file e scrivi cosa cambiare, e l'AI lavora su una sua copia. Le skill sono istruzioni che l'AI segue, che puoi scrivere tu o ricavare dalle guide incluse. I Lavori pianificati eseguono le richieste che si ripetono, e la Bacheca mostra tutte le attività.
+- **Il tuo livello, le tue sezioni:** la configurazione iniziale ti chiede come usi l'AI oggi, da Principiante a Esperto, e mostra le sezioni adatte. Le sezioni facoltative si possono attivare o disattivare nelle Impostazioni.
+- **È ancora un'alpha:** alcuni problemi sono noti e sono elencati su GitHub. Tost Work non si aggiorna ancora da solo, quindi scarica ogni nuova versione dalla pagina delle release.
+
 ## 0.0.39-dev
 
 ### en

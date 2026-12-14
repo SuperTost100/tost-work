@@ -32,7 +32,7 @@ ChatGPT and Claude can already do real work on documents, spreadsheets and prese
 
 Tost Work has no account and no server of its own. It runs the official Codex CLI and Claude Code on your computer, signed in to your own ChatGPT or Claude subscription, or with an OpenAI or Anthropic API key. Tasks count against your plan or your key. Tost Work is free.
 
-The app is in Italian and English, with light and dark themes. It runs on Mac, Windows and Linux, and it's still in testing.
+The app is in Italian and English, with light and dark themes. It runs on Mac, Windows and Linux, and it's in alpha, so expect some bugs.
 
 ## What you can do
 
@@ -75,7 +75,7 @@ The app is in Italian and English, with light and dark themes. It runs on Mac, W
 
 ## Install
 
-Download the file for your computer from the [releases page](https://github.com/SuperTost100/tost-work/releases). Every build so far is a pre-release for testing.
+Download the file for your computer from the [releases page](https://github.com/SuperTost100/tost-work/releases). 0.1.0-alpha is the first alpha. Versions that end in `-dev` are test builds.
 
 | Computer | File |
 | --- | --- |
@@ -88,7 +88,7 @@ Download the file for your computer from the [releases page](https://github.com/
 - **Windows:** run the installer. It isn't signed yet, so Windows SmartScreen warns about an unknown publisher: choose More info, then Run anyway. On a Windows 11 PC with Smart App Control turned on, Windows blocks unsigned installers with no Run anyway button, so the app can't be installed there until it's signed ([#148](https://github.com/SuperTost100/tost-work/issues/148)).
 - **Linux:** make the file executable (`chmod +x Tost.Work-*.AppImage`) and open it. AppImages need FUSE 2, which Ubuntu 24.04 and later don't install by default: `sudo apt install libfuse2t64`. The AIs run their commands in a sandbox that needs `bubblewrap`, and `socat` for Claude Code. When something is missing, the app shows the commands to install it.
 
-Tost Work doesn't update itself yet. Until 0.1.0, download each new build from the releases page.
+Tost Work doesn't update itself yet, so download each new version from the releases page ([#149](https://github.com/SuperTost100/tost-work/issues/149)).
 
 ### First launch
 

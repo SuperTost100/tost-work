@@ -105,7 +105,7 @@ describe("About", () => {
     const feedback = new URL((screen.getByRole("link", { name: /Invia un feedback/ }) as HTMLAnchorElement).href);
     expect(feedback.searchParams.get("body")).toContain("Language: Italian");
     await click(/Novità della versione/);
-    expect(screen.getByText("Modalità debug:")).toBeTruthy();
+    expect(screen.getByText("La prima alpha di Tost Work:")).toBeTruthy();
   });
 
   it("lists the fonts, the icons and the npm packages with their licences", async () => {
