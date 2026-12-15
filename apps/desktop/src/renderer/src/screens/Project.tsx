@@ -27,6 +27,7 @@ export function Project({
   onDescribed,
   onEditInstructions,
   modelPicker,
+  projectAi,
   folderThere,
   onChooseFolder,
 }: {
@@ -58,6 +59,8 @@ export function Project({
   onEditInstructions: () => void;
   /** The AI and model for the task about to start, under the task box. */
   modelPicker?: React.ReactNode;
+  /** The row with the AI the project's new tasks start on. */
+  projectAi?: React.ReactNode;
   /** Whether the project's folder is there. Missing in a window without the app behind it. */
   folderThere?: () => Promise<boolean>;
   /** Lets the user choose the folder again, while it's gone. */
@@ -187,6 +190,7 @@ export function Project({
               </span>
               <span className="act">{t("project.edit")}</span>
             </button>
+            {projectAi}
             {onAddJob && (
               <div className="setrow">
                 <Icon name="calendar" />

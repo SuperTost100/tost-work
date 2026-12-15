@@ -12,6 +12,11 @@ export interface Project {
   folder: string;
   /** Text every task in this project reads first. */
   instructions: string;
+  /**
+   * What new tasks in this project start on. Missing follows the rest of the app: the last pick, as Settings keeps it.
+   * Projects from before 0.2 don't have it.
+   */
+  modelPick?: ModelPick;
   createdAt: string;
 }
 

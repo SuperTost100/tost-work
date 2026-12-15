@@ -13,6 +13,7 @@ import {
   paths,
   pickInput,
   placedTask,
+  projectPickInput,
   settingsPatch,
   taskInput,
   text,
@@ -90,6 +91,23 @@ describe("pickInput", () => {
     expect(() => pickInput({ pick: { preset: "slow" } })).toThrow(/pick/);
     expect(() => pickInput({ pick: { ai: "claude", model: "x" } })).toThrow(/pick/);
     expect(() => pickInput({ pick: "balanced" })).toThrow(/pick/);
+  });
+});
+
+describe("projectPickInput", () => {
+  it("takes a project's AI, or null to follow the rest of the app", () => {
+    expect(projectPickInput(null)).toBeNull();
+    expect(projectPickInput({ preset: "fast" })).toEqual({ preset: "fast" });
+    expect(projectPickInput({ ai: "key", model: "gpt-6.2-sol", effort: "high" })).toEqual({
+      ai: "key",
+      model: "gpt-6.2-sol",
+      effort: "high",
+    });
+  });
+
+  it("refuses anything else, missing included", () => {
+    for (const bad of [undefined, "fast", { preset: "slow" }, { ai: "gemini", model: "x", effort: "high" }, {}])
+      expect(() => projectPickInput(bad)).toThrow(/modelPick/);
   });
 });
 

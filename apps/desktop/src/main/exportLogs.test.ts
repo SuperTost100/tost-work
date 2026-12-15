@@ -25,6 +25,11 @@ const input: InfoInput = {
     sections: { board: false },
     modelPick: { ai: "claude", model: "claude-opus-5-5", effort: "high" },
   },
+  projects: [
+    {},
+    { modelPick: { preset: "thorough" } },
+    { modelPick: { ai: "key", model: "gpt-6.2-sol", effort: "low" } },
+  ],
   accounts: {
     codex: { installed: true, version: "0.164.0", loggedIn: true, account: EMAIL, plan: "plus" },
     claude: { installed: true, version: "2.1.310", loggedIn: false },
@@ -48,6 +53,8 @@ describe("buildInfo", () => {
       textSize: "normal",
       sections: { skills: true, quickEdit: true, jobs: true, board: false },
       modelPick: { ai: "claude", model: "claude-opus-5-5", effort: "high" },
+      projects: 3,
+      projectModelPicks: [{ preset: "thorough" }, { ai: "key", model: "gpt-6.2-sol", effort: "low" }],
       ais: [
         { ai: "chatgpt", kind: "subscription", connected: true },
         { ai: "claude", kind: "subscription", connected: false },
