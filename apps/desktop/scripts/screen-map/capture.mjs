@@ -7,6 +7,8 @@
 // - a CLI that is installing: the same preload makes the AI's status "not installed" and its install never finish;
 // - the Linux sandbox notice: the app runs on a PATH that has no bubblewrap or socat, which the real check finds;
 // - tasks that can't start: rows saved into the throwaway database, with the app's own Italian sentence.
+
+import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -42,10 +44,22 @@ process.on("exit", () => {
 const STILL =
   "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}";
 
-// What the page's API says on a platform the capture isn't on, or while an install runs. The app's preload exposes the API
-// with contextBridge, which makes `window.tostWork` read-only from the page, so this preload patches the call first.
-const preloadFor = ({ unconfined, installing }) => `const { contextBridge } = require("electron");
+// What the page's API says on a platform the capture isn't on, while an install runs, while an update waits, or after a
+// task found Claude's sign-in expired. The app's preload exposes the API with contextBridge, which makes
+// `window.tostWork` read-only from the page, so this preload patches the call first. With `updates`, the updater says
+// it's up to date (a capture runs unpackaged, where it never checks), and `window.captureUpdates.set` gives it another
+// state; its restart does nothing.
+const preloadFor = ({ unconfined, installing, updates, expired }) => `const { contextBridge } = require("electron");
 const expose = contextBridge.exposeInMainWorld.bind(contextBridge);
+let update = { status: "upToDate", at: new Date().toISOString() };
+const heard = [];
+if (${updates})
+  expose("captureUpdates", {
+    set: (state) => {
+      update = state;
+      for (const listener of heard) listener(state);
+    },
+  });
 contextBridge.exposeInMainWorld = (key, api) => {
   if (key !== "tostWork") return expose(key, api);
   const patched = { ...api, claudeUnconfined: ${unconfined} };
@@ -54,6 +68,28 @@ contextBridge.exposeInMainWorld = (key, api) => {
       ...api.account,
       status: async () => ({ installed: false, loggedIn: false }),
       install: () => new Promise(() => {}),
+    };
+  if (${expired})
+    patched.account = {
+      ...api.account,
+      status: async (provider) =>
+        provider === "claude"
+          ? { installed: true, version: "2.1.330", loggedIn: false, needsSignIn: true }
+          : api.account.status(provider),
+    };
+  if (${updates})
+    patched.updates = {
+      state: async () => update,
+      check: async () => {
+        update = { status: "upToDate", at: new Date().toISOString() };
+        for (const listener of heard) listener(update);
+        return update;
+      },
+      restart: async () => {},
+      onChange: (listener) => {
+        heard.push(listener);
+        return () => heard.splice(heard.indexOf(listener), 1);
+      },
     };
   return expose(key, patched);
 };
@@ -69,7 +105,7 @@ const italian = (key, vars = {}) => {
   return JSON.parse(found[1]).replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? `{${name}}`);
 };
 
-// options: unconfined and installing, for the preload above; path, the programs the app's PATH holds (linked from this
+// options: unconfined, installing, updates and expired, for the preload above; path, the programs the app's PATH holds (linked from this
 // computer's PATH by name) in place of the real PATH, so the sandbox check finds only those.
 const launch = async (settings, options = {}) => {
   const data = mkdtempSync(join(tmpdir(), "tost-work-screens-"));
@@ -100,9 +136,17 @@ const launch = async (settings, options = {}) => {
   });
   const page = await app.firstWindow();
   await page.waitForLoadState("domcontentloaded");
-  if (options.unconfined || options.installing) {
+  if (options.unconfined || options.installing || options.updates || options.expired) {
     const file = join(data, "preload.cjs");
-    writeFileSync(file, preloadFor({ unconfined: !!options.unconfined, installing: !!options.installing }));
+    writeFileSync(
+      file,
+      preloadFor({
+        unconfined: !!options.unconfined,
+        installing: !!options.installing,
+        updates: !!options.updates,
+        expired: !!options.expired,
+      }),
+    );
     await app.evaluate(
       ({ session }, f) => session.defaultSession.registerPreloadScript({ type: "frame", filePath: f }),
       file,
@@ -131,12 +175,13 @@ let flowIndex = 0;
 const flow = (name) => {
   flowIndex++;
   let n = 0;
-  return async (page, screen, note = "") => {
+  // grab: takes the picture in place of the page's screenshot, for a native menu, which isn't part of the page.
+  return async (page, screen, note = "", grab = (path) => page.screenshot({ path })) => {
     n++;
     await page.addStyleTag({ content: STILL }).catch(() => {});
     await page.waitForTimeout(450);
     const file = `${String(flowIndex).padStart(2, "0")}-${name}__${String(n).padStart(2, "0")}-${screen}.png`;
-    await page.screenshot({ path: join(dir, file) });
+    await grab(join(dir, file));
     manifest.push({ flow: name, n, screen, note, platform: process.platform, file });
     // Saved after every screen, so a step that fails later still leaves a usable capture.
     writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifest, null, 1));
@@ -148,6 +193,50 @@ const safe = async (label, fn) => {
   } catch (e) {
     console.log(`SKIP ${label}: ${e.message.split("\n")[0]}`);
   }
+};
+
+// A native menu, opened by a click on `target`, as it looks over the window. The page's screenshot doesn't show it, so the
+// picture comes from the X display (`import`, ImageMagick), cut to the window, which is put at the display's corner at
+// the page's size. Playwright's clicks don't move the X pointer, where the menu would open, so the capture tells the
+// app's menu where the click was. Returns the menu, to pick one of its items or close it.
+const nativeMenu = async (app, page, target, shot, screen, button = "left") => {
+  const box = await target.boundingBox();
+  if (!box) throw new Error(`no ${screen} to click`);
+  const at = { x: Math.round(box.x + Math.min(box.width / 2, 40)), y: Math.round(box.y + box.height / 2) };
+  await app.evaluate(({ BrowserWindow, Menu }, where) => {
+    BrowserWindow.getAllWindows()[0].setContentBounds({ x: 0, y: 0, width: 1280, height: 820 });
+    globalThis.captureAt = where;
+    if (globalThis.captureMenus) return;
+    globalThis.captureMenus = true;
+    const popup = Menu.prototype.popup;
+    Menu.prototype.popup = function (options = {}) {
+      globalThis.captureMenu = this;
+      return popup.call(this, { ...options, ...globalThis.captureAt });
+    };
+  }, at);
+  await page.waitForTimeout(300);
+  await target.click({ button });
+  await page.waitForTimeout(800);
+  const { x, y } = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getContentBounds());
+  try {
+    await shot(page, screen, "", async (path) =>
+      execFileSync("import", ["-window", "root", "-crop", `1280x820+${x}+${y}`, "+repage", path]),
+    );
+  } catch (err) {
+    // An open menu would take the clicks of every screen after this one.
+    await app.evaluate(() => globalThis.captureMenu?.closePopup());
+    throw err;
+  }
+  return {
+    pick: (label) =>
+      app.evaluate((_, l) => {
+        const item = globalThis.captureMenu.items.find((i) => i.label === l);
+        if (!item) throw new Error(`no menu item ${l}`);
+        globalThis.captureMenu.closePopup();
+        item.click();
+      }, label),
+    close: () => app.evaluate(() => globalThis.captureMenu.closePopup()),
+  };
 };
 
 // 1. Setup, from a fresh install.
@@ -299,6 +388,15 @@ await page.waitForSelector("text=Tost");
   await shot(page, "task-replace-file");
   await openTask(done.id);
   await shot(page, "task-done");
+  // The title after a double-click: a field, which Escape closes with the title as it was.
+  await safe("task rename", async () => {
+    await page.locator("h1.retitle").hover({ timeout: 3000 });
+    await shot(page, "task-rename-hint");
+    await page.locator("h1.retitle").dblclick();
+    await page.locator(".top input.rename").waitFor({ timeout: 3000 });
+    await shot(page, "task-rename");
+    await page.keyboard.press("Escape");
+  });
   // Report this result: its row is under the panel in task-done, and here is its card for a ChatGPT task (Claude's is
   // among the cards). The fake engine reports nowhere, and Cancel closes it.
   await safe("report this result, ChatGPT", async () => {
@@ -343,6 +441,29 @@ await page.waitForSelector("text=Tost");
   await safe("project page", async () => {
     await page.locator(".pcard").first().click({ timeout: 3000 });
     await shot(page, "project");
+  });
+  await safe("project AI menu", async () => {
+    await page.locator(".project-ai").click({ timeout: 3000 });
+    await page.locator(".model-menu").waitFor({ timeout: 3000 });
+    await shot(page, "project-ai-menu");
+    await page.keyboard.press("Escape");
+  });
+  // The menus are native: their pictures come from the display (see nativeMenu).
+  await safe("project task menu", async () => {
+    const row = page.locator(".item").filter({ hasText: "Prepara il listino prezzi 2027" }).first();
+    const menu = await nativeMenu(app, page, row, shot, "project-task-menu", "right");
+    await menu.close();
+  });
+  // Reset from the project's ⋯ menu, with the name typed, then Cancel: nothing is reset.
+  await safe("project reset", async () => {
+    const more = page.getByRole("button", { name: italian("recent.more", { name: "Alpi Logistica" }) }).first();
+    const menu = await nativeMenu(app, page, more, shot, "project-menu");
+    await menu.pick(italian("menu.resetProject"));
+    const card = page.getByRole("alertdialog");
+    await card.waitFor({ timeout: 4000 });
+    await card.locator("input").fill("Alpi Logistica");
+    await shot(page, "project-reset-card");
+    await card.getByRole("button", { name: "Annulla" }).click();
   });
   // The folder renamed on disk: the page says so when the window gets the focus back, and the name goes back after.
   await safe("project folder missing", async () => {
@@ -409,7 +530,13 @@ await safe("settings", async () => {
   await menu("settings");
   await page.waitForTimeout(500);
   const labels = (await page.locator(".snav > button, .snav > a").allInnerTexts()).map((l) => l.trim());
+  // "Report a problem" opens its card over the page, which would cover the screens after it.
+  const closeCard = async () => {
+    if (await page.getByRole("dialog").count()) await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached", timeout: 3000 });
+  };
   for (const l of labels) {
+    await closeCard();
     // Each page can replace the list, so the tab is found again by its label.
     if (!(await page.locator(".snav").count())) await menu("settings");
     await page.waitForTimeout(300);
@@ -421,8 +548,25 @@ await safe("settings", async () => {
       .catch(() => {});
     await shot(page, l.toLowerCase().replace(/[^a-zà-ú0-9]+/g, "-"));
   }
+  await closeCard();
   await page.click("[data-nav=profile]").catch(() => {});
   await shot(page, "profile");
+  // The app's reset card, with the name typed, then Cancel: nothing is reset.
+  await safe("app reset", async () => {
+    await menu("settings");
+    await page.waitForSelector(".snav");
+    await page
+      .locator(".snav > button, .snav > a")
+      .filter({ hasText: italian("settings.updates") })
+      .first()
+      .click();
+    await page.getByRole("button", { name: italian("reset.app.button") }).click({ timeout: 3000 });
+    const card = page.getByRole("alertdialog");
+    await card.waitFor({ timeout: 4000 });
+    await card.locator("input").fill("Tost Work");
+    await shot(page, "reset-app-card");
+    await card.getByRole("button", { name: "Annulla" }).click();
+  });
 });
 
 // 8. Tasks that can't start. The fake engine runs none of the checks that stop a real task, so each is saved as the
@@ -493,9 +637,18 @@ await safe("task errors", async () => {
     sandboxNotReady: { ready: false, missing: ["socat"], distro, appArmorRestrictsUserns: null },
     sandboxRun: { followUp: null },
   });
+  // A Claude task whose run found the sign-in expired, with its way to Settings.
+  const expired = failed(4, "Rileggi le condizioni di consegna", folder, {
+    provider: "claude",
+    model: "claude-opus-5-5",
+    error: italian("task.signInExpired", { ai: "Claude" }),
+    signIn: "claude",
+  });
   db.close();
   await page.reload();
   await page.waitForSelector("text=Tost");
+  await openTask(expired);
+  await shot(page, "claude-sign-in-expired");
   await openTask(claudeFolder);
   await shot(page, "claude-folder-settings");
   await openTask(chatgpt);
@@ -659,6 +812,50 @@ await safe("windows", async () => {
     await m.page.getByRole("alertdialog").getByRole("button", { name: "Annulla" }).click();
   } finally {
     kill(m.app);
+  }
+});
+
+// 13. Updates and sign-ins, from what the preload says: the updater up to date, then with a new version ready, and
+// Claude's sign-in found expired by a task. Nothing is downloaded or installed, and the restart does nothing.
+await safe("updates", async () => {
+  const shot = flow("updates");
+  const u = await launch(
+    { setupDone: true, name: "Tost", language: "it", theme: THEME, level: "expert", welcomed: stage ? version : null },
+    { updates: true, expired: true },
+  );
+  try {
+    await u.page.waitForSelector("text=Tost", { timeout: 20000 });
+    const tab = async (label) => {
+      if (!(await u.page.locator(".snav").count()))
+        await u.app.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()[0].webContents.send("menu:action", "settings"),
+        );
+      await u.page.waitForSelector(".snav");
+      await u.page.locator(".snav > button, .snav > a").filter({ hasText: label }).first().click();
+      await u.page.waitForTimeout(300);
+    };
+    await tab(italian("settings.updates"));
+    await u.page.getByRole("button", { name: italian("updates.check") }).click({ timeout: 3000 });
+    await shot(u.page, "settings-up-to-date");
+    await tab(italian("settings.accounts"));
+    await u.page.getByText(italian("ai.signInExpired")).waitFor({ timeout: 6000 });
+    // ChatGPT's row asks the real Codex, which takes a moment.
+    await u.page
+      .getByText(italian("ai.checking", { cli: "Codex" }))
+      .waitFor({ state: "detached", timeout: 20000 })
+      .catch(() => {});
+    await shot(u.page, "settings-claude-sign-in-expired");
+    await u.page.evaluate(() => window.captureUpdates.set({ status: "ready", version: "0.1.2-dev" }));
+    await tab(italian("settings.updates"));
+    await u.page
+      .getByRole("button", { name: italian("updates.restart") })
+      .first()
+      .waitFor({ timeout: 3000 });
+    await shot(u.page, "settings-update-ready");
+    await u.page.click("[data-nav=home]");
+    await shot(u.page, "sidebar-restart-to-update");
+  } finally {
+    kill(u.app);
   }
 });
 
