@@ -198,6 +198,8 @@ describe("commandWrites", () => {
     // A comment after the destination. The shell reading also takes its #> for a redirect, which only adds a target.
     expect(win("[IO.File]::Copy($from, 'note.txt' <# kept #>, $true)")).toContain("C:\\w\\note.txt");
     expect(win("[IO.File]::Copy($from, 'note' <# part #> + '.txt', $true)")).not.toContain("C:\\w\\note");
+    // A comment in the source isn't the destination, even with a comma and a path in it.
+    expect(win("[IO.File]::Copy($from <# , 'fake.txt' #>, 'note.txt', $true)")).toContain("C:\\w\\note.txt");
     // .NET takes its paths as they are: a bracket in one is part of the name, not a pattern.
     for (const command of ["[IO.File]::Copy($from, 'q[1].txt', $true)", "[IO.File]::WriteAllText('q[1].txt', 'x')"])
       expect(commandWrites(command, "C:\\w", "C:\\Users\\me", true).targets, command).toEqual([
@@ -208,6 +210,8 @@ describe("commandWrites", () => {
   it("reads a .NET copy with a long run of apostrophes and no comma quickly", () => {
     const start = performance.now();
     commandWrites(`[IO.File]::Copy(${"'".repeat(60)}X`, "C:\\w", "C:\\Users\\me", true);
+    commandWrites(`[IO.File]::Copy($a ${"<# ".repeat(5000)}`, "C:\\w", "C:\\Users\\me", true);
+    commandWrites(`[IO.File]::Copy($a ${"<# #> < ".repeat(5000)}`, "C:\\w", "C:\\Users\\me", true);
     expect(performance.now() - start).toBeLessThan(500);
   });
 
