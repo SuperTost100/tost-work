@@ -296,7 +296,7 @@ app.whenReady().then(async () => {
       () => store.getSettings().level,
     );
   } else {
-    // A failed check is unknown (null), not signed out. A sign-in a run found expired is signed out, as in Settings.
+    // A failed check is unknown (null), not signed out.
     const signedIn = (provider: AgentProvider) => accounts[provider].signedIn();
     const agent = new AgentEngine(funnel, language, {
       documents,

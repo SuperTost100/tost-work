@@ -41,10 +41,14 @@ export class Accounts {
     };
   }
 
-  /** Whether a task can run on this sign-in, as `status` says it. Null when the CLI couldn't be asked. */
+  /**
+   * Whether the CLI has a stored login, which decides the AI a new task runs on. Null when the CLI couldn't be asked.
+   * The mark of an expired sign-in doesn't count here: it changes only what Settings and the logs show, so a task sent
+   * to that AI still runs on it, and fails again with the sign-in message if the login still doesn't work.
+   */
   signedIn(): Promise<boolean | null> {
     return this.source.authStatus().then(
-      (auth) => auth.loggedIn && !this.refused,
+      (auth) => auth.loggedIn,
       () => null,
     );
   }
