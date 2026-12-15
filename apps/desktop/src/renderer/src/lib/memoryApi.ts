@@ -297,6 +297,13 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     openLicenses: async () => {
       api.licensesOpened++;
     },
+    // As in a development run, which doesn't update itself.
+    updates: {
+      state: async () => ({ status: "unavailable", reason: "notPackaged" }),
+      check: async () => ({ status: "unavailable", reason: "notPackaged" }),
+      restart: async () => {},
+      onChange: () => () => {},
+    },
     onOpenTask: (l) => {
       openListeners.add(l);
       // As the preload does: a click from before the window listened arrives a moment after it starts listening,

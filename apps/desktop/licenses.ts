@@ -22,6 +22,9 @@ export const ALLOWED_LICENSES: ReadonlySet<string> = new Set([
   "CC0-1.0",
   "Unlicense",
   "Zlib",
+  // The Python Software Foundation's licence, permissive like the others. It comes with argparse, which js-yaml needs
+  // for its command line only; js-yaml comes with electron-updater (#149).
+  "Python-2.0",
 ]);
 
 /**
@@ -94,6 +97,12 @@ const MISSING_TEXT: Record<string, LicenseText> = {
   "cli-funnel@1.0.0": {
     file: "LICENSE (github.com/SuperTost100/cli-funnel)",
     text: mit("2026 cli-funnel contributors"),
+  },
+  // electron-updater's (#149). Its repository has no LICENSE either, so this is the MIT text its package.json declares,
+  // with the author it names and the year of its first release.
+  "lazy-val@1.0.5": {
+    file: "LICENSE (MIT, from package.json)",
+    text: mit("2017 Vladimir Krivosheev"),
   },
   "isarray@1.0.0": {
     file: "LICENSE (github.com/juliangruber/isarray)",

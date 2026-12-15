@@ -459,6 +459,10 @@ const en = {
   "quit.detail": "If you quit now, it stops. You can resume it when you open Tost Work again.",
   "quit.detailMany": "If you quit now, they stop. You can resume them when you open Tost Work again.",
   "quit.quit": "Quit",
+  "update.restartDetail": "If you restart now to update, it stops. You can resume it when Tost Work opens again.",
+  "update.restartDetailMany":
+    "If you restart now to update, they stop. You can resume them when Tost Work opens again.",
+  "update.restart": "Restart",
   "task.failed": "Something went wrong: {error}",
   "task.offline": "Tost Work can't reach {ai}. Check your internet connection, then send the task again.",
   "task.signInExpired": "Your sign-in to {ai} has expired. Sign in again in Settings, then send the task again.",
@@ -1270,6 +1274,11 @@ const it: Record<MessageKey, string> = {
   "quit.detail": "Se esci adesso si interrompe. Potrai riprenderla quando riapri Tost Work.",
   "quit.detailMany": "Se esci adesso si interrompono. Potrai riprenderle quando riapri Tost Work.",
   "quit.quit": "Esci",
+  "update.restartDetail":
+    "Se riavvii adesso per aggiornare si interrompe. Potrai riprenderla quando Tost Work si riapre.",
+  "update.restartDetailMany":
+    "Se riavvii adesso per aggiornare si interrompono. Potrai riprenderle quando Tost Work si riapre.",
+  "update.restart": "Riavvia",
   "task.failed": "Qualcosa è andato storto: {error}",
   "task.offline":
     "Tost Work non riesce a raggiungere {ai}. Controlla la connessione a internet, poi invia di nuovo l'attività.",

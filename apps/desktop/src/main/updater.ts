@@ -1,0 +1,360 @@
+import type { UpdateFailure, UpdateState } from "../shared/api";
+import type { AppLog } from "./engine/runner";
+import type { EventLog } from "./eventLog";
+
+/** How often a running app looks for a new version, after the check at start. */
+export const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
+
+/** Where releases are listed and downloaded: GitHub, or a local server in a build made for testing the updater. */
+export interface Feed {
+  /** The repository's page: `<site>/releases/latest` and `<site>/releases/download/<tag>/`. */
+  site: string;
+  /** The repository in GitHub's API: `<api>/releases`. */
+  api: string;
+}
+
+export const GITHUB: Feed = {
+  site: "https://github.com/SuperTost100/tost-work",
+  api: "https://api.github.com/repos/SuperTost100/tost-work",
+};
+
+/**
+ * The feed of a build made with TOST_WORK_UPDATE_TEST_BUILD=1 (see build-info.ts): the address in
+ * TOST_WORK_UPDATE_FEED, which serves `releases/latest`, `api/releases` and `releases/download/<tag>/` as GitHub does.
+ */
+export const testFeed = (address: string): Feed => {
+  const site = address.replace(/\/+$/, "");
+  return { site, api: `${site}/api` };
+};
+
+/** A release as the updater needs it: its tag and whether GitHub marks it as a pre-release. */
+export interface Release {
+  tag: string;
+  prerelease: boolean;
+}
+
+type Version = { core: [number, number, number]; pre: string[] };
+
+/** `0.1.0-alpha` or `v0.1.1-dev` in parts, or null for a tag that isn't a version. */
+function parseVersion(text: string): Version | null {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z.-]+)?$/.exec(text);
+  if (!m) return null;
+  return { core: [Number(m[1]), Number(m[2]), Number(m[3])], pre: m[4] ? m[4].split(".") : [] };
+}
+
+/** Semver's order: the numbers first, then a version with a stage comes before the same number without one. */
+function compare(a: Version, b: Version): number {
+  for (let i = 0; i < 3; i++) if (a.core[i] !== b.core[i]) return (a.core[i] as number) - (b.core[i] as number);
+  if (!a.pre.length || !b.pre.length) return b.pre.length - a.pre.length;
+  for (let i = 0; i < Math.max(a.pre.length, b.pre.length); i++) {
+    const x = a.pre[i];
+    const y = b.pre[i];
+    if (x === undefined || y === undefined) return x === undefined ? -1 : 1;
+    if (x === y) continue;
+    const xn = /^\d+$/.test(x);
+    const yn = /^\d+$/.test(y);
+    if (xn && yn) return Number(x) - Number(y);
+    if (xn !== yn) return xn ? -1 : 1;
+    return x < y ? -1 : 1;
+  }
+  return 0;
+}
+
+/** The stage of a version: "dev", "alpha", "beta", or null for a stable version or a tag that isn't a version. */
+export const stageOf = (version: string): string | null => parseVersion(version)?.pre[0] ?? null;
+
+/**
+ * The tag to update to, or null. Tost decided on 2026-12-15 that an alpha, a beta or a stable install takes only full
+ * releases, while a dev build also takes the pre-releases of dev builds. Of those, the newest version after this one
+ * wins.
+ */
+export function pickRelease(current: string, releases: Release[]): string | null {
+  const now = parseVersion(current);
+  if (!now) return null;
+  const dev = now.pre[0] === "dev";
+  let best: { tag: string; version: Version } | null = null;
+  for (const release of releases) {
+    if (release.prerelease && !(dev && stageOf(release.tag) === "dev")) continue;
+    const version = parseVersion(release.tag);
+    if (!version || compare(version, now) <= 0) continue;
+    if (!best || compare(version, best.version) > 0) best = { tag: release.tag, version };
+  }
+  return best?.tag ?? null;
+}
+
+/** `fetch` as Electron's `net.fetch` offers it, which goes through the system's proxy. */
+export type Fetch = (url: string, init?: { headers?: Record<string, string> }) => Promise<Response>;
+
+/** An HTTP error with its status, which `failureOf` reads as electron-updater's own. */
+class HttpStatusError extends Error {
+  constructor(readonly statusCode: number) {
+    super(`HTTP ${statusCode}`);
+    this.name = "HttpStatusError";
+  }
+}
+
+async function getJson(fetch: Fetch, url: string): Promise<unknown> {
+  const res = await fetch(url, { headers: { Accept: "application/json" } });
+  if (!res.ok) throw new HttpStatusError(res.status);
+  return res.json();
+}
+
+/** A release from GitHub's answer, which comes from the network and is checked like any other input. */
+function releaseOf(item: unknown): (Release & { draft: boolean }) | null {
+  if (typeof item !== "object" || item === null) return null;
+  const r = item as Record<string, unknown>;
+  if (typeof r.tag_name !== "string" || r.tag_name.length > 100) return null;
+  return { tag: r.tag_name, prerelease: r.prerelease === true, draft: r.draft === true };
+}
+
+/**
+ * The tag of the release to update to, or null when there's none newer. An alpha, beta or stable install asks only
+ * for GitHub's latest full release, at the repository's own address, which has no API rate limit: a classroom behind
+ * one address could pass the API's 60 requests an hour. A dev build lists the newest releases through the API.
+ */
+export async function findRelease(current: string, feed: Feed, fetch: Fetch): Promise<string | null> {
+  let releases: Release[];
+  if (stageOf(current) === "dev") {
+    const list = await getJson(fetch, `${feed.api}/releases?per_page=30`);
+    releases = (Array.isArray(list) ? list : [])
+      .map(releaseOf)
+      .filter((r): r is Release & { draft: boolean } => r !== null && !r.draft);
+  } else {
+    let latest: unknown;
+    try {
+      latest = await getJson(fetch, `${feed.site}/releases/latest`);
+    } catch (err) {
+      // No full release yet, so nothing to update to.
+      if (err instanceof HttpStatusError && err.statusCode === 404) return null;
+      throw err;
+    }
+    const release = releaseOf(latest);
+    releases = release ? [{ tag: release.tag, prerelease: false }] : [];
+  }
+  return pickRelease(current, releases);
+}
+
+export type Unavailable = Extract<UpdateState, { status: "unavailable" }>["reason"];
+
+/**
+ * Why this copy doesn't update itself, or null when it does. The Microsoft Store updates its own build. A development
+ * run (`pnpm dev`) has nothing to replace. On Linux only the AppImage can replace itself.
+ */
+export function unavailableReason(app: {
+  packaged: boolean;
+  windowsStore: boolean;
+  platform: NodeJS.Platform;
+  appImage: string | undefined;
+}): Unavailable | null {
+  if (app.windowsStore) return "store";
+  if (!app.packaged) return "notPackaged";
+  if (app.platform === "linux" && !app.appImage) return "notAppImage";
+  return null;
+}
+
+/** What electron-updater says when a release lacks the file it looks for, or the file doesn't parse. */
+const MISSING_FILES = new Set([
+  "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND",
+  "ERR_UPDATER_INVALID_UPDATE_INFO",
+  "ERR_UPDATER_NO_FILES_PROVIDED",
+  "ERR_UPDATER_ZIP_FILE_NOT_FOUND",
+  "ERR_UPDATER_NO_CHECKSUM",
+]);
+
+/** The reason the window shows for an error, from where it happened and electron-updater's code. */
+export function failureOf(err: unknown, phase: "check" | "download" | "install", online: boolean): UpdateFailure {
+  if (phase === "install") return "install";
+  if (!online) return "offline";
+  const e = err as { code?: unknown; statusCode?: unknown } | null;
+  if (typeof e?.code === "string" && MISSING_FILES.has(e.code)) return "missingFiles";
+  if (e?.statusCode === 404) return "missingFiles";
+  return phase === "download" ? "download" : "network";
+}
+
+/** What the updater uses of electron-updater's AppUpdater, so the tests can stand in for it. */
+export interface UpdateEngine {
+  autoDownload: boolean;
+  autoInstallOnAppQuit: boolean;
+  autoRunAppAfterInstall: boolean;
+  requestHeaders: Record<string, string | number | string[] | undefined> | null;
+  previousBlockmapBaseUrlOverride: string | null;
+  logger: { info(message?: unknown): void; warn(message?: unknown): void; error(message?: unknown): void } | null;
+  setFeedURL(options: { provider: "generic"; url: string; useMultipleRangeRequest: boolean }): void;
+  checkForUpdates(): Promise<{
+    isUpdateAvailable: boolean;
+    updateInfo: { version: string };
+    downloadPromise?: Promise<unknown> | null;
+  } | null>;
+  quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void;
+  on(event: "download-progress", listener: (progress: { percent: number }) => void): unknown;
+  on(event: "error", listener: (error: Error) => void): unknown;
+}
+
+/** electron-updater's updater for this platform, loaded only when a check needs it. */
+export async function loadEngine(platform: NodeJS.Platform): Promise<UpdateEngine> {
+  const updater = await import("electron-updater");
+  if (platform === "darwin") return new updater.MacUpdater();
+  if (platform === "win32") return new updater.NsisUpdater();
+  return new updater.AppImageUpdater();
+}
+
+export interface UpdaterDeps {
+  /** The running version, as electron-updater reads it. */
+  version: string;
+  unavailable: Unavailable | null;
+  load: () => Promise<UpdateEngine>;
+  fetch: Fetch;
+  feed: Feed;
+  online: () => boolean;
+  /** Every new state, for the windows. */
+  changed: (state: UpdateState) => void;
+  /** Asks before restarting while tasks work, as quitting does. False when the user cancels. */
+  confirmRestart: () => Promise<boolean>;
+  /** The restart didn't happen after all, so the app carries on as before. */
+  restartFailed: () => void;
+  events: Pick<EventLog, "app" | "error">;
+  log: AppLog;
+}
+
+/**
+ * Checks for a new version at start and every few hours, downloads it in the background, and installs it only when
+ * the user asks for the restart: never by itself, and never on quit. The checks go to GitHub only.
+ */
+export class Updater {
+  private current: UpdateState;
+  private engine: Promise<UpdateEngine> | null = null;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private installing = false;
+
+  constructor(private deps: UpdaterDeps) {
+    this.current = deps.unavailable ? { status: "unavailable", reason: deps.unavailable } : { status: "idle" };
+  }
+
+  get state(): UpdateState {
+    return this.current;
+  }
+
+  /** The first check now, then one every `every` milliseconds. Nothing on a build that doesn't update itself. */
+  start(every = CHECK_EVERY_MS): void {
+    if (this.current.status === "unavailable" || this.timer) return;
+    void this.check();
+    this.timer = setInterval(() => void this.check(), every);
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  async check(): Promise<UpdateState> {
+    const { status } = this.current;
+    if (status === "unavailable" || status === "checking" || status === "downloading" || status === "ready")
+      return this.current;
+    this.set({ status: "checking" });
+    let phase: "check" | "download" = "check";
+    try {
+      const tag = await findRelease(this.deps.version, this.deps.feed, this.deps.fetch);
+      if (!tag) {
+        this.set({ status: "upToDate" });
+        return this.current;
+      }
+      const engine = await this.loadEngine();
+      // GitHub's downloads don't answer several ranges in one request, as electron-updater's own GitHub provider knows.
+      engine.setFeedURL({
+        provider: "generic",
+        url: `${this.deps.feed.site}/releases/download/${tag}`,
+        useMultipleRangeRequest: false,
+      });
+      const result = await engine.checkForUpdates();
+      // The release's files can name a version that isn't newer, and electron-updater then has nothing to download.
+      if (!result?.isUpdateAvailable || !result.downloadPromise) {
+        this.set({ status: "upToDate" });
+        return this.current;
+      }
+      phase = "download";
+      this.set({ status: "downloading", version: result.updateInfo.version, percent: 0 });
+      await result.downloadPromise;
+      this.set({ status: "ready", version: result.updateInfo.version });
+    } catch (err) {
+      this.fail(failureOf(err, phase, this.deps.online()), err);
+    }
+    return this.current;
+  }
+
+  /** Quits and installs the update that's ready, then opens the new version. */
+  async restart(): Promise<void> {
+    if (this.current.status !== "ready" || this.installing) return;
+    const { version } = this.current;
+    if (!(await this.deps.confirmRestart())) return;
+    this.installing = true;
+    this.deps.events.app("update", { status: "restart", version });
+    try {
+      const engine = await this.loadEngine();
+      // Silent, so Windows shows no installer, and the new version opens once it's in place.
+      engine.quitAndInstall(true, true);
+    } catch (err) {
+      this.installFailed(err);
+    }
+  }
+
+  private loadEngine(): Promise<UpdateEngine> {
+    if (this.engine) return this.engine;
+    this.engine = this.deps.load().then((engine) => {
+      engine.autoDownload = true;
+      // Tost decided the update installs only when the user asks for the restart. On a Mac this also keeps
+      // Squirrel.Mac from fetching it ahead and installing it on the next quit.
+      engine.autoInstallOnAppQuit = false;
+      engine.autoRunAppAfterInstall = true;
+      // electron-updater sends a random id kept in the app's data with every request, for staged rollouts the app
+      // doesn't use. A fixed value keeps the requests from telling one install from another.
+      engine.requestHeaders = { "x-user-staging-id": "none" };
+      // A differential download compares with the running version's files, which are in that version's release.
+      engine.previousBlockmapBaseUrlOverride = `${this.deps.feed.site}/releases/download/v${this.deps.version}`;
+      engine.logger = {
+        info: (message) => this.deps.log("info", `Updater: ${String(message)}`),
+        warn: (message) => this.deps.log("warn", `Updater: ${String(message)}`),
+        error: (message) => this.deps.log("error", `Updater: ${String(message)}`),
+      };
+      engine.on("download-progress", (progress) => {
+        if (this.current.status !== "downloading") return;
+        const percent = Math.min(100, Math.max(0, Math.floor(progress.percent)));
+        if (percent !== this.current.percent) this.set({ ...this.current, percent });
+      });
+      // Errors of a check or a download also reject their promise; only the install's come here alone, as on a Mac,
+      // where Squirrel.Mac installs after quitAndInstall has returned.
+      engine.on("error", (err) => {
+        if (this.installing) this.installFailed(err);
+      });
+      return engine;
+    });
+    // A load that failed is tried again at the next check.
+    this.engine.catch(() => {
+      this.engine = null;
+    });
+    return this.engine;
+  }
+
+  private installFailed(err: unknown): void {
+    this.installing = false;
+    this.fail("install", err);
+    this.deps.restartFailed();
+  }
+
+  private fail(reason: UpdateFailure, err: unknown): void {
+    this.deps.log("error", `Update failed (${reason})`, err);
+    this.deps.events.error("update", err);
+    this.set({ status: "failed", reason });
+  }
+
+  private set(state: UpdateState): void {
+    this.current = state;
+    this.deps.changed(state);
+    // The events log gets each step, not each percent.
+    if (state.status === "downloading" && state.percent > 0) return;
+    this.deps.events.app("update", {
+      status: state.status,
+      version: "version" in state ? state.version : undefined,
+      reason: "reason" in state ? state.reason : undefined,
+    });
+  }
+}

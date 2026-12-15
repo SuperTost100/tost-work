@@ -17,6 +17,14 @@ files:
   # The menu-bar and tray icons, read with nativeImage from the app's archive.
   - resources/tray/**
   - package.json
+# The update files the app's updater reads (src/main/updater.ts): latest-mac.yml, latest.yml and latest-linux.yml, with the
+# Mac zips and the Windows installer's blockmap. The app finds the release itself and points electron-updater at that
+# release's downloads, so this address is only the one written into app-update.yml. Every version writes latest*.yml,
+# whatever its stage, because the app picks the release by stage on its own. The files are attached to a release by hand.
+publish:
+  provider: generic
+  url: https://github.com/SuperTost100/tost-work/releases/latest/download
+detectUpdateChannel: false
 # Outside the app's archive, because Codex runs as its own process and reads them from disk. scripts/fetch-officecli.mjs
 # puts each platform's OfficeCLI in resources/bin/<os>-<arch>.
 extraResources:
@@ -33,6 +41,12 @@ mac:
   target:
     - target: dmg
       arch: [arm64, x64]
+    # The Mac updater installs from the zip, not the DMG.
+    - target: zip
+      arch: [arm64, x64]
+  # The update files name each file as it is on disk, and GitHub turns a space in an uploaded name into a dot, so the
+  # files the updater downloads have no spaces. The Mac pattern covers the DMGs too, so the Intel one ends in -x64.
+  artifactName: Tost.Work-${version}-${arch}.${ext}
   # Notarization needs the hardened runtime. electron-builder's own entitlements let Electron's V8 run under it.
   hardenedRuntime: true
   # OfficeCLI keeps its own Developer ID signature, with the JIT entitlement .NET needs; an ad-hoc one would drop it.
@@ -46,8 +60,14 @@ linux:
   syncDesktopName: true
   category: Office
   target: [AppImage]
+appImage:
+  # shortcut: no arch in the name, since only x64 is built; add ${arch} if an arm64 AppImage comes.
+  artifactName: Tost.Work-${version}.${ext}
 win:
   target: [nsis]
+nsis:
+  # The name GitHub already gave the installer, now without spaces on disk too (see mac.artifactName).
+  artifactName: Tost.Work.Setup.${version}.${ext}
 # The Microsoft Store package. It's uploaded unsigned: the Store signs it with Microsoft's certificate, which is the
 # only free signing for Windows. The identity comes from Partner Center (Product identity). CI builds it with
 # `--win appx` and a Store version from scripts/store-version.mjs, since the Store rejects a version starting with 0.

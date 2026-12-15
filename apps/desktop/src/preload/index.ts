@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { contextBridge, ipcRenderer, webUtils } from "electron";
-import type { JobChange, MenuAction, SignInEvent, WindowQuestion } from "../shared/api";
+import type { JobChange, MenuAction, SignInEvent, UpdateState, WindowQuestion } from "../shared/api";
 import { IPC, type TostWorkApi } from "../shared/api";
 import { type AgentProvider, ATTACH_MAX, PASTED_MAX_BYTES, type Settings, type Task } from "../shared/model";
 import { claudeUnconfined } from "../shared/sandbox";
@@ -188,6 +188,16 @@ const api: TostWorkApi = {
     restore: (taskId, path) => ipcRenderer.invoke(IPC.filesRestore, taskId, path),
   },
   openLicenses: () => ipcRenderer.invoke(IPC.licensesOpen),
+  updates: {
+    state: () => ipcRenderer.invoke(IPC.updatesState),
+    check: () => ipcRenderer.invoke(IPC.updatesCheck),
+    restart: () => ipcRenderer.invoke(IPC.updatesRestart),
+    onChange: (listener) => {
+      const handler = (_: unknown, state: UpdateState) => listener(state);
+      ipcRenderer.on(IPC.updatesChanged, handler);
+      return () => ipcRenderer.removeListener(IPC.updatesChanged, handler);
+    },
+  },
   debug: {
     taskLog: (id) => ipcRenderer.invoke(IPC.debugTaskLog, id),
     revealTaskLog: (id) => ipcRenderer.invoke(IPC.debugRevealTaskLog, id),

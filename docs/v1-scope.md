@@ -255,3 +255,37 @@ The interface ships in Italian and English. Setup takes the language from the sy
 ## Releases
 
 Alpha versions are full GitHub releases and dev builds are pre-releases, both downloaded by hand. The app starts updating itself at 0.2.0 (#149).
+
+### What a release carries
+
+The app's updater ([#149](https://github.com/SuperTost100/tost-work/issues/149)) installs only from releases that carry its update files next to the installers. An alpha, beta or stable install looks only at GitHub's latest full release, and a dev build looks at the newest of the full releases and the dev pre-releases, so an alpha must be published with `--latest` and a dev build with `--prerelease`. The Microsoft Store build updates through the Store and never looks.
+
+The Package workflow, started by hand on `main`, makes every file in its three artifacts, `tost-work-{mac,windows,linux}-<version>-<sha7>`:
+
+| Computer | Installer | Update files |
+| --- | --- | --- |
+| Mac | `Tost.Work-<version>-arm64.dmg`, `Tost.Work-<version>-x64.dmg` | `Tost.Work-<version>-arm64.zip`, `Tost.Work-<version>-x64.zip`, their `.zip.blockmap` files, `latest-mac.yml` |
+| Windows | `Tost.Work.Setup.<version>.exe` | `Tost.Work.Setup.<version>.exe.blockmap`, `latest.yml` |
+| Linux | `Tost.Work-<version>.AppImage` | `latest-linux.yml` (the AppImage carries its own blockmap) |
+
+To publish one:
+
+1. Start the workflow on `main` and wait for it to pass:
+
+   ```bash
+   gh workflow run package.yml --ref main
+   ```
+
+2. Download the three artifacts into an empty folder, leaving out the Store package and the smoke tests' screenshots:
+
+   ```bash
+   gh run download <run id> --dir release-files --pattern "tost-work-mac-*" --pattern "tost-work-windows-*" --pattern "tost-work-linux-*"
+   ```
+
+3. Create the release with every file of the three, at the full commit the run built. Use `--latest` for an alpha and `--prerelease` instead for a dev build:
+
+   ```bash
+   gh release create v<version> --target <full sha> --title "Tost Work <version>" --notes-file notes.md --latest release-files/*/*
+   ```
+
+A release without the update files strands nobody: an install that finds it reports the update as failed and tries again at the next check, once the files are attached. The Store package isn't attached to a release; it goes to Partner Center, as [the Store guide](store/README.md) describes.

@@ -5,7 +5,9 @@ name: Package
 # workflow), it signs with the Developer ID certificate and has Apple notarize the app: that's the build a release ships.
 # The Windows and Linux apps aren't signed yet (#148), and each one runs scripts/smoke.mjs, since no one on the team
 # opens them day to day. The Microsoft Store package is built unsigned for upload, since the Store signs it, and a
-# test-signed copy runs the smoke test inside its package. It publishes nothing: the installers are workflow artifacts.
+# test-signed copy runs the smoke test inside its package. It publishes nothing: the installers are workflow artifacts,
+# with the update files the app's updater reads (latest-mac.yml and the Mac zips, latest.yml and the installer's
+# blockmap, latest-linux.yml), which a release attaches next to the installers.
 #
 # shortcut: the signing secrets are repository secrets, so a workflow changed on a branch could reach them. Only Tost and
 # his agents push here. Move them to a "release" environment limited to main once anyone else gets write access.
@@ -114,6 +116,13 @@ jobs:
           "$officecli" create /tmp/check.docx
           "$officecli" validate /tmp/check.docx
           test -f "mac-arm64/Tost Work.app/Contents/Resources/skills/word/SKILL.md"
+      # The updater downloads the files its update file names, so each one must be among the files the release gets.
+      - name: Check the update files
+        working-directory: apps/desktop/release
+        run: |
+          files=$(sed -n 's/^ *- url: //p' latest-mac.yml)
+          test -n "$files" || { echo "::error::latest-mac.yml names no files"; exit 1; }
+          for f in $files; do test -f "$f" || { echo "::error::latest-mac.yml names $f, which the build didn't make"; exit 1; }; done
       # The artifact's name says which build it is, as the app's About panel and Settings do.
       - name: Name the artifact
         id: name
@@ -121,7 +130,11 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.name.outputs.name }}
-          path: apps/desktop/release/*.dmg
+          path: |
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
+            apps/desktop/release/*.zip.blockmap
+            apps/desktop/release/latest-mac.yml
           # A packaging change that stops producing DMGs must fail the check, not pass with a warning.
           if-no-files-found: error
           retention-days: 14
@@ -164,7 +177,7 @@ jobs:
       - name: Install the app
         shell: pwsh
         run: |
-          $setup = Get-Item "apps/desktop/release/Tost Work Setup *.exe"
+          $setup = Get-Item "apps/desktop/release/Tost.Work.Setup.*.exe"
           $install = Start-Process -FilePath $setup.FullName -ArgumentList "/S" -Wait -PassThru
           if ($install.ExitCode -ne 0) { Write-Error "The installer exited with code $($install.ExitCode)"; exit 1 }
           $app = Get-Item "$env:LOCALAPPDATA\Programs\tost-work\Tost Work.exe" -ErrorAction SilentlyContinue
@@ -181,13 +194,23 @@ jobs:
           path: ${{ runner.temp }}/smoke
           if-no-files-found: ignore
           retention-days: 7
+      # The updater downloads the files its update file names, so each one must be among the files the release gets.
+      - name: Check the update files
+        working-directory: apps/desktop/release
+        run: |
+          files=$(sed -n 's/^ *- url: //p' latest.yml)
+          test -n "$files" || { echo "::error::latest.yml names no files"; exit 1; }
+          for f in $files; do test -f "$f" || { echo "::error::latest.yml names $f, which the build didn't make"; exit 1; }; done
       - name: Name the artifact
         id: name
         run: echo "name=tost-work-windows-$(node -p "require('./apps/desktop/package.json').version")-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.name.outputs.name }}
-          path: apps/desktop/release/*.exe
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.exe.blockmap
+            apps/desktop/release/latest.yml
           if-no-files-found: error
           retention-days: 14
 
@@ -343,12 +366,21 @@ jobs:
           path: ${{ runner.temp }}/smoke
           if-no-files-found: ignore
           retention-days: 7
+      # The updater downloads the files its update file names, so each one must be among the files the release gets.
+      - name: Check the update files
+        working-directory: apps/desktop/release
+        run: |
+          files=$(sed -n 's/^ *- url: //p' latest-linux.yml)
+          test -n "$files" || { echo "::error::latest-linux.yml names no files"; exit 1; }
+          for f in $files; do test -f "$f" || { echo "::error::latest-linux.yml names $f, which the build didn't make"; exit 1; }; done
       - name: Name the artifact
         id: name
         run: echo "name=tost-work-linux-$(node -p "require('./apps/desktop/package.json').version")-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.name.outputs.name }}
-          path: apps/desktop/release/*.AppImage
+          path: |
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/latest-linux.yml
           if-no-files-found: error
           retention-days: 14
