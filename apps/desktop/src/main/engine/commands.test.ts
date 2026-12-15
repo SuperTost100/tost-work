@@ -197,6 +197,7 @@ describe("commandWrites", () => {
     for (const [command, expected] of cases) expect(win(command), command).toEqual(expected);
     // A comment after the destination. The shell reading also takes its #> for a redirect, which only adds a target.
     expect(win("[IO.File]::Copy($from, 'note.txt' <# kept #>, $true)")).toContain("C:\\w\\note.txt");
+    expect(win("[IO.File]::Copy($from, 'note' <# part #> + '.txt', $true)")).not.toContain("C:\\w\\note");
   });
 
   it("reads a .NET copy with a long run of apostrophes and no comma quickly", () => {
