@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ApprovalRequest } from "cli-funnel";
@@ -260,5 +260,21 @@ describe("a file the user let the AI replace, which it then didn't change", () =
     expect(await readFile(note, "utf8")).toBe("v9");
     expect(listing(get(), note)).toEqual({ path: note, ...CHANGED });
     expect(get().kept).toEqual(before);
+  });
+
+  it("stays listed with its copy when the AI put a link in its place", async () => {
+    const ctx = await setup("claude");
+    const { note, get } = ctx;
+    // The link points out of the task's folder, at a file that holds what the copy holds.
+    const elsewhere = join(await realpath(await mkdtemp(join(tmpdir(), "tw-listed-out-"))), "note.txt");
+    await writeFile(elsewhere, "v1");
+    await allowFirst(ctx, async ({ approve }) => {
+      await approve({ id: "w1", tool: "Write", input: { file_path: "note.txt", content: "v9" } });
+      await rm(note);
+      await symlink(elsewhere, note);
+    });
+    expect(listing(get(), note)).toEqual({ path: note, ...CHANGED });
+    expect(get().kept?.map((k) => k.path)).toEqual([note]);
+    expect(await readFile(get().kept?.[0]?.copy as string, "utf8")).toBe("v1");
   });
 });

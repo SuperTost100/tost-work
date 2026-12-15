@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { lstat, open } from "node:fs/promises";
+import { lstat } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import { type Language, trashName } from "../../shared/i18n";
 import type {
@@ -28,7 +28,7 @@ import type { Store } from "../store/store";
 import { SandboxNotReady, UserError, userMessage } from "../userError";
 import { noteText } from "./activity";
 import type { Engine } from "./engine";
-import { folderThere, untilStop } from "./listing";
+import { folderThere, sameAsCopies, untilStop } from "./listing";
 
 /**
  * Throws when a project task's folder isn't there any more, or isn't a folder, which happens when it was moved or
@@ -129,33 +129,6 @@ export const RESUME_PROMPT =
 
 /** A line in the app's debug log. */
 export type AppLog = (level: "info" | "warn" | "error", message: string, detail?: unknown) => void;
-
-/** Whether two files hold the same bytes. A file that can't be read counts as different. */
-async function sameBytes(a: string, b: string): Promise<boolean> {
-  const [one, two] = await Promise.all([open(a).catch(() => null), open(b).catch(() => null)]);
-  try {
-    if (!one || !two) return false;
-    const [statOne, statTwo] = await Promise.all([one.stat(), two.stat()]);
-    if (!statOne.isFile() || statOne.size !== statTwo.size) return false;
-    const [bufOne, bufTwo] = [Buffer.alloc(64 * 1024), Buffer.alloc(64 * 1024)];
-    for (let at = 0; at < statOne.size; ) {
-      const [readOne, readTwo] = await Promise.all([
-        one.read(bufOne, 0, bufOne.length, at),
-        two.read(bufTwo, 0, bufTwo.length, at),
-      ]);
-      if (
-        readOne.bytesRead !== readTwo.bytesRead ||
-        !bufOne.subarray(0, readOne.bytesRead).equals(bufTwo.subarray(0, readTwo.bytesRead))
-      )
-        return false;
-      if (!readOne.bytesRead) break;
-      at += readOne.bytesRead;
-    }
-    return true;
-  } finally {
-    await Promise.all([one?.close(), two?.close()]);
-  }
-}
 
 /** A copy kept when the user allowed replacing a file, until a run's end shows whether the file changed. */
 interface Unconfirmed {
@@ -298,7 +271,7 @@ export class TaskRunner {
       for await (const sent of events) {
         // The run's files are settled by now, and the task still shows as running while they're checked.
         if (sent.type === "done" || sent.type === "failed" || sent.type === "stopped")
-          await this.unlistUnchanged(taskId);
+          await this.unlistUnchanged(taskId, controller.signal);
         // A reply already waits for the next run, so this run's end isn't the task's: it stays running.
         if (sent.type === "done" && this.queued.has(taskId)) continue;
         // The user answered or decided while the agent was still writing its last words. Those words were written
@@ -330,7 +303,7 @@ export class TaskRunner {
         // Read the stored task each time, so an answer saved meanwhile isn't overwritten.
         task = this.save(applyEvent({ ...this.mustGet(taskId), interrupted: undefined }, event, this.now()));
       }
-      await this.unlistUnchanged(taskId);
+      await this.unlistUnchanged(taskId, controller.signal);
       // The stored task, not the last snapshot: a rename may have landed while the engine finished.
       const latest = this.mustGet(taskId);
       task =
@@ -338,7 +311,7 @@ export class TaskRunner {
           ? this.save(applyEvent({ ...latest, interrupted: undefined }, { type: "done" }, this.now()))
           : latest;
     } catch (err) {
-      await this.unlistUnchanged(taskId);
+      await this.unlistUnchanged(taskId, controller.signal);
       const message = userMessage(err, this.language());
       // What the sandbox lacks goes on the task with the sentence, for the window's notice, and so does what the run
       // was started with, which Resume replays once it's fixed.
@@ -671,17 +644,27 @@ export class TaskRunner {
 
   /**
    * At a run's end, takes back the listing and the copy of each file the user let the run replace that still holds
-   * what its copy holds, such as when the patch didn't apply: "Changed by this task" lists only files that changed. A
-   * file that can't be read stays listed, with its copy.
+   * what its copy holds, such as when the patch didn't apply: "Changed by this task" lists only files that changed.
+   * The helper compares them (see sameAsCopies), so a drive that doesn't answer holds the run's end up for
+   * FOLDER_ANSWER_MS at most, and Stop ends the comparison at once. A file that can't be compared stays listed, with
+   * its copy: a link in its place, a file that can't be read, the time running out, or Stop, which also skips the
+   * comparison after a stopped run.
    */
-  private async unlistUnchanged(taskId: string): Promise<void> {
+  private async unlistUnchanged(taskId: string, signal: AbortSignal): Promise<void> {
     const waiting = this.unconfirmed.get(taskId) ?? [];
     const later = waiting.filter((u) => u.next);
     if (later.length) this.unconfirmed.set(taskId, later);
     else this.unconfirmed.delete(taskId);
+    const now = waiting.filter((u) => !u.next);
+    if (!now.length || signal.aborted) return;
     try {
-      const unchanged: Unconfirmed[] = [];
-      for (const u of waiting) if (!u.next && (await sameBytes(u.kept.path, u.kept.copy))) unchanged.push(u);
+      const { workdir } = this.mustGet(taskId);
+      const same = await sameAsCopies(
+        workdir,
+        now.map((u) => [u.kept.path, u.kept.copy]),
+        signal,
+      );
+      const unchanged = now.filter((_, at) => same[at]);
       if (!unchanged.length) return;
       const task = this.mustGet(taskId);
       const copies = new Set(unchanged.map((u) => u.kept.copy));
@@ -693,7 +676,7 @@ export class TaskRunner {
       this.save({ ...task, files, kept: (task.kept ?? []).filter((k) => !copies.has(k.copy)), updatedAt: this.now() });
       for (const { kept } of unchanged) await this.guard.drop(kept);
     } catch (err) {
-      this.log("warn", `Task ${taskId}: couldn't check the files the user let it replace`, err);
+      if (!signal.aborted) this.log("warn", `Task ${taskId}: couldn't check the files the user let it replace`, err);
     }
   }
 

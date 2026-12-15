@@ -28,8 +28,9 @@ const helperEnv = () => ({
 });
 
 /**
- * How long a folder has to say whether it's there. A disk that was asleep answers within a few seconds; one that takes
- * longer has most likely stopped answering, as a network or cloud drive whose connection hangs does.
+ * How long the helper has to answer a check: whether a folder is there, or whether files still match their copies. A
+ * disk that was asleep answers within a few seconds; one that takes longer has most likely stopped answering, as a
+ * network or cloud drive whose connection hangs does.
  */
 export const FOLDER_ANSWER_MS = 15_000;
 
@@ -45,17 +46,16 @@ const startHelper = (signal: AbortSignal): ChildProcess =>
   });
 
 /**
- * Whether the path is there and is a folder. A missing path, or one that runs through a file, is not. Any other error,
- * such as a folder the app may not read, is thrown, so it isn't taken for a missing folder.
+ * The helper's answer to one question, which `what` names in errors. Rejects with `late()` when it doesn't come in
+ * FOLDER_ANSWER_MS, and at once when `signal` aborts.
  *
- * The helper looks, never the app's process. A read of a drive that stopped answering never ends, and in the app's
+ * The helper reads, never the app's process. A read of a drive that stopped answering never ends, and in the app's
  * process it would hold one of Node's four file threads until it did: a few such reads leave none for the app's other
  * files, and Node waits for those threads before the process can end, so the app couldn't quit. A read in the helper
  * holds only the helper's threads. The helper is killed when the time is up or Stop comes, and the app doesn't wait
- * for it to end, which on a FUSE drive can take until the drive answers. A folder that doesn't answer in
- * FOLDER_ANSWER_MS throws a UserError that says so. When `signal` aborts first, this rejects at once.
+ * for it to end, which on a FUSE drive can take until the drive answers.
  */
-export async function folderThere(path: string, signal?: AbortSignal): Promise<boolean> {
+async function ask(question: Question, what: string, late: () => Error, signal?: AbortSignal): Promise<Answer> {
   const done = new AbortController();
   const timer = setTimeout(() => done.abort(), FOLDER_ANSWER_MS);
   const stop = () => done.abort();
@@ -67,20 +67,48 @@ export async function folderThere(path: string, signal?: AbortSignal): Promise<b
     const answer = await new Promise<Answer>((resolve, reject) => {
       helper?.once("message", resolve);
       helper?.on("error", reject);
-      helper?.on("exit", (code, killed) => reject(new Error(`The folder check ended early (${killed ?? code})`)));
-      helper?.send({ there: path } satisfies Question);
+      helper?.on("exit", (code, killed) => reject(new Error(`The ${what} ended early (${killed ?? code})`)));
+      helper?.send(question);
     });
     if ("failed" in answer) throw new Error(answer.failed);
-    if (!("there" in answer) || typeof answer.there !== "boolean") throw new Error("The folder check sent no answer");
-    return answer.there;
+    return answer;
   } catch (err) {
-    if (done.signal.aborted && !signal?.aborted) throw new UserError("error.folderNotAnswering", { folder: path });
+    if (done.signal.aborted && !signal?.aborted) throw late();
     throw err;
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", stop);
     helper?.kill("SIGKILL");
   }
+}
+
+/**
+ * Whether the path is there and is a folder. A missing path, or one that runs through a file, is not. Any other error,
+ * such as a folder the app may not read, is thrown, so it isn't taken for a missing folder. The helper looks (see
+ * `ask`): a folder that doesn't answer in FOLDER_ANSWER_MS throws a UserError that says so, and when `signal` aborts
+ * first, this rejects at once.
+ */
+export async function folderThere(path: string, signal?: AbortSignal): Promise<boolean> {
+  const late = () => new UserError("error.folderNotAnswering", { folder: path });
+  const answer = await ask({ there: path }, "folder check", late, signal);
+  if (!("there" in answer) || typeof answer.there !== "boolean") throw new Error("The folder check sent no answer");
+  return answer.there;
+}
+
+/**
+ * Whether each file still holds the same bytes as its copy, in the order given. Only a regular file inside `folder` is
+ * read; a link, a file outside or one that can't be read counts as changed. The helper reads (see `ask`), and this
+ * rejects when the files don't answer in FOLDER_ANSWER_MS or `signal` aborts.
+ */
+export async function sameAsCopies(
+  folder: string,
+  pairs: [file: string, copy: string][],
+  signal: AbortSignal,
+): Promise<boolean[]> {
+  const late = () => new Error(`The files in ${folder} didn't answer in time`);
+  const answer = await ask({ same: pairs, inside: folder }, "file comparison", late, signal);
+  if (!("same" in answer) || answer.same.length !== pairs.length) throw new Error("The file comparison sent no answer");
+  return answer.same;
 }
 
 /**
@@ -152,13 +180,16 @@ export async function listFolder(
   }
 }
 
+/** What the helper sends for a listing. */
+type Listing = Exclude<Answer, { there: boolean } | { same: boolean[] }>;
+
 /** The helper's listing of `folder`, or null when it holds too many entries. Rejects if the helper fails or is killed. */
 function answerOf(helper: ChildProcess, folder: string): Promise<Map<string, Listed> | null> {
   return new Promise((resolve, reject) => {
     const entries = new Map<string, Listed>();
     let real: string;
     let left: number;
-    const take = (answer: Exclude<Answer, { there: boolean }>) => {
+    const take = (answer: Listing) => {
       if ("failed" in answer) throw new Error(answer.failed);
       if ("real" in answer) {
         real = answer.real;
@@ -172,7 +203,7 @@ function answerOf(helper: ChildProcess, folder: string): Promise<Map<string, Lis
         }
       if (left === 0) resolve(entries);
     };
-    helper.on("message", (answer: Exclude<Answer, { there: boolean }>) => {
+    helper.on("message", (answer: Listing) => {
       try {
         take(answer);
       } catch (err) {

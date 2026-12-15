@@ -1,16 +1,17 @@
 /** @vitest-environment node */
 import { type ChildProcess, execFileSync, fork } from "node:child_process";
-import { closeSync, constants, openSync, rmSync, writeSync } from "node:fs";
+import { closeSync, constants, openSync, readFileSync, rmSync, writeSync } from "node:fs";
 import { mkdir, mkdtemp, opendir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { translate } from "../../shared/i18n";
 import type { Task } from "../../shared/model";
+import { fileGuard } from "../guard";
 import { Store } from "../store/store";
 import { AgentEngine, type AgentFunnel } from "./agent";
-import { FOLDER_ANSWER_MS, folderThere, listFolder, pathKey } from "./listing";
+import { FOLDER_ANSWER_MS, folderThere, listFolder, pathKey, sameAsCopies } from "./listing";
 import { TaskRunner } from "./runner";
 
 // The helper is the real one, unless a test names a stand-in. In the real one a folder can be made to hang, see `hold`.
@@ -43,6 +44,7 @@ vi.mock("node:fs/promises", async () => {
   const reads = {
     access: wrap(actual.access),
     lstat: wrap(actual.lstat),
+    open: wrap(actual.open),
     readdir: wrap(actual.readdir),
     readFile: wrap(actual.readFile),
     realpath: wrap(actual.realpath),
@@ -123,13 +125,15 @@ beforeEach(async () => {
     `const { existsSync } = require("node:fs");
     const disk = require("node:fs/promises");
     const { basename, join } = require("node:path");
-    const { readdir, readFile, stat } = disk;
-    const gated = (read) => async (path, options) => {
-      const gate = join(${JSON.stringify(gates)}, basename(path));
+    const { lstat, open, readdir, readFile, stat } = disk;
+    const gated = (read) => async (path, ...rest) => {
+      const gate = join(${JSON.stringify(gates)}, basename(String(path)));
       const err = existsSync(gate) ? await readFile(gate, "utf8") : "";
       if (err) throw new Error(err);
-      return read(path, options);
+      return read(path, ...rest);
     };
+    disk.lstat = gated(lstat);
+    disk.open = gated(open);
     disk.readdir = gated(readdir);
     disk.stat = gated(stat);
     require("node:module").syncBuiltinESMExports();`,
@@ -386,8 +390,66 @@ describe("the check that a folder is there", () => {
   });
 });
 
+describe("comparing files with their copies", () => {
+  it("is true only for a file inside the folder that holds its copy's bytes", async () => {
+    const work = join(folder, "work");
+    const elsewhere = join(folder, "elsewhere");
+    await mkdir(work);
+    await mkdir(elsewhere);
+    const copy = join(folder, "copy.txt");
+    await writeFile(copy, "v1");
+    await writeFile(join(work, "same.txt"), "v1");
+    await writeFile(join(work, "changed.txt"), "v9");
+    await writeFile(join(work, "longer.txt"), "v1 and more");
+    await writeFile(join(elsewhere, "same.txt"), "v1");
+    await symlink(join(elsewhere, "same.txt"), join(work, "link.txt"));
+    await symlink(elsewhere, join(work, "linked folder"));
+    const files = ["same.txt", "changed.txt", "longer.txt", "gone.txt", "link.txt", join("linked folder", "same.txt")];
+    const same = await sameAsCopies(
+      work,
+      files.map((name) => [join(work, name), copy]),
+      running(),
+    );
+    expect(Object.fromEntries(files.map((name, at) => [name, same[at]]))).toEqual({
+      "same.txt": true,
+      "changed.txt": false,
+      "longer.txt": false,
+      "gone.txt": false,
+      "link.txt": false,
+      [join("linked folder", "same.txt")]: false,
+    });
+  });
+
+  it("rejects when the files don't answer in time, and kills the helper", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await writeFile(join(folder, "note.txt"), "v1");
+    await writeFile(join(folder, "frozen copy"), "v1");
+    const drive = freeze("frozen copy");
+    const same = sameAsCopies(folder, [[join(folder, "note.txt"), join(folder, "frozen copy")]], running());
+    await drive.reached();
+    vi.advanceTimersByTime(FOLDER_ANSWER_MS);
+    await expect(same).rejects.toThrow("didn't answer in time");
+    expect(await ended(helpers.started[0])).toBe("SIGKILL");
+    expect(frozen.waiting).toEqual([]);
+    drive.open();
+  });
+
+  it("rejects at once on Stop, and kills the helper", async () => {
+    await writeFile(join(folder, "note.txt"), "v1");
+    await writeFile(join(folder, "frozen copy"), "v1");
+    const drive = freeze("frozen copy");
+    const stop = new AbortController();
+    const same = sameAsCopies(folder, [[join(folder, "note.txt"), join(folder, "frozen copy")]], stop.signal);
+    await drive.reached();
+    stop.abort();
+    await expect(same).rejects.toThrow();
+    expect(await ended(helpers.started[0])).toBe("SIGKILL");
+    drive.open();
+  });
+});
+
 /** A task on the real engine and runner, with a stand-in for the CLI. */
-function setup(workdir = folder) {
+function setup(workdir = folder, keptDir?: string) {
   const started: unknown[] = [];
   const closed: string[] = [];
   let end = () => {};
@@ -414,10 +476,11 @@ function setup(workdir = folder) {
     close: (token) => closed.push(token),
   });
   const store = new Store(":memory:");
-  const runner = new TaskRunner(store, engine, () => {});
+  const guard = keptDir ? fileGuard(keptDir, (path) => rm(path)) : undefined;
+  const runner = new TaskRunner(store, engine, () => {}, undefined, guard);
   const { id } = runner.create({ projectId: "p", brief: "Prepara il preventivo", workdir });
   const get = () => store.getTask(id) as Task;
-  return { runner, store, id, get, started, closed, end };
+  return { runner, store, engine, id, get, started, closed, end };
 }
 
 describe("a task in a folder that's slow to list", () => {
@@ -566,5 +629,48 @@ describe("a task in a folder that doesn't answer", () => {
     expect(frozen.waiting).toEqual([]);
     expect(started).toEqual([]);
     expect(await ended(helpers.started[0])).toBe("SIGKILL");
+  });
+});
+
+describe("a task whose replaced file doesn't answer when the run ends", () => {
+  it("ends after fifteen seconds, and keeps the file listed with its copy", async () => {
+    const keptDir = await mkdtemp(join(tmpdir(), "tw-listing-kept-"));
+    const note = join(folder, "note.txt");
+    await writeFile(note, "v1");
+    const { runner, engine, id, get, started, end } = setup(folder, keptDir);
+    const run = runner.start(id);
+    await until(() => started.length > 0);
+    // Codex asks to write the file, the user allows it, and the command never changes it.
+    const asked = engine.gate(id, {
+      session_id: "s1",
+      turn_id: "u1",
+      cwd: folder,
+      hook_event_name: "PreToolUse",
+      model: "m",
+      permission_mode: "bypassPermissions",
+      tool_name: "Bash",
+      tool_input: { command: "printf 'v9' > note.txt" },
+      tool_use_id: "call_1",
+    });
+    await until(() => get().approval != null);
+    await runner.decide(id, "allow");
+    expect(await asked).toEqual({ decision: "allow" });
+    const copy = get().kept?.[0]?.copy as string;
+    const drive = freeze(basename(copy));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    end();
+    await drive.reached();
+    vi.advanceTimersByTime(FOLDER_ANSWER_MS);
+    const task = await run;
+    expect(task.status).toBe("done");
+    expect(task.files.find((f) => f.path === note)).toEqual({ path: note, kind: "update", role: "made" });
+    expect(task.kept?.map((k) => k.copy)).toEqual([copy]);
+    // A read the app's process sent to the drive would keep the app from quitting until the drive answers.
+    expect(frozen.waiting).toEqual([]);
+    expect(await ended(helpers.started.at(-1))).toBe("SIGKILL");
+    drive.open();
+    // Read past the mocked drive, which still doesn't answer the app's process.
+    expect(readFileSync(copy, "utf8")).toBe("v1");
+    await rm(keptDir, { recursive: true });
   });
 });
