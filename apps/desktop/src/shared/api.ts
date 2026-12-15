@@ -30,13 +30,15 @@ export interface ProjectPatch {
   instructions?: string;
   /** Only while the project's folder is gone: the folder the user chose instead. */
   folder?: string;
+  /** What the project's new tasks start on; null makes them follow the rest of the app again. */
+  modelPick?: ModelPick | null;
 }
 
 export interface NewTaskInput {
   projectId: string | null;
   brief: string;
   attachments?: string[];
-  /** What the task runs on. Missing means the last pick, as Settings remembers it. */
+  /** What the task runs on. Missing means the project's AI, or else the last pick, as Settings remembers it. */
   pick?: ModelPick;
 }
 

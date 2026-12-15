@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { isAbsolute, normalize, sep } from "node:path";
-import type { Language } from "../shared/i18n";
-import type { Job, JobDraft, JobLast } from "../shared/model";
+import { type Language, translate } from "../shared/i18n";
+import type { AgentProvider, Job, JobDraft, JobLast, Project, Task } from "../shared/model";
+import { choiceOf, type ModelPick } from "../shared/modelChoice";
 import { JOB_REPEATS, type JobSchedule, lastRun, nextRun, validTime } from "../shared/schedule";
+import type { NewTask } from "./engine/runner";
 import { StartsHeld, UserError, userMessage } from "./userError";
 import { text } from "./validate";
 
@@ -241,3 +243,56 @@ export class Jobs {
     return job;
   }
 }
+
+/** What a job's run needs to start as a task: the project, the AI it runs on, and the runner's create and launch. */
+export interface JobRunDeps {
+  getProject(id: string): Project | undefined;
+  /** What a pick runs on now, as the runner works it out; no pick is the middle choice. */
+  defaults(
+    pick?: ModelPick,
+  ): Promise<{ provider: AgentProvider; auth?: "account" | "key"; model: string; effort: string }>;
+  /** Throws when the run mustn't start on this agent, such as an unconfined Claude before the user's OK. */
+  mayRun(provider: AgentProvider): void;
+  /** The runner's `prepareStart`, so a run waits for, and is refused by, what holds every start, such as a reset. */
+  prepareStart<T>(prepare: () => Promise<T>, make: (prepared: T) => Task): Promise<Task>;
+  create(input: NewTask): Task;
+  launch(taskId: string): void;
+  language(): Language;
+}
+
+/**
+ * Starts a job's run as a task, like one the user starts. A job has no AI of its own: it runs on its project's AI, or
+ * on the middle choice while the project follows the rest of the app.
+ */
+export const startJobRun =
+  (deps: JobRunDeps) =>
+  async (job: Job, at: Date): Promise<string> => {
+    const project = deps.getProject(job.projectId);
+    if (!project) throw new Error(translate(deps.language(), "jobs.projectGone"));
+    const pick = project.modelPick;
+    const task = await deps.prepareStart(
+      () => deps.defaults(pick),
+      ({ provider, auth, model, effort }) => {
+        // Nobody may be watching a job, so it doesn't run on an unconfined Claude before the user has said yes to the
+        // notice in the window: its run fails with the reason, and the next one runs once they have.
+        deps.mayRun(provider);
+        // The project may have been removed while the account was being read.
+        if (!deps.getProject(job.projectId)) throw new Error(translate(deps.language(), "jobs.projectGone"));
+        const day = new Intl.DateTimeFormat(deps.language(), { day: "numeric", month: "short" }).format(at);
+        return deps.create({
+          projectId: project.id,
+          brief: job.brief,
+          workdir: project.folder,
+          provider,
+          auth,
+          model,
+          effort,
+          choice: choiceOf(pick, { provider, auth, model }),
+          jobId: job.id,
+          title: `${job.title} · ${day}`,
+        });
+      },
+    );
+    deps.launch(task.id);
+    return task.id;
+  };

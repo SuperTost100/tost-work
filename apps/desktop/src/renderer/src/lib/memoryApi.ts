@@ -208,7 +208,10 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
   // Ids never come back, even after a task is removed.
   let taskCount = 0;
   // The agent, model and level a task starts on, as the main process works them out from a pick.
-  const running = (pick: ModelPick = settings.modelPick) => {
+  // As the main process: a task that names no pick starts on its project's AI, or else on the last pick.
+  const pickIn = (projectId: string | null) =>
+    (projectId ? projects.find((p) => p.id === projectId)?.modelPick : undefined) ?? settings.modelPick;
+  const running = (pick: ModelPick) => {
     const picked = pickOn(pick, limitChoices(SAMPLE_CHOICES, settings.level));
     if (!picked) throw new Error("No models");
     return {
@@ -232,7 +235,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       brief: input.brief,
       attachments: input.attachments ?? [],
       workdir: "/tmp/quick",
-      ...running(input.pick),
+      ...running(input.pick ?? pickIn(input.projectId)),
       status: "draft",
       steps: [],
       files: [],
@@ -505,7 +508,15 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
           throw new Error(translate("en", "error.folderChosenGone", { folder: patch.folder }));
         const name = patch.name?.trim();
         if (patch.name !== undefined && !name) throw new Error("A project needs a name");
-        const next = { ...project, ...patch, ...(name ? { name } : {}) };
+        const { modelPick, ...rest } = patch;
+        // As the app: null takes the project's own AI away, so its tasks follow the rest of the app again.
+        const { modelPick: _old, ...kept } = project;
+        const next = {
+          ...(modelPick === undefined ? project : kept),
+          ...rest,
+          ...(modelPick ? { modelPick } : {}),
+          ...(name ? { name } : {}),
+        };
         projects = projects.map((p) => (p.id === id ? next : p));
         return next;
       },
@@ -566,7 +577,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       startSaved: async (id, pick) => {
         const saved = tasks.get(id);
         if (saved?.status !== "draft") throw new Error("This task has already started");
-        save({ ...saved, ...running(pick) });
+        save({ ...saved, ...running(pick ?? pickIn(saved.projectId)) });
         return run(id);
       },
       updateDraft: async (id, input) => {

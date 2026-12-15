@@ -1,8 +1,10 @@
 /** @vitest-environment node */
 import { describe, expect, it } from "vitest";
-import type { Job, JobDraft, TaskStatus } from "../shared/model";
+import type { Job, JobDraft, Project, Task, TaskStatus } from "../shared/model";
+import type { ModelPick } from "../shared/modelChoice";
 import { upcoming } from "../shared/schedule";
-import { decide, Jobs, jobDraft } from "./jobs";
+import type { NewTask } from "./engine/runner";
+import { decide, Jobs, jobDraft, startJobRun } from "./jobs";
 import { StartsHeld, UserError } from "./userError";
 
 // Local times. 28 Oct 2026 is a Wednesday.
@@ -268,5 +270,83 @@ describe("Jobs", () => {
     await tick(at(28, 9));
     expect(started.map((s) => s.at)).toEqual([at(28, 8), at(28, 9)]);
     expect(() => service.create({ ...DRAFT, projectId: "gone" })).toThrow(/project/);
+  });
+});
+
+describe("startJobRun", () => {
+  const PROJECT: Project = {
+    id: "p",
+    name: "Alpi",
+    description: "",
+    folder: "/home/giulia/Alpi",
+    instructions: "",
+    createdAt: "2026-10-01T00:00:00.000Z",
+  };
+  const JOB = { id: "j", projectId: "p", title: "Follow-up check", brief: "Check the replies" } as Job;
+  // What the runner would make of each pick: the middle choice without one, as the engine does.
+  const RUNS: Record<string, { provider: "codex" | "claude"; model: string; effort: string }> = {
+    none: { provider: "codex", model: "gpt-6.1-terra", effort: "medium" },
+    thorough: { provider: "codex", model: "gpt-6.2-sol", effort: "high" },
+    claude: { provider: "claude", model: "claude-opus-5-5", effort: "high" },
+  };
+  const run = async (project: Project) => {
+    const asked: (ModelPick | undefined)[] = [];
+    const made: NewTask[] = [];
+    const start = startJobRun({
+      getProject: () => project,
+      defaults: async (pick) => {
+        asked.push(pick);
+        const key = !pick ? "none" : "preset" in pick ? pick.preset : "claude";
+        const ran = RUNS[key];
+        if (!ran) throw new Error(`No run for ${key}`);
+        return { ...ran, auth: "account" };
+      },
+      mayRun: () => {},
+      prepareStart: (prepare, make) => prepare().then(make),
+      create: (input) => {
+        made.push(input);
+        return { id: "t1" } as Task;
+      },
+      launch: () => {},
+      language: () => "en",
+    });
+    expect(await start(JOB, at(28, 8))).toBe("t1");
+    return { asked, task: made[0] };
+  };
+
+  it("runs on the middle choice while the project follows the rest of the app", async () => {
+    const { asked, task } = await run(PROJECT);
+    expect(asked).toEqual([undefined]);
+    expect(task).toMatchObject({ model: "gpt-6.1-terra", choice: "balanced", jobId: "j", workdir: PROJECT.folder });
+  });
+
+  it("runs on the project's AI when it has one", async () => {
+    expect((await run({ ...PROJECT, modelPick: { preset: "thorough" } })).task).toMatchObject({
+      model: "gpt-6.2-sol",
+      effort: "high",
+      choice: "thorough",
+    });
+    const pick = { ai: "claude", model: "claude-opus-5-5", effort: "high" } as const;
+    const { asked, task } = await run({ ...PROJECT, modelPick: pick });
+    expect(asked).toEqual([pick]);
+    expect(task).toMatchObject({ provider: "claude", model: "claude-opus-5-5", choice: "custom" });
+  });
+
+  it("makes its task through prepareStart, so a reset or an update's restart holds it", async () => {
+    let created = false;
+    const start = startJobRun({
+      getProject: () => PROJECT,
+      defaults: async () => ({ provider: "codex", model: "gpt-6.1-terra", effort: "medium" }),
+      prepareStart: () => Promise.reject(new StartsHeld("error.resetting")),
+      mayRun: () => {},
+      create: () => {
+        created = true;
+        return { id: "t1" } as Task;
+      },
+      launch: () => {},
+      language: () => "en",
+    });
+    await expect(start(JOB, at(28, 8))).rejects.toBeInstanceOf(StartsHeld);
+    expect(created).toBe(false);
   });
 });

@@ -3,11 +3,13 @@ import type { AgentAccount } from "../shared/api";
 import {
   type AgentProvider,
   type CourseKey,
+  type Project,
   SECTION_LEVEL,
   type SectionKey,
   type Settings,
   sectionOn,
 } from "../shared/model";
+import type { ModelPick } from "../shared/modelChoice";
 import type { LogFile } from "./debugLog";
 
 /** What the info file is built from. Some of it holds names and addresses, which the file leaves out. */
@@ -21,6 +23,8 @@ export interface InfoInput {
   /** The language of the computer, used while the settings have none. */
   systemLanguage: string;
   settings: Settings;
+  /** Only each project's AI is read: names, folders and instructions stay out. */
+  projects: Pick<Project, "modelPick">[];
   /** Each agent CLI as the app saw it, or null when it couldn't be checked. */
   accounts: Record<AgentProvider, AgentAccount | null>;
   key: CourseKey | null;
@@ -42,7 +46,9 @@ export function buildInfo(i: InfoInput) {
     connected: account?.loggedIn ?? null,
     ...(account?.needsSignIn ? { needsSignIn: true } : {}),
   });
-  const pick = settings.modelPick;
+  // Field by field, so nothing else a pick object might carry gets in.
+  const pickInfo = (pick: ModelPick) =>
+    "preset" in pick ? { preset: pick.preset } : { ai: pick.ai, model: pick.model, effort: pick.effort };
   return {
     exportedAt: i.at,
     app: { version: i.version, build: i.build },
@@ -60,7 +66,10 @@ export function buildInfo(i: InfoInput) {
     textSize: settings.textSize,
     debug: settings.debug,
     defaultAi: settings.defaultAi,
-    modelPick: "preset" in pick ? { preset: pick.preset } : { ai: pick.ai, model: pick.model, effort: pick.effort },
+    modelPick: pickInfo(settings.modelPick),
+    // The AI of each project that has its own, in no particular order; the others follow modelPick.
+    projects: i.projects.length,
+    projectModelPicks: i.projects.flatMap((p) => (p.modelPick ? [pickInfo(p.modelPick)] : [])),
     ais: [
       { ai: "chatgpt", kind: "subscription", ...connected(i.accounts.codex) },
       { ai: "claude", kind: "subscription", ...connected(i.accounts.claude) },

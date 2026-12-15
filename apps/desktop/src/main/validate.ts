@@ -100,6 +100,13 @@ export const pickInput = (v: unknown): ModelPick | undefined => {
   return pick;
 };
 
+/** A project's AI for its new tasks, from a patch: a pick, or null to follow the rest of the app. */
+export const projectPickInput = (v: unknown): ModelPick | null => {
+  if (v === null) return null;
+  if (!isModelPick(v)) throw new Error("modelPick must be null, one of the three choices or a model");
+  return v;
+};
+
 export const taskInput = (v: unknown): PlacedInput => {
   const input = (typeof v === "object" && v !== null ? v : {}) as Record<string, unknown>;
   const brief = text(input.brief, "brief", BRIEF_MAX).trim();

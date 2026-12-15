@@ -2033,6 +2033,10 @@ textarea {
 .setrow .v.gone {
   color: var(--need);
 }
+/* The project's AI when it isn't on offer: the whole sentence, since it says what runs instead. */
+.project-ai .v.gone {
+  white-space: normal;
+}
 .setrow .act:hover {
   background: var(--hover);
   color: var(--ink);

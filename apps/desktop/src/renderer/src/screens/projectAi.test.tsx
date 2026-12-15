@@ -1,0 +1,150 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { createMemoryApi } from "@/lib/memoryApi";
+import { Root } from "@/Root";
+import type { Settings } from "../../../shared/model";
+import type { ModelPick } from "../../../shared/modelChoice";
+
+// Find first, then act: waiting inside act holds back the updates the wait is for.
+const click = async (target: HTMLElement | Promise<HTMLElement>) => {
+  const el = await target;
+  await act(async () => {
+    fireEvent.click(el);
+  });
+};
+const button = (name: string | RegExp) => screen.findByRole("button", { name });
+const choice = (name: string | RegExp) => screen.findByRole("menuitemradio", { name });
+
+/** The project's row "AI for new tasks", which is one button. */
+const row = () => button(/^(AI for new tasks|AI per le nuove attività)/);
+const rowText = async () => {
+  const el = await row();
+  return [...el.querySelectorAll(".v")].map((v) => v.textContent);
+};
+
+/** The page of a project named Alpi, with its own AI when `pick` is given; settings as the user left them. */
+const setup = async ({ pick, settings = {} }: { pick?: ModelPick; settings?: Partial<Settings> } = {}) => {
+  const api = createMemoryApi({ name: "Giulia", setupDone: true, welcomed: __APP_VERSION__, ...settings });
+  // A project as older versions made it, without an AI of its own.
+  const project = await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
+  if (pick) await api.projects.update(project.id, { modelPick: pick });
+  render(<Root api={api} />);
+  await click(button(/^(Projects|Progetti)$/));
+  await click(button(/^Alpi/));
+  return { api, project };
+};
+
+const start = async (brief: string) => {
+  fireEvent.change(await screen.findByRole("textbox"), { target: { value: brief } });
+  await click(screen.getByRole("button", { name: "Start task" }));
+};
+const projectPick = async (api: ReturnType<typeof createMemoryApi>, id: string) =>
+  (await api.projects.list()).find((p) => p.id === id)?.modelPick;
+
+describe("the project's AI for new tasks", () => {
+  it("follows the rest of the app in a project without one, and says what that runs on now", async () => {
+    await setup({ settings: { modelPick: { preset: "fast" } } });
+    expect(await rowText()).toEqual(["Same as the rest of the app"]);
+    expect((await row()).textContent).toContain("Change");
+    await click(row());
+    const items = screen.getAllByRole("menuitemradio");
+    expect(items.map((i) => i.querySelector("b")?.textContent)).toEqual([
+      "Same as the rest of the app",
+      "Fast",
+      "Balanced",
+      "Thorough",
+    ]);
+    const app = items[0];
+    expect(app?.getAttribute("aria-checked")).toBe("true");
+    expect(app?.textContent).toContain("Starts from the AI you chose last, as tasks outside a project do.");
+    expect(app?.textContent).toContain("Now: Fast · GPT-6 Luna");
+    expect((await choice(/^Fast/)).getAttribute("aria-checked")).toBe("false");
+    // The box under the task starts from the last pick, as before.
+    expect((await button(/AI for this task/)).textContent).toContain("Fast");
+  });
+
+  it("starts the project's new tasks on the AI chosen for it, and leaves the app's last pick alone", async () => {
+    const { api, project } = await setup();
+    await click(row());
+    await click(choice(/Thorough/));
+    await waitFor(async () => expect(await projectPick(api, project.id)).toEqual({ preset: "thorough" }));
+    expect(await rowText()).toEqual(["Thorough · GPT-6.2 Sol · high"]);
+    expect((await button(/AI for this task/)).textContent).toContain("Thorough");
+    await start("Prepare the 2027 price list");
+    const [task] = await api.tasks.list();
+    expect(task).toMatchObject({ projectId: project.id, model: "gpt-6.2-sol", effort: "high", choice: "thorough" });
+    expect((await api.settings.get()).modelPick).toEqual({ preset: "balanced" });
+  });
+
+  it("lets the picker under the task box change only the next task, never the project's AI", async () => {
+    const { api, project } = await setup({ pick: { preset: "thorough" } });
+    await click(button(/AI for this task: Thorough/));
+    await click(choice(/Fast/));
+    expect((await button(/AI for this task/)).textContent).toContain("Fast");
+    // Neither the project nor the rest of the app take the one-off pick.
+    expect(await rowText()).toEqual(["Thorough · GPT-6.2 Sol · high"]);
+    expect(await projectPick(api, project.id)).toEqual({ preset: "thorough" });
+    expect((await api.settings.get()).modelPick).toEqual({ preset: "balanced" });
+    await start("Compare the rates of the three couriers");
+    const [task] = await api.tasks.list();
+    expect(task).toMatchObject({ model: "gpt-6-luna", choice: "fast" });
+    // Back on the project's page, the next task starts on the project's AI again.
+    await click(button(/^Alpi$/));
+    expect((await button(/AI for this task/)).textContent).toContain("Thorough");
+  });
+
+  it("starts a task from Home on the AI of the project picked there", async () => {
+    const { api, project } = await setup({ pick: { ai: "claude", model: "claude-opus-5-5", effort: "high" } });
+    await click(button(/^(New task|Nuova attività)$/));
+    expect((await button(/AI for this task/)).textContent).toBe("Claude Opus 5.5 · High");
+    await start("Write the 2027 transport contract");
+    const [task] = await api.tasks.list();
+    expect(task).toMatchObject({
+      projectId: project.id,
+      provider: "claude",
+      model: "claude-opus-5-5",
+      choice: "custom",
+    });
+  });
+
+  it("takes a model from the full list, and goes back to the rest of the app", async () => {
+    const { api, project } = await setup({ settings: { level: "expert" } });
+    await click(row());
+    await click(screen.getByRole("menuitem", { name: "Choose the model…" }));
+    expect(await screen.findByRole("menuitem", { name: "Back to the choices" })).toBeTruthy();
+    await click(choice("Claude Sonnet 5.5"));
+    await click(choice("Very high"));
+    await waitFor(async () =>
+      expect(await projectPick(api, project.id)).toEqual({ ai: "claude", model: "claude-sonnet-5-5", effort: "xhigh" }),
+    );
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(await rowText()).toEqual(["Claude Sonnet 5.5 · very high"]);
+    await click(row());
+    await click(choice(/Same as the rest of the app/));
+    await waitFor(async () => expect(await projectPick(api, project.id)).toBeUndefined());
+    expect(await rowText()).toEqual(["Same as the rest of the app"]);
+  });
+
+  it("shows an AI that isn't on offer any more, and starts on the middle choice instead", async () => {
+    // The course key's models, with no key saved: the sample lists have only ChatGPT and Claude.
+    const { api } = await setup({ pick: { ai: "key", model: "gpt-6.2-sol", effort: "high" } });
+    expect(await rowText()).toEqual(["GPT-6.2 Sol · high", "Not available now: new tasks start on Balanced"]);
+    expect((await button(/AI for this task/)).textContent).toContain("Balanced");
+    await start("Prepare the 2027 price list");
+    const [task] = await api.tasks.list();
+    expect(task).toMatchObject({ model: "gpt-6.1-terra", choice: "balanced" });
+  });
+
+  it("reads in Italian", async () => {
+    await setup({ settings: { language: "it" }, pick: { preset: "fast" } });
+    const el = await row();
+    expect(within(el).getByText("AI per le nuove attività")).toBeTruthy();
+    expect(await rowText()).toEqual(["Veloce · GPT-6 Luna · medio"]);
+    expect(el.textContent).toContain("Cambia");
+    await click(el);
+    const app = await choice(/Come nel resto dell'app/);
+    expect(app.textContent).toContain("Parte dall'ultima AI che hai scelto, come le attività senza progetto.");
+    expect(app.textContent).toContain("Ora: Equilibrato · GPT-6.1 Terra");
+  });
+});

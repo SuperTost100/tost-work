@@ -62,6 +62,7 @@ import {
   paths,
   pickInput,
   placedTask,
+  projectPickInput,
   settingsPatch,
   text,
 } from "./validate";
@@ -210,9 +211,12 @@ export function registerIpc(
     await mkdir(workdir, { recursive: true });
     return copyInto(given, workdir);
   };
+  // What a new task starts on when the window names nothing: its project's AI, or else the last pick.
+  const pickIn = (projectId: string | null) =>
+    (projectId ? store.getProject(projectId)?.modelPick : undefined) ?? store.getSettings().modelPick;
   handle(IPC.tasksStart, async (_e, input: unknown) => {
     const { brief, projectId, attachments: given, workdir } = newTask(input);
-    const pick = pickInput(input) ?? store.getSettings().modelPick;
+    const pick = pickInput(input) ?? pickIn(projectId);
     const task = await runner.prepareStart(
       async () => {
         // Before any copying: if the engine can't start a task, no folder or copies are left behind.
@@ -233,7 +237,7 @@ export function registerIpc(
     runner.startSaved(
       text(id, "id", 100),
       (task) => workFiles(task.projectId, task.workdir, task.attachments),
-      pickInput({ pick }) ?? store.getSettings().modelPick,
+      pickInput({ pick }) ?? pickIn(store.getTask(text(id, "id", 100))?.projectId ?? null),
     ),
   );
   handle(IPC.modelsChoices, () => runner.choices());
@@ -406,9 +410,14 @@ export function registerIpc(
         next.description = oneLine(text(input.description, "description", DESCRIPTION_MAX));
       else if (key === "instructions") next.instructions = text(input.instructions, "instructions");
       else if (key === "folder" && folder !== undefined) next.folder = folder;
-      else throw new Error(`Unknown project field: ${key}`);
+      else if (key === "modelPick") {
+        const pick = projectPickInput(input.modelPick);
+        if (pick) next.modelPick = pick;
+        else delete next.modelPick;
+      } else throw new Error(`Unknown project field: ${key}`);
     }
     store.saveProject(next);
+    if (Object.hasOwn(input, "modelPick")) debug.app("info", "Project AI changed", next.modelPick ?? "app");
     // Tasks saved for later haven't run, so they go where the project is now. The ones that ran keep their folder.
     if (next.folder !== project.folder) runner.moveDrafts(project.id, project.folder, next.folder);
     return next;
@@ -486,6 +495,7 @@ export function registerIpc(
       window: width && height ? { width, height } : null,
       systemLanguage: app.getLocale(),
       settings,
+      projects: store.listProjects(),
       accounts: { codex, claude },
       key: keys.info(),
       at: new Date().toISOString(),

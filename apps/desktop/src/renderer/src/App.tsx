@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Attachments, attachments } from "@/components/Composer";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
-import { ModelPicker } from "@/components/ModelPicker";
+import { ModelPicker, ProjectAi } from "@/components/ModelPicker";
 import { NewProjectDialog } from "@/components/NewProjectDialog";
 import { ProjectInstructionsDialog } from "@/components/ProjectInstructionsDialog";
 import { ReportDialog } from "@/components/ReportDialog";
@@ -171,7 +171,30 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       if (save === pickSave.current) onSettings?.(saved);
     }, report);
   };
-  const modelPicker = api && <ModelPicker api={api} pick={pick} level={current.level} onChange={changePick} />;
+  // The picker under the task box, for a task in `projectId`. In a project with its own AI it starts there, and a change
+  // counts only for the next task: it's kept here, never saved, and the project's AI stays as it is (Tost, #146).
+  // Elsewhere it starts from the last pick and a change is remembered, as before projects had an AI.
+  const [once, setOnce] = useState<{ projectId: string; pick: ModelPick } | null>(null);
+  const projectPick = (projectId: string | null) =>
+    projectId ? projects.find((p) => p.id === projectId)?.modelPick : undefined;
+  const pickFor = (projectId: string | null): ModelPick => {
+    const own = projectPick(projectId);
+    if (!own) return pick;
+    return once && once.projectId === projectId ? once.pick : own;
+  };
+  const changePickFor = (projectId: string | null) => (next: ModelPick) => {
+    if (projectId && projectPick(projectId)) setOnce({ projectId, pick: next });
+    else changePick(next);
+  };
+  const pickerFor = (projectId: string | null) =>
+    api && (
+      <ModelPicker api={api} pick={pickFor(projectId)} level={current.level} onChange={changePickFor(projectId)} />
+    );
+  const changeProjectPick = (id: string, modelPick: ModelPick | null) => {
+    // The one-off pick was made against the AI the project had: a new AI is the next task's start again.
+    setOnce((kept) => (kept?.projectId === id ? null : kept));
+    if (api) void api.projects.update(id, { modelPick }).then(updateProject, report);
+  };
   const [overviews, setOverviews] = useState<Record<string, ProjectOverview>>({});
   const isMac = api?.platform === "darwin";
   const renameProject = (id: string, name: string | null) => {
@@ -264,8 +287,11 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   const startSaved = async (id: string) => {
     if (!api) return;
     try {
+      const saved = tasks.find((x) => x.id === id);
+      const pick = pickFor(saved?.projectId ?? null);
       const task = await claudeGate({ pick }, () => api.tasks.startSaved(id, pick));
       if (!task) return;
+      setOnce((kept) => (kept?.projectId === task.projectId ? null : kept));
       addTask(task);
       setRoute({ name: "task", id: task.id });
     } catch (err) {
@@ -348,10 +374,13 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     setError(null);
     try {
       // Cancel on the notice leaves the message in the box.
+      const pick = pickFor(inProject);
       const task = await claudeGate({ pick }, () =>
         api.tasks.start({ projectId: inProject, brief: text.trim(), attachments, pick }),
       );
       if (!task) return;
+      // A one-off pick was for this task only.
+      setOnce((kept) => (kept?.projectId === inProject ? null : kept));
       clear();
       setRoute({ name: "task", id: task.id });
     } catch (err) {
@@ -568,7 +597,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         onOpenTask={(id) => setRoute({ name: "task", id })}
         onStartSaved={startSaved}
         onNewProject={() => setDialogOpen(true)}
-        modelPicker={modelPicker}
+        modelPicker={pickerFor(homeProjectId)}
       />
     );
   } else if (route.name === "projects") {
@@ -627,7 +656,18 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         describing={describingProject === project.id}
         onDescribed={(description) => describeProject(project.id, description)}
         onEditInstructions={() => setInstructionsFor(project.id)}
-        modelPicker={modelPicker}
+        projectAi={
+          api && (
+            <ProjectAi
+              api={api}
+              pick={project.modelPick}
+              appPick={pick}
+              level={current.level}
+              onChange={(next) => changeProjectPick(project.id, next)}
+            />
+          )
+        }
+        modelPicker={pickerFor(project.id)}
         folderThere={api ? () => api.projects.folderThere(project.id) : undefined}
         onChooseFolder={() => chooseFolder(project.id)}
       />
@@ -666,13 +706,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           onRestore={(path) => api.files.restore(task.id, path)}
           onStop={() => void api.tasks.stop(task.id).catch(report)}
           onResume={() => void claudeGate({ taskId: task.id }, () => api.tasks.resume(task.id)).catch(report)}
-          onStartSaved={() =>
-            void claudeGate({ pick }, () => api.tasks.startSaved(task.id, pick)).then(
-              (started) => started && addTask(started),
-              report,
-            )
-          }
-          modelPicker={modelPicker}
+          onStartSaved={() => void startSaved(task.id)}
+          modelPicker={pickerFor(task.projectId)}
           projects={projects}
           allowNoProject={quickEdit}
           onNewProject={() => setDialogOpen(true)}

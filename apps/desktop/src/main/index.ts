@@ -18,7 +18,6 @@ import {
 import { IPC, type MenuAction, type MenuState, type QuestionAnswer, type WindowQuestion } from "../shared/api";
 import { languageFrom, type MessageKey, translate } from "../shared/i18n";
 import type { AgentProvider, Settings } from "../shared/model";
-import { choiceOf } from "../shared/modelChoice";
 import { needsUnconfinedOk } from "../shared/sandbox";
 import { Accounts } from "./accounts";
 import { giveAgentsOwnHomes } from "./agentHomes";
@@ -36,7 +35,7 @@ import { EventLog } from "./eventLog";
 import { fileGuard } from "./guard";
 import { findInstalledCodex, Installer } from "./installer";
 import { registerIpc } from "./ipc";
-import { Jobs } from "./jobs";
+import { Jobs, startJobRun } from "./jobs";
 import { KeyStore } from "./keys";
 import { AT_LOGIN, setOpenAtLogin } from "./loginItem";
 import { applyLook } from "./look";
@@ -512,41 +511,20 @@ app.whenReady().then(async () => {
   );
   // Set once the tray exists below; jobs and tasks changing before that have nothing to update.
   let trayChanged = () => {};
-  // Jobs start their runs as tasks, like the ones the user starts, on the account new tasks use.
+  // Jobs start their runs as tasks, like the ones the user starts (see startJobRun).
   const jobs = new Jobs({
     store,
     language,
     busy: (jobId) => store.jobBusy(jobId),
-    start: async (job, at) => {
-      const project = store.getProject(job.projectId);
-      if (!project) throw new Error(translate(language(), "jobs.projectGone"));
-      const task = await runner.prepareStart(
-        () => runner.defaults(),
-        ({ provider, auth, model, effort }) => {
-          // Nobody may be watching a job, so it doesn't run on an unconfined Claude before the user has said yes to
-          // the notice in the window: its run fails with the reason, and the next one runs once they have.
-          refuseUnconfined(provider);
-          // The project may have been removed while the account was being read.
-          if (!store.getProject(job.projectId)) throw new Error(translate(language(), "jobs.projectGone"));
-          const day = new Intl.DateTimeFormat(language(), { day: "numeric", month: "short" }).format(at);
-          return runner.create({
-            projectId: project.id,
-            brief: job.brief,
-            workdir: project.folder,
-            provider,
-            auth,
-            model,
-            effort,
-            // A job runs on the engine's default, the middle choice.
-            choice: choiceOf(undefined, { provider, auth, model }),
-            jobId: job.id,
-            title: `${job.title} · ${day}`,
-          });
-        },
-      );
-      runner.launch(task.id);
-      return task.id;
-    },
+    start: startJobRun({
+      getProject: (id) => store.getProject(id),
+      defaults: (pick) => runner.defaults(pick),
+      prepareStart: (prepare, make) => runner.prepareStart(prepare, make),
+      mayRun: refuseUnconfined,
+      create: (input) => runner.create(input),
+      launch: (id) => runner.launch(id),
+      language,
+    }),
     changed: (change) => {
       toWindows(IPC.jobChanged, change);
       trayChanged();
