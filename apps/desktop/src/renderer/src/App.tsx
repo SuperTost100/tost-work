@@ -283,15 +283,22 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     setResetFor(null);
     setRoute((r) => (r.name === "task" && gone.includes(r.id) ? { name: "project", id } : r));
   };
-  // Starting a saved task opens it, to watch it work, as starting a new one does.
-  const startSaved = async (id: string) => {
+  // A one-off pick goes once a task started on it, unless the picker changed while the start was on its way.
+  const spendOnce = (projectId: string | null) => {
+    const used = once?.projectId === projectId ? once : null;
+    return () => setOnce((kept) => (kept === used ? null : kept));
+  };
+  // Starting a saved task opens it, to watch it work, as starting a new one does. Its editor gives the project it's in
+  // now, which it saved before starting; elsewhere the task's own project is the one.
+  const startSaved = async (id: string, inProject?: string | null) => {
     if (!api) return;
     try {
-      const saved = tasks.find((x) => x.id === id);
-      const pick = pickFor(saved?.projectId ?? null);
+      const projectId = inProject !== undefined ? inProject : (tasks.find((x) => x.id === id)?.projectId ?? null);
+      const pick = pickFor(projectId);
+      const spent = spendOnce(projectId);
       const task = await claudeGate({ pick }, () => api.tasks.startSaved(id, pick));
       if (!task) return;
-      setOnce((kept) => (kept?.projectId === task.projectId ? null : kept));
+      spent();
       addTask(task);
       setRoute({ name: "task", id: task.id });
     } catch (err) {
@@ -375,12 +382,13 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     try {
       // Cancel on the notice leaves the message in the box.
       const pick = pickFor(inProject);
+      const spent = spendOnce(inProject);
       const task = await claudeGate({ pick }, () =>
         api.tasks.start({ projectId: inProject, brief: text.trim(), attachments, pick }),
       );
       if (!task) return;
       // A one-off pick was for this task only.
-      setOnce((kept) => (kept?.projectId === inProject ? null : kept));
+      spent();
       clear();
       setRoute({ name: "task", id: task.id });
     } catch (err) {
@@ -706,8 +714,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           onRestore={(path) => api.files.restore(task.id, path)}
           onStop={() => void api.tasks.stop(task.id).catch(report)}
           onResume={() => void claudeGate({ taskId: task.id }, () => api.tasks.resume(task.id)).catch(report)}
-          onStartSaved={() => void startSaved(task.id)}
-          modelPicker={pickerFor(task.projectId)}
+          onStartSaved={(projectId) => void startSaved(task.id, projectId)}
+          modelPicker={pickerFor}
           projects={projects}
           allowNoProject={quickEdit}
           onNewProject={() => setDialogOpen(true)}

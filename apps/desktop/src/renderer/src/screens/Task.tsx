@@ -900,7 +900,8 @@ export function Task({
   /** Carries on with a task that stopped when Tost Work closed, or runs again one whose sandbox couldn't start. */
   onResume: () => void;
   /** Starts a task the user saved for later. */
-  onStartSaved: () => void;
+  /** Starts the saved task, in the project the draft is in now: the editor saves a change of project first. */
+  onStartSaved: (projectId: string | null) => void;
   /** Marks the finished work as looked at, so it's no longer "to review". */
   onMarkReviewed: () => void;
   onOpenProject: () => void;
@@ -918,8 +919,8 @@ export function Task({
   onNewProject: () => void;
   /** Saves the edits to a task saved for later. Resolves true once saved, false when it failed. */
   onSaveDraft: (edit: NewTaskInput) => Promise<boolean>;
-  /** For a task saved for later, the AI and model it starts on. */
-  modelPicker?: React.ReactNode;
+  /** For a task saved for later, the AI and model it starts on, for the project picked in its editor. */
+  modelPicker?: (projectId: string | null) => React.ReactNode;
 }) {
   const t = useT();
   // What is typed and attached stays with the task when the user opens another one and comes back.
@@ -1512,9 +1513,9 @@ function DraftEditor({
   attach: (files: string[], set: (update: (prev: string[]) => string[]) => void) => Attachments;
   /** Resolves true once the edit is saved, false when it failed and the box should keep it. */
   onSave: (edit: NewTaskInput) => Promise<boolean>;
-  onStart: () => void;
-  /** The AI and model it starts on, to the right of the project picker. */
-  modelPicker?: React.ReactNode;
+  onStart: (projectId: string | null) => void;
+  /** The AI and model it starts on, to the right of the project picker, for the project picked there. */
+  modelPicker?: (projectId: string | null) => React.ReactNode;
 }) {
   const t = useT();
   const [brief, setBrief] = useState(task.brief);
@@ -1539,7 +1540,7 @@ function DraftEditor({
   // The edits go first, so the task starts with the brief as it reads now.
   const start = async () => {
     if (busy.current || (changed && !(await save()))) return;
-    onStart();
+    onStart(projectId);
   };
   return (
     <div className="scroll">
@@ -1564,7 +1565,7 @@ function DraftEditor({
             onNewProject={onNewProject}
             allowNone={allowNoProject}
           />
-          {modelPicker}
+          {modelPicker?.(projectId)}
         </div>
       </div>
     </div>

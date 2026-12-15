@@ -107,6 +107,56 @@ describe("the project's AI for new tasks", () => {
     });
   });
 
+  it("starts a draft moved to another project on that project's AI", async () => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true, welcomed: __APP_VERSION__ });
+    const alpi = await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
+    const brenta = await api.projects.create({ name: "Brenta", folder: "/home/giulia/Brenta" });
+    await api.projects.update(alpi.id, { modelPick: { preset: "fast" } });
+    await api.projects.update(brenta.id, { modelPick: { preset: "thorough" } });
+    const draft = await api.tasks.saveForLater({ projectId: alpi.id, brief: "Prepare the 2027 price list" });
+    render(<Root api={api} />);
+    const todo = await screen.findByRole("region", { name: "Drafts" });
+    await click(within(todo).getByRole("button", { name: /^Prepare the 2027 price list/ }));
+    expect((await button(/AI for this task/)).textContent).toContain("Fast");
+    const projectPicker = document.querySelector(".draft-col .pick") as HTMLElement;
+    expect(projectPicker.textContent).toBe("Alpi");
+    await click(projectPicker);
+    await click(screen.findByRole("menuitem", { name: "Brenta" }));
+    expect((await button(/AI for this task/)).textContent).toContain("Thorough");
+    await click(button("Start"));
+    await waitFor(async () =>
+      expect(await api.tasks.get(draft.id)).toMatchObject({
+        projectId: brenta.id,
+        model: "gpt-6.2-sol",
+        choice: "thorough",
+      }),
+    );
+  });
+
+  it("keeps a one-off pick made while the start before it was on its way", async () => {
+    const { api } = await setup({ pick: { preset: "thorough" } });
+    await click(button(/AI for this task: Thorough/));
+    await click(choice(/Fast/));
+    let release = () => {};
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    const startNow = api.tasks.start.bind(api.tasks);
+    api.tasks.start = async (input) => {
+      await held;
+      return startNow(input);
+    };
+    await start("Compare the rates of the three couriers");
+    // The start waits; meanwhile the picker changes again, for the task after it.
+    await click(button(/AI for this task: Fast/));
+    await click(choice(/Balanced/));
+    await act(async () => release());
+    await waitFor(async () => expect(await api.tasks.list()).toHaveLength(1));
+    expect((await api.tasks.list())[0]).toMatchObject({ choice: "fast" });
+    await click(button(/^Alpi$/));
+    expect((await button(/AI for this task/)).textContent).toContain("Balanced");
+  });
+
   it("takes a model from the full list, and goes back to the rest of the app", async () => {
     const { api, project } = await setup({ settings: { level: "expert" } });
     await click(row());
