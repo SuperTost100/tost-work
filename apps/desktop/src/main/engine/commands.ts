@@ -21,6 +21,8 @@ export const RUNS_NEXT = new Set([
   ...["if", "then", "else", "elif", "do", "while", "until", "!"],
 ]);
 export const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh", "mksh", "ash", "fish", "csh", "tcsh"]);
+/** PowerShell's names, and the commands that run text as PowerShell. */
+const POWERSHELLS = new Set(["powershell", "pwsh", "iex", "invoke-expression"]);
 /** Programs whose payload runs as commands, which the check reads as a script of its own. */
 export const UNWRAPS = new Set([...SHELLS, "cmd", "powershell", "pwsh", "eval", "iex", "invoke-expression"]);
 
@@ -189,9 +191,9 @@ function inQuotes(
  * operator. It also returns the scripts the $(…) and `…` substitutions run, inside double quotes and inside ${…} too,
  * but not bash's arithmetic $((…)) itself. A backtick with no partner is PowerShell's escape. A backslash escapes only
  * what a POSIX shell would treat specially, because in Windows paths it separates folders. `nest` counts the ${…}
- * this script sits in.
+ * this script sits in. In `powershell`, two apostrophes in a single-quoted string are one apostrophe of its text.
  */
-export function parse(script: string, nest = 0): { commands: Word[][]; substitutions: string[] } {
+export function parse(script: string, nest = 0, powershell = false): { commands: Word[][]; substitutions: string[] } {
   const commands: Word[][] = [];
   const substitutions: string[] = [];
   let words: Word[] = [];
@@ -227,10 +229,20 @@ export function parse(script: string, nest = 0): { commands: Word[][]; substitut
     const next = script[i + 1] ?? "";
     const found = c === "$" ? expansion(script, i, nest, false) : null;
     if (c === "'") {
-      const end = script.indexOf("'", i + 1);
-      const close = end < 0 ? script.length : end;
+      let text = "";
+      let from = i + 1;
+      let close: number;
+      for (;;) {
+        const end = script.indexOf("'", from);
+        close = end < 0 ? script.length : end;
+        text += script.slice(from, close);
+        if (!powershell || script[close + 1] !== "'") break;
+        // PowerShell's '' inside single quotes: one apostrophe, and the string goes on.
+        text += "'";
+        from = close + 2;
+      }
       const w = piece();
-      w.text += script.slice(i + 1, close);
+      w.text += text;
       w.quotes.push([i, close + 1]);
       i = close + 1;
     } else if (c === '"') {
@@ -597,11 +609,24 @@ const WRITERS: Record<string, (args: Word[]) => Spec[]> = {
 /** Commands that change the folder the commands after them run in. */
 const CHANGES_FOLDER = new Set(["cd", "chdir", "pushd", "set-location", "sl", "push-location"]);
 
-/** .NET's file writes with a literal path, which PowerShell can call: [IO.File]::WriteAllText('x', …) and the like. */
-const DOTNET_WRITES =
-  /\[(?:System\.)?IO\.File\]::(?:WriteAll\w*|AppendAll\w*|AppendText|CreateText|Create|OpenWrite)\(\s*(['"])(.*?)\1/gi;
+/** A quoted literal in PowerShell, where two apostrophes in a single-quoted one are an apostrophe of its text. */
+const PS_LITERAL = String.raw`'(?:[^'\n]|'')*'|"[^"\n]*"`;
+/** A PowerShell literal's text. */
+const unquote = (quoted: string) =>
+  quoted.startsWith("'") ? quoted.slice(1, -1).replaceAll("''", "'") : quoted.slice(1, -1);
+/**
+ * .NET's file writes with a literal path, which PowerShell can call: [IO.File]::WriteAllText('x', …) and the like.
+ * Only PowerShell runs them, so their literals are read as PowerShell's wherever they are.
+ */
+const DOTNET_WRITES = new RegExp(
+  String.raw`\[(?:System\.)?IO\.File\]::(?:WriteAll\w*|AppendAll\w*|AppendText|CreateText|Create|OpenWrite)\(\s*(${PS_LITERAL})`,
+  "gi",
+);
 /** .NET's Copy, Move and Replace, whose second literal path is the file written. */
-const DOTNET_COPIES = /\[(?:System\.)?IO\.File\]::(?:Copy|Move|Replace)\(\s*(['"])(?:.*?)\1\s*,\s*(['"])(.*?)\2/gi;
+const DOTNET_COPIES = new RegExp(
+  String.raw`\[(?:System\.)?IO\.File\]::(?:Copy|Move|Replace)\(\s*(?:${PS_LITERAL})\s*,\s*(${PS_LITERAL})`,
+  "gi",
+);
 
 /** A variable in a word: $name or ${name}, but not $PWD, which `resolve` reads as the folder, or PowerShell's $env:X. */
 const VARIABLE = /\$\{([A-Za-z_]\w*)\}|\$([A-Za-z_]\w*)(?![\w:])/g;
@@ -691,14 +716,17 @@ class Writes {
     this.targets.push(from ? { ...target, from } : target);
   }
 
-  /** Reads a script from `cwd`, `depth` nested shells deep, and returns the folder it ends in. */
-  script(script: string, depth: number, cwd: string | null): string | null {
+  /**
+   * Reads a script from `cwd`, `depth` nested shells deep, and returns the folder it ends in. `powershell` when the
+   * script is PowerShell's, which quotes differently.
+   */
+  script(script: string, depth: number, cwd: string | null, powershell = false): string | null {
     if (depth > MAX_DEPTH) return cwd;
     const { text } = heredocs(script);
-    for (const m of text.matchAll(DOTNET_WRITES)) this.add({ word: wordOf(m[2] ?? "") }, cwd);
-    for (const m of text.matchAll(DOTNET_COPIES)) this.add({ word: wordOf(m[3] ?? "") }, cwd);
-    const { commands, substitutions } = parse(text);
-    for (const inner of substitutions) this.script(inner, depth + 1, cwd);
+    for (const pattern of [DOTNET_WRITES, DOTNET_COPIES])
+      for (const m of text.matchAll(pattern)) this.add({ word: wordOf(unquote(m[1] ?? "")) }, cwd);
+    const { commands, substitutions } = parse(text, 0, powershell);
+    for (const inner of substitutions) this.script(inner, depth + 1, cwd, powershell);
     let folder = cwd;
     for (const words of commands) folder = this.command(words, depth, folder);
     return folder;
@@ -746,7 +774,7 @@ class Writes {
         for (const name of names) {
           const payload = payloadOf(name, texts);
           if (payload !== null) {
-            this.script(payload, depth + 1, cwd);
+            this.script(payload, depth + 1, cwd, POWERSHELLS.has(name));
             break;
           }
         }
@@ -770,9 +798,14 @@ class Writes {
  * shortcut: what a script or an interpreter writes (python -c "open('x','w')", node, a .sh the AI wrote) and programs
  * not in WRITERS go unseen; snapshotting the folder before each run would close the gap.
  */
-export function commandWrites(command: string, cwd: string, home = homedir()): { targets: WriteTarget[] } {
+export function commandWrites(
+  command: string,
+  cwd: string,
+  home = homedir(),
+  powershell = false,
+): { targets: WriteTarget[] } {
   const writes = new Writes(pathsFor(cwd), home);
-  writes.script(command, 0, cwd);
+  writes.script(command, 0, cwd, powershell);
   return { targets: writes.targets };
 }
 
@@ -894,9 +927,9 @@ function readsOnly(script: string, depth: number): boolean {
  * that isn't is taken as one that may write any file it names. Output sent to another stream or the null device
  * (2>&1, > /dev/null, > $null) is no write.
  */
-export function onlyReads(command: string, cwd: string): boolean {
+export function onlyReads(command: string, cwd: string, powershell = false): boolean {
   const writes = new Writes(pathsFor(cwd), homedir());
-  writes.script(command, 0, cwd);
+  writes.script(command, 0, cwd, powershell);
   return !writes.targets.length && !writes.unplaced && readsOnly(command, 0);
 }
 

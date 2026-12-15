@@ -1,6 +1,18 @@
 /** @vitest-environment node */
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readdir, readFile, realpath, rename, rm, stat, truncate, utimes, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  stat,
+  truncate,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ApprovalRequest } from "cli-funnel";
@@ -445,6 +457,49 @@ for (const provider of ["codex", "claude"] as const) {
       );
       expect(await ctx.keptFiles()).toEqual([]);
       expect(ctx.get().own).toEqual([draft]);
+    });
+  });
+}
+
+for (const provider of ["codex", "claude"] as const) {
+  describe(`a PowerShell command on a file in a folder whose name has an apostrophe, on ${provider}`, () => {
+    // PowerShell writes the apostrophe of d'Été as two inside single quotes. Codex on Windows hands each command to
+    // PowerShell; Claude Code has a PowerShell tool.
+    const asSent = (script: string) => (provider === "codex" ? `pwsh -NoProfile -Command "${script}"` : script);
+    const tool = provider === "claude" ? "PowerShell" : "Bash";
+
+    it("asks with the card before the file is replaced", async () => {
+      const ctx = await setup(provider);
+      const folder = join(ctx.work, "d'Été");
+      const file = join(folder, "file.docx");
+      await mkdir(folder);
+      await writeFile(file, "v1");
+      const cards = await ctx.go(
+        async ({ run }) => {
+          await run(asSent("Set-Content -Path 'd''Été/file.docx' -Value 'v9'"), () => writeFile(file, "v9"), tool);
+        },
+        ["allow"],
+      );
+      expect(cards).toEqual([[file]]);
+      expect(await readFile(file, "utf8")).toBe("v9");
+      expect(listed(ctx.get(), file)).toEqual({ path: file, ...CHANGED });
+      await ctx.runner.restore(ctx.taskId, file);
+      expect(await readFile(file, "utf8")).toBe("v1");
+    });
+
+    it("doesn't let a command delete it", async () => {
+      const ctx = await setup(provider);
+      const folder = join(ctx.work, "d'Été");
+      const file = join(folder, "file.docx");
+      await mkdir(folder);
+      await writeFile(file, "v1");
+      const ran: boolean[] = [];
+      const cards = await ctx.go(async ({ run }) => {
+        ran.push(await run(asSent("Remove-Item -LiteralPath 'd''Été/file.docx'"), () => rm(file), tool));
+      });
+      expect(ran).toEqual([false]);
+      expect(cards).toEqual([]);
+      expect(await readFile(file, "utf8")).toBe("v1");
     });
   });
 }

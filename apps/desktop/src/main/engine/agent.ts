@@ -56,7 +56,7 @@ import {
 } from "./commands";
 import type { Engine, RunContext } from "./engine";
 import { folderInstructions, instructionsFor } from "./instructions";
-import { type Listed, listFolder, pathKey, stampOf, untilStop } from "./listing";
+import { type Listed, listFolder, pathKey, sameStamp, stampOf, untilStop } from "./listing";
 import { OVERWRITE_NOTE, withFiles } from "./runner";
 
 /**
@@ -165,9 +165,6 @@ interface Owned {
   paths: string[];
   seen: Record<string, FileStamp>;
 }
-
-export const sameStamp = (a: FileStamp | undefined, b: FileStamp | undefined) =>
-  a?.mtimeMs === b?.mtimeMs && a?.size === b?.size;
 
 const sameOwned = (a: Owned, b: Owned) =>
   a.paths.length === b.paths.length &&
@@ -393,6 +390,11 @@ interface Live {
    * this run, whose copy is kept.
    */
   made: Set<string>;
+  /**
+   * Files the user let the task replace in this run, whose copy is kept, by `pathKey`, so another case of the name on a
+   * Mac or Windows disk is the same file. Deleting one in a patch is refused.
+   */
+  replacing: Set<string>;
   /** Files Tost Work knows this task made, in this run or an earlier one. They're saved on the task when the run ends. */
   own: Set<string>;
   task: Task;
@@ -524,7 +526,9 @@ export async function asCodexRequest(request: ApprovalRequest, workdir: string):
   const input = (request.input ?? {}) as Record<string, unknown>;
   if (CLAUDE_COMMANDS.has(request.tool)) {
     const unsandboxed = input.dangerouslyDisableSandbox === true ? { dangerouslyDisableSandbox: true } : {};
-    return { ...request, tool: "command", input: { command: input.command, ...unsandboxed } };
+    // PowerShell quotes differently from bash, so the command is read as PowerShell's.
+    const shell = request.tool === "PowerShell" ? { shell: "powershell" } : {};
+    return { ...request, tool: "command", input: { command: input.command, ...unsandboxed, ...shell } };
   }
   const field = CLAUDE_WRITES[request.tool];
   const target = field ? input[field] : undefined;
@@ -825,7 +829,9 @@ export class AgentEngine implements Engine, ToolHandler {
     const own = new Set(earlier.paths);
     const finished = await finishedFiles(task, own, kept, earlier.saved);
     const made = new Set(own);
-    for (const path of this.cleared.get(task.id) ?? []) made.add(path);
+    const cleared = this.cleared.get(task.id) ?? new Set<string>();
+    for (const path of cleared) made.add(path);
+    const replacing = new Set([...cleared].map(pathKey));
     this.cleared.delete(task.id);
     const tools = this.tools;
     const session = tools.open(task.id);
@@ -882,6 +888,7 @@ export class AgentEngine implements Engine, ToolHandler {
       workdir,
       task,
       made,
+      replacing,
       own,
       before,
       theirs,
@@ -1223,7 +1230,12 @@ export class AgentEngine implements Engine, ToolHandler {
     if (request.tool === "AskUserQuestion")
       return { decision: "deny", message: "Ask the user with the ask_user tool, then end your turn." };
     if (request.tool === "command") {
-      const input = (request.input ?? {}) as { command?: unknown; cwd?: unknown; dangerouslyDisableSandbox?: unknown };
+      const input = (request.input ?? {}) as {
+        command?: unknown;
+        cwd?: unknown;
+        dangerouslyDisableSandbox?: unknown;
+        shell?: unknown;
+      };
       const command = String(input.command ?? "");
       // Claude Code asks this way to run a command outside its sandbox.
       if (input.dangerouslyDisableSandbox === true)
@@ -1249,6 +1261,7 @@ export class AgentEngine implements Engine, ToolHandler {
         request.id,
         command,
         typeof input.cwd === "string" ? input.cwd : null,
+        input.shell === "powershell",
       );
     }
     if (request.tool !== "file_change") return "allow";
@@ -1267,6 +1280,14 @@ export class AgentEngine implements Engine, ToolHandler {
               "Leave .claude and .codex folders and .mcp.json files as they are: they hold the AI's own settings, which Tost Work doesn't let a task change.",
           };
     const deletes = changes.filter((c) => c.kind === "delete").map((c) => c.path);
+    // The user allowed replacing these, not deleting them: a model sometimes deletes a file to add it again in a later
+    // patch, which would put a delete card after the overwrite card the user just answered.
+    const replaced = deletes.filter((path) => live.replacing.has(pathKey(path)));
+    if (replaced.length)
+      return {
+        decision: "deny",
+        message: `The user allowed replacing ${replaced.join(", ")}, so leave it in place and write the whole new file with Add File in one patch, which replaces it.`,
+      };
     // A file that's already there is overwritten by a change, by an add (a patch's Add File replaces it) and by a move
     // onto it, unless the task made it.
     const overwrites: string[] = [];
@@ -1297,7 +1318,8 @@ export class AgentEngine implements Engine, ToolHandler {
    * that weren't there yet count as made by the task. Files outside the folder are left to the sandbox. `cwd` is the
    * folder Codex's hook names; Claude Code's requests name none, and each of its commands starts in the task's folder
    * (see the run's env). Any other user's file the command names gets a copy before it runs (`copyNamed`), and one too
-   * big to copy goes on the card too.
+   * big to copy goes on the card too. `powershell` when the command is for PowerShell, as from Claude Code's PowerShell
+   * tool; a command Codex runs in PowerShell names it, and the reader finds that on its own.
    */
   private async commandOverwrites(
     taskId: string,
@@ -1305,9 +1327,10 @@ export class AgentEngine implements Engine, ToolHandler {
     id: string,
     command: string,
     cwd: string | null,
+    powershell: boolean,
   ): Promise<ApprovalDecision> {
     const from = cwd ?? live.workdir;
-    const writes = commandWrites(command, from);
+    const writes = commandWrites(command, from, undefined, powershell);
     const overwrites: string[] = [];
     const added: string[] = [];
     for (const path of await writtenPaths(writes.targets, from)) {
@@ -1319,7 +1342,7 @@ export class AgentEngine implements Engine, ToolHandler {
       if (!entry) added.push(path);
       else if (entry.isFile() && !(await this.mayChange(live, path))) overwrites.push(path);
     }
-    const named = await this.copyNamed(live, id, command, from, overwrites);
+    const named = await this.copyNamed(live, id, command, from, overwrites, powershell);
     const decision = await this.overwrite(taskId, live, [...overwrites, ...named.ask]);
     if (!allows(decision)) {
       await this.serial(live, () => this.dropUnused(live, id, named.copied));
@@ -1357,10 +1380,11 @@ export class AgentEngine implements Engine, ToolHandler {
     command: string,
     cwd: string,
     skip: string[],
+    powershell: boolean,
   ): Promise<{ ask: string[]; copied: string[] }> {
     const none = { ask: [], copied: [] };
     const { theirs } = live;
-    if (!this.copies || !theirs || onlyReads(command, cwd)) return none;
+    if (!this.copies || !theirs || onlyReads(command, cwd, powershell)) return none;
     const text = [command, ...(await this.scriptsIn(live, command, cwd))].join("\n");
     const named = theirs.named(text, live.workdir, cwd).filter((path) => !skip.includes(path));
     if (!named.length) return none;
@@ -1556,7 +1580,10 @@ export class AgentEngine implements Engine, ToolHandler {
     if (decided !== "allow") return { decision: "deny", message: OVERWRITE_NOTE[decided](overwrites.join(", ")) };
     // A copy is kept now, so a second try at the same change in this run doesn't ask again: Codex refuses a patch that
     // deletes and adds one file, and the model then sends the same change as an update.
-    for (const path of overwrites) live.made.add(path);
+    for (const path of overwrites) {
+      live.made.add(path);
+      live.replacing.add(pathKey(path));
+    }
     return "allow";
   }
 

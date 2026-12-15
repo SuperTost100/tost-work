@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ApprovalRequest } from "cli-funnel";
@@ -24,7 +24,7 @@ async function setup(provider: "codex" | "claude") {
   const keptDir = await mkdtemp(join(tmpdir(), "tw-listed-kept-"));
   const note = join(work, "note.txt");
   await writeFile(note, "v1");
-  const holder: { engine?: AgentEngine; steps: Steps } = { steps: async () => {} };
+  const holder: { engine?: AgentEngine; steps: Steps; online: boolean } = { steps: async () => {}, online: true };
   const funnel = {
     models: async () => [{ id: "m", efforts: [{ id: "medium" }], defaultEffort: "medium" }],
     stream: (input: { onApproval?: (r: ApprovalRequest) => Promise<unknown> }) => {
@@ -50,7 +50,11 @@ async function setup(provider: "codex" | "claude") {
       };
     },
   } as unknown as AgentFunnel;
-  const engine = new AgentEngine(funnel, () => "en", { codexHook: async () => {}, claudeFolder: async () => {} });
+  const engine = new AgentEngine(funnel, () => "en", {
+    codexHook: async () => {},
+    claudeFolder: async () => {},
+    online: () => holder.online,
+  });
   holder.engine = engine;
   engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
   const store = new Store(":memory:");
@@ -147,6 +151,7 @@ describe("a file replaced with the user's permission", () => {
       async ({ engine }) => {
         const add = `*** Begin Patch\n*** Add File: ${note}\n+v9\n*** End Patch`;
         answers.push(await engine.gate(id, hook("apply_patch", { command: add }, work)));
+        await writeFile(note, "v9\n");
       },
       ["allow"],
     );
@@ -161,6 +166,7 @@ describe("a file replaced with the user's permission", () => {
       await go(
         async ({ approve }) => {
           answers.push(await approve({ id: "w1", tool, input: { file_path: "note.txt", content: "v9" } }));
+          await writeFile(note, "v9");
         },
         ["allow"],
       );
@@ -187,6 +193,34 @@ describe("a file replaced with the user's permission", () => {
     expect(await readFile(note, "utf8")).toBe("v1");
   });
 
+  it("keeps its copy when the run the decision started fails before the AI starts", async () => {
+    const { id, note, runner, get, go, holder } = await setup("claude");
+    // The AI asks and ends its turn. The user allows the overwrite while offline, so the run the decision starts fails
+    // before the engine reads the permission it carries.
+    await go(({ engine }) => engine.approve(id, "overwrite", [note]), []);
+    holder.online = false;
+    await runner.decide(id, "allow");
+    await waitFor(() => get().status === "failed");
+    expect(get().kept?.map((k) => k.path)).toEqual([note]);
+    // Back online, the follow-up replaces the file with no card, so the copy kept on the decision is its only copy.
+    holder.online = true;
+    runner.followUp(id, "Try again");
+    const answers: unknown[] = [];
+    await go(
+      async ({ approve }) => {
+        answers.push(await approve({ id: "w1", tool: "Write", input: { file_path: "note.txt", content: "v9" } }));
+        await writeFile(note, "v9");
+      },
+      [],
+      "Try again",
+    );
+    expect(answers).toEqual(["allow"]);
+    expect(listing(get(), note)).toEqual({ path: note, ...CHANGED });
+    expect(get().kept?.map((k) => k.path)).toEqual([note]);
+    await runner.restore(id, note);
+    expect(await readFile(note, "utf8")).toBe("v1");
+  });
+
   it("stays listed with every copy after a restore and a later change", async () => {
     const { id, note, runner, get, go, printf } = await setup("claude");
     await go(printf, ["allow"]);
@@ -196,5 +230,100 @@ describe("a file replaced with the user's permission", () => {
     expect(await readFile(note, "utf8")).toBe("v9");
     expect(listing(get(), note)).toEqual({ path: note, ...CHANGED });
     expect(get().kept?.map((k) => k.reason)).toEqual(["overwrite", "restore", "overwrite"]);
+  });
+});
+
+describe("a file the user let the AI replace, which it then didn't change", () => {
+  /** Runs `steps`, allows the first card, and refuses any later one, which it returns. */
+  const allowFirst = async (ctx: Awaited<ReturnType<typeof setup>>, steps: Steps) => {
+    const { id, runner, get, holder } = ctx;
+    holder.steps = steps;
+    const done = runner.start(id);
+    await waitFor(() => get().approval != null);
+    await runner.decide(id, "allow");
+    await waitFor(() => get().approval != null || get().status !== "running");
+    const later = get().approval;
+    if (later) await runner.decide(id, "refuse");
+    await done;
+    return later;
+  };
+
+  it("isn't listed, and a Codex patch that then deletes it gets no delete card", async () => {
+    const ctx = await setup("codex");
+    const { id, note, work, get } = ctx;
+    const answers: unknown[] = [];
+    // Codex sends the whole file as a Delete and an Add, the user allows it, and the patch doesn't land. The model
+    // then tries again in two patches, first deleting the file.
+    const later = await allowFirst(ctx, async ({ engine }) => {
+      const rewrite = `*** Begin Patch\n*** Delete File: ${note}\n*** Add File: ${note}\n+v9\n*** End Patch`;
+      answers.push(await engine.gate(id, hook("apply_patch", { command: rewrite }, work)));
+      const remove = `*** Begin Patch\n*** Delete File: ${note}\n*** End Patch`;
+      answers.push(await engine.gate(id, hook("apply_patch", { command: remove }, work)));
+    });
+    expect(later).toBeNull();
+    expect(answers).toEqual([{ decision: "allow" }, { decision: "deny", reason: expect.stringMatching(/Add File/) }]);
+    expect(await readFile(note, "utf8")).toBe("v1");
+    expect(listing(get(), note)).toBeUndefined();
+    expect(get().kept ?? []).toEqual([]);
+  });
+
+  it("isn't listed after Claude's Write that never landed", async () => {
+    const ctx = await setup("claude");
+    const { note, get } = ctx;
+    await allowFirst(ctx, async ({ approve }) => {
+      await approve({ id: "w1", tool: "Write", input: { file_path: "note.txt", content: "v9" } });
+    });
+    expect(await readFile(note, "utf8")).toBe("v1");
+    expect(listing(get(), note)).toBeUndefined();
+    expect(get().kept ?? []).toEqual([]);
+  });
+
+  it("goes back to how it was listed before, when an earlier run changed it", async () => {
+    const ctx = await setup("claude");
+    const { id, note, runner, get, go, printf } = ctx;
+    await go(printf, ["allow"]);
+    const before = get().kept;
+    runner.followUp(id, "Change it again");
+    await go(
+      async ({ approve }) => approve({ id: "w2", tool: "Write", input: { file_path: "note.txt", content: "v10" } }),
+      ["allow"],
+      "Change it again",
+    );
+    expect(await readFile(note, "utf8")).toBe("v9");
+    expect(listing(get(), note)).toEqual({ path: note, ...CHANGED });
+    expect(get().kept).toEqual(before);
+  });
+
+  it("stays listed with its copy when the AI put a link in its place", async () => {
+    const ctx = await setup("claude");
+    const { note, get } = ctx;
+    // The link points out of the task's folder, at a file that holds what the copy holds.
+    const elsewhere = join(await realpath(await mkdtemp(join(tmpdir(), "tw-listed-out-"))), "note.txt");
+    await writeFile(elsewhere, "v1");
+    await allowFirst(ctx, async ({ approve }) => {
+      await approve({ id: "w1", tool: "Write", input: { file_path: "note.txt", content: "v9" } });
+      await rm(note);
+      await symlink(elsewhere, note);
+    });
+    expect(listing(get(), note)).toEqual({ path: note, ...CHANGED });
+    expect(get().kept?.map((k) => k.path)).toEqual([note]);
+    expect(await readFile(get().kept?.[0]?.copy as string, "utf8")).toBe("v1");
+  });
+
+  it("gets no delete card when a Codex patch deletes it under another case of its name", async () => {
+    const ctx = await setup("codex");
+    const { id, note, work } = ctx;
+    const answers: unknown[] = [];
+    const later = await allowFirst(ctx, async ({ engine }) => {
+      const rewrite = `*** Begin Patch\n*** Delete File: ${note}\n*** Add File: ${note}\n+v9\n*** End Patch`;
+      answers.push(await engine.gate(id, hook("apply_patch", { command: rewrite }, work)));
+      // On a Mac or Windows disk, NOTE.TXT is the same file.
+      const upper = join(work, "NOTE.TXT");
+      const remove = `*** Begin Patch\n*** Delete File: ${upper}\n*** End Patch`;
+      answers.push(await engine.gate(id, hook("apply_patch", { command: remove }, work)));
+    });
+    expect(later).toBeNull();
+    expect(answers).toEqual([{ decision: "allow" }, { decision: "deny", reason: expect.stringMatching(/Add File/) }]);
+    expect(await readFile(note, "utf8")).toBe("v1");
   });
 });

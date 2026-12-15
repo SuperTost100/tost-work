@@ -19,6 +19,10 @@ export interface Engine {
   ): Promise<{ provider: AgentProvider; auth?: "account" | "key"; model: string; effort: string }>;
   /** The default AI and the models of every AI a task could run on, for the picker. */
   choices(): Promise<ModelChoices>;
+  /**
+   * Starts a run. It reads the overwrites the user allowed after the last run ended before it sends its first event:
+   * the runner keeps their copies until a run has sent one.
+   */
   run(ctx: RunContext): AsyncIterable<EngineEvent>;
   /**
    * The user picked an answer, or wrote one, for the question the engine asked. Returns false when no run is waiting
