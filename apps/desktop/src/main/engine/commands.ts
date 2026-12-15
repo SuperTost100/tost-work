@@ -623,12 +623,13 @@ const DOTNET_WRITES = new RegExp(
   "gi",
 );
 /**
- * .NET's Copy, Move and Replace, whose second literal path is the file written. The first argument can be anything up
- * to its comma, such as a variable or 'new' + '.txt'. A literal and a single character never match the same text, so
- * this can't backtrack.
+ * .NET's Copy, Move and Replace, whose second argument is the file written when it's one literal path. The first
+ * argument can be anything up to its comma, such as a variable or 'new' + '.txt'. Its literals are read without the
+ * doubled apostrophe, as two literals side by side: read with it, four apostrophes could be one literal or two, and
+ * the regex would backtrack through every split.
  */
 const DOTNET_COPIES = new RegExp(
-  String.raw`\[(?:System\.)?IO\.File\]::(?:Copy|Move|Replace)\(\s*(?:${PS_LITERAL}|[^,'"()\n])+,\s*(${PS_LITERAL})`,
+  String.raw`\[(?:System\.)?IO\.File\]::(?:Copy|Move|Replace)\(\s*(?:'[^'\n]*'|"[^"\n]*"|[^,'"()\n])+,\s*(${PS_LITERAL})(?=\s*[,)])`,
   "gi",
 );
 

@@ -180,6 +180,8 @@ describe("commandWrites", () => {
       ["[IO.File]::Copy('a.txt', 'b.txt', $true)", ["C:\\w\\b.txt"]],
       ["[IO.File]::Copy('new' + '.txt', 'note.txt', $true)", ["C:\\w\\note.txt"]],
       ["[IO.File]::Copy($from, 'note.txt')", ["C:\\w\\note.txt"]],
+      // A destination made of parts isn't its first part.
+      ["[IO.File]::Copy($from, 'note' + '.txt')", []],
       ["[IO.File]::WriteAllText(\"$PWD\\note.txt\", 'v9')", ["C:\\w\\note.txt"]],
       ["[IO.File]::WriteAllText(\"$dir\\note.txt\", 'v9')", []],
       ["Set-Location docs; Set-Content a.txt x", ["C:\\w\\docs\\a.txt"]],
@@ -193,6 +195,12 @@ describe("commandWrites", () => {
       ["powershell -File script.ps1", []],
     ];
     for (const [command, expected] of cases) expect(win(command), command).toEqual(expected);
+  });
+
+  it("reads a .NET copy with a long run of apostrophes and no comma quickly", () => {
+    const start = performance.now();
+    commandWrites(`[IO.File]::Copy(${"'".repeat(60)}X`, "C:\\w", "C:\\Users\\me", true);
+    expect(performance.now() - start).toBeLessThan(500);
   });
 
   it("reads PowerShell's doubled apostrophe in a quoted path, and only in PowerShell", () => {
@@ -215,6 +223,7 @@ describe("commandWrites", () => {
     expect(ps(`Copy-Item new.docx ${quoted}`)).toEqual([`${file} <- C:\\w\\new.docx`]);
     expect(ps(`Move-Item -Path new.docx -Destination ${quoted} -Force`)).toEqual([`${file} <- C:\\w\\new.docx`]);
     expect(ps(`[IO.File]::Copy('new.docx', ${quoted}, $true)`)).toEqual([file]);
+    expect(ps(`[IO.File]::Copy(${quoted}, 'b.docx')`)).toEqual(["C:\\w\\b.docx"]);
     // A file whose own name has one, and four apostrophes in a row.
     expect(ps("Set-Content 'l''offerta.docx' x")).toEqual(["C:\\w\\l'offerta.docx"]);
     expect(ps("Set-Content 'a''''b.txt' x")).toEqual(["C:\\w\\a''b.txt"]);
