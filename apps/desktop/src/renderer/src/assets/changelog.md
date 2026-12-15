@@ -15,6 +15,28 @@
   wait here until the release bumps the version.
 -->
 
+## 0.1.1-dev
+
+### en
+
+- **Updates inside the app:** Tost Work now looks for a new version by itself, downloads it in the background and shows "Restart to update" at the bottom of the sidebar. Settings has a new page, Updates and reset, with the version and "Check now". This is the first build that has it, so the next build is the first one it can install. The Microsoft Store version is still updated by the Store, and on Linux only the AppImage updates itself.
+- **Reset the app or one project:** "Reset Tost Work" on the Updates and reset page clears your tasks, projects and settings and starts setup again. "Reset the project…" in a project's ⋯ menu clears only that project's tasks. Both first list what goes and what stays, and ask you to type the name. The files in your folders, your skills and your sign-ins stay.
+- **An AI for each project:** a project's page has the row "AI for new tasks". Pick an AI and model there, and new tasks in the project start on it. The picker under the task box still changes only the next task.
+- **Rename with a double-click:** double-click a task's title, in the task's header or in Recent tasks, to rename it. A right-click on a task in a project's list opens the same menu as in Recent tasks and on the Board.
+- **Expired sign-ins:** when your Claude or ChatGPT sign-in has expired, the task now says so, with a button to Settings, where the AI shows "Sign in" again. Before, the task showed a technical message about a terminal command.
+- **A folder that doesn't answer:** a task in a folder on a drive that stopped answering now fails after 15 seconds with a message, and Stop works at once. Before, the task kept running, and Tost Work couldn't quit.
+- **Smaller fixes:** after "Allow overwrite", a task no longer asks a second time to delete the same file. A link in a reply to a file in a folder with a space in its name now shows as its text. A long folder path is cut at its start, so the folder's name stays visible.
+
+### it
+
+- **Aggiornamenti dentro l'app:** ora Tost Work cerca da solo le nuove versioni, le scarica in background e mostra «Riavvia per aggiornare» in fondo alla barra laterale. Nelle Impostazioni c'è una nuova pagina, Aggiornamenti e reset, con la versione e «Controlla ora». Questa è la prima build che lo fa, quindi la prima che potrà installare da sola sarà la prossima. La versione del Microsoft Store resta aggiornata dallo Store, e su Linux si aggiorna da sola solo l'AppImage.
+- **Azzerare l'app o un progetto:** «Azzera Tost Work», nella pagina Aggiornamenti e reset, cancella attività, progetti e impostazioni e fa ripartire la configurazione iniziale. «Azzera il progetto…», nel menu ⋯ di un progetto, cancella solo le attività di quel progetto. Tutti e due mostrano prima cosa sparisce e cosa resta, e chiedono di scrivere il nome. I file nelle tue cartelle, le skill e gli accessi restano.
+- **Un'AI per ogni progetto:** nella pagina di un progetto c'è la riga «AI per le nuove attività». Scegli lì un'AI e un modello, e le nuove attività del progetto partono da quella. Il selettore sotto la casella dell'attività cambia sempre solo la prossima attività.
+- **Rinominare con un doppio clic:** fai doppio clic sul titolo di un'attività, nell'intestazione o in Attività recenti, per rinominarla. Il clic destro su un'attività nell'elenco di un progetto apre lo stesso menu di Attività recenti e della Bacheca.
+- **Accessi scaduti:** quando il tuo accesso a Claude o a ChatGPT è scaduto, ora l'attività lo dice, con un pulsante che porta alle Impostazioni, dove l'AI mostra di nuovo «Accedi». Prima l'attività mostrava un messaggio tecnico su un comando da Terminale.
+- **Una cartella che non risponde:** un'attività in una cartella su un disco che ha smesso di rispondere ora si ferma dopo 15 secondi con un messaggio, e Interrompi funziona subito. Prima l'attività restava in corso e Tost Work non riusciva a chiudersi.
+- **Correzioni più piccole:** dopo «Consenti di sostituire» un'attività non chiede più una seconda volta di eliminare lo stesso file. Un link a un file in una cartella con uno spazio nel nome ora si vede come testo. Un percorso lungo viene tagliato all'inizio, così il nome della cartella resta visibile.
+
 ## 0.1.0-alpha
 
 ### en
