@@ -100,6 +100,38 @@ describe("renaming a task in its header", () => {
   });
 });
 
+describe("renaming a quick edit in its header", () => {
+  const quick = async (attachments: string[]) => {
+    const api = createMemoryApi();
+    const task = await api.tasks.start({ projectId: null, brief: "Sort the invoices", attachments });
+    render(<App userName="Giulia" api={api} settings={settings} />);
+    await screen.findByRole("button", { name: "More for Sort the invoices" });
+    act(() => api.emit(task.id, { type: "stopped" }));
+    await act(async () => {
+      fireEvent.click(within(sidebar()).getByRole("button", { name: /^Sort the invoices/ }));
+    });
+    return { api, task };
+  };
+
+  it("renames the title that its breadcrumb shows", async () => {
+    const { api, task } = await quick([]);
+    const title = await screen.findByRole("heading", { level: 1, name: "Sort the invoices" });
+    expect(header().textContent).toContain(", not in a project");
+    await doubleClick(title);
+    const field = within(header()).getByRole("textbox", { name: "Rename" });
+    fireEvent.change(field, { target: { value: "March invoices" } });
+    await press(field, "Enter");
+    expect(await screen.findByRole("heading", { level: 1, name: "March invoices" })).toBeTruthy();
+    expect(await titleOf(api, task.id)).toBe("March invoices");
+  });
+
+  it("leaves an attachment's file name in the breadcrumb alone", async () => {
+    await quick(["/home/giulia/Documents/invoices.pdf"]);
+    await within(header()).findByText(/invoices\.pdf, not in a project/);
+    expect(within(header()).queryByRole("heading", { level: 1 })).toBeNull();
+  });
+});
+
 describe("renaming a task in Recent", () => {
   it("opens the task on the first click and renames the row in place on the double-click", async () => {
     const { api, task } = await setup();
