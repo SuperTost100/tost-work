@@ -198,6 +198,11 @@ describe("commandWrites", () => {
     // A comment after the destination. The shell reading also takes its #> for a redirect, which only adds a target.
     expect(win("[IO.File]::Copy($from, 'note.txt' <# kept #>, $true)")).toContain("C:\\w\\note.txt");
     expect(win("[IO.File]::Copy($from, 'note' <# part #> + '.txt', $true)")).not.toContain("C:\\w\\note");
+    // .NET takes its paths as they are: a bracket in one is part of the name, not a pattern.
+    for (const command of ["[IO.File]::Copy($from, 'q[1].txt', $true)", "[IO.File]::WriteAllText('q[1].txt', 'x')"])
+      expect(commandWrites(command, "C:\\w", "C:\\Users\\me", true).targets, command).toEqual([
+        { path: "C:\\w\\q[1].txt", glob: false, folder: false },
+      ]);
   });
 
   it("reads a .NET copy with a long run of apostrophes and no comma quickly", () => {

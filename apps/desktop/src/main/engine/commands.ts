@@ -728,8 +728,14 @@ class Writes {
   script(script: string, depth: number, cwd: string | null, powershell = false): string | null {
     if (depth > MAX_DEPTH) return cwd;
     const { text } = heredocs(script);
+    // .NET takes a path as it is, so a bracket or a star in one is part of the name. The word is the quoted literal
+    // that ends the match, and says so.
     for (const pattern of [DOTNET_WRITES, DOTNET_COPIES])
-      for (const m of text.matchAll(pattern)) this.add({ word: wordOf(unquote(m[1] ?? "")) }, cwd);
+      for (const m of text.matchAll(pattern)) {
+        const literal = m[1] ?? "";
+        const end = m.index + m[0].length;
+        this.add({ word: { ...wordOf(unquote(literal)), bare: false, quotes: [[end - literal.length, end]] } }, cwd);
+      }
     const { commands, substitutions } = parse(text, 0, powershell);
     for (const inner of substitutions) this.script(inner, depth + 1, cwd, powershell);
     let folder = cwd;
