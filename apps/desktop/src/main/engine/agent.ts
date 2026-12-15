@@ -523,7 +523,9 @@ export async function asCodexRequest(request: ApprovalRequest, workdir: string):
   const input = (request.input ?? {}) as Record<string, unknown>;
   if (CLAUDE_COMMANDS.has(request.tool)) {
     const unsandboxed = input.dangerouslyDisableSandbox === true ? { dangerouslyDisableSandbox: true } : {};
-    return { ...request, tool: "command", input: { command: input.command, ...unsandboxed } };
+    // PowerShell quotes differently from bash, so the command is read as PowerShell's.
+    const shell = request.tool === "PowerShell" ? { shell: "powershell" } : {};
+    return { ...request, tool: "command", input: { command: input.command, ...unsandboxed, ...shell } };
   }
   const field = CLAUDE_WRITES[request.tool];
   const target = field ? input[field] : undefined;
@@ -1224,7 +1226,12 @@ export class AgentEngine implements Engine, ToolHandler {
     if (request.tool === "AskUserQuestion")
       return { decision: "deny", message: "Ask the user with the ask_user tool, then end your turn." };
     if (request.tool === "command") {
-      const input = (request.input ?? {}) as { command?: unknown; cwd?: unknown; dangerouslyDisableSandbox?: unknown };
+      const input = (request.input ?? {}) as {
+        command?: unknown;
+        cwd?: unknown;
+        dangerouslyDisableSandbox?: unknown;
+        shell?: unknown;
+      };
       const command = String(input.command ?? "");
       // Claude Code asks this way to run a command outside its sandbox.
       if (input.dangerouslyDisableSandbox === true)
@@ -1250,6 +1257,7 @@ export class AgentEngine implements Engine, ToolHandler {
         request.id,
         command,
         typeof input.cwd === "string" ? input.cwd : null,
+        input.shell === "powershell",
       );
     }
     if (request.tool !== "file_change") return "allow";
@@ -1306,7 +1314,8 @@ export class AgentEngine implements Engine, ToolHandler {
    * that weren't there yet count as made by the task. Files outside the folder are left to the sandbox. `cwd` is the
    * folder Codex's hook names; Claude Code's requests name none, and each of its commands starts in the task's folder
    * (see the run's env). Any other user's file the command names gets a copy before it runs (`copyNamed`), and one too
-   * big to copy goes on the card too.
+   * big to copy goes on the card too. `powershell` when the command is for PowerShell, as from Claude Code's PowerShell
+   * tool; a command Codex runs in PowerShell names it, and the reader finds that on its own.
    */
   private async commandOverwrites(
     taskId: string,
@@ -1314,9 +1323,10 @@ export class AgentEngine implements Engine, ToolHandler {
     id: string,
     command: string,
     cwd: string | null,
+    powershell: boolean,
   ): Promise<ApprovalDecision> {
     const from = cwd ?? live.workdir;
-    const writes = commandWrites(command, from);
+    const writes = commandWrites(command, from, undefined, powershell);
     const overwrites: string[] = [];
     const added: string[] = [];
     for (const path of await writtenPaths(writes.targets, from)) {
@@ -1328,7 +1338,7 @@ export class AgentEngine implements Engine, ToolHandler {
       if (!entry) added.push(path);
       else if (entry.isFile() && !(await this.mayChange(live, path))) overwrites.push(path);
     }
-    const named = await this.copyNamed(live, id, command, from, overwrites);
+    const named = await this.copyNamed(live, id, command, from, overwrites, powershell);
     const decision = await this.overwrite(taskId, live, [...overwrites, ...named.ask]);
     if (!allows(decision)) {
       await this.serial(live, () => this.dropUnused(live, id, named.copied));
@@ -1366,10 +1376,11 @@ export class AgentEngine implements Engine, ToolHandler {
     command: string,
     cwd: string,
     skip: string[],
+    powershell: boolean,
   ): Promise<{ ask: string[]; copied: string[] }> {
     const none = { ask: [], copied: [] };
     const { theirs } = live;
-    if (!this.copies || !theirs || onlyReads(command, cwd)) return none;
+    if (!this.copies || !theirs || onlyReads(command, cwd, powershell)) return none;
     const text = [command, ...(await this.scriptsIn(live, command, cwd))].join("\n");
     const named = theirs.named(text, live.workdir, cwd).filter((path) => !skip.includes(path));
     if (!named.length) return none;

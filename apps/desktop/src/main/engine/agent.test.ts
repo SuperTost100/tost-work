@@ -1594,7 +1594,7 @@ describe("the sandbox", () => {
     expect(await asCodexRequest({ id: "1", tool: "PowerShell", input: { command: "ri old.docx" } }, "/w")).toEqual({
       id: "1",
       tool: "command",
-      input: { command: "ri old.docx" },
+      input: { command: "ri old.docx", shell: "powershell" },
     });
     const decisions: unknown[] = [];
     const { funnel } = fakeFunnel(async (input) => {

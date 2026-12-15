@@ -193,6 +193,62 @@ describe("commandWrites", () => {
     for (const [command, expected] of cases) expect(win(command), command).toEqual(expected);
   });
 
+  it("reads PowerShell's doubled apostrophe in a quoted path, and only in PowerShell", () => {
+    const file = String.raw`C:\w\d'Été\file.docx`;
+    const quoted = String.raw`'C:\w\d''Été\file.docx'`;
+    const ps = (command: string) =>
+      commandWrites(command, "C:\\w", "C:\\Users\\me", true).targets.map((t) =>
+        t.from ? `${t.path} <- ${t.from.path}` : t.path,
+      );
+    // Commands that replace the file, from Claude Code's PowerShell tool.
+    const replaces = [
+      `Set-Content -Path ${quoted} -Value 'v9'`,
+      `Set-Content -LiteralPath ${quoted} -Value 'l''offerta'`,
+      `'v9' | Out-File ${quoted}`,
+      `'v9' > ${quoted}`,
+      `[IO.File]::WriteAllText(${quoted}, 'v9')`,
+      `$p = ${quoted}; Set-Content $p 'v9'`,
+    ];
+    for (const command of replaces) expect(ps(command), command).toEqual([file]);
+    expect(ps(`Copy-Item new.docx ${quoted}`)).toEqual([`${file} <- C:\\w\\new.docx`]);
+    expect(ps(`Move-Item -Path new.docx -Destination ${quoted} -Force`)).toEqual([`${file} <- C:\\w\\new.docx`]);
+    expect(ps(`[IO.File]::Copy('new.docx', ${quoted}, $true)`)).toEqual([file]);
+    // A file whose own name has one, and four apostrophes in a row.
+    expect(ps("Set-Content 'l''offerta.docx' x")).toEqual(["C:\\w\\l'offerta.docx"]);
+    expect(ps("Set-Content 'a''''b.txt' x")).toEqual(["C:\\w\\a''b.txt"]);
+    // Inside PowerShell's payload, as Codex on Windows runs each command, or as any shell starts PowerShell.
+    const posixQuoted = (text: string) => `'${text.replace(/'/g, `'"'"'`)}'`;
+    // A .NET call's path can be found both in the payload and in the text around it; writtenPaths takes it once.
+    for (const command of [
+      `pwsh -NoProfile -Command "Set-Content -Path ${quoted} -Value v9"`,
+      `powershell -Command "[IO.File]::WriteAllText(${quoted}, 'v9')"`,
+      `powershell -EncodedCommand ${encoded(`Set-Content ${quoted} v9`)}`,
+      String.raw`"C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command ` +
+        posixQuoted(`Set-Content -Path ${quoted} -Value v9`),
+    ])
+      expect([...new Set(writes(command, "C:\\w"))], command).toEqual([file]);
+    expect(ps(`iex "Set-Content ${quoted} v9"`)).toEqual([file]);
+    // A POSIX shell reads two quotes in a row as two strings side by side.
+    expect(writes("printf x > 'a''b.txt'")).toEqual(["/w/ab.txt"]);
+    expect(writes(`bash -c "printf x > 'a''b.txt'"`)).toEqual(["/w/ab.txt"]);
+    expect(ps(`bash -c "printf x > 'a''b.txt'"`)).toEqual(["C:\\w\\ab.txt"]);
+  });
+
+  it("still finds a PowerShell command that deletes a file in a folder with an apostrophe", () => {
+    const quoted = String.raw`'C:\w\d''Été\file.docx'`;
+    const codex = (inner: string) =>
+      String.raw`"C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command ` +
+      `'${inner.replace(/'/g, `'"'"'`)}'`;
+    for (const command of [
+      `Remove-Item -LiteralPath ${quoted}`,
+      `ri ${quoted}`,
+      `del ${quoted}`,
+      `[IO.File]::Delete(${quoted})`,
+      codex(`Remove-Item -LiteralPath ${quoted}`),
+    ])
+      expect(deletesFiles(command), command).toBe(true);
+  });
+
   it("finds what cmd writes", () => {
     const win = (command: string) => writes(command, "C:\\w");
     const cases: [string, string[]][] = [
