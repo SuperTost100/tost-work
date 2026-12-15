@@ -277,4 +277,21 @@ describe("a file the user let the AI replace, which it then didn't change", () =
     expect(get().kept?.map((k) => k.path)).toEqual([note]);
     expect(await readFile(get().kept?.[0]?.copy as string, "utf8")).toBe("v1");
   });
+
+  it("gets no delete card when a Codex patch deletes it under another case of its name", async () => {
+    const ctx = await setup("codex");
+    const { id, note, work } = ctx;
+    const answers: unknown[] = [];
+    const later = await allowFirst(ctx, async ({ engine }) => {
+      const rewrite = `*** Begin Patch\n*** Delete File: ${note}\n*** Add File: ${note}\n+v9\n*** End Patch`;
+      answers.push(await engine.gate(id, hook("apply_patch", { command: rewrite }, work)));
+      // On a Mac or Windows disk, NOTE.TXT is the same file.
+      const upper = join(work, "NOTE.TXT");
+      const remove = `*** Begin Patch\n*** Delete File: ${upper}\n*** End Patch`;
+      answers.push(await engine.gate(id, hook("apply_patch", { command: remove }, work)));
+    });
+    expect(later).toBeNull();
+    expect(answers).toEqual([{ decision: "allow" }, { decision: "deny", reason: expect.stringMatching(/Add File/) }]);
+    expect(await readFile(note, "utf8")).toBe("v1");
+  });
 });

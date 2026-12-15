@@ -390,7 +390,10 @@ interface Live {
    * this run, whose copy is kept.
    */
   made: Set<string>;
-  /** Files the user let the task replace in this run, whose copy is kept. Deleting one in a patch is refused. */
+  /**
+   * Files the user let the task replace in this run, whose copy is kept, by `pathKey`, so another case of the name on a
+   * Mac or Windows disk is the same file. Deleting one in a patch is refused.
+   */
   replacing: Set<string>;
   /** Files Tost Work knows this task made, in this run or an earlier one. They're saved on the task when the run ends. */
   own: Set<string>;
@@ -826,8 +829,9 @@ export class AgentEngine implements Engine, ToolHandler {
     const own = new Set(earlier.paths);
     const finished = await finishedFiles(task, own, kept, earlier.saved);
     const made = new Set(own);
-    const replacing = new Set(this.cleared.get(task.id));
-    for (const path of replacing) made.add(path);
+    const cleared = this.cleared.get(task.id) ?? new Set<string>();
+    for (const path of cleared) made.add(path);
+    const replacing = new Set([...cleared].map(pathKey));
     this.cleared.delete(task.id);
     const tools = this.tools;
     const session = tools.open(task.id);
@@ -1278,7 +1282,7 @@ export class AgentEngine implements Engine, ToolHandler {
     const deletes = changes.filter((c) => c.kind === "delete").map((c) => c.path);
     // The user allowed replacing these, not deleting them: a model sometimes deletes a file to add it again in a later
     // patch, which would put a delete card after the overwrite card the user just answered.
-    const replaced = deletes.filter((path) => live.replacing.has(path));
+    const replaced = deletes.filter((path) => live.replacing.has(pathKey(path)));
     if (replaced.length)
       return {
         decision: "deny",
@@ -1578,7 +1582,7 @@ export class AgentEngine implements Engine, ToolHandler {
     // deletes and adds one file, and the model then sends the same change as an update.
     for (const path of overwrites) {
       live.made.add(path);
-      live.replacing.add(path);
+      live.replacing.add(pathKey(path));
     }
     return "allow";
   }
