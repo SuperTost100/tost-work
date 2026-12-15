@@ -1778,6 +1778,63 @@ textarea {
 .asking .o.own {
   color: var(--t3);
 }
+/* A question that takes several answers: a box to tick where a single-answer question has its number. */
+.asking .ticks {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.asking .o.many {
+  align-items: flex-start;
+  cursor: pointer;
+}
+.asking .o .tick {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 3px 1px 0;
+  accent-color: var(--btn);
+  cursor: pointer;
+}
+/* The whole row shows the keyboard's place, since the row is what a click or Space ticks. */
+:root[data-keys] .asking .o .tick:focus-visible {
+  outline: none;
+}
+:root[data-keys] .asking .o.many:has(.tick:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+/* The keys, beside the send button, only while the keyboard is on one of the boxes. */
+.asking .keys {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  margin-right: 6px;
+  font-size: 12px;
+  color: var(--t3);
+  white-space: nowrap;
+}
+:root[data-keys] .asking:has(.tick:focus-visible) .keys {
+  display: inline-flex;
+}
+.asking .keys kbd {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--t2);
+  font:
+    500 11px / 1.2 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
+}
+.asking .keys kbd + kbd {
+  margin-left: -2px;
+}
+.asking .keys .ksep {
+  color: var(--line);
+}
 /* The side panels float as a card, like the composer, so no line runs up against the top bar. The card is as tall as
    what it lists. The page runs under it to the window's edge, so its scrollbar sits there and not beside the card. */
 :is(.task, .qe) > .mid {
@@ -5748,6 +5805,30 @@ label.opt:hover:not(.on) {
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+/* The answers ticked on a question that took several, one to a line with a check, and the user's words under them. */
+.answered .a .picks {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: normal;
+}
+.answered .a .pick {
+  display: grid;
+  grid-template-columns: 15px 1fr;
+  gap: 8px;
+}
+.answered .a .picks .ic {
+  width: 15px;
+  height: 15px;
+  margin-top: 4px;
+  color: var(--t3);
+}
+.answered .a .picks + .own {
+  display: block;
+  margin-top: 3px;
 }
 /* A turn that ended, folded into one line: opened, what it holds sits behind the same rule as an answered round. */
 .worked-body {

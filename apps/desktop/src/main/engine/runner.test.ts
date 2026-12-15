@@ -1084,6 +1084,34 @@ describe("TaskRunner when the agent ends its turn to wait", () => {
     ]);
   });
 
+  it("sends the answers ticked on a question that takes several, one to a line, with the user's words", async () => {
+    const ask = (): EngineEvent[] => [
+      {
+        type: "question",
+        question: { id: "m1", text: "Which activities?", options: ["Hiking", "Museum", "Dinner"], many: true },
+      },
+    ];
+    const { store, runner, task, prompts } = turnTaking([ask, () => [{ type: "message", text: "Done." }]]);
+    runner.launch(task.id);
+    await waitFor(() => store.getTask(task.id)?.status === "needs-you");
+    expect(() => runner.answer(task.id, [{ picked: ["Dinner", "Hiking"], own: " A boat trip " }])).not.toThrow();
+    await waitFor(() => store.getTask(task.id)?.status === "done");
+    expect(prompts[1]).toBe(
+      'My answer to your question "Which activities?", where I could choose more than one:\n- Hiking\n- Dinner\nAlso, in my own words: A boat trip',
+    );
+    expect(store.getTask(task.id)?.messages.at(-2)?.answers).toEqual([
+      { question: "Which activities?", answer: "A boat trip", picked: ["Hiking", "Dinner"] },
+    ]);
+  });
+
+  it("refuses ticked boxes for a question that takes one answer", async () => {
+    const { store, runner, task } = turnTaking([asks]);
+    runner.launch(task.id);
+    await waitFor(() => store.getTask(task.id)?.status === "needs-you");
+    expect(() => runner.answer(task.id, [{ picked: ["A"], own: "" }])).toThrow(/fits each question/);
+    expect(store.getTask(task.id)?.status).toBe("needs-you");
+  });
+
   it("refuses a round with an answer missing", async () => {
     const round = (): EngineEvent[] => [
       {

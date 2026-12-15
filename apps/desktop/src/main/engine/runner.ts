@@ -12,7 +12,7 @@ import type {
   Project,
   Task,
 } from "../../shared/model";
-import { answersText, BRIEF_MAX, questionItems } from "../../shared/model";
+import { type Answer, answeredOf, answerFor, answersText, BRIEF_MAX, questionItems } from "../../shared/model";
 import {
   type Choice,
   choiceOf,
@@ -521,15 +521,17 @@ export class TaskRunner {
    * Takes one answer per question in the round, and keeps each with its question for the task screen. Files attached
    * to the answers join the task's, so the agent may read them.
    */
-  answer(taskId: string, answers: string[], files: string[] = []): Task {
+  answer(taskId: string, given: Answer[], files: string[] = []): Task {
     const task = this.mustGet(taskId);
     if (!task.question) throw new UserError("error.noQuestion");
     const items = questionItems(task.question);
-    if (answers.length !== items.length) throw new Error("Send one answer per question");
+    if (given.length !== items.length) throw new Error("Send one answer per question");
+    const answers = items.map((item, i) => answerFor(item, given[i] ?? "")).filter((a): a is Answer => a !== null);
+    if (answers.length !== items.length) throw new Error("Send an answer that fits each question");
     const answer = answersText(task.question, answers);
     if (answer.length > BRIEF_MAX) throw new UserError("error.answersTooLong");
     const at = this.now();
-    const answered = items.map((item, i) => ({ question: item.text, answer: answers[i] ?? "" }));
+    const answered = answeredOf(task.question, answers);
     const next = this.save({
       ...resume(task, at),
       attachments: joined(task.attachments, files),
@@ -547,7 +549,9 @@ export class TaskRunner {
         withFiles(
           task.question.more?.length
             ? `My answers to your questions, each under its question:\n\n${answer}`
-            : `My answer to your question "${task.question.text}": ${answer}`,
+            : task.question.many
+              ? `My answer to your question "${task.question.text}", where I could choose more than one:\n${answer}`
+              : `My answer to your question "${task.question.text}": ${answer}`,
           files,
         ),
       );

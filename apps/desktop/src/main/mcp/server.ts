@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
-import { MAX_QUESTIONS, type Review } from "../../shared/model";
+import { MAX_MANY_OPTIONS, MAX_QUESTIONS, type QuestionItem, type Review } from "../../shared/model";
 
 /** The answer to Codex's hook before one step: run it, or refuse it with the reason the agent reads. */
 export type HookAnswer = { decision: "allow" } | { decision: "deny"; reason: string };
@@ -12,7 +12,7 @@ export type HookAnswer = { decision: "allow" } | { decision: "deny"; reason: str
 /** What the tools do for a task. The engine that runs the task implements it. */
 export interface ToolHandler {
   /** Puts the question on the task and resolves at once with what the agent does next: end its turn and wait. */
-  ask(taskId: string, questions: { text: string; options: string[] }[]): Promise<string>;
+  ask(taskId: string, questions: QuestionItem[]): Promise<string>;
   /** Puts the approval on the task and resolves at once, like `ask`. */
   approve(taskId: string, action: "overwrite" | "delete", paths: string[]): Promise<string>;
   reportFile(taskId: string, change: { path: string; kind: "add" | "update" | "delete" }): Promise<void>;
@@ -45,21 +45,36 @@ function toolsFor(session: Session, handler: ToolHandler): McpServer {
   server.registerTool(
     "ask_user",
     {
-      description:
-        "Ask the user every question you need answered now, up to 16. Give a question 2 to 4 short options, each a complete answer on its own, or none when the answer needs the user's own words. Then end your turn: the answers arrive together as your next message.",
+      description: `Ask the user every question you need answered now, up to ${MAX_QUESTIONS}. Give a question 2 to 4 short options, each a complete answer on its own, or none when the answer needs the user's own words. When the user may want several of the options at once (which activities, which sections, which days), set multi_select and give 2 to ${MAX_MANY_OPTIONS} options: the user ticks any number of them and may add their own words. Then end your turn: the answers arrive together as your next message.`,
 
       inputSchema: {
         questions: z
           .array(
-            z.object({
-              question: z.string().min(1).max(500),
-              // No options makes an open question, answered only in the user's own words.
-              options: z
-                .array(z.string().min(1).max(120))
-                .max(4)
-                .refine((o) => o.length !== 1, { message: "Give 2 to 4 options, or none" })
-                .optional(),
-            }),
+            z
+              .object({
+                question: z.string().min(1).max(500),
+                // No options makes an open question, answered only in the user's own words.
+                options: z
+                  .array(z.string().min(1).max(120))
+                  .max(MAX_MANY_OPTIONS)
+                  .refine((o) => o.length !== 1, { message: "Give 2 or more options, or none" })
+                  .optional()
+                  .describe(
+                    `2 to 4 options, or 2 to ${MAX_MANY_OPTIONS} with multi_select. None for an open question.`,
+                  ),
+                multi_select: z
+                  .boolean()
+                  .optional()
+                  .describe(
+                    "true when the user may choose more than one option. Leave it out when one answer is enough. The card already tells the user they can choose several, so the question needn't say it.",
+                  ),
+              })
+              .refine((q) => (q.options?.length ?? 0) <= (q.multi_select ? MAX_MANY_OPTIONS : 4), {
+                message: `Give 2 to 4 options, or up to ${MAX_MANY_OPTIONS} with multi_select`,
+              })
+              .refine((q) => !q.multi_select || (q.options?.length ?? 0) >= 2, {
+                message: "A multi_select question needs 2 or more options",
+              }),
           )
           .min(1)
           .max(MAX_QUESTIONS),
@@ -69,7 +84,11 @@ function toolsFor(session: Session, handler: ToolHandler): McpServer {
       text(
         await handler.ask(
           taskId,
-          questions.map((q) => ({ text: q.question, options: q.options ?? [] })),
+          questions.map((q) => ({
+            text: q.question,
+            options: q.options ?? [],
+            ...(q.multi_select ? { many: true } : {}),
+          })),
         ),
       ),
   );

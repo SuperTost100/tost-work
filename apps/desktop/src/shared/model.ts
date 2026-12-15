@@ -34,36 +34,89 @@ export interface FileChange {
   role: "made" | "used";
 }
 
-/** One round of questions. The first is `text` and `options`, so tasks saved before rounds still read; the rest are in `more`. */
+/** One round of questions. The first is `text`, `options` and `many`, so tasks saved before rounds still read; the rest are in `more`. */
 export interface Question {
   id: string;
   text: string;
   options: string[];
+  many?: boolean;
   more?: QuestionItem[];
 }
 
 export interface QuestionItem {
   text: string;
   options: string[];
+  /** True when the user may tick several of the options. Questions saved before it take one answer. */
+  many?: boolean;
 }
 
 /** The most questions the agent may ask in one round. It can ask another round after reading the answers. */
 export const MAX_QUESTIONS = 16;
+/** The most options a question that takes several answers may have. One that takes a single answer has up to 4. */
+export const MAX_MANY_OPTIONS = 8;
 
 /** Every question in the round, in order. */
-export const questionItems = (q: Question): QuestionItem[] => [{ text: q.text, options: q.options }, ...(q.more ?? [])];
+export const questionItems = (q: Question): QuestionItem[] => [
+  { text: q.text, options: q.options, ...(q.many ? { many: true } : {}) },
+  ...(q.more ?? []),
+];
+
+/** The answer to a question that takes several: the options the user ticked, and their own words. */
+export interface Picks {
+  picked: string[];
+  own: string;
+}
+
+/** The answer to one question: an option or the user's own words, or for a question that takes several, `Picks`. */
+export type Answer = string | Picks;
 
 export interface AnsweredQuestion {
   question: string;
+  /** The answer, or for a question that takes several, the user's own words, which may be empty. */
   answer: string;
+  /** For a question that takes several answers: the options the user ticked. */
+  picked?: string[];
+}
+
+/**
+ * The answer as the question takes it, or null when it doesn't fit. A question that takes several answers keeps only
+ * its own options, once each and in its order, and reads a plain string as one of them, or else as the user's words.
+ * An empty answer fits, as it does on a single question, for files sent with no words.
+ */
+export function answerFor(item: QuestionItem, answer: Answer): Answer | null {
+  if (!item.many) return typeof answer === "string" ? answer : null;
+  if (typeof answer === "string")
+    return item.options.includes(answer) ? { picked: [answer], own: "" } : { picked: [], own: answer.trim() };
+  return { picked: item.options.filter((o) => answer.picked.includes(o)), own: answer.own.trim() };
+}
+
+/** One answer as the agent reads it. Ticked options go one to a line, so an option with a comma stays whole. */
+export function answerText(answer: Answer): string {
+  if (typeof answer === "string") return answer;
+  const { picked, own } = answer;
+  if (!picked.length) return own ? `None of the options. In my own words: ${own}` : "None of the options.";
+  const lines = picked.map((p) => `- ${p}`).join("\n");
+  return own ? `${lines}\nAlso, in my own words: ${own}` : lines;
 }
 
 /** The answers to a round as one message: just the answer for one question, each question and its answer for several. */
-export function answersText(q: Question, answers: string[]): string {
+export function answersText(q: Question, answers: Answer[]): string {
   const items = questionItems(q);
-  if (items.length === 1) return answers[0] ?? "";
-  return items.map((item, i) => `${item.text}\n→ ${answers[i] ?? ""}`).join("\n\n");
+  const one = (i: number) => answerText(answers[i] ?? "");
+  if (items.length === 1) return one(0);
+  return items
+    .map((item, i) => (item.many ? `${item.text} (more than one allowed)\n${one(i)}` : `${item.text}\n→ ${one(i)}`))
+    .join("\n\n");
 }
+
+/** Each question of the round with its answer, as the task screen keeps them. */
+export const answeredOf = (q: Question, answers: Answer[]): AnsweredQuestion[] =>
+  questionItems(q).map((item, i) => {
+    const a = answers[i] ?? "";
+    return typeof a === "string"
+      ? { question: item.text, answer: a }
+      : { question: item.text, answer: a.own, picked: a.picked };
+  });
 
 export interface Approval {
   id: string;

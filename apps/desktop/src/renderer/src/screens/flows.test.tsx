@@ -5,7 +5,7 @@ import { acceptDroppedFiles } from "@/components/Composer";
 import { versionLabel } from "@/lib/changelog";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
-import { DEFAULT_SETTINGS } from "../../../shared/model";
+import { type Answer, DEFAULT_SETTINGS, type Question } from "../../../shared/model";
 
 /** The page's own status line, not the window's message area, which is a status region too. */
 const pageStatus = () => within(document.querySelector(".main") as HTMLElement).getByRole("status");
@@ -398,7 +398,7 @@ describe("the answer draft", () => {
     act(() => api.emit("t1", { type: "question", question: { id: "q2", text: "Describe the event", options: [] } }));
     const open = screen.getByRole("textbox", { name: "Write your answer" });
     expect(screen.queryByRole("button", { name: /We do/ })).toBeNull();
-    let sent: string[] = [];
+    let sent: Answer[] = [];
     api.tasks.answer = async (_id, answers) => {
       sent = answers;
       const [task] = await api.tasks.list();
@@ -436,7 +436,7 @@ describe("the answer draft", () => {
     // The send succeeds later, and the question stays open, so the box stays on screen.
     const [waiting] = await api.tasks.list();
     let finish = () => {};
-    let sent: string[] = [];
+    let sent: Answer[] = [];
     api.tasks.answer = (_id, answers) => {
       sent = answers;
       return new Promise((resolve) => {
@@ -875,6 +875,118 @@ describe("what the agent is doing", () => {
     });
     expect(screen.queryAllByText("Asking you a question")).toHaveLength(0);
     expect(screen.getByText("Check it against your brief")).toBeTruthy();
+  });
+});
+
+describe("a question that takes several answers", () => {
+  const SECTIONS = ["Calendar of the days", "Trainers' profiles", "Payment terms"];
+  const open = async (question: Question) => {
+    const api = createMemoryApi();
+    const project = await api.projects.create({ name: "Courses", folder: "/home/giulia/Courses" });
+    const task = await api.tasks.start({ projectId: project.id, brief: "Write the proposal", attachments: [] });
+    act(() => api.emit(task.id, { type: "question", question }));
+    render(<App userName="Giulia" api={api} />);
+    const [row] = await screen.findAllByText("Write the proposal");
+    await act(async () => {
+      fireEvent.click(row as HTMLElement);
+    });
+    return { api, task };
+  };
+  const box = (name: string) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
+  const send = () => screen.getByRole("button", { name: "Start task" }) as HTMLButtonElement;
+
+  it("has boxes to tick, sends nothing until Send, and adds the user's own words to the ticked answers", async () => {
+    const { api, task } = await open({ id: "m1", text: "Which sections?", options: SECTIONS, many: true });
+    expect(screen.getByText("You can choose more than one")).toBeTruthy();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+    // No numbers, which mean a click answers at once.
+    expect(screen.queryByRole("button", { name: /Payment terms/ })).toBeNull();
+    expect(send().disabled).toBe(true);
+    fireEvent.click(box("Payment terms"));
+    fireEvent.click(box("Calendar of the days"));
+    expect((await api.tasks.get(task.id))?.question?.id).toBe("m1");
+    expect(send().disabled).toBe(false);
+    fireEvent.change(screen.getByRole("textbox", { name: "Add more in your own words" }), {
+      target: { value: "A page on travel costs" },
+    });
+    await act(async () => {
+      fireEvent.click(send());
+    });
+    const sent = (await api.tasks.get(task.id))?.messages.at(-1);
+    expect(sent?.answers).toEqual([
+      { question: "Which sections?", answer: "A page on travel costs", picked: [SECTIONS[0], SECTIONS[2]] },
+    ]);
+    // Answered: the ticked answers one to a line with a check, the user's words under them, folded until opened.
+    const line = await screen.findByRole("button", { name: "You answered 1 question" });
+    expect(screen.queryByText("A page on travel costs")).toBeNull();
+    fireEvent.click(line);
+    const picks = [...document.querySelectorAll(".answered .picks .pick")].map((li) => li.textContent);
+    expect(picks).toEqual([SECTIONS[0], SECTIONS[2]]);
+    expect(document.querySelector(".answered .picks + .own")?.textContent).toBe("A page on travel costs");
+  });
+
+  it("sends the user's own words alone, with nothing ticked", async () => {
+    const { api, task } = await open({ id: "m2", text: "Which sections?", options: SECTIONS, many: true });
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Only the prices" } });
+    expect(send().disabled).toBe(false);
+    await act(async () => {
+      fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+    });
+    expect((await api.tasks.get(task.id))?.messages.at(-1)?.text).toBe(
+      "None of the options. In my own words: Only the prices",
+    );
+  });
+
+  it("is one stop for Tab, where the arrows move and Enter sends", async () => {
+    const { api, task } = await open({ id: "m3", text: "Which sections?", options: SECTIONS, many: true });
+    expect(screen.getAllByRole("checkbox").map((b) => b.tabIndex)).toEqual([0, -1, -1]);
+    box(SECTIONS[0] ?? "").focus();
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(box(SECTIONS[1] ?? ""));
+    expect(screen.getAllByRole("checkbox").map((b) => b.tabIndex)).toEqual([-1, 0, -1]);
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "ArrowDown" });
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(box(SECTIONS[2] ?? ""));
+    // Enter with nothing ticked and nothing written sends nothing.
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Enter" });
+    expect((await api.tasks.get(task.id))?.question?.id).toBe("m3");
+    fireEvent.click(box(SECTIONS[2] ?? ""));
+    // The keys are written next to the send button, for the stylesheet to show while the keyboard is on a box.
+    expect(document.querySelector(".asking .keys")?.textContent).toBe("Spaceticks·↑↓move·Entersends");
+    await act(async () => {
+      fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Enter" });
+    });
+    expect((await api.tasks.get(task.id))?.messages.at(-1)?.text).toBe("- Payment terms");
+  });
+
+  it("mixes with single-answer questions in a round: those still move on at a click, these wait for the button", async () => {
+    const { api, task } = await open({
+      id: "m4",
+      text: "Who pays the insurance?",
+      options: ["The client", "We do"],
+      more: [
+        { text: "Which sections?", options: SECTIONS, many: true },
+        { text: "Which formats?", options: ["Word", "PDF"], many: true },
+      ],
+    });
+    fireEvent.click(screen.getByRole("button", { name: /We do/ }));
+    expect(screen.getByText("Question 2 of 3")).toBeTruthy();
+    fireEvent.click(box("Trainers' profiles"));
+    expect(screen.getByText("Question 2 of 3")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next question" }));
+    expect(screen.getByText("Question 3 of 3")).toBeTruthy();
+    // Back, and the boxes are still ticked.
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(box("Trainers' profiles").checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Forward" }));
+    fireEvent.click(box("Word"));
+    fireEvent.click(box("PDF"));
+    await act(async () => {
+      fireEvent.click(send());
+    });
+    expect((await api.tasks.get(task.id))?.messages.at(-1)?.text).toBe(
+      "Who pays the insurance?\n→ We do\n\nWhich sections? (more than one allowed)\n- Trainers' profiles\n\nWhich formats? (more than one allowed)\n- Word\n- PDF",
+    );
   });
 });
 

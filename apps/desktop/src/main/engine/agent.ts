@@ -12,6 +12,7 @@ import type {
   Job,
   KeptCopy,
   KeyVendor,
+  QuestionItem,
   Review,
   Skill,
   Task,
@@ -1118,7 +1119,7 @@ export class AgentEngine implements Engine, ToolHandler {
 
   // Tost Work's tools, called by the agent through the MCP server.
 
-  async ask(taskId: string, questions: { text: string; options: string[] }[]): Promise<string> {
+  async ask(taskId: string, questions: QuestionItem[]): Promise<string> {
     const [first, ...more] = questions;
     if (!first) throw new Error("Ask at least one question");
     const question = { id: randomUUID(), ...first, ...(more.length ? { more } : {}) };

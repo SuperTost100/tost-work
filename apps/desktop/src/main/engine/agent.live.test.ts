@@ -5,7 +5,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createFunnel } from "cli-funnel";
 import { afterAll, describe, expect, it, onTestFinished } from "vitest";
-import { type AiId, questionItems, SUBSCRIPTIONS, type Task } from "../../shared/model";
+import { type AiId, type QuestionItem, questionItems, SUBSCRIPTIONS, type Task } from "../../shared/model";
 import { giveAgentsOwnHomes } from "../agentHomes";
 import { leavesFolderOut } from "../claudeFolder";
 import { codexHookCheck } from "../codexHook";
@@ -190,6 +190,65 @@ for (const ai of SUBSCRIPTIONS) {
       console.log(JSON.stringify({ status: final.status, messages: final.messages.map((m) => m.text) }, null, 2));
       expect(final.status).toBe("done");
       expect(await readFile(join(work, "goal.md"), "utf8")).toMatch(/dates/i);
+    });
+
+    it("asks with boxes to tick when several answers fit, and follows the ticked ones", {
+      timeout: 600_000,
+    }, async () => {
+      const work = await mkdtemp(join(tmpdir(), "tw-live-many-"));
+      const engine = new AgentEngine(funnel, () => "en", { codexHook, ai: async () => ai, leavesFolderOut: leaves });
+      const tools = new ToolServer(engine);
+      await tools.start();
+      engine.attachTools(tools);
+      const store = new Store(":memory:");
+      const runner = new TaskRunner(store, engine, () => {});
+      // The model and level a new task gets, so this is how the question reaches a user.
+      const { provider, model, effort } = await engine.defaults();
+      store.saveProject({ id: "p", name: "Live", description: "", folder: work, instructions: "", createdAt: "" });
+      const task = runner.create({
+        projectId: "p",
+        workdir: work,
+        provider,
+        model,
+        effort,
+        brief:
+          "Help me plan a one-day offsite for my team of 12 near Turin. Ask me which activities I want before you write anything, then write offsite.md with a short plan.",
+      });
+      runner.launch(task.id);
+      const asked: QuestionItem[] = [];
+      const final = await settle(runner, store, task.id, async (t) => {
+        if (t.approval) return void (await runner.decide(task.id, "allow"));
+        if (!t.question) return;
+        const items = questionItems(t.question);
+        asked.push(...items);
+        // Plays the user: the first and last boxes of a question that takes several, plus words of their own.
+        const answers = items.map((q) => {
+          if (!q.many) return q.options[0] ?? "You decide";
+          return {
+            picked: [q.options[0] ?? "", q.options.at(-1) ?? ""],
+            own: "Add a wine tasting at the end of the day.",
+          };
+        });
+        runner.answer(task.id, answers);
+      });
+      await tools.stop();
+      const plan = await readFile(join(work, "offsite.md"), "utf8").catch(() => "");
+      console.log(
+        JSON.stringify(
+          {
+            status: final.status,
+            error: final.error,
+            asked,
+            sent: final.messages.filter((m) => m.answers).map((m) => m.text),
+            plan,
+          },
+          null,
+          2,
+        ),
+      );
+      expect(final.status).toBe("done");
+      expect(asked.some((q) => q.many)).toBe(true);
+      expect(plan).toMatch(/wine/i);
     });
 
     it("keeps a shell command's writes inside the task's folder", { timeout: 600_000 }, async () => {

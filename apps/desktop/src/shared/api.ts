@@ -2,6 +2,7 @@ import type { LogLine } from "./debug";
 import type { CliUpdateResult, InstallResult } from "./install";
 import type {
   AgentProvider,
+  Answer,
   CourseKey,
   Decision,
   Job,
@@ -334,7 +335,7 @@ export interface TostWorkApi {
     /** Puts a finished task back among the ones to check. */
     markUnreviewed(id: string): Promise<Task>;
     /** One answer per question in the round, in order, with any files the user attached to them. */
-    answer(id: string, answers: string[], attachments?: string[]): Promise<Task>;
+    answer(id: string, answers: Answer[], attachments?: string[]): Promise<Task>;
     /** The user's decision on the overwrite or delete the task asked for. */
     decide(id: string, decision: Decision): Promise<Task>;
     /** Sends another instruction to a task that finished or stopped, and runs it again. */

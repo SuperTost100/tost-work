@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS, mergeSettings, PASTED_MAX_BYTES, type Project } from 
 import { UserError } from "./userError";
 import {
   absolutePath,
+  answerInput,
   droppedInput,
   movedFolder,
   oneLine,
@@ -353,5 +354,24 @@ describe("movedFolder", () => {
     await expect(movedFolder(project, 42)).rejects.toThrow("folder must be text");
     await expect(movedFolder(project, null)).rejects.toThrow("folder must be text");
     await expect(movedFolder(project, `/${"a".repeat(5000)}`)).rejects.toThrow("folder is too long");
+  });
+});
+
+describe("answerInput", () => {
+  it("takes text, or the ticked options and the user's own words", () => {
+    expect(answerInput("Us")).toBe("Us");
+    expect(answerInput({ picked: ["Hiking", "Museum"], own: "And a dinner" })).toEqual({
+      picked: ["Hiking", "Museum"],
+      own: "And a dinner",
+    });
+  });
+
+  it("refuses anything else", () => {
+    expect(() => answerInput(3)).toThrow(/text or ticked options/);
+    expect(() => answerInput(null)).toThrow(/text or ticked options/);
+    expect(() => answerInput({ picked: "Hiking", own: "" })).toThrow(/ticked options/);
+    expect(() => answerInput({ picked: [1], own: "" })).toThrow(/option must be text/);
+    expect(() => answerInput({ picked: [], own: 5 })).toThrow(/answer must be text/);
+    expect(() => answerInput({ picked: Array.from({ length: 9 }, (_, i) => `O${i}`), own: "" })).toThrow();
   });
 });

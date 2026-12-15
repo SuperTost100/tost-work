@@ -145,6 +145,52 @@ describe("ToolServer", () => {
     await client.close();
   });
 
+  it("marks a question that takes several answers, and tells the agent when to", async () => {
+    const client = await connect(server.open("task-m"));
+    const { tools } = await client.listTools();
+    const ask = tools.find((t) => t.name === "ask_user");
+    expect(ask?.description).toContain("multi_select");
+    expect(JSON.stringify(ask?.inputSchema)).toContain("multi_select");
+    const options = ["Hiking", "Cooking class", "Wine tasting", "Boat trip", "Museum", "Escape room"];
+    const asked = await client.callTool({
+      name: "ask_user",
+      arguments: {
+        questions: [
+          { question: "Which activities?", options, multi_select: true },
+          { question: "Who pays?", options: ["Us", "Them"], multi_select: false },
+        ],
+      },
+    });
+    expect(asked.isError).toBeFalsy();
+    expect(calls.at(-1)?.args).toEqual([
+      { text: "Which activities?", options, many: true },
+      { text: "Who pays?", options: ["Us", "Them"] },
+    ]);
+    await client.close();
+  });
+
+  it("keeps a single-answer question to 4 options, and a multi_select one to 2 or more", async () => {
+    const client = await connect(server.open("task-m2"));
+    const five = ["A", "B", "C", "D", "E"];
+    const single = await client.callTool({
+      name: "ask_user",
+      arguments: { questions: [{ question: "Which?", options: five }] },
+    });
+    expect(single.isError).toBe(true);
+    const open = await client.callTool({
+      name: "ask_user",
+      arguments: { questions: [{ question: "Which?", multi_select: true }] },
+    });
+    expect(open.isError).toBe(true);
+    const nine = await client.callTool({
+      name: "ask_user",
+      arguments: { questions: [{ question: "Which?", options: [...five, "F", "G", "H", "I"], multi_select: true }] },
+    });
+    expect(nine.isError).toBe(true);
+    expect(calls).toEqual([]);
+    await client.close();
+  });
+
   it("rejects bad input before it reaches the handler", async () => {
     const client = await connect(server.open("task-1"));
     const oneOption = await client.callTool({
