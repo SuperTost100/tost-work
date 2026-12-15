@@ -48,6 +48,30 @@ describe("Accounts", () => {
     expect(await accounts.signOut()).toMatchObject({ installed: true, loggedIn: false });
   });
 
+  it("counts an AI whose sign-in a run found expired as signed out, until a sign-in or a run that works", async () => {
+    const { accounts } = setup([{ type: "done", status: { loggedIn: true } }], { installed: true, loggedIn: true });
+    accounts.signInRefused();
+    // The stored login still says signed in, which is why Settings used to say connected (#362).
+    expect(await accounts.status()).toMatchObject({ installed: true, loggedIn: false, needsSignIn: true });
+    expect(await accounts.signedIn()).toBe(false);
+    accounts.signInWorked();
+    expect(await accounts.status()).toMatchObject({ loggedIn: true });
+    expect((await accounts.status()).needsSignIn).toBeUndefined();
+    expect(await accounts.signedIn()).toBe(true);
+
+    // A new sign-in clears the mark, and the account it reports is signed in.
+    accounts.signInRefused();
+    await accounts.signIn();
+    expect(await accounts.status()).toMatchObject({ loggedIn: true });
+    expect(await accounts.signedIn()).toBe(true);
+  });
+
+  it("doesn't say a sign-in expired when there is no stored login at all", async () => {
+    const { accounts } = setup([], { installed: true, loggedIn: false });
+    accounts.signInRefused();
+    expect(await accounts.status()).toEqual({ installed: true, version: "0.158.0", loggedIn: false });
+  });
+
   it("reports Codex missing without asking for an account", async () => {
     const { accounts } = setup([], { installed: false, loggedIn: false });
     expect(await accounts.status()).toEqual({ installed: false, loggedIn: false });

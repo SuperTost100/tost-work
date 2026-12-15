@@ -461,6 +461,8 @@ const en = {
   "quit.quit": "Quit",
   "task.failed": "Something went wrong: {error}",
   "task.offline": "Tost Work can't reach {ai}. Check your internet connection, then send the task again.",
+  "task.signInExpired": "Your sign-in to {ai} has expired. Sign in again in Settings, then send the task again.",
+  "task.openSettings": "Open Settings",
   "tag.needsYou": "needs you",
   "tag.writing": "writing · {n} of {total}",
   "tag.working": "working",
@@ -562,6 +564,7 @@ const en = {
   "ai.checking": "Checking {cli}…",
   "ai.connected": "Connected as {account}",
   "ai.connectedPlain": "Connected",
+  "ai.signInExpired": "Your sign-in has expired. Sign in again to use it in tasks.",
   "ai.missing": "{cli} isn't installed yet. Tost Work downloads it from {maker}, with {maker}'s own installer.",
   "ai.install": "Install {cli}",
   "ai.installing": "Installing {cli}. It takes a minute or two.",
@@ -1267,6 +1270,9 @@ const it: Record<MessageKey, string> = {
   "task.failed": "Qualcosa è andato storto: {error}",
   "task.offline":
     "Tost Work non riesce a raggiungere {ai}. Controlla la connessione a internet, poi invia di nuovo l'attività.",
+  "task.signInExpired":
+    "Il tuo accesso a {ai} è scaduto. Accedi di nuovo nelle Impostazioni, poi invia ancora l'attività.",
+  "task.openSettings": "Apri Impostazioni",
   "tag.needsYou": "tocca a te",
   "tag.writing": "in corso · {n} di {total}",
   "tag.working": "al lavoro",
@@ -1368,6 +1374,7 @@ const it: Record<MessageKey, string> = {
   "ai.checking": "Controllo {cli}…",
   "ai.connected": "Collegato come {account}",
   "ai.connectedPlain": "Collegato",
+  "ai.signInExpired": "Il tuo accesso è scaduto. Accedi di nuovo per usarlo nelle attività.",
   "ai.missing":
     "{cli} non è ancora installato. Tost Work lo scarica da {maker}, con il programma di installazione di {maker}.",
   "ai.install": "Installa {cli}",

@@ -58,6 +58,11 @@ export interface AgentAccount {
   installed: boolean;
   version?: string;
   loggedIn: boolean;
+  /**
+   * Set when the CLI still has a stored login but a run found that it no longer works (expired or revoked). `loggedIn`
+   * is then false, until a new sign-in or a run that works.
+   */
+  needsSignIn?: true;
   account?: string;
   plan?: string;
 }

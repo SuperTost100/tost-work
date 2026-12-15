@@ -13,6 +13,11 @@ export interface AccountSource {
 /** The ChatGPT sign-in through Codex. One sign-in at a time; its progress goes out through `emit`. */
 export class Accounts {
   private session: LoginSession | null = null;
+  /**
+   * Set when a run found the sign-in expired or revoked. The CLI's stored login still looks fine then, so until a new
+   * sign-in or a run that works, the AI counts as signed out.
+   */
+  private refused = false;
 
   constructor(
     private source: AccountSource,
@@ -25,6 +30,8 @@ export class Accounts {
     const install = await this.source.detect();
     if (!install.installed) return { installed: false, loggedIn: false };
     const auth = await this.source.authStatus();
+    if (auth.loggedIn && this.refused)
+      return { installed: true, version: install.version, loggedIn: false, needsSignIn: true };
     return {
       installed: true,
       version: install.version,
@@ -32,6 +39,24 @@ export class Accounts {
       account: auth.account,
       plan: auth.plan,
     };
+  }
+
+  /** Whether a task can run on this sign-in, as `status` says it. Null when the CLI couldn't be asked. */
+  signedIn(): Promise<boolean | null> {
+    return this.source.authStatus().then(
+      (auth) => auth.loggedIn && !this.refused,
+      () => null,
+    );
+  }
+
+  /** A run found that the sign-in no longer works. */
+  signInRefused(): void {
+    this.refused = true;
+  }
+
+  /** A run on the sign-in finished, so it works. */
+  signInWorked(): void {
+    this.refused = false;
   }
 
   /** Starts the sign-in and returns at once. Resolves when the flow ends, for tests. */
@@ -56,6 +81,7 @@ export class Accounts {
   async signOut(): Promise<AgentAccount> {
     this.cancel();
     await this.source.logout();
+    this.refused = false;
     return this.status();
   }
 
@@ -85,6 +111,8 @@ export class Accounts {
         } else if (event.type === "needs-terminal") {
           emit({ type: "error", message: `Run this in a terminal: ${event.command.join(" ")}` });
         } else if (event.type === "done") {
+          // A new sign-in replaces the one that stopped working.
+          this.refused = false;
           const account = await this.status();
           emit({ type: "done", account });
         } else if (event.type === "error") {

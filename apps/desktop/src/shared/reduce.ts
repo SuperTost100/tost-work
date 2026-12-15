@@ -109,6 +109,7 @@ export function applyEvent(task: Task, event: EngineEvent, at: string): Task {
         question: null,
         approval: null,
         ...(event.sandboxNotReady ? { sandboxNotReady: event.sandboxNotReady } : {}),
+        ...(event.signIn ? { signIn: event.signIn } : {}),
       };
     case "stopped":
       return { ...next, status: "stopped", question: null, approval: null };

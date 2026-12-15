@@ -224,8 +224,8 @@ export class TaskRunner {
       this.mayRun(task);
       // An interrupted task stays resumable until its run really starts: a resume that fails at once, for example
       // offline, leaves Resume on the task to try again.
-      // A sandbox that couldn't start last time may have been fixed since: this run checks again.
-      const { sandboxNotReady: _fixed, sandboxRun: _replayed, ...rest } = task;
+      // A sandbox that couldn't start last time may have been fixed since: this run checks again. So may a sign-in.
+      const { sandboxNotReady: _fixed, sandboxRun: _replayed, signIn: _signedIn, ...rest } = task;
       // A task is done only when its last run finished the work, not when it asked something, put up a card, was
       // stopped or failed. The files that run made are the user's from now on, so changing them asks.
       const released = task.status === "done" ? { own: [], ownSeen: {} } : {};

@@ -63,6 +63,18 @@ describe("buildInfo", () => {
       expect(text).not.toContain(secret);
   });
 
+  it("reports an AI whose sign-in a run found expired as not connected, and says so", () => {
+    const info = buildInfo({
+      ...input,
+      accounts: {
+        ...input.accounts,
+        claude: { installed: true, version: "2.1.339", loggedIn: false, needsSignIn: true },
+      },
+    });
+    expect(info.ais[1]).toEqual({ ai: "claude", kind: "subscription", connected: false, needsSignIn: true });
+    expect(info.ais[0]).toEqual({ ai: "chatgpt", kind: "subscription", connected: true });
+  });
+
   it("marks a CLI that couldn't be checked", () => {
     const info = buildInfo({ ...input, accounts: { codex: null, claude: null }, key: null, window: null });
     expect(info.clis).toEqual({ codex: null, claude: null });

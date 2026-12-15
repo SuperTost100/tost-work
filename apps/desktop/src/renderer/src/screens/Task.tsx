@@ -874,6 +874,7 @@ export function Task({
   onStartSaved,
   onMarkReviewed,
   onOpenProject,
+  onOpenSettings,
   onError,
   renaming = false,
   onRenamed,
@@ -903,6 +904,8 @@ export function Task({
   /** Marks the finished work as looked at, so it's no longer "to review". */
   onMarkReviewed: () => void;
   onOpenProject: () => void;
+  /** Opens Settings at the AI accounts, for a task whose AI needs a new sign-in. */
+  onOpenSettings: () => void;
   /** Shows a failed action, such as a file that was moved before Open, in the app's alert. */
   onError: (err: unknown) => void;
   /** The menu bar's Rename, for a task Recent doesn't show: its title in the header becomes the field. */
@@ -1308,6 +1311,14 @@ export function Task({
                       onReady={onResume}
                       onError={onError}
                     />
+                  ) : task.signIn ? (
+                    // The AI's sign-in expired: the way to sign in again is in Settings, one click away.
+                    <div className="agent row">
+                      <span className="grow">{t("task.failed", { error: task.error ?? "" })}</span>
+                      <button type="button" className="btn" onClick={onOpenSettings}>
+                        {t("task.openSettings")}
+                      </button>
+                    </div>
                   ) : (
                     <p className="agent failure">{t("task.failed", { error: task.error ?? "" })}</p>
                   ))}
