@@ -97,6 +97,9 @@ export interface Listed {
   stamp: FileStamp | null;
 }
 
+export const sameStamp = (a: FileStamp | undefined, b: FileStamp | undefined) =>
+  a?.mtimeMs === b?.mtimeMs && a?.size === b?.size;
+
 /** A file's modification time and size, or null when it isn't a file that can be read now. */
 export async function stampOf(path: string): Promise<FileStamp | null> {
   const entry = await stat(path).catch(() => null);

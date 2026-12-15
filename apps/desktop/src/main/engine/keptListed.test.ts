@@ -147,6 +147,7 @@ describe("a file replaced with the user's permission", () => {
       async ({ engine }) => {
         const add = `*** Begin Patch\n*** Add File: ${note}\n+v9\n*** End Patch`;
         answers.push(await engine.gate(id, hook("apply_patch", { command: add }, work)));
+        await writeFile(note, "v9\n");
       },
       ["allow"],
     );
@@ -161,6 +162,7 @@ describe("a file replaced with the user's permission", () => {
       await go(
         async ({ approve }) => {
           answers.push(await approve({ id: "w1", tool, input: { file_path: "note.txt", content: "v9" } }));
+          await writeFile(note, "v9");
         },
         ["allow"],
       );
@@ -196,5 +198,67 @@ describe("a file replaced with the user's permission", () => {
     expect(await readFile(note, "utf8")).toBe("v9");
     expect(listing(get(), note)).toEqual({ path: note, ...CHANGED });
     expect(get().kept?.map((k) => k.reason)).toEqual(["overwrite", "restore", "overwrite"]);
+  });
+});
+
+describe("a file the user let the AI replace, which it then didn't change", () => {
+  /** Runs `steps`, allows the first card, and refuses any later one, which it returns. */
+  const allowFirst = async (ctx: Awaited<ReturnType<typeof setup>>, steps: Steps) => {
+    const { id, runner, get, holder } = ctx;
+    holder.steps = steps;
+    const done = runner.start(id);
+    await waitFor(() => get().approval != null);
+    await runner.decide(id, "allow");
+    await waitFor(() => get().approval != null || get().status !== "running");
+    const later = get().approval;
+    if (later) await runner.decide(id, "refuse");
+    await done;
+    return later;
+  };
+
+  it("isn't listed, and a Codex patch that then deletes it gets no delete card", async () => {
+    const ctx = await setup("codex");
+    const { id, note, work, get } = ctx;
+    const answers: unknown[] = [];
+    // Codex sends the whole file as a Delete and an Add, the user allows it, and the patch doesn't land. The model
+    // then tries again in two patches, first deleting the file.
+    const later = await allowFirst(ctx, async ({ engine }) => {
+      const rewrite = `*** Begin Patch\n*** Delete File: ${note}\n*** Add File: ${note}\n+v9\n*** End Patch`;
+      answers.push(await engine.gate(id, hook("apply_patch", { command: rewrite }, work)));
+      const remove = `*** Begin Patch\n*** Delete File: ${note}\n*** End Patch`;
+      answers.push(await engine.gate(id, hook("apply_patch", { command: remove }, work)));
+    });
+    expect(later).toBeNull();
+    expect(answers).toEqual([{ decision: "allow" }, { decision: "deny", reason: expect.stringMatching(/Add File/) }]);
+    expect(await readFile(note, "utf8")).toBe("v1");
+    expect(listing(get(), note)).toBeUndefined();
+    expect(get().kept ?? []).toEqual([]);
+  });
+
+  it("isn't listed after Claude's Write that never landed", async () => {
+    const ctx = await setup("claude");
+    const { note, get } = ctx;
+    await allowFirst(ctx, async ({ approve }) => {
+      await approve({ id: "w1", tool: "Write", input: { file_path: "note.txt", content: "v9" } });
+    });
+    expect(await readFile(note, "utf8")).toBe("v1");
+    expect(listing(get(), note)).toBeUndefined();
+    expect(get().kept ?? []).toEqual([]);
+  });
+
+  it("goes back to how it was listed before, when an earlier run changed it", async () => {
+    const ctx = await setup("claude");
+    const { id, note, runner, get, go, printf } = ctx;
+    await go(printf, ["allow"]);
+    const before = get().kept;
+    runner.followUp(id, "Change it again");
+    await go(
+      async ({ approve }) => approve({ id: "w2", tool: "Write", input: { file_path: "note.txt", content: "v10" } }),
+      ["allow"],
+      "Change it again",
+    );
+    expect(await readFile(note, "utf8")).toBe("v9");
+    expect(listing(get(), note)).toEqual({ path: note, ...CHANGED });
+    expect(get().kept).toEqual(before);
   });
 });

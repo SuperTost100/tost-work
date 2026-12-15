@@ -1,8 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { lstat } from "node:fs/promises";
+import { lstat, open } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import { type Language, trashName } from "../../shared/i18n";
-import type { AgentProvider, Approval, Decision, EngineEvent, KeptCopy, Project, Task } from "../../shared/model";
+import type {
+  AgentProvider,
+  Approval,
+  Decision,
+  EngineEvent,
+  FileChange,
+  KeptCopy,
+  Project,
+  Task,
+} from "../../shared/model";
 import { answersText, BRIEF_MAX, questionItems } from "../../shared/model";
 import {
   type Choice,
@@ -63,6 +72,7 @@ const REFUSE: Guard = {
   keep: () => Promise.reject(new Error("No guard is set up to keep copies")),
   trash: () => Promise.reject(new Error("No guard is set up to move files to the Trash")),
   restore: () => Promise.reject(new Error("No guard is set up to restore copies")),
+  drop: async () => {},
 };
 
 /** What the agent hears when the user decides on an approval after its turn ended. */
@@ -120,8 +130,46 @@ export const RESUME_PROMPT =
 /** A line in the app's debug log. */
 export type AppLog = (level: "info" | "warn" | "error", message: string, detail?: unknown) => void;
 
+/** Whether two files hold the same bytes. A file that can't be read counts as different. */
+async function sameBytes(a: string, b: string): Promise<boolean> {
+  const [one, two] = await Promise.all([open(a).catch(() => null), open(b).catch(() => null)]);
+  try {
+    if (!one || !two) return false;
+    const [statOne, statTwo] = await Promise.all([one.stat(), two.stat()]);
+    if (!statOne.isFile() || statOne.size !== statTwo.size) return false;
+    const [bufOne, bufTwo] = [Buffer.alloc(64 * 1024), Buffer.alloc(64 * 1024)];
+    for (let at = 0; at < statOne.size; ) {
+      const [readOne, readTwo] = await Promise.all([
+        one.read(bufOne, 0, bufOne.length, at),
+        two.read(bufTwo, 0, bufTwo.length, at),
+      ]);
+      if (
+        readOne.bytesRead !== readTwo.bytesRead ||
+        !bufOne.subarray(0, readOne.bytesRead).equals(bufTwo.subarray(0, readTwo.bytesRead))
+      )
+        return false;
+      if (!readOne.bytesRead) break;
+      at += readOne.bytesRead;
+    }
+    return true;
+  } finally {
+    await Promise.all([one?.close(), two?.close()]);
+  }
+}
+
+/** A copy kept when the user allowed replacing a file, until a run's end shows whether the file changed. */
+interface Unconfirmed {
+  kept: KeptCopy;
+  /** How the file was listed before the copy, if it was. */
+  listed: FileChange | undefined;
+  /** True when the run that asked had ended: the next run makes the change. */
+  next: boolean;
+}
+
 export class TaskRunner {
   private running = new Map<string, AbortController>();
+  /** Copies kept on an allowed overwrite, by task, whose file the agent may not have changed yet. */
+  private unconfirmed = new Map<string, Unconfirmed[]>();
   /** Resolves when a task's run has ended and saved its last state. */
   private ended = new Map<string, Promise<void>>();
   /** Projects being removed, which take no new task. */
@@ -218,6 +266,8 @@ export class TaskRunner {
     const project: Project | null = task.projectId ? (this.store.getProject(task.projectId) ?? null) : null;
     const controller = new AbortController();
     this.running.set(taskId, controller);
+    // Copies kept after the last run ended wait for this one, which makes the change.
+    for (const u of this.unconfirmed.get(taskId) ?? []) u.next = false;
     let release = () => {};
     this.ended.set(taskId, new Promise<void>((resolve) => (release = resolve)));
     try {
@@ -246,6 +296,9 @@ export class TaskRunner {
       if (!checked) task = this.save(applyEvent(this.mustGet(taskId), { type: "stopped" }, this.now()));
       const events = checked ? this.engine.run({ task, project, workdir, followUp, signal: controller.signal }) : [];
       for await (const sent of events) {
+        // The run's files are settled by now, and the task still shows as running while they're checked.
+        if (sent.type === "done" || sent.type === "failed" || sent.type === "stopped")
+          await this.unlistUnchanged(taskId);
         // A reply already waits for the next run, so this run's end isn't the task's: it stays running.
         if (sent.type === "done" && this.queued.has(taskId)) continue;
         // The user answered or decided while the agent was still writing its last words. Those words were written
@@ -277,6 +330,7 @@ export class TaskRunner {
         // Read the stored task each time, so an answer saved meanwhile isn't overwritten.
         task = this.save(applyEvent({ ...this.mustGet(taskId), interrupted: undefined }, event, this.now()));
       }
+      await this.unlistUnchanged(taskId);
       // The stored task, not the last snapshot: a rename may have landed while the engine finished.
       const latest = this.mustGet(taskId);
       task =
@@ -284,6 +338,7 @@ export class TaskRunner {
           ? this.save(applyEvent({ ...latest, interrupted: undefined }, { type: "done" }, this.now()))
           : latest;
     } catch (err) {
+      await this.unlistUnchanged(taskId);
       const message = userMessage(err, this.language());
       // What the sandbox lacks goes on the task with the sentence, for the window's notice, and so does what the run
       // was started with, which Resume replays once it's fixed.
@@ -591,6 +646,7 @@ export class TaskRunner {
           throw err;
         }
       }
+      const listed = new Map(kept.map(({ path }) => [path, this.mustGet(taskId).files.find((f) => f.path === path)]));
       const current = record(this.mustGet(taskId));
       // Stop can land while the copies or the Trash are being done. Then the task stays as it is, with the copies
       // recorded, rather than going back to running with nothing running it.
@@ -600,10 +656,44 @@ export class TaskRunner {
       this.log("info", `Task ${taskId}: the user decided "${choice}" on the ${approval.action}`, {
         paths: approval.paths,
       });
-      if (!this.engine.decide(taskId, approval.id, choice)) this.continueWith(taskId, decisionNote(approval, choice));
+      const live = this.engine.decide(taskId, approval.id, choice);
+      if (kept.length) {
+        const waiting = this.unconfirmed.get(taskId) ?? [];
+        for (const copy of kept) waiting.push({ kept: copy, listed: listed.get(copy.path), next: !live });
+        this.unconfirmed.set(taskId, waiting);
+      }
+      if (!live) this.continueWith(taskId, decisionNote(approval, choice));
       return next;
     } finally {
       this.deciding.delete(taskId);
+    }
+  }
+
+  /**
+   * At a run's end, takes back the listing and the copy of each file the user let the run replace that still holds
+   * what its copy holds, such as when the patch didn't apply: "Changed by this task" lists only files that changed. A
+   * file that can't be read stays listed, with its copy.
+   */
+  private async unlistUnchanged(taskId: string): Promise<void> {
+    const waiting = this.unconfirmed.get(taskId) ?? [];
+    const later = waiting.filter((u) => u.next);
+    if (later.length) this.unconfirmed.set(taskId, later);
+    else this.unconfirmed.delete(taskId);
+    try {
+      const unchanged: Unconfirmed[] = [];
+      for (const u of waiting) if (!u.next && (await sameBytes(u.kept.path, u.kept.copy))) unchanged.push(u);
+      if (!unchanged.length) return;
+      const task = this.mustGet(taskId);
+      const copies = new Set(unchanged.map((u) => u.kept.copy));
+      let files = task.files;
+      for (const { kept, listed } of unchanged)
+        files = listed
+          ? files.map((f) => (f.path === kept.path ? listed : f))
+          : files.filter((f) => f.path !== kept.path);
+      this.save({ ...task, files, kept: (task.kept ?? []).filter((k) => !copies.has(k.copy)), updatedAt: this.now() });
+      for (const { kept } of unchanged) await this.guard.drop(kept);
+    } catch (err) {
+      this.log("warn", `Task ${taskId}: couldn't check the files the user let it replace`, err);
     }
   }
 

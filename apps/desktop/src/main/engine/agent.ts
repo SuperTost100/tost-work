@@ -56,7 +56,7 @@ import {
 } from "./commands";
 import type { Engine, RunContext } from "./engine";
 import { folderInstructions, instructionsFor } from "./instructions";
-import { type Listed, listFolder, pathKey, stampOf, untilStop } from "./listing";
+import { type Listed, listFolder, pathKey, sameStamp, stampOf, untilStop } from "./listing";
 import { OVERWRITE_NOTE, withFiles } from "./runner";
 
 /**
@@ -165,9 +165,6 @@ interface Owned {
   paths: string[];
   seen: Record<string, FileStamp>;
 }
-
-export const sameStamp = (a: FileStamp | undefined, b: FileStamp | undefined) =>
-  a?.mtimeMs === b?.mtimeMs && a?.size === b?.size;
 
 const sameOwned = (a: Owned, b: Owned) =>
   a.paths.length === b.paths.length &&
@@ -393,6 +390,8 @@ interface Live {
    * this run, whose copy is kept.
    */
   made: Set<string>;
+  /** Files the user let the task replace in this run, whose copy is kept. Deleting one in a patch is refused. */
+  replacing: Set<string>;
   /** Files Tost Work knows this task made, in this run or an earlier one. They're saved on the task when the run ends. */
   own: Set<string>;
   task: Task;
@@ -825,7 +824,8 @@ export class AgentEngine implements Engine, ToolHandler {
     const own = new Set(earlier.paths);
     const finished = await finishedFiles(task, own, kept, earlier.saved);
     const made = new Set(own);
-    for (const path of this.cleared.get(task.id) ?? []) made.add(path);
+    const replacing = new Set(this.cleared.get(task.id));
+    for (const path of replacing) made.add(path);
     this.cleared.delete(task.id);
     const tools = this.tools;
     const session = tools.open(task.id);
@@ -882,6 +882,7 @@ export class AgentEngine implements Engine, ToolHandler {
       workdir,
       task,
       made,
+      replacing,
       own,
       before,
       theirs,
@@ -1267,6 +1268,14 @@ export class AgentEngine implements Engine, ToolHandler {
               "Leave .claude and .codex folders and .mcp.json files as they are: they hold the AI's own settings, which Tost Work doesn't let a task change.",
           };
     const deletes = changes.filter((c) => c.kind === "delete").map((c) => c.path);
+    // The user allowed replacing these, not deleting them: a model sometimes deletes a file to add it again in a later
+    // patch, which would put a delete card after the overwrite card the user just answered.
+    const replaced = deletes.filter((path) => live.replacing.has(path));
+    if (replaced.length)
+      return {
+        decision: "deny",
+        message: `The user allowed replacing ${replaced.join(", ")}, so leave it in place and write the whole new file with Add File in one patch, which replaces it.`,
+      };
     // A file that's already there is overwritten by a change, by an add (a patch's Add File replaces it) and by a move
     // onto it, unless the task made it.
     const overwrites: string[] = [];
@@ -1556,7 +1565,10 @@ export class AgentEngine implements Engine, ToolHandler {
     if (decided !== "allow") return { decision: "deny", message: OVERWRITE_NOTE[decided](overwrites.join(", ")) };
     // A copy is kept now, so a second try at the same change in this run doesn't ask again: Codex refuses a patch that
     // deletes and adds one file, and the model then sends the same change as an update.
-    for (const path of overwrites) live.made.add(path);
+    for (const path of overwrites) {
+      live.made.add(path);
+      live.replacing.add(path);
+    }
     return "allow";
   }
 

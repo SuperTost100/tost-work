@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 import type { Decision, Task } from "../../shared/model";
 import { fileGuard } from "../guard";
 import { Store } from "../store/store";
-import { AgentEngine, type AgentFunnel, sameStamp } from "./agent";
+import { AgentEngine, type AgentFunnel } from "./agent";
+import { sameStamp } from "./listing";
 import { TaskRunner } from "./runner";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -429,7 +430,13 @@ for (const provider of ["codex", "claude"] as const) {
       await makeQuote(ctx);
       expect(get().own).toEqual([quote]);
       await userSaves(quote, "Torino, 10 novembre 2026, con le mie correzioni");
-      const cards = await go(async ({ ask }) => ask({ command: OFFICECLI(REL) }), ["allow"], "Cambia la data");
+      const cards = await go(
+        async ({ ask }) => {
+          if (await ask({ command: OFFICECLI(REL) })) await writeFile(quote, "Torino, 11 novembre 2026");
+        },
+        ["allow"],
+        "Cambia la data",
+      );
       expect(cards).toEqual([[quote]]);
       const copy = get().kept?.find((k) => k.path === quote)?.copy as string;
       expect(await readFile(copy, "utf8")).toBe("Torino, 10 novembre 2026, con le mie correzioni");

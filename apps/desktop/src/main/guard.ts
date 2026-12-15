@@ -14,14 +14,12 @@ export interface Guard {
   trash(task: Task, path: string): Promise<void>;
   /** Puts a kept copy back in place of the file. */
   restore(task: Task, kept: KeptCopy): Promise<void>;
+  /** Removes a copy that turned out not to be needed. */
+  drop(kept: KeptCopy): Promise<void>;
 }
 
 /** The guard on disk: copies go to `keptDir/<task id>/`, deletions through the system Trash. */
-export function fileGuard(
-  keptDir: string,
-  trashItem: (path: string) => Promise<void>,
-  now = () => new Date(),
-): Guard & { drop(kept: KeptCopy): Promise<void> } {
+export function fileGuard(keptDir: string, trashItem: (path: string) => Promise<void>, now = () => new Date()): Guard {
   return {
     async keep(task, path, reason) {
       const real = await taskFile(task, path);
