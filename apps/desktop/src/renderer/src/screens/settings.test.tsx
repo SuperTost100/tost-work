@@ -245,3 +245,126 @@ describe("an AI whose sign-in expired", () => {
     expect(screen.queryByRole("button", { name: "Open Settings" })).toBeNull();
   });
 });
+
+describe("the Update button of each AI", () => {
+  const openAccounts = async () => {
+    await click("Settings");
+    await click("AI accounts");
+  };
+
+  it("shows each AI's program and version, and updates it from one version to the next", async () => {
+    const api = createMemoryApi();
+    api.setAccount("claude", { version: "2.1.321" });
+    let finish = () => {};
+    api.updateWith(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ ok: true, from: "2.1.321", to: "2.1.325" });
+        }),
+    );
+    render(<Root api={api} />);
+    await openAccounts();
+    expect(await screen.findByText("Runs through Codex 0.164.0")).toBeTruthy();
+    expect(screen.getByText("Runs through Claude Code 2.1.321")).toBeTruthy();
+
+    await click("Update Claude Code");
+    expect(await screen.findByText("Updating Claude Code. It takes about a minute.")).toBeTruthy();
+    const busy = screen.getByRole("button", { name: "Update Claude Code" });
+    expect(busy).toHaveProperty("disabled", true);
+    expect(busy.getAttribute("aria-busy")).toBe("true");
+    await act(async () => finish());
+    expect(await screen.findByText("Claude Code updated from 2.1.321 to 2.1.325")).toBeTruthy();
+    expect(api.cliUpdates).toEqual(["claude"]);
+    // Codex wasn't touched.
+    expect(screen.getByText("Runs through Codex 0.164.0")).toBeTruthy();
+  });
+
+  it("says when the program was already the latest version", async () => {
+    const api = createMemoryApi();
+    render(<Root api={api} />);
+    await openAccounts();
+    await click("Update Codex");
+    expect(await screen.findByText("Runs through Codex 0.164.0 · Already the latest version")).toBeTruthy();
+  });
+
+  it("says why an update didn't work and what to do, with the command, and tries again", async () => {
+    const api = createMemoryApi();
+    api.setAccount("claude", { version: "2.1.321" });
+    api.updateWith(async () => ({
+      ok: false,
+      reason: "offline",
+      detail: "could not resolve host",
+      version: "2.1.321",
+    }));
+    render(<Root api={api} />);
+    await openAccounts();
+    await click("Update Claude Code");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe(
+      "The update didn't work: there's no internet connection. Claude Code stays on 2.1.321. Connect and try again, or update it from Terminal:claude update",
+    );
+    expect(within(alert).getByText("claude update").tagName).toBe("CODE");
+
+    api.updateWith(async () => ({ ok: true, from: "2.1.321", to: "2.1.325" }));
+    await click("Try updating Claude Code again");
+    expect(await screen.findByText("Claude Code updated from 2.1.321 to 2.1.325")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the button off while a task is using that AI, and says why", async () => {
+    const api = createMemoryApi();
+    api.setInUse(["claude"]);
+    render(<Root api={api} />);
+    await openAccounts();
+    expect(
+      await screen.findByText(
+        "Runs through Claude Code 2.1.310 · A task is using it: you can update it when the task ends.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Update Claude Code" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Update Codex" })).toHaveProperty("disabled", false);
+
+    await act(async () => api.setInUse([]));
+    expect(screen.getByRole("button", { name: "Update Claude Code" })).toHaveProperty("disabled", false);
+    expect(screen.getByText("Runs through Claude Code 2.1.310")).toBeTruthy();
+  });
+
+  it("speaks Italian", async () => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true, language: "it" });
+    api.setAccount("claude", { version: "2.1.325" });
+    render(<Root api={api} />);
+    await click("Impostazioni");
+    await click("Account AI");
+    expect(await screen.findByText("Tramite Claude Code 2.1.325")).toBeTruthy();
+    await click("Aggiorna Claude Code");
+    expect(await screen.findByText("Tramite Claude Code 2.1.325 · È già l'ultima versione")).toBeTruthy();
+  });
+});
+
+describe("a task Claude Code is too old for", () => {
+  it("opens AI accounts at Claude's Update button", async () => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true });
+    const task = await api.tasks.start({
+      projectId: null,
+      brief: "Write a proposal",
+      attachments: [],
+      pick: { ai: "claude", model: "claude-sonnet-5-5", effort: "high" },
+    });
+    api.emit(task.id, {
+      type: "failed",
+      error: "Claude can't work in this folder yet. Update it with the “Update” button in Settings > AI accounts.",
+      updateCli: "claude",
+    });
+    render(<Root api={api} />);
+    await screen.findByRole("button", { name: "Start task" });
+    await act(async () => {
+      api.openFromOutside(task.id);
+    });
+    await screen.findByText(/Claude can't work in this folder yet/);
+    expect(screen.queryByRole("button", { name: "Open Settings" })).toBeNull();
+    await click("Open AI accounts");
+    expect(await screen.findByRole("heading", { name: "AI accounts" })).toBeTruthy();
+    const update = await screen.findByRole("button", { name: "Update Claude Code" });
+    expect(document.activeElement).toBe(update);
+  });
+});

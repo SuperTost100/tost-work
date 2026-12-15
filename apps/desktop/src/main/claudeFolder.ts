@@ -2,7 +2,7 @@ import { lstat, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import type { Capabilities, Installation } from "cli-funnel";
-import { UserError } from "./userError";
+import { CliTooOld } from "./userError";
 
 /** Compares dotted version numbers as cli-funnel does: below 0 when `a` is older, 0 when equal, above 0 when newer. */
 export function compareVersions(a: string, b: string): number {
@@ -112,6 +112,6 @@ export async function checkClaudeFolder(workdir: string, home: string = homedir(
   if (paths.length === 0) return;
   const files = paths.join("\n");
   throw version
-    ? new UserError("error.claudeFolderSettings", { files, min: CLAUDE_FOLDER_MIN_VERSION, version })
-    : new UserError("error.claudeFolderSettingsNoVersion", { files, min: CLAUDE_FOLDER_MIN_VERSION });
+    ? new CliTooOld("claude", "error.claudeFolderSettings", { files, min: CLAUDE_FOLDER_MIN_VERSION, version })
+    : new CliTooOld("claude", "error.claudeFolderSettingsNoVersion", { files, min: CLAUDE_FOLDER_MIN_VERSION });
 }

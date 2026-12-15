@@ -21,3 +21,19 @@ export const installLine = (provider: AgentProvider, platform: string): string =
 
 /** How an install went. A failure names its likely cause, so the interface can say what to do in plain words. */
 export type InstallResult = { ok: true } | { ok: false; reason: "offline" | "space" | "failed"; detail: string };
+
+/**
+ * How the Update button went. `from` and `to` are the program's versions before and after, when they could be read; the
+ * same version twice means it was already the latest. A failure names its likely cause and keeps the version the
+ * program stays on. `busy` means a task is using the program, so it wasn't touched; `missing` means it isn't installed.
+ */
+export type CliUpdateResult =
+  | { ok: true; from?: string; to?: string }
+  | { ok: false; reason: "busy" | "missing" }
+  | { ok: false; reason: "offline" | "space" | "failed"; detail: string; version?: string };
+
+/** The name of each AI's program, as the interface says it. */
+export const CLI_NAME: Record<AgentProvider, string> = { codex: "Codex", claude: "Claude Code" };
+
+/** The command that updates the program by hand, the same on every system. */
+export const UPDATE_LINE: Record<AgentProvider, string> = { claude: "claude update", codex: "codex update" };

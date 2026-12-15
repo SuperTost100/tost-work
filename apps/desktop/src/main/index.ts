@@ -17,6 +17,7 @@ import {
 } from "electron";
 import { IPC, type MenuAction, type MenuState, type QuestionAnswer, type WindowQuestion } from "../shared/api";
 import { languageFrom, type MessageKey, translate } from "../shared/i18n";
+import { CLI_NAME } from "../shared/install";
 import type { AgentProvider, Settings } from "../shared/model";
 import { needsUnconfinedOk } from "../shared/sandbox";
 import { Accounts } from "./accounts";
@@ -24,6 +25,7 @@ import { giveAgentsOwnHomes } from "./agentHomes";
 import { menuTemplate, nextTextSize, textMenuTemplate } from "./appMenu";
 import { appIpc, appPageUrl, keepOnAppPage } from "./appPage";
 import { checkClaudeFolder, leavesFolderOut } from "./claudeFolder";
+import { CliUpdates } from "./cliUpdate";
 import { type CodexHook, codexHookCheck } from "./codexHook";
 import { DebugLogs } from "./debugLog";
 import { documentTools } from "./documents";
@@ -489,12 +491,15 @@ app.whenReady().then(async () => {
   // its task back, or work for a project being reset.
   const startsHeld = (): MessageKey | null =>
     updater.restarting ? "error.updateRestarting" : reset.busy ? "error.resetting" : null;
+  // Set once the Update buttons exist below; tasks changing before that have no window to tell.
+  let inUseChanged = () => {};
   const runner = new TaskRunner(
     store,
     engine,
     (task) => {
       // On Mac the app outlives its window, so a task can change after the window is gone.
       toWindows(IPC.taskChanged, task);
+      inUseChanged();
       events.task(task);
       notifier.changed(task);
       trayChanged();
@@ -506,9 +511,34 @@ app.whenReady().then(async () => {
     },
     appLog,
     language,
-    (task) => refuseUnconfined(task.provider ?? "codex"),
+    (task) => {
+      refuseUnconfined(task.provider ?? "codex");
+      // The AI's program is being replaced, and a run started now could find it half there.
+      if (updates.updating(task.provider ?? "codex"))
+        throw new UserError("error.cliUpdating", { cli: CLI_NAME[task.provider ?? "codex"] });
+    },
     () => startsHeld(),
   );
+  // The Update button of each AI, which waits while a task is using that AI's program. The window hears which AIs are
+  // in use each time a task changes, read once the run that changed it has settled, because a run counts as working
+  // until just after it saves its last state.
+  const updates = new CliUpdates(
+    {
+      update: (provider) => funnel.update(provider),
+      detect: (provider) => funnel.providers[provider].detect(),
+    },
+    (provider) => runner.providersInUse().includes(provider),
+    appLog,
+  );
+  let inUseSent = "";
+  inUseChanged = () => {
+    setImmediate(() => {
+      const providers = runner.providersInUse().sort();
+      if (providers.join() === inUseSent) return;
+      inUseSent = providers.join();
+      toWindows(IPC.accountInUseChanged, providers);
+    });
+  };
   // Set once the tray exists below; jobs and tasks changing before that have nothing to update.
   let trayChanged = () => {};
   // Jobs start their runs as tasks, like the ones the user starts (see startJobRun).
@@ -706,6 +736,7 @@ app.whenReady().then(async () => {
     accounts,
     keys,
     new Installer(),
+    updates,
     () => mainWindow,
     settingsSaved,
     skills,

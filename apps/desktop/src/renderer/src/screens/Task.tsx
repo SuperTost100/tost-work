@@ -22,6 +22,7 @@ import type { MessageKey } from "../../../shared/i18n";
 import {
   type Activity,
   type ActivityKind,
+  type AgentProvider,
   type AnsweredQuestion,
   answersText,
   BRIEF_MAX,
@@ -905,8 +906,11 @@ export function Task({
   /** Marks the finished work as looked at, so it's no longer "to review". */
   onMarkReviewed: () => void;
   onOpenProject: () => void;
-  /** Opens Settings at the AI accounts, for a task whose AI needs a new sign-in. */
-  onOpenSettings: () => void;
+  /**
+   * Opens Settings at the AI accounts, for a task whose AI needs a new sign-in, or with `ai` at that AI's Update button,
+   * for a task its program is too old for.
+   */
+  onOpenSettings: (ai?: AgentProvider) => void;
   /** Shows a failed action, such as a file that was moved before Open, in the app's alert. */
   onError: (err: unknown) => void;
   /** The menu bar's Rename, for a task Recent doesn't show: its title in the header becomes the field. */
@@ -1349,9 +1353,23 @@ export function Task({
                     // The AI's sign-in expired: the way to sign in again is in Settings, one click away.
                     <div className="agent row">
                       <span className="grow">{t("task.failed", { error: task.error ?? "" })}</span>
-                      <button type="button" className="btn" onClick={onOpenSettings}>
+                      <button type="button" className="btn" onClick={() => onOpenSettings()}>
                         {t("task.openSettings")}
                       </button>
+                    </div>
+                  ) : task.updateCli ? (
+                    // The AI's program is too old: its Update button is in Settings, one click away.
+                    <div className="agent">
+                      <p className="failure">{t("task.failed", { error: task.error ?? "" })}</p>
+                      <div className="fail-acts">
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => task.updateCli && onOpenSettings(task.updateCli)}
+                        >
+                          {t("task.openAccounts")}
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <p className="agent failure">{t("task.failed", { error: task.error ?? "" })}</p>

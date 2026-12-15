@@ -472,6 +472,8 @@ await safe("task errors", async () => {
   writeFileSync(local, "{}");
   const claudeFolder = failed(1, "Aggiorna il listino con i prezzi nuovi", folder, {
     provider: "claude",
+    // The real run marks it, so the message offers the way to Claude Code's Update button.
+    updateCli: "claude",
     error: italian("error.claudeFolderSettings", {
       files: [local, mcp].join("\n"),
       min: "2.1.325",

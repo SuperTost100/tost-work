@@ -30,6 +30,7 @@ import { removalText } from "../shared/projectText";
 import { type MenuItem, taskMenuItems } from "../shared/taskMenu";
 import type { Accounts } from "./accounts";
 import { appIpc } from "./appPage";
+import type { CliUpdates } from "./cliUpdate";
 import type { DebugLogs } from "./debugLog";
 import { folderThere } from "./engine/listing";
 import { type TaskRunner, withFiles } from "./engine/runner";
@@ -77,6 +78,8 @@ export function registerIpc(
   accounts: Record<AgentProvider, Accounts>,
   keys: KeyStore,
   installer: Installer,
+  /** The Update button of each AI. */
+  updates: CliUpdates,
   window: () => BrowserWindow | null,
   /** Applies saved settings to the window and the menu bar. */
   settingsSaved: (settings: Settings) => void,
@@ -150,6 +153,11 @@ export function registerIpc(
     account(provider);
     return installer.install(provider as AgentProvider);
   });
+  handle(IPC.accountUpdate, (_e, provider: unknown) => {
+    account(provider);
+    return updates.update(provider as AgentProvider);
+  });
+  handle(IPC.accountInUse, () => runner.providersInUse());
   handle(IPC.sandboxCheck, (_e, provider: unknown) => {
     if (provider !== null && provider !== "codex" && provider !== "claude")
       throw new Error("provider must be codex, claude or null");

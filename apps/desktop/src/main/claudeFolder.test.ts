@@ -11,7 +11,13 @@ import {
   compareVersions,
   leavesFolderOut,
 } from "./claudeFolder";
-import { UserError } from "./userError";
+import { CliTooOld, UserError } from "./userError";
+
+/** Where the message sends the user to update Claude Code, in each language. */
+const UPDATE_BUTTON = {
+  en: "“Update” button in Settings > AI accounts",
+  it: "«Aggiorna» in Impostazioni > Account AI",
+};
 
 let root = "";
 afterEach(() => rm(root, { recursive: true, force: true }));
@@ -109,6 +115,9 @@ describe("Claude Code settings a task's folder brings", () => {
       );
     const known = await refusal("2.1.321");
     expect(known).toBeInstanceOf(UserError);
+    // Marked as an old Claude Code, so the task offers the way to its Update button.
+    expect(known).toBeInstanceOf(CliTooOld);
+    expect(known).toMatchObject({ provider: "claude" });
     expect(known).toMatchObject({
       key: "error.claudeFolderSettings",
       vars: { files: paths.join("\n"), min: CLAUDE_FOLDER_MIN_VERSION, version: "2.1.321" },
@@ -118,18 +127,19 @@ describe("Claude Code settings a task's folder brings", () => {
       for (const path of paths) expect(text, `${lang} ${path}`).toContain(path);
       expect(text, lang).toContain("2.1.321");
       expect(text, lang).toContain(CLAUDE_FOLDER_MIN_VERSION);
-      expect(text, lang).toContain("claude update");
+      expect(text, lang).toContain(UPDATE_BUTTON[lang]);
+      expect(text, lang).not.toContain("claude update");
       expect(text, lang).not.toMatch(/\{\w+\}/);
     }
     expect(known?.say("en")).not.toMatch(/by itself|updates itself/);
     expect(known?.say("it")).not.toMatch(/da solo/);
     // A version that couldn't be read is left out, and the message says so instead of naming one.
     const unknown = await refusal();
-    expect(unknown).toMatchObject({ key: "error.claudeFolderSettingsNoVersion" });
+    expect(unknown).toMatchObject({ key: "error.claudeFolderSettingsNoVersion", provider: "claude" });
     for (const lang of ["en", "it"] as const) {
       const text = unknown?.say(lang) ?? "";
       for (const path of paths) expect(text, `${lang} ${path}`).toContain(path);
-      expect(text, lang).toContain("claude update");
+      expect(text, lang).toContain(UPDATE_BUTTON[lang]);
       expect(text, lang).not.toMatch(/\{\w+\}|undefined/);
     }
   });

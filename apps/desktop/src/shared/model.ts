@@ -252,6 +252,11 @@ export interface Task {
    * Settings. `error` has the plain sentence. A new run clears it.
    */
   signIn?: AgentProvider;
+  /**
+   * Set when the last run failed because this AI's program is too old for the task, so the window offers the way to its
+   * Update button in Settings. `error` has the plain sentence. A new run clears it.
+   */
+  updateCli?: AgentProvider;
   createdAt: string;
   updatedAt: string;
 }
@@ -283,7 +288,13 @@ export type EngineEvent =
   | { type: "approval"; approval: Approval }
   | { type: "review"; review: Review }
   | { type: "done" }
-  | { type: "failed"; error: string; sandboxNotReady?: SandboxReadiness; signIn?: AgentProvider }
+  | {
+      type: "failed";
+      error: string;
+      sandboxNotReady?: SandboxReadiness;
+      signIn?: AgentProvider;
+      updateCli?: AgentProvider;
+    }
   | { type: "stopped" };
 
 /** A finished task the user hasn't marked as reviewed yet. */

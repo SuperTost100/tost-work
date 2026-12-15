@@ -1,5 +1,5 @@
 import type { LogLine } from "./debug";
-import type { InstallResult } from "./install";
+import type { CliUpdateResult, InstallResult } from "./install";
 import type {
   AgentProvider,
   CourseKey,
@@ -250,6 +250,14 @@ export interface TostWorkApi {
     signOut(provider: AgentProvider): Promise<AgentAccount>;
     /** Installs the CLI with the vendor's official installer. Resolves when it's done, never rejects. */
     install(provider: AgentProvider): Promise<InstallResult>;
+    /**
+     * Runs the program's own updater (`claude update`, `codex update`) and resolves with how it went, never rejecting
+     * for a failed update. Refused while a task is using the program.
+     */
+    update(provider: AgentProvider): Promise<CliUpdateResult>;
+    /** The AIs whose program a task is using right now, so their Update button waits. */
+    inUse(): Promise<AgentProvider[]>;
+    onInUse(listener: (providers: AgentProvider[]) => void): () => void;
     onSignIn(listener: (provider: AgentProvider, event: SignInEvent) => void): () => void;
   };
   /** The Linux sandbox the AIs run commands in. */
@@ -494,6 +502,9 @@ export const IPC = {
   accountCancel: "account:cancel",
   accountSignOut: "account:sign-out",
   accountInstall: "account:install",
+  accountUpdate: "account:update",
+  accountInUse: "account:in-use",
+  accountInUseChanged: "account:in-use-changed",
   sandboxCheck: "sandbox:check",
   settingsChanged: "settings:changed",
   menuAction: "menu:action",

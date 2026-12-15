@@ -99,6 +99,13 @@ const api: TostWorkApi = {
     cancel: (provider) => ipcRenderer.invoke(IPC.accountCancel, provider),
     signOut: (provider) => ipcRenderer.invoke(IPC.accountSignOut, provider),
     install: (provider) => ipcRenderer.invoke(IPC.accountInstall, provider),
+    update: (provider) => ipcRenderer.invoke(IPC.accountUpdate, provider),
+    inUse: () => ipcRenderer.invoke(IPC.accountInUse),
+    onInUse: (listener) => {
+      const handler = (_: unknown, providers: AgentProvider[]) => listener(providers);
+      ipcRenderer.on(IPC.accountInUseChanged, handler);
+      return () => ipcRenderer.removeListener(IPC.accountInUseChanged, handler);
+    },
     onSignIn: (listener) => {
       const handler = (_: unknown, provider: AgentProvider, event: SignInEvent) => listener(provider, event);
       ipcRenderer.on(IPC.accountSignInEvent, handler);

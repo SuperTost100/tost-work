@@ -18,6 +18,7 @@ import type {
 } from "../../../shared/api";
 import type { LogLine } from "../../../shared/debug";
 import { guideText, translate } from "../../../shared/i18n";
+import type { CliUpdateResult } from "../../../shared/install";
 import {
   type AgentProvider,
   answersText,
@@ -87,6 +88,17 @@ export type MemoryApi = TostWorkApi & {
   log(taskId: string, line: LogLine): void;
   /** How many times the window asked to open the file with the licences. */
   licensesOpened: number;
+  /** Sets an AI's account as the main process would report it, such as its program's version. */
+  setAccount(provider: AgentProvider, patch: Partial<AgentAccount>): void;
+  /**
+   * How the next updates go, as the program's updater would answer. By default it's already the latest version. An ok
+   * result with `to` leaves the program on that version.
+   */
+  updateWith(answer: (provider: AgentProvider) => Promise<CliUpdateResult>): void;
+  /** The AIs whose program a task is using, as the main process tells the window. */
+  setInUse(providers: AgentProvider[]): void;
+  /** The AIs the Update button asked to update, in order. */
+  cliUpdates: AgentProvider[];
   /** What "Report this result" asked the main process to do, in order. */
   reports: { taskId: string; input: ResultReportInput }[];
   /** Moves the updater to this state, as the main process does, and tells the window. */
@@ -162,6 +174,14 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     codex: { installed: true, version: "0.164.0", loggedIn: false },
     claude: { installed: true, version: "2.1.310", loggedIn: false },
   };
+  let updateAnswer = async (provider: AgentProvider): Promise<CliUpdateResult> => ({
+    ok: true,
+    from: accounts[provider].version,
+    to: accounts[provider].version,
+  });
+  const cliUpdates: AgentProvider[] = [];
+  let inUse: AgentProvider[] = [];
+  const inUseListeners = new Set<(providers: AgentProvider[]) => void>();
   let courseKey: CourseKey | null = null;
   let update: UpdateState = { status: "unavailable", reason: "notPackaged" };
   const updateListeners = new Set<(state: UpdateState) => void>();
@@ -310,6 +330,17 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     menuStateNow: () => menuState,
     licensesOpened: 0,
     reports: [],
+    cliUpdates,
+    setAccount: (provider, patch) => {
+      accounts[provider] = { ...accounts[provider], ...patch };
+    },
+    updateWith: (answer) => {
+      updateAnswer = answer;
+    },
+    setInUse: (providers) => {
+      inUse = providers;
+      for (const l of inUseListeners) l(providers);
+    },
     openLicenses: async () => {
       api.licensesOpened++;
     },
@@ -450,6 +481,18 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       signOut: async (provider) => {
         accounts[provider] = { ...accounts[provider], loggedIn: false, account: undefined };
         return accounts[provider];
+      },
+      update: async (provider) => {
+        cliUpdates.push(provider);
+        if (inUse.includes(provider)) return { ok: false, reason: "busy" };
+        const result = await updateAnswer(provider);
+        if (result.ok && result.to) accounts[provider] = { ...accounts[provider], version: result.to };
+        return result;
+      },
+      inUse: async () => inUse,
+      onInUse: (l) => {
+        inUseListeners.add(l);
+        return () => inUseListeners.delete(l);
       },
       onSignIn: (l) => {
         signInListeners.add(l);
