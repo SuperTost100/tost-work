@@ -1218,7 +1218,8 @@ export function Task({
               <b>{t("quick.title")}</b>
               <span className="t3">·</span>
               {attached ? (
-                <span className="t3 truncate">
+                // The rename field's Enter and Escape put the focus back here, as on the heading it stands for.
+                <span className="t3 truncate" tabIndex={-1} data-rename-return={`title:${task.id}`}>
                   {fileName(attached)}
                   {t("quick.notInProject")}
                 </span>

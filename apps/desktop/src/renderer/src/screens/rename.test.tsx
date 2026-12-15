@@ -153,6 +153,30 @@ describe("renaming a quick edit in its header", () => {
     await within(header()).findByText(/invoices\.pdf, not in a project/);
     expect(within(header()).queryByRole("heading", { level: 1 })).toBeNull();
   });
+
+  it("puts the focus back on the file name after a rename from the menu bar", async () => {
+    const api = createMemoryApi();
+    const task = await api.tasks.start({
+      projectId: null,
+      brief: "Sort the invoices",
+      attachments: ["/home/giulia/Documents/invoices.pdf"],
+    });
+    const { rerender } = render(<App userName="Giulia" api={api} settings={settings} />);
+    act(() => api.emit(task.id, { type: "stopped" }));
+    await click(/^Sort the invoices/);
+    // With the sidebar hidden, the menu bar's Rename opens the field in the header.
+    rerender(<App userName="Giulia" api={api} settings={{ ...settings, sidebarHidden: true }} />);
+    await act(async () => {
+      api.pressMenu("rename");
+    });
+    const field = await within(header()).findByRole("textbox", { name: "Rename" });
+    fireEvent.change(field, { target: { value: "March invoices" } });
+    await press(field, "Enter");
+    expect(await titleOf(api, task.id)).toBe("March invoices");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(header()).getByText(/invoices\.pdf, not in a project/)),
+    );
+  });
 });
 
 describe("renaming a task in Recent", () => {
