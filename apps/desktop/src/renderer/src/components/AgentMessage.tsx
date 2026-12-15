@@ -12,6 +12,29 @@ const LINK_OPEN = /^\[((?:\\.|[^[\]\\\n])+)\]\(/;
 const FILE_PATH = /^(?:\/|~[\\/]|[A-Za-z]:[\\/]|\\\\|\.{1,2}[\\/]|file:)/;
 
 /**
+ * Whether the character at `at` sits in a code span, which Markdown reads before links: a `]` there closes no link
+ * text. A span opens with a run of backticks and closes at the next run of the same length; a run with no such run
+ * after it, or one escaped with a backslash, is plain text.
+ */
+function inCodeSpan(src: string, at: number): boolean {
+  for (let i = 0; i < at; i++) {
+    if (src[i] === "\\") {
+      i++;
+      continue;
+    }
+    if (src[i] !== "`") continue;
+    let run = 1;
+    while (src[i + run] === "`") run++;
+    const close = new RegExp(`(?<!\`)\`{${run}}(?!\`)`, "g");
+    close.lastIndex = i + run;
+    const found = close.exec(src);
+    if (found && found.index > at) return true;
+    i = (found ? found.index : i) + run - 1;
+  }
+  return false;
+}
+
+/**
  * `[text](address)` whose address holds a space, such as a file in "Preventivi città". Markdown reads no such link,
  * yet the AIs write them for files in folders with spaces. One level of brackets may sit in the address, as in
  * "Program Files (x86)", and a quoted title may follow it. It's a scan rather than one regex, because a regex for this
@@ -20,6 +43,7 @@ const FILE_PATH = /^(?:\/|~[\\/]|[A-Za-z]:[\\/]|\\\\|\.{1,2}[\\/]|file:)/;
 function spacedLinkAt(src: string): { raw: string; text: string; href: string } | undefined {
   const open = LINK_OPEN.exec(src);
   if (!open || open[1] === undefined) return undefined;
+  if (inCodeSpan(src, open[0].length - 2)) return undefined;
   let depth = 0;
   let end = open[0].length;
   for (; end < src.length; end++) {

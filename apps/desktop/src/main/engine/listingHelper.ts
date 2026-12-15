@@ -93,7 +93,8 @@ async function sameAsCopy(file: string, copy: string, folder: string): Promise<b
     const [statOne, statTwo] = await Promise.all([one.stat(), two.stat()]);
     if (!statOne.isFile() || statOne.size !== statTwo.size) return false;
     const [bufOne, bufTwo] = [Buffer.alloc(64 * 1024), Buffer.alloc(64 * 1024)];
-    for (let at = 0; at < statOne.size; ) {
+    // Read until both end rather than up to the size found: a file that grows meanwhile then differs from its copy.
+    for (let at = 0; ; ) {
       const [readOne, readTwo] = await Promise.all([
         one.read(bufOne, 0, bufOne.length, at),
         two.read(bufTwo, 0, bufTwo.length, at),

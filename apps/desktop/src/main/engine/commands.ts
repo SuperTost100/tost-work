@@ -622,9 +622,15 @@ const DOTNET_WRITES = new RegExp(
   String.raw`\[(?:System\.)?IO\.File\]::(?:WriteAll\w*|AppendAll\w*|AppendText|CreateText|Create|OpenWrite)\(\s*(${PS_LITERAL})`,
   "gi",
 );
-/** .NET's Copy, Move and Replace, whose second literal path is the file written. */
+/**
+ * .NET's Copy, Move and Replace, whose second argument is the file written when it's one literal path. The first
+ * argument can be anything up to its comma, such as a variable or 'new' + '.txt'. Its literals are read without the
+ * doubled apostrophe, as two literals side by side: read with it, four apostrophes could be one literal or two, and
+ * the regex would backtrack through every split. A <# comment #> in the source is skipped whole, and a < that
+ * starts none is a character. Comments may sit between the destination and its comma.
+ */
 const DOTNET_COPIES = new RegExp(
-  String.raw`\[(?:System\.)?IO\.File\]::(?:Copy|Move|Replace)\(\s*(?:${PS_LITERAL})\s*,\s*(${PS_LITERAL})`,
+  String.raw`\[(?:System\.)?IO\.File\]::(?:Copy|Move|Replace)\(\s*(?:'[^'\n]*'|"[^"\n]*"|<#(?:[^#]|#(?!>))*#>|<(?!#)|[^,'"()<\n])+,\s*(${PS_LITERAL})(?=\s*(?:<#(?:[^#]|#(?!>))*#>\s*)*[,)])`,
   "gi",
 );
 
@@ -723,8 +729,14 @@ class Writes {
   script(script: string, depth: number, cwd: string | null, powershell = false): string | null {
     if (depth > MAX_DEPTH) return cwd;
     const { text } = heredocs(script);
+    // .NET takes a path as it is, so a bracket or a star in one is part of the name. The word is the quoted literal
+    // that ends the match, and says so.
     for (const pattern of [DOTNET_WRITES, DOTNET_COPIES])
-      for (const m of text.matchAll(pattern)) this.add({ word: wordOf(unquote(m[1] ?? "")) }, cwd);
+      for (const m of text.matchAll(pattern)) {
+        const literal = m[1] ?? "";
+        const end = m.index + m[0].length;
+        this.add({ word: { ...wordOf(unquote(literal)), bare: false, quotes: [[end - literal.length, end]] } }, cwd);
+      }
     const { commands, substitutions } = parse(text, 0, powershell);
     for (const inner of substitutions) this.script(inner, depth + 1, cwd, powershell);
     let folder = cwd;
