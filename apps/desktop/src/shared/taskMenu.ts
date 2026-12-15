@@ -6,8 +6,9 @@ import { type Task, toReview } from "./model";
 export type MenuItem<A> = { label: string; action: A; enabled?: boolean } | "separator";
 
 /**
- * The task menu, the same wherever it opens: the sidebar's Recent, the Board's rows and cards, and the Board's side
- * panel. What can be done to the task right now goes in the middle, so the menu has only items that do something.
+ * The task menu, the same wherever it opens: the sidebar's Recent, a project's task list, the Board's rows and cards,
+ * and the Board's side panel. What can be done to the task right now goes in the middle, so the menu has only items
+ * that do something.
  */
 export function taskMenuItems(
   task: Pick<Task, "status" | "reviewedAt" | "projectId">,

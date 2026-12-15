@@ -910,6 +910,7 @@ export function Task({
   onError: (err: unknown) => void;
   /** The menu bar's Rename, for a task Recent doesn't show: its title in the header becomes the field. */
   renaming?: boolean;
+  /** The new title, or null when the user kept the old one; from the menu bar's Rename or a double-click. */
   onRenamed?: (title: string | null) => void;
   /** For a task saved for later, the projects its box can move it to, as on the home. */
   projects: Project[];
@@ -950,6 +951,8 @@ export function Task({
   const [message, setMessage] = useUnsent(`${task.id}:message`, "");
   // The "Report this result" card.
   const [reporting, setReporting] = useState(false);
+  // A double-click on the title renames it here, wherever the menu bar's Rename would.
+  const [retitling, setRetitling] = useState(false);
   const followSending = useRef(false);
   // A task without a project is a quick edit: it works on copies in a temporary folder until the user saves.
   const quick = task.projectId === null;
@@ -1168,6 +1171,29 @@ export function Task({
     ];
   };
 
+  const attached = quick ? task.attachments[0] : undefined;
+  const heading =
+    renaming || retitling ? (
+      <RenameField
+        title={task.title}
+        label={t("menu.rename")}
+        onDone={(title) => {
+          setRetitling(false);
+          onRenamed?.(title);
+        }}
+      />
+    ) : (
+      // The task's heading. The hint is the only sign of the double-click; the keyboard renames from the menu bar.
+      <h1 className="retitle" onDoubleClick={() => onRenamed && setRetitling(true)}>
+        <span className="truncate">{task.title}</span>
+        {onRenamed && (
+          <span className="tip" aria-hidden="true">
+            {t("task.renameHint")}
+          </span>
+        )}
+      </h1>
+    );
+
   return (
     <main className="main">
       <div className="top">
@@ -1175,9 +1201,18 @@ export function Task({
           {quick && (
             <>
               <b>{t("quick.title")}</b>
-              <span className="t3 truncate">
-                · {t("quick.notInProject", { name: task.attachments[0] ? fileName(task.attachments[0]) : task.title })}
-              </span>
+              <span className="t3">·</span>
+              {attached ? (
+                <span className="t3 truncate">
+                  {fileName(attached)}
+                  {t("quick.notInProject")}
+                </span>
+              ) : (
+                <>
+                  {heading}
+                  <span className="t3 tail">{t("quick.notInProject")}</span>
+                </>
+              )}
             </>
           )}
           {project && (
@@ -1188,11 +1223,9 @@ export function Task({
               <span className="t3">/</span>
             </>
           )}
-          {renaming ? (
-            <RenameField title={task.title} label={t("menu.rename")} onDone={(title) => onRenamed?.(title)} />
-          ) : (
-            !quick && <b>{task.title}</b>
-          )}
+          {/* A quick edit that shows its file's name has no title here to rename. */}
+          {!quick && heading}
+          {attached && renaming && heading}
         </span>
         <span className="grow" />
         {/* While it runs, the line above the composer and Recent already say so: a third sign would be noise. */}

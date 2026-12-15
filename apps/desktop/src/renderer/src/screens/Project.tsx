@@ -16,6 +16,8 @@ export function Project({
   onSaveLater,
   attach,
   onOpenTask,
+  onTaskMenu,
+  onRenameTask,
   onBack,
   onAddJob,
   onMenu,
@@ -37,6 +39,9 @@ export function Project({
   onSaveLater?: () => void;
   attach?: Attachments;
   onOpenTask: (id: string) => void;
+  /** Shows the task menu, the same as in Recent and on the Board, and calls `rename` if the user picks Rename. */
+  onTaskMenu: (id: string, rename: () => void) => void;
+  onRenameTask: (id: string, title: string) => void;
   onBack: () => void;
   /** Opens the job builder in this project; missing while Jobs is turned off. */
   onAddJob?: () => void;
@@ -61,6 +66,8 @@ export function Project({
   const t = useT();
   const mine = tasks.filter((x) => x.projectId === project.id);
   const folderGone = useFolderGone(project.folder, folderThere);
+  // The task whose title is a field, after Rename in its menu.
+  const [renamingTask, setRenamingTask] = useState<string | null>(null);
   // Right-click opens the same menu as the … button, as in Finder.
   const contextMenu = (e: MouseEvent) => {
     e.preventDefault();
@@ -128,14 +135,40 @@ export function Project({
               <span>{t("project.tasks")}</span>
             </div>
             {mine.length === 0 && <p className="t3">{t("project.noTasks")}</p>}
-            {mine.map((task) => (
-              <button type="button" key={task.id} className="item" onClick={() => onOpenTask(task.id)}>
-                <div className="r1">
-                  <span className="ttl">{task.title}</span>
-                  <TaskTag task={task} />
+            {mine.map((task) =>
+              // A text field can't sit inside a button, so while renamed the row is a plain box.
+              renamingTask === task.id ? (
+                <div key={task.id} className="item">
+                  <div className="r1">
+                    <RenameField
+                      title={task.title}
+                      label={t("menu.rename")}
+                      onDone={(title) => {
+                        setRenamingTask(null);
+                        if (title && title !== task.title) onRenameTask(task.id, title);
+                      }}
+                    />
+                    <TaskTag task={task} />
+                  </div>
                 </div>
-              </button>
-            ))}
+              ) : (
+                <button
+                  type="button"
+                  key={task.id}
+                  className="item"
+                  onClick={() => onOpenTask(task.id)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    onTaskMenu(task.id, () => setRenamingTask(task.id));
+                  }}
+                >
+                  <div className="r1">
+                    <span className="ttl">{task.title}</span>
+                    <TaskTag task={task} />
+                  </div>
+                </button>
+              ),
+            )}
           </div>
           <aside className="sidecol">
             <button type="button" className="setrow press" onClick={onEditInstructions}>

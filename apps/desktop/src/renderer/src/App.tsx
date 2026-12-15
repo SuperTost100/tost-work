@@ -247,7 +247,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       report(err);
     }
   };
-  // The task menu, the same in Recent and on the Board. Rename is the one item carried out where the menu opened,
+  // The task menu, the same in Recent, on the Board and in a project's list. Rename is the one item carried out where the menu opened,
   // since the title there turns into the field.
   const taskMenu = async (id: string, rename: () => void) => {
     if (!api) return;
@@ -578,6 +578,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         }
         attach={attach(projectFiles, setProjectFiles)}
         onOpenTask={(id) => setRoute({ name: "task", id })}
+        onTaskMenu={(id, rename) => void taskMenu(id, rename)}
+        onRenameTask={(id, title) => void api?.tasks.rename(id, title).catch(report)}
         onAddJob={
           sectionOn(current, "jobs")
             ? () => {
