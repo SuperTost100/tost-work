@@ -101,9 +101,11 @@ export function applyEvent(task: Task, event: EngineEvent, at: string): Task {
         approval: null,
         steps: task.steps.map((s) => ({ ...s, status: "done" })),
       };
-    case "failed":
+    case "failed": {
+      // The way to the Update button belongs to the failure that asked for it, not to a later one.
+      const { updateCli: _earlier, ...rest } = next;
       return {
-        ...next,
+        ...rest,
         status: "failed",
         error: event.error,
         question: null,
@@ -112,6 +114,7 @@ export function applyEvent(task: Task, event: EngineEvent, at: string): Task {
         ...(event.signIn ? { signIn: event.signIn } : {}),
         ...(event.updateCli ? { updateCli: event.updateCli } : {}),
       };
+    }
     case "stopped":
       return { ...next, status: "stopped", question: null, approval: null };
   }

@@ -465,6 +465,27 @@ describe("TaskRunner and the program each AI runs through", () => {
     expect(after).not.toHaveProperty("updateCli");
   });
 
+  it("keeps the mark on a task Tost Work closed on whose resume finds the program too old", async () => {
+    const store = new Store(":memory:");
+    const engine: Engine = {
+      defaults: async () => ({ provider: "claude", model: "m", effort: "low" }),
+      choices: async () => ({ ai: "claude", provider: "claude", lists: [] }),
+      // The check throws before the run's first event, as checkClaudeFolder does.
+      async *run() {
+        yield* [] as EngineEvent[];
+        throw new CliTooOld("claude", "error.claudeFolderSettings", { files: "/p/.mcp.json", min: "2", version: "1" });
+      },
+      answer: () => false,
+      decide: () => false,
+    };
+    const runner = new TaskRunner(store, engine, () => {});
+    const task = runner.create({ projectId: null, brief: "Write a proposal", workdir: "/tmp/p", provider: "claude" });
+    store.saveTask({ ...(store.getTask(task.id) as Task), status: "stopped", interrupted: true, sessionId: "s1" });
+    runner.resume(task.id);
+    await waitFor(() => store.getTask(task.id)?.error != null && !runner.isRunning(task.id));
+    expect(store.getTask(task.id)).toMatchObject({ status: "stopped", interrupted: true, updateCli: "claude" });
+  });
+
   it("says which AIs a working task is using, until its run has ended", async () => {
     const store = new Store(":memory:");
     let finish = () => {};

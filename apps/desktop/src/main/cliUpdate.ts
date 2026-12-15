@@ -49,7 +49,10 @@ export class CliUpdates {
     } catch (err) {
       const failure = installFailure(err instanceof Error ? err.message : String(err));
       this.log("warn", `Updating ${provider} failed`, { reason: failure.reason, detail: failure.detail });
-      return { ...failure, ...(before ? { version: before } : {}) };
+      // Read again rather than reuse `before`: an updater that failed partway may have replaced the program or removed
+      // it, as Claude Code on Windows can when it moves claude.exe aside and can't put either one back.
+      const now = await this.version(provider);
+      return { ...failure, ...(now && now !== "missing" ? { version: now } : {}) };
     }
     // cli-funnel reads `--version` before and after; when it couldn't, the versions come from detect instead.
     const after = result.to ?? (await this.version(provider));

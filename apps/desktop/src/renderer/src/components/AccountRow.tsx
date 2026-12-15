@@ -63,7 +63,9 @@ function UpdateLine({
     look = "ok";
     const { from, to } = updated;
     if (from && to && from !== to) text = t("ai.updated", { cli, from, to });
-    else if (to) text = `${t("ai.through", { cli, version: to })} · ${t("ai.latest")}`;
+    else if (from && to) text = `${t("ai.through", { cli, version: to })} · ${t("ai.latest")}`;
+    // Without the version before, the update may or may not have changed it.
+    else if (to) text = `${t("ai.updatedPlain", { cli })} · ${t("ai.through", { cli, version: to })}`;
     else text = t("ai.updatedPlain", { cli });
   } else if (updated && "detail" in updated) {
     const failed = updated;

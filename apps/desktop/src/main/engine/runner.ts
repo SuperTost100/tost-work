@@ -357,13 +357,16 @@ export class TaskRunner {
       // was started with, which Resume replays once it's fixed.
       const notReady = err instanceof SandboxNotReady ? err.readiness : undefined;
       const replay = notReady ? { sandboxRun: { followUp } } : {};
-      const current = this.mustGet(taskId);
+      const updateCli = err instanceof CliTooOld ? { updateCli: err.provider } : {};
+      // A mark from an earlier failure goes: only this one's error says whether the Update button is the way out.
+      const { updateCli: _earlier, ...current } = this.mustGet(taskId);
       task = current.interrupted
         ? this.save({
             ...current,
             status: "stopped",
             error: message,
             ...(notReady ? { sandboxNotReady: notReady } : {}),
+            ...updateCli,
             ...replay,
             updatedAt: this.now(),
           })
@@ -374,7 +377,7 @@ export class TaskRunner {
                 type: "failed",
                 error: message,
                 ...(notReady ? { sandboxNotReady: notReady } : {}),
-                ...(err instanceof CliTooOld ? { updateCli: err.provider } : {}),
+                ...updateCli,
               },
               this.now(),
             ),

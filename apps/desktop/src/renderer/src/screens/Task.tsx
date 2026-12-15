@@ -1332,6 +1332,16 @@ export function Task({
                           </>
                         )}
                       </span>
+                      {/* A resume its AI's program is too old for: the Update button is in Settings. */}
+                      {task.updateCli && (
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => task.updateCli && onOpenSettings(task.updateCli)}
+                        >
+                          {t("task.openAccounts")}
+                        </button>
+                      )}
                       <button type="button" className="btn" onClick={onResume}>
                         {t("task.resume")}
                       </button>

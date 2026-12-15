@@ -287,6 +287,18 @@ describe("the Update button of each AI", () => {
     expect(await screen.findByText("Runs through Codex 0.164.0 · Already the latest version")).toBeTruthy();
   });
 
+  it("doesn't call a version the latest when the version before the update is unknown", async () => {
+    const api = createMemoryApi();
+    api.updateWith(async () => ({ ok: true, to: "2.1.325" }));
+    render(<Root api={api} />);
+    await openAccounts();
+    await click("Update Claude Code");
+    expect(
+      await screen.findByText("Claude Code has finished updating · Runs through Claude Code 2.1.325"),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Already the latest version/)).toBeNull();
+  });
+
   it("says why an update didn't work and what to do, with the command, and tries again", async () => {
     const api = createMemoryApi();
     api.setAccount("claude", { version: "2.1.321" });
@@ -366,5 +378,31 @@ describe("a task Claude Code is too old for", () => {
     expect(await screen.findByRole("heading", { name: "AI accounts" })).toBeTruthy();
     const update = await screen.findByRole("button", { name: "Update Claude Code" });
     expect(document.activeElement).toBe(update);
+  });
+
+  it("offers the accounts beside Resume when a task Tost Work closed on can't resume for that reason", async () => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true });
+    const task = await api.tasks.start({
+      projectId: null,
+      brief: "Write a proposal",
+      attachments: [],
+      pick: { ai: "claude", model: "claude-sonnet-5-5", effort: "high" },
+    });
+    api.emit(task.id, { type: "stopped" });
+    // As the runner saves it: still stopped and resumable, with the way to the Update button.
+    Object.assign((await api.tasks.get(task.id)) as object, {
+      interrupted: true,
+      error: "Claude can't work in this folder yet. Update it with the “Update” button in Settings > AI accounts.",
+      updateCli: "claude",
+    });
+    render(<Root api={api} />);
+    await screen.findByRole("button", { name: "Start task" });
+    await act(async () => {
+      api.openFromOutside(task.id);
+    });
+    await screen.findByText(/Claude can't work in this folder yet/);
+    expect(screen.getByRole("button", { name: "Resume" })).toBeTruthy();
+    await click("Open AI accounts");
+    expect(await screen.findByRole("button", { name: "Update Claude Code" })).toBeTruthy();
   });
 });

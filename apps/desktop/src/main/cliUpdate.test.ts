@@ -103,6 +103,23 @@ describe("the Update button of an AI", () => {
     });
   });
 
+  it("says the version installed after a failed update, and none when the program is gone", async () => {
+    // Claude Code on Windows moves claude.exe aside before it puts the new one in place, and a failure can leave neither.
+    const gone = source(["2.1.321", null], async () => {
+      throw new Error("EPERM: operation not permitted, rename claude.exe.old");
+    });
+    const result = await new CliUpdates(gone.src, () => false).update("claude");
+    expect(result).toMatchObject({ ok: false, reason: "failed" });
+    expect(result).not.toHaveProperty("version");
+    const moved = source(["0.166.0", "0.167.0"], async () => {
+      throw new Error("could not clean up the old binary");
+    });
+    await expect(new CliUpdates(moved.src, () => false).update("codex")).resolves.toMatchObject({
+      ok: false,
+      version: "0.167.0",
+    });
+  });
+
   it("runs one update at a time per program and says when one is running", async () => {
     let finish = (_r: UpdateResult) => {};
     const { src, run } = source(
