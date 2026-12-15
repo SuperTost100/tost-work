@@ -105,7 +105,9 @@ describe("About", () => {
     const feedback = new URL((screen.getByRole("link", { name: /Invia un feedback/ }) as HTMLAnchorElement).href);
     expect(feedback.searchParams.get("body")).toContain("Language: Italian");
     await click(/Novità della versione/);
-    expect(screen.getByText("La prima alpha di Tost Work:")).toBeTruthy();
+    // This version's first change, in Italian, so the test doesn't change with every release.
+    const first = CHANGELOG.find((e) => e.version === __APP_VERSION__)?.items.it[0] ?? "";
+    expect(screen.getByText(/^\*\*(.+?)\*\*/.exec(first)?.[1] ?? first)).toBeTruthy();
   });
 
   it("lists the fonts, the icons and the npm packages with their licences", async () => {
