@@ -45,7 +45,7 @@ function toolsFor(session: Session, handler: ToolHandler): McpServer {
   server.registerTool(
     "ask_user",
     {
-      description: `Ask the user every question you need answered now, up to ${MAX_QUESTIONS}. Give a question 2 to 4 short options, each a complete answer on its own, or none when the answer needs the user's own words. When the user may want several of the options at once (which activities, which sections, which days), set multi_select and give 2 to ${MAX_MANY_OPTIONS} options: the user ticks any number of them and may add their own words. Then end your turn: the answers arrive together as your next message.`,
+      description: `Ask the user every question you need answered now, up to ${MAX_QUESTIONS}. Give a question 2 to 4 short options, each a complete answer on its own, or none when the answer needs the user's own words. When the user may want several of the options at once (which activities, which sections, which days), set multi_select and give 2 to ${MAX_MANY_OPTIONS} options: the user ticks any number of them and may add their own words. The card already says that several can be ticked and has a box for the user's own words, so don't write either in the question, and don't add an option for "other" or "something else". Then end your turn: the answers arrive together as your next message.`,
 
       inputSchema: {
         questions: z
@@ -66,7 +66,7 @@ function toolsFor(session: Session, handler: ToolHandler): McpServer {
                   .boolean()
                   .optional()
                   .describe(
-                    "true when the user may choose more than one option. Leave it out when one answer is enough. The card already tells the user they can choose several, so the question needn't say it.",
+                    "true when the user may choose more than one option. Leave it out when one answer is enough.",
                   ),
               })
               .refine((q) => (q.options?.length ?? 0) <= (q.multi_select ? MAX_MANY_OPTIONS : 4), {
