@@ -1,0 +1,1440 @@
+<!doctype html>
+<html lang="it" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tost Work 0.2 · mockup, round 4</title>
+<!--
+  Built on mockups/v02-round-3: the same page around the window, the same way of choosing a state.
+  The screens are the app's own markup, captured from the built app (0.1.1-dev, commit 5f0ca65) and drawn by the
+  app's own stylesheet: styles/app.css is a copy of apps/desktop/src/renderer/src/styles/app.css, with the fonts and
+  icons it uses in assets/. Only the parts marked "new" below are the proposal.
+  English text sits in data-en attributes beside the Italian, or in the script for the parts it draws.
+-->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles/app.css">
+<style>
+  /* ===== 1. The page around the mockup ===== */
+  html, body { height: auto; }
+  body { overflow: auto; background: var(--side); }
+  [hidden] { display: none !important; }
+  .mk-bar { position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 10px 24px; background: var(--paper); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--t2); }
+  .mk-bar .grow { flex: 1; }
+  .mk-bar .grp { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+  .mk-bar button, .mk-chips button { height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line); white-space: nowrap; }
+  .mk-bar button:hover, .mk-chips button:hover { border-color: var(--t3); }
+  .mk-bar button.on, .mk-chips button.on { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+  /* On a phone the tabs stay on one row that scrolls sideways, so the bar that stays on top is two rows tall. */
+  @media (max-width: 720px) {
+    .mk-bar { padding: 8px 14px; }
+    .mk-bar #tabs { flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .mk-bar .grow { display: none; }
+  }
+  .mk-wrap { max-width: 1328px; margin: 0 auto; padding: 28px 24px 80px; }
+  .mk-wrap > h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
+  .mk-lead { color: var(--t2); font-size: 15px; max-width: 860px; margin: 8px 0 18px; }
+  .mk-q { max-width: 860px; margin: 0 0 26px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .mk-q summary { padding: 10px 0; font-weight: 600; font-size: 15px; cursor: pointer; }
+  .mk-q ol { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 8px; color: var(--t2); font-size: 14px; }
+  .mk-q li b { color: var(--ink); font-weight: 600; }
+  .mk-q li em { font-style: normal; color: var(--ink); }
+  .mk-feature h2 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .mk-feature p { color: var(--t2); font-size: 14px; max-width: 860px; margin: 4px 0 12px; }
+  .mk-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; font-size: 13px; color: var(--t2); }
+  .mk-chips > span { min-width: 124px; color: var(--t3); }
+  .mk-scroll { overflow-x: auto; margin-top: 14px; padding-bottom: 8px; }
+  .mk-stage { position: relative; }
+
+  /* ===== 2. The window: 1280×800, as on a Mac ===== */
+  /* Fixed parts of the app (dialogs, toasts) stay inside the window, since `contain` makes it their containing block. */
+  .mk-win { position: relative; width: 1280px; height: 800px; contain: layout paint; border-radius: 10px; overflow: hidden; background: var(--canvas); box-shadow: 0 0 0 1px var(--line), 0 10px 40px rgba(0, 0, 0, 0.12); }
+  .mk-win .app { height: 800px; }
+  .mk-say { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: 560px; padding: 9px 14px; border-radius: 10px; background: var(--bubble); color: #f4f1ea; font-size: 14px; text-align: center; z-index: 90; pointer-events: none; }
+  body.bare { background: var(--canvas); }
+  body.bare .mk-bar, body.bare .mk-wrap > :not(.mk-scroll) { display: none; }
+  body.bare .mk-wrap { max-width: none; margin: 0; padding: 0; }
+  body.bare .mk-scroll { margin: 0; padding: 0; overflow: hidden; }
+  body.bare .mk-win { border-radius: 0; box-shadow: none; }
+
+  /* ===== 3. Drawn by macOS, not by the app: the window buttons ===== */
+  .mk-lights { position: absolute; left: 11px; top: 16px; display: flex; gap: 8px; z-index: 5; }
+  .mk-lights i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.16); }
+  .mk-lights i:nth-child(1) { background: #ff5f57; }
+  .mk-lights i:nth-child(2) { background: #febc2e; }
+  .mk-lights i:nth-child(3) { background: #28c840; }
+
+  /* ===== 4. New in 0.2: what the app's stylesheet would gain ===== */
+  /* 1 · The skill a task follows: a third button under the task box. Quiet while the AI chooses, in ink once the user has. */
+  .skill-pick { gap: 5px; min-width: 0; max-width: 280px; }
+  .skill-pick .lead { width: 15px; height: 15px; flex: none; }
+  .skill-pick .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .skill-pick.auto .lead { color: var(--t3); }
+  .skill-pick[aria-expanded="true"] { background: var(--sel); color: var(--ink); }
+  /* B: at the right end, where the AI's button is, which then follows it. */
+  .under .skill-pick.b { margin-left: auto; }
+  .under .skill-pick.b:not([hidden]) + .model-pick { margin-left: 0; }
+  /* 1 · Its menu: the project menu's plain rows, under a first choice explained as the AI's choices are. */
+  .menu.skill-menu { position: absolute; z-index: 60; width: 320px; padding: 6px; overflow-y: auto; }
+  .skill-menu .menu-item { width: 100%; text-align: left; cursor: default; }
+  .skill-menu .menu-item:is(:hover, :focus-visible) { background: var(--hover); outline: none; }
+  .skill-menu .model-item[aria-checked="true"] { background: var(--sel); }
+  .skill-menu .menu-item > .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .skill-menu .menu-item[aria-checked="false"] .menu-check { visibility: hidden; }
+  .skill-menu .menu-check { flex: none; margin-left: 0; }
+  .skill-menu .model-text { flex: 1; }
+  .skill-menu .menu-hint { flex: none; font-size: 12px; color: var(--t3); }
+  .skill-menu hr.menu-sep { border: 0; }
+  .skill-menu .menu-note { margin-top: 5px; padding-top: 9px; border-top: 1px solid var(--line-2); }
+  /* 1 · In the task's panel: the skill the user chose says so on a second line, and the row that changes it says when it counts. */
+  .rp .setrow [data-skill-v] { white-space: normal; }
+  .rp .setrow.press[aria-expanded="true"] .act { background: var(--sel); color: var(--ink); }
+
+  /* 2 · The project's skills, as a card over the page (A): the rows and switches of Settings. */
+  .mk-win .dlg-backdrop { z-index: 70; }
+  .modal.skillsmodal { position: fixed; z-index: 71; display: flex; flex-direction: column; width: 600px; max-height: calc(100% - 48px); outline: none; }
+  .skillsmodal .sb { padding: 14px 20px 6px; overflow: auto; }
+  .skillsmodal .sb > p { margin: 0; font-size: 14px; color: var(--t2); }
+  .skillsmodal h3 { margin: 14px 0 2px; font-size: 13px; font-weight: 500; color: var(--t3); }
+  .skillsmodal .srow { flex-wrap: nowrap; padding: 8px 0; }
+  .skillsmodal .srow.last { border-bottom: 0; }
+  .skillsmodal #skills-dialog-rows > .srow:first-child { margin-top: 6px; }
+  .skillsmodal .srow .lbl { flex: 1 1 auto; }
+  .skillsmodal .srow .lbl b { font-size: 14px; }
+  .skillsmodal .srow .lbl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .skillsmodal .srow.plain { padding: 5px 0; }
+  .skillsmodal .srow .tbtn { flex: none; font-size: 13px; }
+  .skillsmodal .tbtn.add { margin: 2px 0 0 -10px; }
+  .skillsmodal .mf .t3 { font-size: 13px; }
+  /* 2 · The same switches inside the project's side column (B). */
+  .sidecol .setrow.press[aria-expanded="true"]:has(+ .skl:not([hidden])) { border-bottom-color: transparent; }
+  .sidecol .skl { padding: 0 0 10px 27px; border-bottom: 1px solid var(--line-2); }
+  .sidecol .skl h4 { margin: 12px 0 2px; font-size: 12px; font-weight: 500; color: var(--t3); }
+  .sidecol .skl h4:first-child { margin-top: 0; }
+  .sidecol .skl .r { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 13px; }
+  .sidecol .skl .r > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sidecol .skl .tbtn { height: 28px; margin: 4px 0 0 -8px; padding: 0 8px; font-size: 13px; }
+  .switch.small { width: 30px; height: 18px; border-radius: 9px; }
+  .switch.small::after { width: 14px; height: 14px; }
+  .switch.small.on::after { left: 14px; }
+  /* 2 · In Skills: where the open skill is on, and the button that moves it between one project and all of them. */
+  .smeta .where-acts { margin-top: 10px; }
+
+  /* 3 · The two views of a skill's text: the switch on the label's line (A), or the whole file behind a button (B). */
+  .doc-h.steps-h { display: flex; align-items: center; min-height: 32px; margin-bottom: 8px; }
+  .btn[aria-pressed="true"] { background: var(--sel); border-color: var(--t3); }
+  /* 3 · What the formatted editor can't show: grey lines that stay as they are, and one line above the text that says so. */
+  .md-note { display: flex; gap: 8px; margin: 0 0 14px; font-size: 13px; line-height: 1.5; color: var(--t3); }
+  .md-note .ic { flex: none; width: 14px; height: 14px; margin-top: 3px; }
+  .md-note button { color: var(--ink); font-weight: 500; text-decoration: underline; text-decoration-color: var(--taupe); text-underline-offset: 3px; }
+  .md-editor .ProseMirror .md-raw { margin: 0 0 6px; padding: 4px 10px; border-radius: 7px; background: var(--panel); color: var(--t2); font: 500 12px / 1.7 "IBM Plex Mono", ui-monospace, monospace; white-space: pre-wrap; cursor: default; }
+  .md-editor .ProseMirror .md-raw + :not(.md-raw) { margin-top: 10px; }
+  /* 3 · The text as plain Markdown: a field, as the project's instructions are, in the app's monospaced type. */
+  .md-plain { padding: 12px 14px; min-height: 10lh; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font: 500 13px / 1.75 "IBM Plex Mono", ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: break-word; tab-size: 2; outline: none; }
+  .md-plain:focus { border-color: var(--ink); }
+  /* The Markdown marks are greyed, so the words stand out. Literal colours: a highlight doesn't read the theme's variables everywhere. */
+  ::highlight(md-mark) { color: #6b6255; }
+  :root[data-theme="dark"] ::highlight(md-mark) { color: #9d958a; }
+</style>
+</head>
+<body>
+<header class="mk-bar">
+  <span class="grp" id="tabs">
+    <button type="button" data-tab="pick" data-en="1 · The task's skill">1 · Skill dell'attività</button>
+    <button type="button" data-tab="project" data-en="2 · The project's skills">2 · Skill del progetto</button>
+    <button type="button" data-tab="markdown" data-en="3 · Formatted or Markdown">3 · Formattato o Markdown</button>
+  </span>
+  <span class="grow"></span>
+  <span class="grp">
+    <button type="button" data-lang="it">Italiano</button>
+    <button type="button" data-lang="en">English</button>
+  </span>
+  <span class="grp">
+    <button type="button" data-theme-set="light" data-en="Light">Chiaro</button>
+    <button type="button" data-theme-set="dark" data-en="Dark">Scuro</button>
+  </span>
+</header>
+
+<div class="mk-wrap">
+  <h1 data-en="Three skills features for 0.2, to look at before they're built">Tre novità sulle skill per la 0.2, da vedere prima di costruirle</h1>
+  <p class="mk-lead" data-en="As in the earlier rounds, the screens are today's app, drawn by its own styles in the Mac layout, with invented data. The new parts are clickable: choose a feature at the top, then a state below, or use the screen itself.">Come nei round precedenti, le schermate sono quelle dell'app di oggi, disegnate dai suoi stili nella versione per Mac, con dati inventati. Le parti nuove si cliccano: scegli una novità in alto, poi uno stato qui sotto, oppure usa direttamente lo schermo.</p>
+
+  <details class="mk-q" open>
+    <summary data-en="Open questions (15), each with my recommendation">Domande aperte (15), ognuna con il mio consiglio</summary>
+    <ol>
+      <li><b data-en="The task's skill.">Skill dell'attività.</b> <span data-en="Where you choose before starting: A, under the task box beside the project, or B, at the right end beside the AI?">Dove si sceglie prima di avviare: A, sotto la casella accanto al progetto, o B, in fondo a destra accanto all'AI?</span> <em data-en="Recommended: A, because the list of skills depends on the project chosen.">Consiglio: A, perché l'elenco delle skill dipende dal progetto scelto.</em></li>
+      <li><b data-en="The task's skill.">Skill dell'attività.</b> <span data-en="You choose one skill. That one is always followed, and the AI can still read others it needs, such as &quot;Word documents&quot;. The other way would be ticking several.">Si sceglie una skill sola. Quella viene seguita di sicuro, e l'AI può comunque leggerne altre che le servono, per esempio «Documenti Word». L'alternativa sarebbe poterne spuntare diverse.</span> <em data-en="Recommended: yes, one.">Consiglio: sì, una sola.</em></li>
+      <li><b data-en="The task's skill.">Skill dell'attività.</b> <span data-en="The menu lists only your own skills that are on in the project. The ones Tost Work comes with (Word, Excel, PowerPoint, PDF, Email) stay automatic and aren't in it.">Nel menu ci sono solo le skill tue che sono accese nel progetto. Quelle incluse in Tost Work (Word, Excel, PowerPoint, PDF, Email) restano automatiche e non compaiono.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The task's skill.">Skill dell'attività.</b> <span data-en="In the task: a &quot;Skill&quot; row in the task's settings, with &quot;Change&quot;, and the words &quot;Chosen by you&quot; under the one you chose in &quot;Skills it followed&quot;.">Nell'attività: una riga «Skill» nelle impostazioni dell'attività, con «Cambia», e la scritta «Scelta da te» in «Skill seguite» sotto quella che hai scelto tu.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The task's skill.">Skill dell'attività.</b> <span data-en="Changing the skill once the task has started counts from the next message you send: the work under way isn't interrupted.">Cambiare skill quando l'attività è già partita vale dal prossimo messaggio che invii: il lavoro in corso non si interrompe.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The task's skill.">Skill dell'attività.</b> <span data-en="The button shows at every level where the Skills section is on, so from Beginner, but only once you have a skill of your own.">Il pulsante si vede a ogni livello in cui la sezione Skill è accesa, quindi da Principiante, ma solo quando hai almeno una skill tua.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The project's skills.">Skill del progetto.</b> <span data-en="Where they're switched on and off: A, a &quot;Skills&quot; row in the project's column that opens a card, or B, the list open inside the column?">Dove si accendono e si spengono: A, una riga «Skill» nella colonna del progetto che apre una scheda, o B, l'elenco aperto dentro la colonna?</span> <em data-en="Recommended: A, because the card has room for each skill's &quot;When to use it&quot;.">Consiglio: A, perché nella scheda c'è posto per il «Quando usarla» di ogni skill.</em></li>
+      <li><b data-en="The project's skills.">Skill del progetto.</b> <span data-en="A new skill is on in every project, and a new project has them all on, as today.">Una skill nuova è accesa in tutti i progetti, e un progetto nuovo le ha tutte accese, come oggi.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The project's skills.">Skill del progetto.</b> <span data-en="By level: at Beginner you switch your own skills on and off. From Intermediate there are also skills of one project only. From Advanced the ones Tost Work comes with can be switched off too.">Per livello: a Principiante si accendono e si spengono le proprie skill. Da Intermedio ci sono anche le skill di un solo progetto. Da Avanzato si possono spegnere anche quelle incluse in Tost Work.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The project's skills.">Skill del progetto.</b> <span data-en="In Skills, the ones of one project sit in a group of their own, &quot;Only in Alpi Logistica&quot;. &quot;Use in every project&quot; moves one out, and &quot;Keep in one project only…&quot; moves one in.">Nella sezione Skill, quelle di un solo progetto stanno in un gruppo a parte, «Solo in Alpi Logistica». «Usa in tutti i progetti» ne porta fuori una, e «Tieni solo in un progetto…» ce la porta.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The project's skills.">Skill del progetto.</b> <span data-en="The folder of a project's skill stays in Documents/Tost Work/Skills with the others, not in the project's folder.">La cartella di una skill di progetto resta in Documenti/Tost Work/Skills con le altre, non nella cartella del progetto.</span> <em data-en="Recommended: yes. The AI then can't change it while it works in the project, and the skills stay in one place.">Consiglio: sì. Così l'AI non può modificarla mentre lavora nel progetto, e le skill restano in un posto solo.</em></li>
+      <li><b data-en="Formatted or Markdown.">Formattato o Markdown.</b> <span data-en="Where the two views are switched: A, over &quot;What to do&quot;, changing only that text, or B, a &quot;SKILL.md&quot; button beside Save that shows the whole file, its header included?">Dove si cambia vista: A, sopra «Cosa fare», e cambia solo quel testo, o B, un pulsante «SKILL.md» accanto a Salva che mostra tutto il file, intestazione compresa?</span> <em data-en="Recommended: A. The name and &quot;When to use it&quot; stay fields, so the file's header can't be broken by hand.">Consiglio: A. Il nome e «Quando usarla» restano campi, quindi l'intestazione del file non si può rompere a mano.</em></li>
+      <li><b data-en="Formatted or Markdown.">Formattato o Markdown.</b> <span data-en="What the formatted editor can't show, such as comments and tags, stays in the file as it is. The formatted view shows it as grey lines that can't be edited there, and one line above the text says so and leads to Markdown.">Quello che l'editor formattato non sa mostrare, come i commenti e i tag, resta nel file così com'è. Nella vista formattata sono righe grigie che lì non si modificano, e una riga sopra il testo lo dice e porta al Markdown.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="Formatted or Markdown.">Formattato o Markdown.</b> <span data-en="Switching view changes nothing in the file. An edit made in the formatted view rewrites the Markdown its own way (a list written with &quot;*&quot; turns to &quot;-&quot;) without changing what it says.">Cambiare vista non cambia niente nel file. Una modifica fatta nella vista formattata riscrive il Markdown a modo suo (un elenco scritto con «*» passa a «-»), senza cambiare cosa dice.</span> <em data-en="Recommended: yes. The editor already does this today, and Restore brings back the version before.">Consiglio: sì. L'editor lo fa già oggi, e Ripristina rimette la versione di prima.</em></li>
+      <li><b data-en="Formatted or Markdown.">Formattato o Markdown.</b> <span data-en="The app remembers the last view used, for every skill. Beginner has the formatted view only.">L'app ricorda l'ultima vista usata, per tutte le skill. A Principiante c'è solo la vista formattata.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+    </ol>
+  </details>
+
+  <section class="mk-feature" data-show="pick">
+    <h2 data-en="1 · Choosing the skill a task follows (#158)">1 · Scegliere la skill che un'attività segue (#158)</h2>
+    <p data-en="Today the AI picks the skills by itself, from each one's &quot;When to use it&quot;, and the task's panel lists the ones it followed. With this feature you can name one yourself: a third button under the task box says &quot;Automatic skill&quot; until you choose. The skill you choose is always followed, and the AI can still read others. In the task, the panel gets a &quot;Skill&quot; row with &quot;Change&quot;, and under &quot;Skills it followed&quot; the one you chose says so. Try it: open the menu, choose a skill and start the task.">Oggi l'AI sceglie le skill da sola, leggendo il «Quando usarla» di ognuna, e il pannello dell'attività elenca quelle che ha seguito. Con questa novità puoi indicarne una tu: sotto la casella c'è un terzo pulsante, che dice «Skill automatica» finché non scegli. La skill scelta viene seguita di sicuro, e l'AI può comunque leggerne altre. Nell'attività il pannello ha una riga «Skill» con «Cambia», e in «Skill seguite» quella scelta da te lo dice. Prova: apri il menu, scegli una skill e avvia l'attività.</p>
+    <div class="mk-chips">
+      <span data-en="Before it starts">Prima di avviare</span>
+      <button type="button" data-go="pick:auto" data-en="Automatic">Automatica</button>
+      <button type="button" data-go="pick:menu" data-en="The menu">Il menu</button>
+      <button type="button" data-go="pick:chosen" data-en="A skill chosen">Una skill scelta</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="Where">Dove</span>
+      <button type="button" data-variant="a" data-en="A · beside the project">A · accanto al progetto</button>
+      <button type="button" data-variant="b" data-en="B · beside the AI">B · accanto all'AI</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="In the task">Nell'attività</span>
+      <button type="button" data-go="pick:running" data-en="Automatic">Automatica</button>
+      <button type="button" data-go="pick:running-chosen" data-en="A skill chosen">Una skill scelta</button>
+      <button type="button" data-go="pick:change" data-en="Change">Cambia</button>
+      <button type="button" data-go="pick:changed" data-en="Changed">Cambiata</button>
+      <button type="button" data-go="pick:done" data-en="Finished task">Attività finita</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="project">
+    <h2 data-en="2 · Switching skills on and off in a project (#160)">2 · Accendere e spegnere le skill in un progetto (#160)</h2>
+    <p data-en="Today every skill works in every project. With this feature a project's page gets a &quot;Skills&quot; row: from there you switch your skills on and off for that project, and make skills that exist only in it. A skill that's off isn't read by the project's tasks and isn't in the menu of feature 1. In Skills, the ones of one project have a group of their own. What you see depends on your level, so the card is shown at Beginner, Intermediate and Advanced. Try it: the switches work, and the project's row follows them.">Oggi ogni skill vale in tutti i progetti. Con questa novità la pagina di un progetto ha una riga «Skill»: da lì accendi e spegni le tue skill per quel progetto, e ne crei di sue, che esistono solo lì. Una skill spenta non viene letta dalle attività del progetto e non compare nel menu della novità 1. Nella sezione Skill, quelle di un solo progetto hanno un gruppo a parte. Cosa si vede dipende dal livello, quindi la scheda è mostrata a Principiante, Intermedio e Avanzato. Prova: gli interruttori funzionano, e la riga del progetto li segue.</p>
+    <div class="mk-chips">
+      <span data-en="In the project">Nel progetto</span>
+      <button type="button" data-go="project:page" data-en="The page">La pagina</button>
+      <button type="button" data-go="project:manage" data-en="Its skills · Intermediate">Le sue skill · Intermedio</button>
+      <button type="button" data-go="project:manage-beginner" data-en="Beginner">Principiante</button>
+      <button type="button" data-go="project:manage-advanced" data-en="Advanced">Avanzato</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="Where">Dove</span>
+      <button type="button" data-variant="a" data-en="A · in a card">A · in una scheda</button>
+      <button type="button" data-variant="b" data-en="B · in the column">B · nella colonna</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="In Skills">Nella sezione Skill</span>
+      <button type="button" data-go="project:skill-project" data-en="A skill of one project">Una skill di un solo progetto</button>
+      <button type="button" data-go="project:skill-off" data-en="A skill that's off in one project">Una skill spenta in un progetto</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="markdown">
+    <h2 data-en="3 · The same skill, formatted or in Markdown (#122)">3 · La stessa skill, formattata o in Markdown (#122)</h2>
+    <p data-en="Today &quot;What to do&quot; is written formatted, as in Word, and the file on disk is Markdown. From Intermediate up, two buttons over the text, &quot;Formatted&quot; and &quot;Markdown&quot;, switch between the two views of the same text, with the same unsaved changes and the same Save. In the formatted view, what the editor can't show (here a comment and two tags) appears as grey lines that can't be edited there, and one line above the text says how many there are. Try it: switch to Markdown, change a line and switch back.">Oggi «Cosa fare» si scrive formattato, come in Word, e il file sul disco è Markdown. Da Intermedio in su, due pulsanti sopra il testo, «Formattato» e «Markdown», passano da una vista all'altra dello stesso testo, con le stesse modifiche non salvate e lo stesso Salva. Nella vista formattata, quello che l'editor non sa mostrare (qui un commento e due tag) compare come righe grigie che lì non si modificano, e una riga sopra il testo dice quante sono. Prova: passa al Markdown, cambia una riga e torna indietro.</p>
+    <div class="mk-chips">
+      <span data-en="Views">Viste</span>
+      <button type="button" data-go="markdown:formatted" data-en="Formatted">Formattato</button>
+      <button type="button" data-go="markdown:markdown">Markdown</button>
+      <button type="button" data-go="markdown:beginner" data-en="Beginner: formatted only">Principiante: solo formattato</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="Where">Dove</span>
+      <button type="button" data-variant="a" data-en="A · over &quot;What to do&quot;">A · sopra «Cosa fare»</button>
+      <button type="button" data-variant="b" data-en="B · a SKILL.md button">B · pulsante SKILL.md</button>
+    </div>
+  </section>
+
+  <div class="mk-scroll">
+    <div class="mk-stage">
+      <div class="mk-win">
+        <div class="mk-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="app mac">
+          <aside class="side">
+            <div class="chrome">
+              <span class="lights-space"></span>
+              <span class="grow"></span>
+              <button type="button" class="iconbtn" title="Comprimi la barra laterale (⌘B)" aria-label="Comprimi la barra laterale" data-en-title="Collapse sidebar (⌘B)" data-en-aria-label="Collapse sidebar"><span aria-hidden="true" class="ic" data-i="layout-leftbar-close"></span></button>
+            </div>
+            <div class="brand">
+              <svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true"><rect width="64" height="64" rx="14" fill="var(--ink)"></rect><path d="M14 17h36v6H35v26h-6V23H14z" fill="var(--canvas)"></path></svg>
+              <b>Tost Work</b>
+            </div>
+            <div class="search">
+              <span aria-hidden="true" class="ic" data-i="search"></span>
+              <input data-nav="search" role="combobox" aria-label="Cerca attività e progetti" aria-expanded="false" aria-autocomplete="list" placeholder="Cerca" maxlength="200" value="" data-en-aria-label="Search tasks and projects" data-en-placeholder="Search">
+            </div>
+            <nav aria-label="Sections">
+              <button type="button" data-nav="home" class="nav" data-go="pick:auto" title="Nuova attività (⌘N)" data-en="New task" data-en-title="New task (⌘N)"><span aria-hidden="true" class="ic" data-i="edit"></span>Nuova attività</button>
+              <button type="button" data-nav="projects" class="nav" data-go="project:page" data-en="Projects"><span aria-hidden="true" class="ic" data-i="folder"></span>Progetti</button>
+              <button type="button" data-nav="skills" class="nav" data-go="markdown:formatted" data-en="Skills"><span aria-hidden="true" class="ic" data-i="magic-2"></span>Skill</button>
+              <button type="button" data-nav="jobs" class="nav" data-hide="lvl-beginner" data-say="same" data-en="Jobs"><span aria-hidden="true" class="ic" data-i="calendar"></span>Lavori pianificati</button>
+              <button type="button" data-nav="board" class="nav" data-hide="lvl-beginner" data-say="same" data-en="Board"><span aria-hidden="true" class="ic" data-i="task"></span>Bacheca</button>
+            </nav>
+            <h4 data-en="Recent tasks">Attività recenti</h4>
+            <!-- The task this mockup starts: in the list only once it has started. -->
+            <div class="rec split" id="rec-run" data-show="s-task">
+              <button type="button" class="open" data-go="pick:running"><span class="truncate grow" data-en="Write a proposal for Ferraris Trasporti">Scrivi una proposta per Ferraris Trasporti</span><span class="st run" role="img" aria-label="al lavoro" title="al lavoro" data-en-title="working" data-en-aria-label="working"><svg class="spinner" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" opacity="0.25"></circle><path d="M8 2a6 6 0 0 1 6 6"></path></svg></span></button>
+              <button type="button" class="more" aria-label="Altro per Scrivi una proposta per Ferraris Trasporti" title="Altro per Scrivi una proposta per Ferraris Trasporti" data-en-title="More for Write a proposal for Ferraris Trasporti" data-en-aria-label="More for Write a proposal for Ferraris Trasporti" data-say="same"><span aria-hidden="true" class="ic" data-i="more-1"></span></button>
+            </div>
+            <div class="rec split" id="rec-done">
+              <button type="button" class="open" data-go="pick:done"><span class="truncate grow" data-en="Prepare the 2027 price list">Prepara il listino prezzi 2027</span><span class="st review" role="img" aria-label="da vedere" title="da vedere" data-en-title="to check" data-en-aria-label="to check"><i class="dot"></i></span></button>
+              <button type="button" class="more" aria-label="Altro per Prepara il listino prezzi 2027" title="Altro per Prepara il listino prezzi 2027" data-en-title="More for Prepare the 2027 price list" data-en-aria-label="More for Prepare the 2027 price list" data-say="same"><span aria-hidden="true" class="ic" data-i="more-1"></span></button>
+            </div>
+            <div class="rec split">
+              <button type="button" class="open" data-say="same"><span class="truncate grow" data-en="Summarise October's expenses in a table">Riassumi le spese di ottobre in una tabella</span><span class="st review" role="img" aria-label="da vedere" title="da vedere" data-en-title="to check" data-en-aria-label="to check"><i class="dot"></i></span></button>
+              <button type="button" class="more" aria-label="Altro per Riassumi le spese di ottobre in una tabella" title="Altro per Riassumi le spese di ottobre in una tabella" data-en-title="More for Summarise October's expenses in a table" data-en-aria-label="More for Summarise October's expenses in a table" data-say="same"><span aria-hidden="true" class="ic" data-i="more-1"></span></button>
+            </div>
+            <div class="rec split">
+              <button type="button" class="open" data-say="same"><span class="truncate grow" data-en="Compare the rates of the three couriers">Confronta le tariffe dei tre corrieri</span><span class="st review" role="img" aria-label="da vedere" title="da vedere" data-en-title="to check" data-en-aria-label="to check"><i class="dot"></i></span></button>
+              <button type="button" class="more" aria-label="Altro per Confronta le tariffe dei tre corrieri" title="Altro per Confronta le tariffe dei tre corrieri" data-en-title="More for Compare the rates of the three couriers" data-en-aria-label="More for Compare the rates of the three couriers" data-say="same"><span aria-hidden="true" class="ic" data-i="more-1"></span></button>
+            </div>
+            <span class="spacer"></span>
+            <div class="me">
+              <button type="button" data-nav="profile" class="who-btn" data-say="same" title="Su di te" aria-label="Tost, Su di te" data-en-title="About you" data-en-aria-label="Tost, About you"><span class="avatar">T</span><span class="who grow truncate">Tost</span></button>
+              <button type="button" data-nav="settings" class="iconbtn" data-say="same" title="Impostazioni (⌘,)" aria-label="Impostazioni" data-en-title="Settings (⌘,)" data-en-aria-label="Settings"><span aria-hidden="true" class="ic" data-i="settings-3"></span></button>
+            </div>
+          </aside>
+
+          <!-- ===== Home, with a request typed ===== -->
+          <main class="main" data-screen="home">
+            <div class="top"></div>
+            <div class="scroll">
+              <div class="col home-col">
+                <div class="hello">
+                  <h1 data-en="Good afternoon, Tost.">Buon pomeriggio, Tost.<br><span data-en="What can I do for you?">A cosa metto mano?</span></h1>
+                </div>
+                <div class="composer">
+                  <textarea aria-label="Cosa c'è da fare?" placeholder="Cosa c'è da fare?" data-en-aria-label="What should get done?" data-en-placeholder="What should get done?" id="brief"></textarea>
+                  <div class="in">
+                    <button type="button" class="iconbtn" data-say="same" title="Allega file" aria-label="Allega file" data-en-title="Attach files" data-en-aria-label="Attach files"><span aria-hidden="true" class="ic" data-i="add"></span></button>
+                    <span class="atts"></span>
+                    <button type="button" class="tbtn later" data-say="same" data-en="Save for later">Salva per dopo</button>
+                    <button type="button" class="send" id="start" title="Avvia l'attività (⌘↩)" aria-label="Avvia l'attività" data-en-title="Start task (⌘↩)" data-en-aria-label="Start task"><span aria-hidden="true" class="ic" data-i="arrow-up"></span></button>
+                  </div>
+                </div>
+                <div class="under">
+                  <button type="button" aria-haspopup="menu" aria-expanded="false" class="pick" data-say="same"><b>Alpi Logistica</b><span aria-hidden="true" class="ic" data-i="down"></span></button>
+                  <!-- new · 1 · A: the skill the task follows, beside the project -->
+                  <button type="button" class="pick skill-pick" data-skill-pick="home" data-show="pick-a" aria-haspopup="menu" aria-expanded="false"></button>
+                  <!-- new · 1 · B: the same button at the right end, beside the AI -->
+                  <button type="button" class="pick skill-pick b" data-skill-pick="home" data-show="pick-b" aria-haspopup="menu" aria-expanded="false"></button>
+                  <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="AI per questa attività: Equilibrato" class="pick model-pick" data-say="same" data-en-aria-label="AI for this task: Balanced"><b data-en="Balanced">Equilibrato</b><span aria-hidden="true" class="ic" data-i="down"></span></button>
+                </div>
+              </div>
+            </div>
+          </main>
+
+          <!-- ===== A task at work ===== -->
+          <main class="main" data-screen="task">
+            <div class="top">
+              <span class="crumb">
+                <button type="button" class="link" data-go="project:page">Alpi Logistica</button>
+                <span class="t3">/</span>
+                <h1 class="retitle"><span class="truncate" data-en="Write a proposal for Ferraris Trasporti">Scrivi una proposta per Ferraris Trasporti</span></h1>
+              </span>
+              <span class="grow"></span>
+              <button type="button" class="tbtn" data-say="same" title="Interrompi (⌘.)" data-en="Stop" data-en-title="Stop (⌘.)"><span aria-hidden="true" class="ic" data-i="stop"></span>Interrompi</button>
+            </div>
+            <div class="task">
+              <div class="mid">
+                <div class="scroll">
+                  <div class="col">
+                    <div class="msg mine">
+                      <div class="you" data-en="Write the proposal for Ferraris Trasporti from the notes of the call">Scrivi la proposta per Ferraris Trasporti dagli appunti della chiamata</div>
+                      <div class="msg-tools">
+                        <button type="button" class="iconbtn" data-say="same" title="Copia" aria-label="Copia" data-en-title="Copy" data-en-aria-label="Copy"><span aria-hidden="true" class="ic" data-i="copy-2"></span></button>
+                        <time class="sent" title="15/12/2026, 11:20:31" data-en-title="12/15/2026, 11:20:31 AM">11:20</time>
+                      </div>
+                    </div>
+                    <div class="steps">
+                      <p class="t3" style="font-size: 13px; margin: 0px;" data-en="Step 2 of 5">Passo 2 di 5</p>
+                      <div data-en="Read the notes of the call"><span aria-hidden="true" class="ic" data-i="check"></span>Leggo gli appunti della chiamata</div>
+                      <div class="now" data-en="Open the proposal template"><span aria-hidden="true" class="ic" data-i="pencil"></span>Apro il modello di proposta</div>
+                      <div data-en="Write goals and calendar"><span aria-hidden="true" class="ic" data-i="time"></span>Scrivo obiettivi e calendario</div>
+                      <div data-en="Build the price table"><span aria-hidden="true" class="ic" data-i="time"></span>Preparo la tabella dei prezzi</div>
+                      <div data-en="Save the Word file"><span aria-hidden="true" class="ic" data-i="time"></span>Salvo il file Word</div>
+                    </div>
+                    <div class="answered activity">
+                      <button type="button" aria-expanded="true" data-say="same" data-en="What it's doing"><span aria-hidden="true" class="ic" data-i="history"></span>Cosa sta facendo<span aria-hidden="true" class="ic chev" data-i="down"></span></button>
+                      <!-- Drawn by the script: what it read, the skills among it. -->
+                      <ol aria-live="polite" id="doing"></ol>
+                    </div>
+                  </div>
+                  <div class="foot">
+                    <div class="col">
+                      <div class="working" role="status"><span class="pulse" aria-hidden="true"><i></i><i></i><i></i></span><span class="truncate" data-en="Working on it">Ci sto lavorando</span></div>
+                      <span class="sr-only" aria-live="polite"></span>
+                      <div class="composer">
+                        <textarea aria-label="Scrivi pure il prossimo messaggio: potrai inviarlo quando si ferma" placeholder="Scrivi pure il prossimo messaggio: potrai inviarlo quando si ferma" style="min-height: 44px;" data-en-aria-label="Write your next message: you can send it when it stops" data-en-placeholder="Write your next message: you can send it when it stops"></textarea>
+                        <div class="in">
+                          <button type="button" class="iconbtn" data-say="same" title="Allega file" aria-label="Allega file" data-en-title="Attach files" data-en-aria-label="Attach files"><span aria-hidden="true" class="ic" data-i="add"></span></button>
+                          <span class="atts"></span>
+                          <button type="button" class="send" title="Invia (⌘↩)" aria-label="Invia" disabled data-en-title="Send (⌘↩)" data-en-aria-label="Send"><span aria-hidden="true" class="ic" data-i="arrow-up"></span></button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="side-col">
+                <aside class="rp">
+                  <div class="body">
+                    <h3 data-en="Made by this task">Creati da questa attività</h3>
+                    <p class="empty" data-en="The files it makes will show up here.">I file che crea compariranno qui.</p>
+                    <!-- Drawn by the script: the skills it read, with the one the user chose marked (new · 1). -->
+                    <div data-followed style="display: contents"></div>
+                    <h3 data-en="Task settings">Impostazioni dell'attività</h3>
+                    <div class="setrow"><span aria-hidden="true" class="ic" data-i="chip"></span><span class="grow"><span class="k" data-en="Balanced">Equilibrato</span><span class="v" data-en="GPT-6.1 Terra · medium">GPT-6.1 Terra · medio</span></span></div>
+                    <!-- new · 1 · The skill this task follows, with Change -->
+                    <button type="button" class="setrow press" data-skill-pick="panel" aria-haspopup="menu" aria-expanded="false">
+                      <span aria-hidden="true" class="ic" data-i="magic-2"></span>
+                      <span class="grow"><span class="k" data-en="Skill">Skill</span><span class="v" data-skill-v></span></span>
+                      <span class="act" data-en="Change">Cambia</span>
+                    </button>
+                    <div class="setrow"><span aria-hidden="true" class="ic" data-i="folder"></span><span class="grow"><span class="k" data-en="Saves to">Salva in</span><span class="v path" title="/Users/tost/Documents/Alpi Logistica"><span dir="ltr">/Users/tost/Documents/Alpi Logistica</span></span></span></div>
+                  </div>
+                </aside>
+                <button type="button" class="result-row" data-say="same"><span aria-hidden="true" class="ic" data-i="flag"></span><span class="grow" data-en="Report this result">Segnala questo risultato</span></button>
+              </div>
+            </div>
+          </main>
+
+          <!-- ===== A finished task ===== -->
+          <main class="main" data-screen="done">
+            <div class="top">
+              <span class="crumb">
+                <button type="button" class="link" data-go="project:page">Alpi Logistica</button>
+                <span class="t3">/</span>
+                <h1 class="retitle"><span class="truncate" data-en="Prepare the 2027 price list">Prepara il listino prezzi 2027</span></h1>
+              </span>
+              <span class="grow"></span>
+              <span class="tag mine" data-en="to check">da vedere</span>
+            </div>
+            <div class="task">
+              <div class="mid">
+                <div class="scroll">
+                  <div class="col">
+                    <div class="msg mine">
+                      <div class="you" data-en="Prepare the 2027 price list">Prepara il listino prezzi 2027</div>
+                      <div class="msg-tools">
+                        <button type="button" class="iconbtn" data-say="same" title="Copia" aria-label="Copia" data-en-title="Copy" data-en-aria-label="Copy"><span aria-hidden="true" class="ic" data-i="copy-2"></span></button>
+                        <time class="sent" title="15/12/2026, 11:20:31" data-en-title="12/15/2026, 11:20:31 AM">11:20</time>
+                      </div>
+                    </div>
+                    <div class="answered worked">
+                      <button type="button" aria-expanded="false" data-say="same" data-en="Worked for 3 min 12 s"><span aria-hidden="true" class="ic" data-i="time"></span>Ha lavorato per 3 min 12 s<span aria-hidden="true" class="ic chev" data-i="down"></span></button>
+                    </div>
+                    <div class="msg">
+                      <div class="agent">
+                        <p data-en="Done. The price list and the table with its prices are in the project folder.">Fatto. Il listino e la tabella con i suoi prezzi sono nella cartella del progetto.</p>
+                      </div>
+                      <div class="msg-tools">
+                        <button type="button" class="iconbtn" data-say="same" title="Copia" aria-label="Copia" data-en-title="Copy" data-en-aria-label="Copy"><span aria-hidden="true" class="ic" data-i="copy-2"></span></button>
+                        <time class="sent" title="15/12/2026, 11:20:31" data-en-title="12/15/2026, 11:20:31 AM">11:20</time>
+                      </div>
+                    </div>
+                    <div class="artifact">
+                      <div class="head">
+                        <div class="ftabs" role="tablist">
+                          <button type="button" data-say="same" role="tab" aria-selected="false" title="/Users/tost/Documents/Alpi Logistica/Listino 2027.docx">Listino 2027.docx</button>
+                          <button type="button" data-say="same" role="tab" aria-selected="true" class="on" title="/Users/tost/Documents/Alpi Logistica/prezzi.xlsx">prezzi.xlsx</button>
+                        </div>
+                        <span class="grow"></span>
+                        <button type="button" class="tbtn" data-say="same" title="Mostra nella cartella" data-en-title="Show in folder"><span aria-hidden="true" class="ic" data-i="folder-open"></span><span class="lbl" data-en="Show in folder">Mostra nella cartella</span></button>
+                        <button type="button" class="tbtn" data-say="same" title="Apri" data-en-title="Open"><span aria-hidden="true" class="ic" data-i="external-link"></span><span class="lbl" data-en="Open">Apri</span></button>
+                      </div>
+                      <div class="page pv">
+                        <div class="pv-table">
+                          <table class="tbl">
+                            <tbody>
+                              <tr>
+                                <td data-en="Service">Servizio</td>
+                                <td data-en="Days">Giorni</td>
+                                <td data-en="Daily rate">Tariffa giornaliera</td>
+                                <td data-en="Total">Totale</td>
+                              </tr>
+                              <tr>
+                                <td data-en="Analysis">Analisi</td>
+                                <td>4</td>
+                                <td>600</td>
+                                <td>2400</td>
+                              </tr>
+                              <tr>
+                                <td data-en="Training">Formazione</td>
+                                <td>8</td>
+                                <td>600</td>
+                                <td>4800</td>
+                              </tr>
+                              <tr>
+                                <td data-en="Coaching">Affiancamento</td>
+                                <td>5</td>
+                                <td>450</td>
+                                <td>2250</td>
+                              </tr>
+                              <tr>
+                                <td data-en="Total">Totale</td>
+                                <td></td>
+                                <td></td>
+                                <td>9450</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="check-h">
+                      <b data-en="Check it against your brief">Confrontalo con la tua richiesta</b>
+                      <span class="grow"></span>
+                      <button type="button" class="btn dark" data-say="same" data-en="Mark as checked"><span aria-hidden="true" class="ic" data-i="check"></span>Segna come controllata</button>
+                    </div>
+                    <div class="grp-k" data-en="What you asked">Cosa hai chiesto</div>
+                    <div class="chk"><span aria-hidden="true" class="ic ok" data-i="check"></span><span data-en="The price list with the 2027 prices">Il listino con i prezzi del 2027</span><span></span></div>
+                    <div class="chk"><span aria-hidden="true" class="ic ok" data-i="check"></span><span data-en="Our template, with every section">Il nostro modello, con tutte le sezioni</span><span></span></div>
+                    <div class="grp-k" data-en="What it decided on its own">Cosa ha deciso da solo</div>
+                    <div class="chk"><span aria-hidden="true" class="ic" data-i="question"></span><span data-en="Travel costs are not included">Le spese di viaggio non sono incluse<span class="sub" data-en="The 2026 price list didn't have them">Il listino del 2026 non le indicava</span></span><span></span></div>
+                    <div class="grp-k" data-en="To check">Da controllare</div>
+                    <div class="chk"><span aria-hidden="true" class="ic" data-i="eye-2"></span><span data-en="The daily rate for coaching">La tariffa dell'affiancamento<span class="sub" data-en="Copied from the 2026 price list">Copiata dal listino del 2026</span></span><span></span></div>
+                  </div>
+                  <div class="foot">
+                    <div class="col">
+                      <span class="sr-only" aria-live="polite"></span>
+                      <div class="composer">
+                        <textarea aria-label="Scrivi cosa fare adesso" placeholder="Scrivi cosa fare adesso" style="min-height: 44px;" data-en-aria-label="Say what to do next" data-en-placeholder="Say what to do next"></textarea>
+                        <div class="in">
+                          <button type="button" class="iconbtn" data-say="same" title="Allega file" aria-label="Allega file" data-en-title="Attach files" data-en-aria-label="Attach files"><span aria-hidden="true" class="ic" data-i="add"></span></button>
+                          <span class="atts"></span>
+                          <button type="button" class="send" title="Invia (⌘↩)" aria-label="Invia" disabled data-en-title="Send (⌘↩)" data-en-aria-label="Send"><span aria-hidden="true" class="ic" data-i="arrow-up"></span></button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="side-col">
+                <aside class="rp">
+                  <div class="body">
+                    <h3 data-en="Made and changed by this task">Creati e modificati da questa attività</h3>
+                    <div class="fileline" title="/Users/tost/Documents/Alpi Logistica/Listino 2027.docx">
+                      <button type="button" class="pick-file grow" data-say="same"><span class="thumb"><i></i><i></i><i></i><i></i><i></i></span><span class="grow"><span class="nm truncate" style="display: block;">Listino 2027.docx</span><span class="sb"><span class="kept"><span class="truncate" data-en="Earlier version">Versione precedente</span></span></span></span></button>
+                      <button type="button" class="tbtn" data-say="same" data-en="Restore">Ripristina</button>
+                    </div>
+                    <div class="fileline" title="/Users/tost/Documents/Alpi Logistica/prezzi.xlsx">
+                      <button type="button" class="pick-file grow" data-say="same"><span class="thumb sheet"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="grow"><span class="nm truncate" style="display: block;">prezzi.xlsx</span></span></button>
+                    </div>
+                    <!-- Drawn by the script: the skills it read, with the one the user chose marked (new · 1). -->
+                    <div data-followed style="display: contents"></div>
+                    <h3 data-en="Task settings">Impostazioni dell'attività</h3>
+                    <div class="setrow"><span aria-hidden="true" class="ic" data-i="chip"></span><span class="grow"><span class="k" data-en="Balanced">Equilibrato</span><span class="v" data-en="GPT-6.1 Terra · medium">GPT-6.1 Terra · medio</span></span></div>
+                    <!-- new · 1 · The skill this task follows, with Change -->
+                    <button type="button" class="setrow press" data-skill-pick="panel" aria-haspopup="menu" aria-expanded="false">
+                      <span aria-hidden="true" class="ic" data-i="magic-2"></span>
+                      <span class="grow"><span class="k" data-en="Skill">Skill</span><span class="v" data-skill-v></span></span>
+                      <span class="act" data-en="Change">Cambia</span>
+                    </button>
+                    <div class="setrow"><span aria-hidden="true" class="ic" data-i="folder"></span><span class="grow"><span class="k" data-en="Saves to">Salva in</span><span class="v path" title="/Users/tost/Documents/Alpi Logistica"><span dir="ltr">/Users/tost/Documents/Alpi Logistica</span></span></span></div>
+                  </div>
+                </aside>
+                <button type="button" class="result-row" data-say="same"><span aria-hidden="true" class="ic" data-i="flag"></span><span class="grow" data-en="Report this result">Segnala questo risultato</span></button>
+              </div>
+            </div>
+          </main>
+
+          <!-- ===== A project's page ===== -->
+          <main class="main" data-screen="project">
+            <div class="top">
+              <span class="crumb">
+                <button type="button" class="link" data-say="same" data-en="Projects">Progetti</button>
+                <span class="t3">/</span>
+                <b>Alpi Logistica</b>
+              </span>
+              <span class="grow"></span>
+              <button type="button" class="iconbtn" data-say="same" aria-label="Altro per Alpi Logistica" title="Altro per Alpi Logistica" data-en-title="More for Alpi Logistica" data-en-aria-label="More for Alpi Logistica"><span aria-hidden="true" class="ic" data-i="more-1"></span></button>
+            </div>
+            <div class="scroll">
+              <div class="proj">
+                <div>
+                  <h1>Alpi Logistica</h1>
+                  <p class="lede" data-en="Offers and contracts for Alpi Logistica">Offerte e contratti per Alpi Logistica</p>
+                  <div class="composer">
+                    <textarea aria-label="Nuova attività in Alpi Logistica" placeholder="Nuova attività in Alpi Logistica" style="min-height: 56px;" data-en-aria-label="New task in Alpi Logistica" data-en-placeholder="New task in Alpi Logistica"></textarea>
+                    <div class="in">
+                      <button type="button" class="iconbtn" data-say="same" title="Allega file" aria-label="Allega file" data-en-title="Attach files" data-en-aria-label="Attach files"><span aria-hidden="true" class="ic" data-i="add"></span></button>
+                      <span class="atts"></span>
+                      <button type="button" class="tbtn later" data-say="same" disabled data-en="Save for later">Salva per dopo</button>
+                      <button type="button" class="send" title="Avvia l'attività (⌘↩)" aria-label="Avvia l'attività" disabled data-en-title="Start task (⌘↩)" data-en-aria-label="Start task"><span aria-hidden="true" class="ic" data-i="arrow-up"></span></button>
+                    </div>
+                  </div>
+                  <div class="under">
+                    <!-- new · 1 · A: the skill the task follows, beside the project -->
+                    <button type="button" class="pick skill-pick" data-skill-pick="project" data-show="pick-a" aria-haspopup="menu" aria-expanded="false"></button>
+                    <!-- new · 1 · B: the same button at the right end, beside the AI -->
+                    <button type="button" class="pick skill-pick b" data-skill-pick="project" data-show="pick-b" aria-haspopup="menu" aria-expanded="false"></button>
+                    <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="AI per questa attività: Equilibrato" class="pick model-pick" data-say="same" data-en-aria-label="AI for this task: Balanced"><b data-en="Balanced">Equilibrato</b><span aria-hidden="true" class="ic" data-i="down"></span></button>
+                  </div>
+                  <div class="sec"><span data-en="Tasks">Attività</span></div>
+                  <button type="button" class="item" data-say="same">
+                    <div class="r1"><span class="ttl" data-en="Summarise October's expenses in a table">Riassumi le spese di ottobre in una tabella</span><span class="tag mine" data-en="to check">da vedere</span></div>
+                  </button>
+                  <button type="button" class="item" data-say="same">
+                    <div class="r1"><span class="ttl" data-en="Prepare the 2027 price list">Prepara il listino prezzi 2027</span><span class="tag mine" data-en="to check">da vedere</span></div>
+                  </button>
+                </div>
+                <aside class="sidecol">
+                  <button type="button" class="setrow press" data-say="same"><span aria-hidden="true" class="ic" data-i="edit-2"></span><span class="grow"><span class="k" data-en="Instructions">Istruzioni</span><span class="v" data-en="Write in Italian, formally. Prices without VAT.">Scrivi in italiano, dando del Lei. Prezzi senza IVA.</span></span><span class="act" data-en="Edit">Modifica</span></button>
+                  <!-- new · 2 · The project's skills: a row that opens the card (A) or the list under it (B) -->
+                  <button type="button" class="setrow press" id="proj-skills" aria-expanded="false">
+                    <span aria-hidden="true" class="ic" data-i="magic-2"></span>
+                    <span class="grow"><span class="k" data-en="Skills">Skill</span><span class="v" id="proj-skills-v"></span></span>
+                    <span class="act" id="proj-skills-act"></span>
+                  </button>
+                  <!-- new · 2 · B: the same switches, in the column -->
+                  <div class="skl" id="proj-skills-list" hidden></div>
+                  <button type="button" aria-haspopup="menu" aria-expanded="false" class="setrow press project-ai" data-say="same">
+                    <span aria-hidden="true" class="ic" data-i="chip"></span>
+                    <span class="grow"><span class="k" data-en="AI for new tasks">AI per le nuove attività</span><span class="v" data-en="Same as the rest of the app">Come nel resto dell'app</span></span>
+                    <span class="act" data-en="Change">Cambia</span>
+                  </button>
+                  <div class="setrow" data-hide="lvl-beginner">
+                    <span aria-hidden="true" class="ic" data-i="calendar"></span>
+                    <span class="grow"><span class="k" data-en="Jobs">Lavori pianificati</span><span class="v" data-en="Work that runs by itself, on a schedule">Lavoro che parte da solo, a orari fissi</span></span>
+                    <button type="button" class="act" data-say="same" data-en="Add">Aggiungi</button>
+                  </div>
+                  <div class="setrow">
+                    <span aria-hidden="true" class="ic" data-i="folder"></span>
+                    <span class="grow"><span class="k" data-en="Folder">Cartella</span><span class="v path" title="/Users/tost/Documents/Alpi Logistica"><span dir="ltr">/Users/tost/Documents/Alpi Logistica</span></span><span role="status"></span></span>
+                  </div>
+                </aside>
+              </div>
+            </div>
+          </main>
+
+          <!-- ===== Skills, with a skill open ===== -->
+          <main class="main" data-screen="skills">
+            <div class="top">
+              <span class="crumb"><b data-en="Skills">Skill</b></span>
+              <span class="grow"></span>
+              <button type="button" class="btn" style="height: 30px;" data-say="same" data-en="New skill"><span aria-hidden="true" class="ic" data-i="add"></span>Nuova skill</button>
+            </div>
+            <div class="skills">
+              <nav class="slist" aria-label="Skill" data-en-aria-label="Skills">
+                <!-- Drawn by the script: the user's skills, the ones of one project (new · 2) and the built-in guides. -->
+                <div id="sl" style="display: contents"></div>
+                <div class="sep"></div>
+                <button type="button" class="sitem action" data-say="same" data-en="Import a skill"><span aria-hidden="true" class="ic" data-i="upload-2"></span>Importa una skill</button>
+              </nav>
+              <div class="editor">
+                <div class="row">
+                  <input class="title-input grow" id="sk-title" aria-label="Nome della skill" maxlength="200" value="" data-en-aria-label="Skill name">
+                  <!-- new · 3 · B: the whole file behind a button, as in the first mockup -->
+                  <button type="button" class="btn" id="file-btn" aria-pressed="false" data-show="md-b" data-hide="lvl-beginner">SKILL.md</button>
+                  <button type="button" class="btn dark" id="sk-save" disabled data-en="Save">Salva</button>
+                </div>
+                <p class="t3" style="margin-top: 4px;" id="sk-sub"></p>
+                <label class="doc-h" for="skill-when" id="sk-when-h" data-en="When to use it">Quando usarla</label>
+                <textarea id="skill-when" class="editable area" rows="2" maxlength="1024" placeholder="Per esempio: quando l'utente chiede una proposta o un preventivo per un cliente." data-en-placeholder="For example: when the user asks for a proposal or a quote for a client."></textarea>
+                <div class="doc-h steps-h" id="sk-steps-h">
+                  <span aria-hidden="true" id="sk-steps-label"></span>
+                  <!-- new · 3 · A: the switch between the two views, over the text it changes -->
+                  <span class="seg" id="view-seg" role="radiogroup" aria-label="Come modificare il testo" data-en-aria-label="How to edit the text" data-show="md-a" data-hide="lvl-beginner">
+                    <label><input class="sr" type="radio" name="view" value="formatted"><span data-en="Formatted">Formattato</span></label>
+                    <label><input class="sr" type="radio" name="view" value="markdown"><span>Markdown</span></label>
+                  </span>
+                </div>
+                <!-- new · 3 · What the formatted editor can't show, said once above the text -->
+                <p class="md-note" id="md-note" hidden></p>
+                <div class="md-editor" id="md-formatted">
+                  <div class="md-body">
+                    <div>
+                      <div class="milkdown">
+                        <!-- The app's editor. Here it's drawn from the Markdown, so what you type in the Markdown view shows up. -->
+                        <div role="textbox" aria-multiline="true" aria-readonly="true" tabindex="0" aria-label="Cosa fare" id="skill-steps" translate="no" class="ProseMirror editor" data-en-aria-label="What to do"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <!-- new · 3 · The same text as plain Markdown -->
+                <div class="md-plain" id="md-plain" role="textbox" aria-multiline="true" aria-label="Cosa fare, in Markdown" data-en-aria-label="What to do, in Markdown" contenteditable="plaintext-only" spellcheck="false" translate="no" hidden></div>
+                <div class="doc-h" id="sk-files-h" data-en="Skill attachments">Allegati della skill</div>
+                <div class="outs" id="sk-files" style="margin-top: 0px; flex-wrap: wrap;">
+                  <button type="button" class="tbtn" data-say="same" data-en="Add a file"><span aria-hidden="true" class="ic" data-i="add"></span>Aggiungi un file</button>
+                </div>
+              </div>
+              <aside class="smeta">
+                <h3 data-en="Where it's on">Dove è attiva</h3>
+                <!-- Drawn by the script: today's sentence, or where the skill is on and the button that moves it (new · 2). -->
+                <div id="sk-where"></div>
+                <h3 data-en="Versions">Versioni</h3>
+                <div class="vers" id="sk-vers"></div>
+                <h3 data-en="Folder">Cartella</h3>
+                <p class="truncate" id="sk-folder"></p>
+                <button type="button" class="btn" style="margin-top: 10px;" data-say="same" data-en="Show in folder"><span aria-hidden="true" class="ic" data-i="folder-open"></span>Mostra nella cartella</button>
+              </aside>
+            </div>
+          </main>
+        </div>
+
+        <!-- new · 1 · The skill menu: the app's menu, opened by the button under the task box or by Change in the panel. -->
+        <div class="menu model-menu skill-menu" id="skill-menu" role="menu" tabindex="-1" hidden></div>
+
+        <!-- new · 2 · A: the project's skills as a card over the page, in the frame the project's instructions have. -->
+        <div class="dlg-backdrop" id="skills-backdrop" aria-hidden="true" hidden></div>
+        <div class="modal skillsmodal" id="skills-dialog" role="dialog" aria-modal="true" aria-labelledby="skills-dialog-title" tabindex="-1" hidden>
+          <div class="mh"><b class="grow" id="skills-dialog-title" data-en="Skills in Alpi Logistica">Skill in Alpi Logistica</b></div>
+          <div class="sb">
+            <p data-en="Tasks in this project read only the skills that are on.">Le attività di questo progetto leggono solo le skill accese.</p>
+            <div id="skills-dialog-rows"></div>
+          </div>
+          <div class="mf">
+            <span class="t3 grow" data-en="Changes count from the next task.">Le modifiche valgono dalla prossima attività.</span>
+            <button type="button" class="btn dark" id="skills-done" data-en="Done">Fatto</button>
+          </div>
+        </div>
+
+        <div class="mk-say" id="say" role="status" hidden></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+  // Each state: the screen behind it, the level it's shown at (Intermediate unless it says), and where a narrow
+  // window scrolls to (x, from 0 = left to 1 = right).
+  const FEATURES = {
+    pick: {
+      auto: { screen: "home", x: 0.6 },
+      menu: { screen: "home", x: 0.6 },
+      chosen: { screen: "home", x: 0.6 },
+      running: { screen: "task", x: 1 },
+      "running-chosen": { screen: "task", x: 1 },
+      change: { screen: "task", x: 1 },
+      changed: { screen: "task", x: 1 },
+      done: { screen: "done", x: 1 },
+    },
+    project: {
+      page: { screen: "project", x: 1 },
+      manage: { screen: "project", x: 0.6 },
+      "manage-beginner": { screen: "project", level: "beginner", x: 0.6 },
+      "manage-advanced": { screen: "project", level: "advanced", x: 0.6 },
+      "skill-project": { screen: "skills", x: 0.6 },
+      "skill-off": { screen: "skills", x: 0.6 },
+    },
+    markdown: {
+      formatted: { screen: "skills", x: 0.5 },
+      markdown: { screen: "skills", x: 0.5 },
+      beginner: { screen: "skills", level: "beginner", x: 0.5 },
+    },
+  };
+  const first = (feature) => Object.keys(FEATURES[feature])[0];
+  const S = { feature: "pick", state: "auto", lang: "it", theme: "light", bare: false, screen: "home", variant: "a" };
+
+  // ----- Language: the Italian is in the page, the English in data-en (text) and data-en-<attribute>.
+  const ATTRS = ["title", "aria-label", "placeholder"];
+  const textNodes = (el) => [...el.childNodes].filter((n) => n.nodeType === 3 && n.nodeValue.trim());
+  for (const el of $$("[data-en]")) el.dataset.it = textNodes(el).map((n) => n.nodeValue).join("¦");
+  for (const at of ATTRS)
+    for (const el of $$(`[data-en-${at}]`)) el.setAttribute(`data-it-${at}`, el.getAttribute(at) ?? "");
+  const paint = (el) => {
+    if (el.dataset.en !== undefined) {
+      const parts = (S.lang === "en" ? el.dataset.en : el.dataset.it).split("¦");
+      const nodes = textNodes(el);
+      if (nodes.length) nodes.forEach((n, i) => (n.nodeValue = parts[i] ?? ""));
+      else el.append(parts[0]);
+    }
+    for (const at of ATTRS) {
+      const v = el.getAttribute(`data-${S.lang}-${at}`);
+      if (v !== null) el.setAttribute(at, v);
+    }
+  };
+  const tr = (it, en) => (S.lang === "en" ? en : it);
+  const two = (pair) => pair[S.lang === "en" ? 1 : 0];
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+  // ----- Icons: MingCute files drawn as masks, as the app's Icon component does.
+  const icons = (root = document) => {
+    for (const el of $$(".ic[data-i]", root)) el.style.maskImage = el.style.webkitMaskImage = `url("assets/icons/${el.dataset.i}.svg")`;
+  };
+  const ic = (name, cls = "") => `<span aria-hidden="true" class="ic${cls ? ` ${cls}` : ""}" data-i="${name}"></span>`;
+
+  // ===== The invented data: the user's skills, one that belongs to a project, and the guides Tost Work comes with =====
+  // Every text is [Italian, English].
+  const PROJECT = "Alpi Logistica";
+  const SKILL = {
+    proposte: {
+      folder: "proposte-commerciali",
+      title: ["Proposte commerciali", "Sales proposals"],
+      when: ["Quando l'utente chiede una proposta o un preventivo per un cliente.", "When the user asks for a proposal or a quote for a client."],
+      steps: [
+        "## Prima di scrivere\n\n1. Leggi gli appunti della chiamata e **elenca le richieste** del cliente.\n2. Apri `modello-proposta.docx` e compila una sezione alla volta.\n\n## Prezzi\n\n- Sempre **senza IVA**, arrotondati a 50 €.\n- Lo sconto massimo è il *10%*.\n\n<!-- Da rivedere a gennaio, con i prezzi del 2027 -->\n\n<esempio>\n\nGentile cliente, in allegato trova la nostra proposta.\n\n</esempio>",
+        "## Before you write\n\n1. Read the notes of the call and **list what the client asked for**.\n2. Open `modello-proposta.docx` and fill in one section at a time.\n\n## Prices\n\n- Always **without VAT**, rounded to €50.\n- The largest discount is *10%*.\n\n<!-- To review in January, with the 2027 prices -->\n\n<example>\n\nDear client, please find our proposal attached.\n\n</example>",
+      ],
+      files: ["modello-proposta.docx"],
+      versions: [
+        [3, ["Sconto al 10%", "10% discount"]],
+        [2, ["Aggiunti i prezzi", "Prices added"]],
+        [1, null],
+      ],
+    },
+    prezzi: {
+      folder: "tabella-prezzi",
+      title: ["Tabella prezzi", "Price table"],
+      when: ["Quando serve una tabella dei prezzi in Excel.", "When a price table in Excel is needed."],
+      steps: [
+        "1. Una riga per ogni servizio, con i giorni e la tariffa.\n2. Il totale in fondo, con una formula.\n3. Prezzi **senza IVA**.",
+        "1. One row for each service, with the days and the rate.\n2. The total at the bottom, with a formula.\n3. Prices **without VAT**.",
+      ],
+      files: [],
+      versions: [[1, null]],
+    },
+    tono: {
+      folder: "tono-di-voce",
+      title: ["Tono di voce", "Tone of voice"],
+      when: ["Quando si scrive un testo che esce a nome dell'azienda.", "When writing a text that goes out in the company's name."],
+      steps: [
+        "- Frasi brevi, una cosa per frase.\n- Niente parole inglesi quando c'è quella italiana.\n- Ai clienti nuovi si dà del Lei.",
+        "- Short sentences, one thing in each.\n- No jargon when a plain word exists.\n- New clients are addressed formally.",
+      ],
+      files: [],
+      versions: [[1, null]],
+    },
+    verbale: {
+      folder: "verbale-di-riunione",
+      title: ["Verbale di riunione", "Meeting minutes"],
+      when: ["Quando l'utente chiede il verbale o le azioni di una riunione.", "When the user asks for the minutes or the actions of a meeting."],
+      steps: [
+        "1. Elenca i presenti.\n2. Scrivi le decisioni prese, una per riga.\n3. Chiudi con chi fa cosa, ed entro quando.",
+        "1. List who was there.\n2. Write the decisions made, one to a line.\n3. End with who does what, and by when.",
+      ],
+      files: [],
+      versions: [
+        [2, ["Scadenze", "Deadlines"]],
+        [1, null],
+      ],
+    },
+    // The skill that exists only in the project Alpi Logistica.
+    alpi: {
+      folder: "condizioni-alpi-logistica",
+      title: ["Condizioni Alpi Logistica", "Alpi Logistica terms"],
+      when: ["Quando si parla di prezzi o pagamenti con Alpi Logistica.", "When prices or payments with Alpi Logistica come up."],
+      steps: [
+        "- Sconto concordato: **8%** su tutti i corsi.\n- Pagamento a **60 giorni** dalla data della fattura.\n- Le offerte vanno intestate ad *Alpi Logistica S.r.l.*",
+        "- Agreed discount: **8%** on every course.\n- Payment **60 days** from the invoice date.\n- Offers are addressed to *Alpi Logistica S.r.l.*",
+      ],
+      files: [],
+      versions: [
+        [2, ["60 giorni", "60 days"]],
+        [1, null],
+      ],
+    },
+  };
+  const OWN = ["proposte", "prezzi", "tono", "verbale"];
+  const GUIDE = {
+    email: ["Email", "Emails"],
+    excel: ["Fogli Excel", "Excel workbooks"],
+    pdf: ["File PDF", "PDF files"],
+    powerpoint: ["Presentazioni PowerPoint", "PowerPoint presentations"],
+    word: ["Documenti Word", "Word documents"],
+  };
+  const titleOf = (id) => two(SKILL[id]?.title ?? GUIDE[id]);
+  const BRIEF = ["Scrivi la proposta per Ferraris Trasporti dagli appunti della chiamata", "Write the proposal for Ferraris Trasporti from the notes of the call"];
+
+  // What the mockup holds besides the state's name. `own` is the user's skills, on in every project unless switched off; `skill` is the one the user chose for the task (null: the AI
+  // chooses); `next`, the one chosen after the task started (undefined: no change); `off`, the skills switched off in
+  // the project; `only`, the skills that exist only in it; `open` and `view`, the skill open in Skills and how its
+  // text shows; `edits`, what was typed there.
+  let M;
+  const fresh = () => ({ own: [...OWN], skill: null, next: undefined, off: new Set(["verbale"]), guidesOff: new Set(), only: new Set(["alpi"]), open: "proposte", view: "formatted", edits: {}, menu: null, dialog: false });
+  const level = () => config().level ?? "intermediate";
+  const atLeast = (wanted) => ["beginner", "intermediate", "advanced", "expert"].indexOf(level()) >= ["beginner", "intermediate", "advanced", "expert"].indexOf(wanted);
+  /** The skills a task in the project can read or be given: the user's that are on, then the project's own. */
+  const onHere = () => [...M.own, ...M.only].filter((id) => !M.off.has(id));
+
+  // ===== 1 · The skill a task follows =====
+  /** The button under the task box: quiet while the AI chooses, the skill's name once the user has. */
+  const paintPicks = () => {
+    for (const b of $$(".pick[data-skill-pick]")) {
+      b.classList.toggle("auto", !M.skill);
+      const name = M.skill ? `<b class="name">${esc(titleOf(M.skill))}</b>` : `<span class="name">${tr("Skill automatica", "Automatic skill")}</span>`;
+      b.innerHTML = `${ic("magic-2", "lead")}${name}${ic("down")}`;
+      b.setAttribute("aria-label", `${tr("Skill per questa attività", "Skill for this task")}: ${M.skill ? titleOf(M.skill) : tr("automatica", "automatic")}`);
+      icons(b);
+    }
+  };
+  /** What a task read, by screen: the skill the user chose comes first, then the ones the AI picked by itself. */
+  const followed = (screen) => {
+    const picked = screen === "done" ? ["prezzi", "excel", "word"] : ["proposte", "word"];
+    return M.skill && !picked.includes(M.skill) ? [M.skill, ...picked] : picked;
+  };
+  /** The panel of a started task: "Skills it followed", with the user's choice tagged, and the row that changes it. */
+  const paintPanels = () => {
+    for (const main of $$("[data-screen=task], [data-screen=done]")) {
+      const list = followed(main.dataset.screen);
+      $("[data-followed]", main).innerHTML =
+        `<h3>${tr("Skill seguite", "Skills it followed")}</h3>` +
+        list
+          .map((id) =>
+            id === M.skill
+              ? `<div class="setrow">${ic("magic-2")}<span class="grow"><span class="k">${esc(titleOf(id))}</span><span class="v">${tr("Scelta da te", "Chosen by you")}</span></span></div>`
+              : `<div class="setrow">${ic("magic-2")}<span class="grow truncate">${esc(titleOf(id))}</span></div>`,
+          )
+          .join("");
+      const row = $("[data-skill-pick=panel]", main);
+      let v = M.skill ? titleOf(M.skill) : tr("Automatica: le sceglie l'AI", "Automatic: the AI picks them");
+      // A change made after the start: the new choice, and when it counts.
+      const el = $("[data-skill-v]", row);
+      el.textContent = v;
+      if (M.next !== undefined) el.innerHTML = `${esc(M.next ? titleOf(M.next) : tr("Automatica", "Automatic"))}<br>${tr("dal prossimo messaggio", "from your next message")}`;
+      icons(main);
+    }
+    const reads = [
+      ["folder-open", tr("Guardo nella cartella", "Looking through the folder")],
+      ["eye-2", tr("Leggo appunti-chiamata.docx", "Reading appunti-chiamata.docx")],
+      ...followed("task").map((id) => ["magic-2", tr(`Leggo la skill ${titleOf(id)}`, `Reading the ${titleOf(id)} skill`)]),
+      ["eye-2", tr("Leggo modello-proposta.docx", "Reading modello-proposta.docx")],
+    ];
+    $("#doing").innerHTML = reads.map(([icon, text]) => `<li>${ic(icon)}<span class="truncate">${esc(text)}</span></li>`).join("");
+    icons($("#doing"));
+  };
+  /** The button the open menu belongs to: the one under the box that shows, or the panel's row. */
+  const menuAnchor = () => (M.menu ? $$(`[data-screen="${S.screen}"] [data-skill-pick]`).find((b) => !b.hidden) : null);
+  /** The menu: "Automatic" first, then the skills on in the project, with the project's own marked. */
+  const paintMenu = () => {
+    const menu = $("#skill-menu");
+    const anchor = menuAnchor();
+    for (const b of $$("[data-skill-pick]")) b.setAttribute("aria-expanded", String(b === anchor));
+    menu.hidden = !anchor;
+    if (!anchor) return;
+    const panel = anchor.dataset.skillPick === "panel";
+    const current = panel && M.next !== undefined ? M.next : M.skill;
+    let h = `<div role="group" aria-label="Skill">`;
+    h += `<button type="button" role="menuitemradio" aria-checked="${!current}" class="menu-item model-item" data-choose="">${ic("sparkles", "model-icon")}<span class="model-text"><b>${tr("Automatica", "Automatic")}</b><span class="model-d">${tr("L'AI legge le skill adatte alla richiesta.", "The AI reads the skills that fit the request.")}</span></span>${ic("check", "menu-check")}</button>`;
+    h += `<hr class="menu-sep" aria-hidden="true">`;
+    for (const id of onHere()) {
+      const hint = M.only.has(id) ? `<span class="menu-hint">${tr("solo qui", "only here")}</span>` : "";
+      h += `<button type="button" role="menuitemradio" aria-checked="${current === id}" class="menu-item" data-choose="${id}"><span class="name">${esc(titleOf(id))}</span>${hint}${ic("check", "menu-check")}</button>`;
+    }
+    h += "</div>";
+    if (panel) h += `<p class="menu-note">${tr("Vale dal prossimo messaggio che invii.", "It counts from the next message you send.")}</p>`;
+    menu.innerHTML = h;
+    icons(menu);
+    // Under its button, in the window's own pixels whatever the zoom: the left edges line up, or the right ones in the panel.
+    const win = $(".mk-win").getBoundingClientRect();
+    const at = anchor.getBoundingClientRect();
+    const k = 1280 / win.width;
+    const top = (at.bottom - win.top) * k + 6;
+    const right = anchor.matches(".b") || panel;
+    const left = right ? (at.right - win.left) * k - 320 : (at.left - win.left) * k;
+    menu.style.top = `${top}px`;
+    menu.style.left = `${Math.max(8, Math.min(1280 - 328, left))}px`;
+    menu.style.maxHeight = `${800 - top - 10}px`;
+  };
+  const openMenu = (button, keys = false) => {
+    M.menu = button.dataset.skillPick;
+    paintMenu();
+    if (S.feature === "pick") mark(S.screen === "home" ? "menu" : S.screen === "task" ? "change" : S.state);
+    // The keyboard goes to the choice in force, as in the app's menus.
+    if (keys) ($("#skill-menu [aria-checked=true]") ?? $("#skill-menu [role=menuitemradio]")).focus({ preventScroll: true });
+  };
+  const closeMenu = (refocus = false) => {
+    const anchor = menuAnchor();
+    M.menu = null;
+    paintMenu();
+    if (refocus) anchor?.focus({ preventScroll: true });
+  };
+  /** A choice in the menu: for a task not started it's the task's skill; for a started one it counts from the next message. */
+  const choose = (id) => {
+    const panel = menuAnchor()?.dataset.skillPick === "panel";
+    closeMenu(true);
+    if (panel) M.next = (id || null) === M.skill ? undefined : id || null;
+    else M.skill = id || null;
+    paintPicks();
+    paintPanels();
+    if (S.feature !== "pick") return;
+    if (S.screen === "home") mark(M.skill ? "chosen" : "auto");
+    if (S.screen === "task") mark(M.next !== undefined ? "changed" : M.skill ? "running-chosen" : "running");
+  };
+
+  // ===== 2 · The project's skills =====
+  /** One switch, as Settings has them. `kind` says which list it changes. */
+  const toggle = (id, on, small = false) =>
+    `<button type="button" role="switch" aria-checked="${on}" class="switch${small ? " small" : ""}${on ? " on" : ""}" data-switch="${id}" aria-label="${esc(titleOf(id))}: ${tr("usa in questo progetto", "use in this project")}"></button>`;
+  const isOn = (id) => !(GUIDE[id] ? M.guidesOff : M.off).has(id);
+  /** The row on the project's page: how many of the user's skills are on, and how many are the project's own. */
+  const paintProjectRow = () => {
+    const on = M.own.filter(isOn).length;
+    let v = on === M.own.length ? tr("Tutte le tue", "All yours") : tr(`${on} delle tue ${M.own.length}`, `${on} of your ${M.own.length}`);
+    if (M.only.size) v += ` · ${M.only.size} ${tr("solo qui", "only here")}`;
+    $("#proj-skills-v").textContent = v;
+    const listOpen = M.dialog && S.variant === "b";
+    $("#proj-skills-act").textContent = listOpen ? tr("Chiudi", "Close") : tr("Gestisci", "Manage");
+    const row = $("#proj-skills");
+    row.setAttribute("aria-expanded", String(M.dialog));
+    if (S.variant === "a") row.setAttribute("aria-haspopup", "dialog");
+    else row.removeAttribute("aria-haspopup");
+  };
+  /** The switches, as the card (A) and as the list in the column (B). What they hold depends on the level. */
+  const paintProjectSkills = () => {
+    const groups = [[tr("Le tue skill", "Your skills"), M.own, "own"]];
+    if (atLeast("intermediate")) groups.push([tr("Solo di questo progetto", "Only in this project"), [...M.only], "only"]);
+    if (atLeast("advanced")) groups.push([tr("Incluse in Tost Work", "Included in Tost Work"), Object.keys(GUIDE), "guides"]);
+    const add = `${ic("add")}${tr("Nuova skill solo per questo progetto", "New skill for this project only")}`;
+    // A · The card: each skill with its "When to use it", since that is what decides whether a task reads it.
+    let card = "";
+    for (const [title, ids, kind] of groups) {
+      // With one group, as at Beginner, the list needs no heading.
+      if (groups.length > 1) card += `<h3>${title}</h3>`;
+      ids.forEach((id, i) => {
+        const last = i === ids.length - 1 && kind !== "only";
+        const when = SKILL[id] ? `<span>${esc(two(SKILL[id].when))}</span>` : "";
+        const edit = kind === "only" ? `<button type="button" class="tbtn" data-go="project:skill-project">${tr("Modifica", "Edit")}</button>` : "";
+        card += `<div class="srow${kind === "guides" ? " plain" : ""}${last ? " last" : ""}"><div class="lbl"><b>${esc(titleOf(id))}</b>${when}</div>${edit}${toggle(id, isOn(id))}</div>`;
+      });
+      if (kind === "only") card += `<button type="button" class="tbtn add" data-say="newskill">${add}</button>`;
+    }
+    $("#skills-dialog-rows").innerHTML = card;
+    // B · The list in the column: names and switches, with no room for more.
+    let list = "";
+    for (const [title, ids, kind] of groups) {
+      if (groups.length > 1) list += `<h4>${title}</h4>`;
+      for (const id of ids) list += `<div class="r"><span>${esc(titleOf(id))}</span>${toggle(id, isOn(id), true)}</div>`;
+      if (kind === "only") list += `<button type="button" class="tbtn" data-say="newskill">${add}</button>`;
+    }
+    $("#proj-skills-list").innerHTML = list;
+    const card_ = M.dialog && S.variant === "a" && S.screen === "project";
+    $("#skills-dialog").hidden = $("#skills-backdrop").hidden = !card_;
+    // The page behind an open card is out of reach, as behind the app's dialogs.
+    $(".app").inert = card_;
+    $("#proj-skills-list").hidden = !(M.dialog && S.variant === "b");
+    icons($("#skills-dialog"));
+    icons($("#proj-skills-list"));
+    paintProjectRow();
+  };
+  const manageState = () => (level() === "beginner" ? "manage-beginner" : level() === "advanced" ? "manage-advanced" : "manage");
+  const openProjectSkills = (open) => {
+    // The level stays the one the page was opened at.
+    const at = manageState();
+    M.dialog = open;
+    if (S.feature === "project") S.state = open ? at : at === "manage" ? "page" : at;
+    paintProjectSkills();
+    chrome();
+    if (open && S.variant === "a") $("#skills-dialog").focus({ preventScroll: true });
+    else if (!open) $("#proj-skills").focus({ preventScroll: true });
+  };
+
+  // ===== 2 and 3 · Skills, with a skill open =====
+  const inline = (s) =>
+    esc(s)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/\*([^*\s][^*]*)\*/g, "<em>$1</em>");
+  /**
+   * The Markdown as the formatted editor shows it: headings, lists, bold, italic and code. A block that starts with
+   * "<" (a comment, a tag) is what it can't show: it becomes a grey line with the text as it is in the file.
+   */
+  const formatted = (text) => {
+    let raw = 0;
+    const html = text
+      .replace(/^(#{1,4} .*)\n(?!\n)/gm, "$1\n\n")
+      .split(/\n{2,}/)
+      .filter((block) => block.trim())
+      .map((block) => {
+        const lines = block.split("\n");
+        const heading = /^(#{1,4}) (.*)$/.exec(block);
+        if (heading && lines.length === 1) return `<h${heading[1].length}>${inline(heading[2])}</h${heading[1].length}>`;
+        if (lines.every((l) => /^\d+\. /.test(l))) return `<ol>${lines.map((l) => `<li><p>${inline(l.replace(/^\d+\. /, ""))}</p></li>`).join("")}</ol>`;
+        if (lines.every((l) => /^[-*] /.test(l))) return `<ul>${lines.map((l) => `<li><p>${inline(l.slice(2))}</p></li>`).join("")}</ul>`;
+        if (block.startsWith("<")) return raw++, `<p class="md-raw">${esc(block)}</p>`;
+        return `<p>${inline(lines.join(" "))}</p>`;
+      })
+      .join("");
+    return { html, raw };
+  };
+  /** The open skill's fields, with what was typed in this visit over the saved text. */
+  const draft = () => {
+    const skill = SKILL[M.open];
+    const edit = M.edits[M.open] ?? {};
+    return { title: edit.title ?? two(skill.title), when: edit.when ?? two(skill.when), steps: edit.steps ?? two(skill.steps) };
+  };
+  /** The whole SKILL.md, as on disk: the header with the name and "When to use it", the title, then the text. */
+  const fileText = () => {
+    const d = draft();
+    return `---\nname: ${SKILL[M.open].folder}\ndescription: ${JSON.stringify(d.when)}\n---\n\n# ${d.title}\n\n${d.steps}`;
+  };
+  /** The fields back from a file typed by hand. A header that no longer reads leaves the field it held as it was. */
+  const fromFile = (text) => {
+    const edit = (M.edits[M.open] ??= {});
+    const head = /^---\n([\s\S]*?)\n---\n?/.exec(text);
+    const when = head && /^description:\s*(.*)$/m.exec(head[1]);
+    if (when) {
+      try {
+        edit.when = when[1].startsWith('"') ? JSON.parse(when[1]) : when[1];
+      } catch {
+        // A description still half typed: the field keeps the last one that read.
+      }
+    }
+    const body = (head ? text.slice(head[0].length) : text).replace(/^\n+/, "");
+    const title = /^# (.*)\n*/.exec(body);
+    if (title) edit.title = title[1];
+    edit.steps = title ? body.slice(title[0].length) : body;
+  };
+  const wholeFile = () => S.feature === "markdown" && S.variant === "b" && M.view === "markdown";
+  /** Greys the Markdown marks in the plain view, with the CSS Custom Highlight API: the text itself stays plain text. */
+  const greyMarks = () => {
+    if (!globalThis.CSS?.highlights) return;
+    const box = $("#md-plain");
+    if (box.hidden) return void CSS.highlights.delete("md-mark");
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let text = "";
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      nodes.push([node, text.length]);
+      text += node.nodeValue;
+    }
+    const at = (i) => {
+      const [node, start] = nodes.findLast(([, s]) => s <= i) ?? nodes[0];
+      return [node, Math.min(i - start, node.nodeValue.length)];
+    };
+    // Headings, list markers, the file header's lines and keys, bold, italic and code marks, comments and tags.
+    const MARKS = /^#{1,6} |^[ \t]*(?:[-*]|\d+\.) |^---$|^(?:name|description):|\*\*|(?<![\w*])\*(?=\S)|(?<=\S)\*(?![\w*])|`|<!--[\s\S]*?-->|<\/?[\p{L}][^>\n]*>/gmu;
+    const ranges = nodes.length
+      ? [...text.matchAll(MARKS)].map((m) => {
+          const range = new Range();
+          range.setStart(...at(m.index));
+          range.setEnd(...at(m.index + m[0].length));
+          return range;
+        })
+      : [];
+    CSS.highlights.set("md-mark", new Highlight(...ranges));
+  };
+  /** Whether what was typed differs from the saved skill: Save's state. */
+  const dirty = () => {
+    const edit = M.edits[M.open];
+    const skill = SKILL[M.open];
+    return Boolean(edit) && (["title", "when", "steps"].some((k) => edit[k] !== undefined && edit[k].trim() !== two(skill[k]).trim()));
+  };
+  /** The list, the open skill's fields and the side column. Called when the skill, the view, the level or the language changes. */
+  const paintSkills = () => {
+    const skill = SKILL[M.open];
+    const only = M.only.has(M.open);
+    const item = (id) => {
+      const on = id === M.open;
+      const title = esc(titleOf(id));
+      if (GUIDE[id]) return `<div class="sitem"><button type="button" class="open" data-say="same"><span class="truncate grow">${title}</span></button></div>`;
+      return `<div class="sitem${on ? " on" : ""}"><button type="button" class="open" data-open="${id}"${on ? ' aria-current="true"' : ""}><span class="truncate grow">${title}</span><span class="v" aria-hidden="true">v${SKILL[id].versions[0][0]}</span></button><button type="button" class="more" data-say="same" aria-label="${tr("Altro per", "More for")} ${title}" title="${tr("Altro per", "More for")} ${title}">${ic("more-1")}</button></div>`;
+    };
+    let list = M.own.map(item).join("");
+    // new · 2 · The skills of one project, under that project's name.
+    if (M.only.size) list += `<h4 class="sgroup">${tr("Solo in", "Only in")} ${PROJECT}</h4>${[...M.only].map(item).join("")}`;
+    list += `<h4 class="sgroup">${tr("Incluse", "Built in")}</h4>${Object.keys(GUIDE).map(item).join("")}`;
+    $("#sl").innerHTML = list;
+
+    const d = draft();
+    const file = wholeFile();
+    const plain = M.view === "markdown";
+    $("#sk-title").value = d.title;
+    $("#sk-title").title = d.title;
+    $("#sk-title").readOnly = file;
+    const offIn = M.own.includes(M.open) && M.off.has(M.open);
+    const where = only ? tr(`Solo nel progetto ${PROJECT}`, `Only in the project ${PROJECT}`) : offIn ? tr("Disponibile in 2 progetti su 3", "Available in 2 of 3 projects") : tr("Disponibile in tutti i progetti", "Available in every project");
+    $("#sk-sub").textContent = `${tr("Versione", "Version")} ${skill.versions[0][0]} · ${where}`;
+    // B · The whole file takes the place of the two fields: the name and "When to use it" are lines of it.
+    $("#sk-when-h").hidden = $("#skill-when").hidden = file;
+    $("#skill-when").value = d.when;
+    $("#sk-steps-label").textContent = file ? "SKILL.md" : tr("Cosa fare", "What to do");
+    for (const radio of $$("#view-seg input")) {
+      radio.checked = radio.value === M.view;
+      radio.nextElementSibling.classList.toggle("on", radio.checked);
+    }
+    $("#file-btn").setAttribute("aria-pressed", String(file));
+    const shown = formatted(d.steps);
+    $("#md-formatted").hidden = plain;
+    $("#skill-steps").innerHTML = shown.html;
+    $("#md-plain").hidden = !plain;
+    if (plain) $("#md-plain").textContent = file ? fileText() : d.steps;
+    // What the formatted view can't show, said once above the text. From Intermediate it leads to the Markdown.
+    const note = $("#md-note");
+    note.hidden = plain || shown.raw === 0;
+    if (!note.hidden) {
+      const lines = shown.raw === 1 ? tr("1 riga grigia", "1 grey line") : tr(`${shown.raw} righe grigie`, `${shown.raw} grey lines`);
+      const keeps = shown.raw === 1 ? tr("resta nel file così com'è", "it stays in the file as it is") : tr("restano nel file così come sono", "they stay in the file as they are");
+      const sees = shown.raw === 1 ? tr("si modifica", "can be edited") : tr("si modificano", "can be edited");
+      note.innerHTML = atLeast("intermediate")
+        ? `${ic("information")}<span>${lines}: ${keeps} ${tr("e", "and")} ${sees} ${tr("solo in Markdown.", "in Markdown only.")} <button type="button" data-view="markdown">${tr("Apri in Markdown", "Open in Markdown")}</button></span>`
+        : `${ic("information")}<span>${lines}: ${tr("l'editor non le sa mostrare, e", "the editor can't show them, and")} ${keeps}.</span>`;
+    }
+    $("#sk-files").innerHTML = `${skill.files.map((name) => `<span class="out">${ic("file")}${esc(name)}</span>`).join("")}<button type="button" class="tbtn" data-say="same">${ic("add")}${tr("Aggiungi un file", "Add a file")}</button>`;
+    $("#sk-save").disabled = !dirty();
+
+    // The side column: where the skill is on (new · 2), its versions and its folder.
+    const reads = tr('Un\'attività la legge quando il lavoro corrisponde a "Quando usarla".', 'A task reads it when the work matches "When to use it".');
+    let whereHtml;
+    if (only) {
+      whereHtml = `<p>${tr(`Solo nel progetto ${PROJECT}.`, `Only in the project ${PROJECT}.`)} ${reads}</p><div class="where-acts"><button type="button" class="btn" data-everywhere>${tr("Usa in tutti i progetti", "Use in every project")}</button></div>`;
+    } else {
+      const sentence = offIn
+        ? tr(`In tutti i progetti, tranne ${PROJECT}. Si accende e si spegne dalla pagina di ogni progetto.`, `Every project except ${PROJECT}. It's switched on and off from each project's page.`)
+        : `${tr("In tutti i progetti.", "Every project.")} ${reads}`;
+      // Skills of one project start at Intermediate, so Beginner has no button here.
+      const keep = atLeast("intermediate") ? `<div class="where-acts"><button type="button" class="btn" data-say="keep">${tr("Tieni solo in un progetto…", "Keep in one project only…")}</button></div>` : "";
+      whereHtml = `<p>${sentence}</p>${keep}`;
+    }
+    $("#sk-where").innerHTML = whereHtml;
+    $("#sk-vers").innerHTML = skill.versions
+      .map(([n, note], i) => {
+        const text = `v${n}${note ? ` · ${esc(two(note))}` : ""}`;
+        return i === 0
+          ? `<div class="current"><span class="grow truncate">${text}</span><span class="now">${ic("check")}${tr("in uso", "in use")}</span></div>`
+          : `<div><span class="grow truncate">${text}</span><button type="button" class="tbtn" data-say="same" aria-label="${tr("Ripristina", "Restore")} v${n}">${tr("Ripristina", "Restore")}</button></div>`;
+      })
+      .join("");
+    $("#sk-folder").textContent = skill.folder;
+    $("#sk-folder").title = `/Users/tost/Documents/Tost Work/Skills/${skill.folder}`;
+    icons($("[data-screen=skills]"));
+    greyMarks();
+  };
+  /** The other view of the same text. Nothing typed is lost, and the state's button follows when the state has one. */
+  const setView = (view) => {
+    M.view = view;
+    paintSkills();
+    if (S.feature === "markdown" && level() !== "beginner") mark(view === "markdown" ? "markdown" : "formatted");
+  };
+
+  // ----- A line about what a button does outside the mockup.
+  const SAY = {
+    same: ["Questo c'è già oggi e non cambia.", "This exists today and doesn't change."],
+    newskill: [`Apre la sezione Skill su una skill nuova, nel gruppo «Solo in ${PROJECT}».`, `Opens Skills on a new skill, in the group "Only in ${PROJECT}".`],
+    keep: ["Chiede in quale progetto tenerla, poi la sposta nel gruppo di quel progetto.", "Asks which project to keep it in, then moves it to that project's group."],
+    saved: ["Salvata come versione nuova.", "Saved as a new version."],
+  };
+  let sayTimer = 0;
+  const say = (key) => {
+    const el = $("#say");
+    el.textContent = tr(...SAY[key]);
+    el.hidden = false;
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(() => (el.hidden = true), 3400);
+  };
+
+  // ----- Moving between states.
+  const config = () => FEATURES[S.feature][S.state];
+  /** Opens a state as its button and its link show it. `keep` carries a choice made on the screen into the next one. */
+  function go(feature, state, keep = {}) {
+    if (!FEATURES[feature]?.[state]) state = first(feature);
+    // A and B are two drawings of one feature, so another feature starts from A.
+    if (feature !== S.feature) S.variant = "a";
+    S.feature = feature;
+    S.state = state;
+    S.screen = config().screen;
+    M = fresh();
+    if (feature === "pick") {
+      if (["chosen", "running-chosen", "change", "changed"].includes(state)) M.skill = "proposte";
+      if (state === "done") M.skill = "prezzi";
+      if (state === "changed") M.next = "tono";
+      if (state === "menu") M.menu = "home";
+      if (state === "change") M.menu = "panel";
+    }
+    if (feature === "project") {
+      M.dialog = state.startsWith("manage");
+      if (state === "skill-project") M.open = "alpi";
+      if (state === "skill-off") M.open = "verbale";
+    }
+    if (feature === "markdown") M.view = state === "markdown" ? "markdown" : "formatted";
+    // At Beginner there are no skills of one project: the user has made none.
+    if (level() === "beginner") M.only = new Set();
+    Object.assign(M, keep);
+    render();
+  }
+  /** A step taken on the screen itself: the state's button and the link follow, and nothing is drawn again. */
+  function mark(state) {
+    if (FEATURES[S.feature][state]) S.state = state;
+    chrome();
+  }
+
+  function render() {
+    // Each A/B pair belongs to one feature: elsewhere that feature's part shows as A.
+    const of = (feature) => (S.feature === feature ? S.variant : "a");
+    const on = new Set([S.feature, `var-${S.variant}`, `pick-${of("pick")}`, `md-${of("markdown")}`, `lvl-${level()}`, `s-${S.screen === "done" ? "task" : S.screen}`]);
+    const any = (list) => list.split(" ").some((token) => on.has(token));
+    for (const el of $$("[data-show]")) el.hidden = !any(el.dataset.show);
+    for (const el of $$("[data-hide]")) if (!el.dataset.show || !el.hidden) el.hidden = any(el.dataset.hide);
+    for (const el of $$("[data-screen]")) el.hidden = el.dataset.screen !== S.screen;
+
+    // A line said about the screen before belongs to that screen, and to its language.
+    $("#say").hidden = true;
+    document.documentElement.dataset.theme = S.theme;
+    document.documentElement.lang = S.lang;
+    document.body.classList.toggle("bare", S.bare);
+    for (const el of $$("[data-en], [data-en-title], [data-en-aria-label], [data-en-placeholder]")) paint(el);
+    if (!$("#brief").dataset.typed) $("#brief").value = two(BRIEF);
+    paintPicks();
+    paintPanels();
+    paintProjectSkills();
+    paintSkills();
+    chrome();
+    fit();
+    pin();
+    // After the layout is final, since the menu sits under its button.
+    paintMenu();
+  }
+  /** A conversation stays at its end, as in the app, so the last lines sit right above the box. */
+  function pin() {
+    for (const scroll of $$("[data-screen=task] .mid > .scroll, [data-screen=done] .mid > .scroll")) scroll.scrollTop = scroll.scrollHeight;
+  }
+  /** The page around the window: which buttons are on, where the sidebar says you are, and the link. */
+  function chrome() {
+    for (const el of $$(".side .nav, .side .rec")) {
+      el.classList.remove("on");
+      el.removeAttribute("aria-current");
+    }
+    const here = { home: "[data-nav=home]", project: "[data-nav=projects]", skills: "[data-nav=skills]", task: "#rec-run", done: "#rec-done" }[S.screen];
+    $(`.side ${here}`).classList.add("on");
+    for (const b of $$("[data-tab]")) b.classList.toggle("on", b.dataset.tab === S.feature);
+    // On a phone the tabs scroll sideways, so the open one is brought into view.
+    const tab = $("[data-tab].on");
+    if (tab) $("#tabs").scrollLeft = tab.offsetLeft - $("#tabs").offsetLeft - 40;
+    for (const b of $$("[data-lang]")) b.classList.toggle("on", b.dataset.lang === S.lang);
+    for (const b of $$("[data-theme-set]")) b.classList.toggle("on", b.dataset.themeSet === S.theme);
+    for (const b of $$("[data-variant]")) b.classList.toggle("on", b.dataset.variant === S.variant);
+    for (const b of $$(".mk-chips [data-go]")) b.classList.toggle("on", b.dataset.go === `${S.feature}:${S.state}`);
+    const extra = [...(S.variant === "b" ? ["b"] : []), ...(S.bare ? ["bare"] : [])];
+    history.replaceState(null, "", `#${[S.feature, S.state, S.lang, S.theme, ...extra].join("/")}`);
+  }
+
+  // The window keeps its 1280×800 and shrinks to fit the page, down to 68%; under that it scrolls sideways.
+  function fit() {
+    const scroll = $(".mk-scroll");
+    const k = S.bare ? 1 : Math.max(Math.min(1, scroll.clientWidth / 1280), 0.68);
+    $(".mk-win").style.zoom = k;
+    $(".mk-stage").style.width = `${1280 * k}px`;
+    scroll.scrollLeft = (1280 * k - scroll.clientWidth) * (config().x ?? 0.5);
+  }
+  addEventListener("resize", () => (fit(), paintMenu()));
+
+  // ----- Clicks.
+  const CLICKS = "[data-tab], [data-lang], [data-theme-set], [data-variant], [data-go], [data-say], [data-skill-pick], [data-choose], [data-switch], [data-open], [data-view], [data-everywhere], #start, #proj-skills, #skills-done, #skills-backdrop, #file-btn, #sk-save";
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest(CLICKS);
+    // A click anywhere else closes the open menu.
+    if (M.menu && !e.target.closest("#skill-menu") && !el?.dataset.skillPick) closeMenu();
+    if (!el || el.disabled) return;
+    if (el.dataset.tab) return go(el.dataset.tab, first(el.dataset.tab));
+    if (el.dataset.lang) {
+      S.lang = el.dataset.lang;
+      // What was typed is in the other language's text, so it goes.
+      M.edits = {};
+      return render();
+    }
+    if (el.dataset.themeSet) return void ((S.theme = el.dataset.themeSet), render());
+    if (el.dataset.variant) {
+      S.variant = el.dataset.variant;
+      // Each pair is compared where it shows: under the task box, on the project's skills, on the skill's text.
+      if (S.feature === "pick" && S.screen !== "home") return go("pick", "auto");
+      if (S.feature === "project" && S.screen === "project" && !M.dialog) return go("project", "manage");
+      if (S.feature === "project" && S.screen !== "project") return go("project", "manage");
+      return render();
+    }
+    if (el.dataset.say) return say(el.dataset.say);
+    if (el.dataset.skillPick) return M.menu ? closeMenu() : openMenu(el, e.detail === 0);
+    if (el.dataset.choose !== undefined) return choose(el.dataset.choose);
+    // 1 · Start: the task opens with the skill chosen under the box, or with none.
+    if (el.id === "start") return go("pick", M.skill ? "running-chosen" : "running", { skill: M.skill });
+    // 2 · The project's skills.
+    if (el.id === "proj-skills") return openProjectSkills(S.variant === "a" ? true : !M.dialog);
+    if (el.id === "skills-done" || el.id === "skills-backdrop") return openProjectSkills(false);
+    if (el.dataset.switch) {
+      const set = GUIDE[el.dataset.switch] ? M.guidesOff : M.off;
+      const on = el.getAttribute("aria-checked") !== "true";
+      if (on) set.delete(el.dataset.switch);
+      else set.add(el.dataset.switch);
+      // Both drawings of the same switch follow, and neither is drawn again, so the keyboard stays where it is.
+      for (const same of $$(`[data-switch="${el.dataset.switch}"]`)) {
+        same.setAttribute("aria-checked", String(on));
+        same.classList.toggle("on", on);
+      }
+      return paintProjectRow();
+    }
+    if (el.dataset.everywhere !== undefined) {
+      M.only.delete(M.open);
+      M.own.push(M.open);
+      return paintSkills();
+    }
+    // 2 and 3 · Skills.
+    if (el.dataset.open) {
+      M.open = el.dataset.open;
+      paintSkills();
+      if (S.feature === "project") mark(M.only.has(M.open) ? "skill-project" : M.off.has(M.open) ? "skill-off" : S.state);
+      return;
+    }
+    if (el.dataset.view) return setView(el.dataset.view);
+    if (el.id === "file-btn") return setView(M.view === "markdown" ? "formatted" : "markdown");
+    if (el.id === "sk-save") {
+      // Saved: the text typed becomes the skill's text, for this visit.
+      const d = draft();
+      const skill = SKILL[M.open];
+      for (const k of ["title", "when", "steps"]) skill[k] = S.lang === "en" ? [skill[k][0], d[k]] : [d[k], skill[k][1]];
+      delete M.edits[M.open];
+      paintSkills();
+      return say("saved");
+    }
+    const [feature, state] = el.dataset.go.split(":");
+    go(feature, state);
+  });
+  // 3 · The switch between the views is a pair of radio buttons, so the arrow keys move it.
+  $("#view-seg").addEventListener("change", (e) => setView(e.target.value));
+  // 3 · Typing changes the draft and nothing else: the field isn't drawn again, so the caret stays put.
+  $("#md-plain").addEventListener("input", (e) => {
+    const text = e.target.innerText.replace(/\n$/, "");
+    if (wholeFile()) fromFile(text);
+    else (M.edits[M.open] ??= {}).steps = text;
+    if (wholeFile()) $("#sk-title").value = draft().title;
+    $("#sk-save").disabled = !dirty();
+    greyMarks();
+  });
+  $("#skill-when").addEventListener("input", (e) => {
+    (M.edits[M.open] ??= {}).when = e.target.value;
+    $("#sk-save").disabled = !dirty();
+  });
+  $("#sk-title").addEventListener("input", (e) => {
+    (M.edits[M.open] ??= {}).title = e.target.value;
+    $("#sk-save").disabled = !dirty();
+  });
+  $("#brief").addEventListener("input", (e) => {
+    e.target.dataset.typed = "1";
+    $("#start").disabled = !e.target.value.trim();
+  });
+  // 1 · The menu from the keyboard: the arrows move, Home and End jump, Escape closes it and gives the button the focus back.
+  $("#skill-menu").addEventListener("keydown", (e) => {
+    const items = $$("#skill-menu [role=menuitemradio]");
+    const at = items.indexOf(document.activeElement);
+    const to = { ArrowDown: Math.min(items.length - 1, at + 1), ArrowUp: Math.max(0, at - 1), Home: 0, End: items.length - 1 }[e.key];
+    if (to !== undefined) {
+      e.preventDefault();
+      items[to].focus();
+    }
+    if (e.key === "Tab") closeMenu();
+  });
+  document.addEventListener("keydown", (e) => {
+    // The app shows its focus ring only while the keyboard is in use.
+    if (e.key === "Tab" || e.key.startsWith("Arrow")) document.documentElement.dataset.keys = "";
+    if (e.key !== "Escape") return;
+    if (M.menu) return closeMenu(true);
+    if (M.dialog && S.variant === "a") openProjectSkills(false);
+  });
+  document.addEventListener("mousedown", () => delete document.documentElement.dataset.keys);
+
+  // ----- Start from the link: #feature/state/language/theme, "b" for the second layout, "bare" for the window alone.
+  const fromLink = () => {
+    const [feature, state, ...rest] = location.hash.slice(1).split("/");
+    if (rest.includes("en") || rest.includes("it")) S.lang = rest.includes("en") ? "en" : "it";
+    if (rest.includes("dark") || rest.includes("light")) S.theme = rest.includes("dark") ? "dark" : "light";
+    S.feature = FEATURES[feature] ? feature : "pick";
+    S.variant = rest.includes("b") ? "b" : "a";
+    S.bare = rest.includes("bare");
+    go(S.feature, state);
+  };
+  // A link pasted into the same tab changes only the hash, so the page follows it without a reload.
+  addEventListener("hashchange", fromLink);
+  icons();
+  fromLink();
+</script>
+</body>
+</html>
