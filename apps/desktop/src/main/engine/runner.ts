@@ -35,11 +35,6 @@ async function taskFolderThere(workdir: string, project: Project | null, signal:
   throw new UserError("error.folderGone", { folder: workdir });
 }
 
-/** A run that Stop ended before the engine started. */
-async function* stoppedRun(): AsyncGenerator<EngineEvent> {
-  yield { type: "stopped" };
-}
-
 export interface NewTask {
   projectId: string | null;
   brief: string;
@@ -247,9 +242,9 @@ export class TaskRunner {
       const checked =
         task.projectId === null ||
         (await untilStop(taskFolderThere(workdir, project, controller.signal), controller.signal));
-      const events = checked
-        ? this.engine.run({ task, project, workdir, followUp, signal: controller.signal })
-        : stoppedRun();
+      // The run never started, so a task stopped by quitting keeps its mark and Resume stays on it.
+      if (!checked) task = this.save(applyEvent(this.mustGet(taskId), { type: "stopped" }, this.now()));
+      const events = checked ? this.engine.run({ task, project, workdir, followUp, signal: controller.signal }) : [];
       for await (const sent of events) {
         // A reply already waits for the next run, so this run's end isn't the task's: it stays running.
         if (sent.type === "done" && this.queued.has(taskId)) continue;

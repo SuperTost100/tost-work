@@ -538,6 +538,19 @@ describe("a task in a folder that doesn't answer", () => {
     expect(await ended(helpers.started[0])).toBe("SIGKILL");
   });
 
+  it("keeps Resume on a task stopped by quitting when Stop comes during the folder check", async () => {
+    const { runner, store, id, get, started } = setup(workdir);
+    store.saveTask({ ...get(), status: "stopped", interrupted: true, sessionId: "s1" });
+    runner.resume(id);
+    await until(() => get().status === "running");
+    await wait(200);
+    runner.stop(id);
+    await until(() => get().status === "stopped");
+    expect(get().interrupted).toBe(true);
+    expect(started).toEqual([]);
+    expect(await ended(helpers.started[0])).toBe("SIGKILL");
+  });
+
   it("fails after fifteen seconds, saying the folder doesn't answer", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const { runner, id, get, started } = setup(workdir);
