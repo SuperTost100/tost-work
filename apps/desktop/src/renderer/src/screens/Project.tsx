@@ -4,7 +4,7 @@ import { type Attachments, Composer } from "@/components/Composer";
 import { TaskTag } from "@/components/TaskTag";
 import { Icon } from "@/lib/Icon";
 import { useT } from "@/lib/useT";
-import { RenameField } from "@/shell/Sidebar";
+import { editableTitle, RenameField } from "@/shell/Sidebar";
 import { DESCRIPTION_MAX, type Project as ProjectT, type Task } from "../../../shared/model";
 
 export function Project({
@@ -144,8 +144,9 @@ export function Project({
                 <div key={task.id} className="item">
                   <div className="r1">
                     <RenameField
-                      title={task.title}
+                      title={editableTitle(task.title)}
                       label={t("menu.rename")}
+                      returnTo={`project-task:${task.id}`}
                       onDone={(title) => {
                         setRenamingTask(null);
                         if (title && title !== task.title) onRenameTask(task.id, title);
@@ -159,6 +160,7 @@ export function Project({
                   type="button"
                   key={task.id}
                   className="item"
+                  data-rename-return={`project-task:${task.id}`}
                   onClick={() => onOpenTask(task.id)}
                   onContextMenu={(e) => {
                     e.preventDefault();

@@ -8,7 +8,7 @@ import { type RunOn, useClaudeGate } from "@/components/Unconfined";
 import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
 import { LanguageContext, useT } from "@/lib/useT";
-import { RenameField } from "@/shell/Sidebar";
+import { editableTitle, RenameField } from "@/shell/Sidebar";
 import type { TostWorkApi } from "../../../shared/api";
 import type { MessageKey } from "../../../shared/i18n";
 import { updatedText } from "../../../shared/jobText";
@@ -170,7 +170,7 @@ export function Board({
   const titleField = (task: Task, inPanel = false) =>
     renaming?.id === task.id &&
     renaming.inPanel === inPanel && (
-      <RenameField title={task.title} label={t("menu.rename")} onDone={renamed(task.id)} />
+      <RenameField title={editableTitle(task.title)} label={t("menu.rename")} onDone={renamed(task.id)} />
     );
   const row = (task: Task) => (
     <Row
