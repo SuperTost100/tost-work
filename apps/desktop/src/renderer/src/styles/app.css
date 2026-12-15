@@ -23,6 +23,8 @@
   --line-2: #eeeae3;
   --hover: rgba(27, 23, 18, 0.045);
   --sel: rgba(27, 23, 18, 0.07);
+  /* Selected text in a field: the taupe, light enough for the ink to read on it. */
+  --text-sel: rgba(156, 139, 115, 0.32);
   --ink: #1b1712;
   --t2: #57504a;
   --t3: #6b6255;
@@ -50,6 +52,7 @@
   --line-2: #2f2b27;
   --hover: rgba(255, 250, 240, 0.045);
   --sel: rgba(255, 250, 240, 0.08);
+  --text-sel: rgba(185, 168, 143, 0.34);
   --ink: #eeeae3;
   --t2: #b7afa4;
   --t3: #9d958a;
@@ -76,6 +79,7 @@
     --line-2: #2f2b27;
     --hover: rgba(255, 250, 240, 0.045);
     --sel: rgba(255, 250, 240, 0.08);
+    --text-sel: rgba(185, 168, 143, 0.34);
     --ink: #eeeae3;
     --t2: #b7afa4;
     --t3: #9d958a;
@@ -791,13 +795,14 @@ h3 {
   opacity: 1;
   transition: opacity 120ms ease-out 500ms;
 }
-/* A set width, so the crumb keeps room for the project's name before it. */
+/* A set width, so the crumb keeps room for the project's name before it. Its frame starts 3px after the "/", whose top
+   reaches the end of its box, so the text sits 4px right of where the title's was. */
 .crumb .rename {
   flex: 0 1 auto;
   width: 360px;
   min-width: 0;
   height: 26px;
-  margin: 0 -7px;
+  margin: 0 -7px 0 -3px;
   padding: 0 6px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -806,6 +811,18 @@ h3 {
   font-weight: 500;
   color: var(--ink);
   -webkit-app-region: no-drag;
+}
+/* The focus shows on the field's own frame, as on other fields: the keyboard ring, set off from the border, drew over
+   the "/" before it. :root outranks that ring, which comes later in this file. */
+:root .crumb .rename:focus-visible {
+  border-color: var(--ink);
+  outline: 1px solid var(--ink);
+  outline-offset: 0;
+}
+/* A rename field's selection in the app's colours rather than the system's blue. */
+.rename::selection {
+  background: var(--text-sel);
+  color: var(--ink);
 }
 .link {
   color: var(--t2);
@@ -823,6 +840,12 @@ h3 {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* The project before a task's title doesn't give way, so a long title is cut first; a long name is cut at its own
+   width. */
+.crumb > .crumb-project {
+  flex: none;
+  max-width: 200px;
 }
 .scroll {
   flex: 1;

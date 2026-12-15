@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
 import { createMemoryApi } from "@/lib/memoryApi";
@@ -74,6 +74,10 @@ describe("renaming a task in its header", () => {
     expect(await titleOf(api, task.id)).toBe("Alpi proposal");
     // The header renames on its own: Recent keeps its row as it was.
     expect(within(sidebar()).queryByRole("textbox")).toBeNull();
+    // The focus goes back to the title, not to the page.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Alpi proposal" })),
+    );
   });
 
   it("keeps the old title on Escape", async () => {
@@ -97,6 +101,25 @@ describe("renaming a task in its header", () => {
     });
     expect(await screen.findByRole("heading", { level: 1, name: "Proposal for Alpi" })).toBeTruthy();
     expect(await titleOf(api, task.id)).toBe("Proposal for Alpi");
+  });
+});
+
+describe("a long title in the task's header", () => {
+  it("gives the whole title in a tooltip only when the header cuts it, and the project's name in its own", async () => {
+    const { task } = await setup();
+    await act(async () => {
+      fireEvent.click(recentRow());
+    });
+    const title = await screen.findByRole("heading", { level: 1, name: "Write a proposal" });
+    expect(within(header()).getByRole("button", { name: "Alpi" }).getAttribute("title")).toBe("Alpi");
+    fireEvent.pointerEnter(title);
+    expect(title.getAttribute("title")).toBeNull();
+    // jsdom lays nothing out: the text is made wider than its box, as a 200-character title is in the window.
+    const text = title.firstElementChild as HTMLElement;
+    Object.defineProperty(text, "scrollWidth", { configurable: true, value: 1400 });
+    Object.defineProperty(text, "clientWidth", { configurable: true, value: 600 });
+    fireEvent.pointerEnter(title);
+    expect(title.getAttribute("title")).toBe(task.title);
   });
 });
 
@@ -146,6 +169,9 @@ describe("renaming a task in Recent", () => {
     await press(field, "Enter");
     expect(await within(sidebar()).findByRole("button", { name: "More for Alpi proposal" })).toBeTruthy();
     expect(await titleOf(api, task.id)).toBe("Alpi proposal");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(sidebar()).getByRole("button", { name: /^Alpi proposal/ })),
+    );
   });
 
   it("keeps the old title on Escape", async () => {
@@ -156,6 +182,46 @@ describe("renaming a task in Recent", () => {
     await press(field, "Escape");
     expect(within(sidebar()).queryByRole("textbox")).toBeNull();
     expect(await titleOf(api, task.id)).toBe("Write a proposal");
+    await waitFor(() => expect(document.activeElement).toBe(recentRow()));
+  });
+
+  it("puts the focus back on the row after Rename in its menu", async () => {
+    const { api, task } = await setup();
+    api.pickInMenu("rename");
+    await click("More for Write a proposal");
+    const field = await within(sidebar()).findByRole("textbox", { name: "Rename" });
+    fireEvent.change(field, { target: { value: "Alpi proposal" } });
+    await press(field, "Enter");
+    expect(await titleOf(api, task.id)).toBe("Alpi proposal");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(sidebar()).getByRole("button", { name: /^Alpi proposal/ })),
+    );
+  });
+});
+
+describe("renaming a title made from a long brief", () => {
+  // The title the main process makes from a brief longer than 60 characters: cut at a word, with "…" after it.
+  const cut = "Replace the file letter.txt with a new version: one that…";
+
+  it("starts the field without the …, and keeps the title as it was when nothing is edited", async () => {
+    const { api, task } = await setup();
+    await api.tasks.rename(task.id, cut);
+    const row = await within(sidebar()).findByRole("button", { name: /^Replace the file/ });
+    await doubleClick(row);
+    const field = within(sidebar()).getByRole("textbox", { name: "Rename" }) as HTMLInputElement;
+    expect(field.value).toBe("Replace the file letter.txt with a new version: one that");
+    await press(field, "Enter");
+    expect(await titleOf(api, task.id)).toBe(cut);
+  });
+
+  it("saves an edit to part of it without the …", async () => {
+    const { api, task } = await setup();
+    await api.tasks.rename(task.id, cut);
+    await doubleClick(await within(sidebar()).findByRole("button", { name: /^Replace the file/ }));
+    const field = within(sidebar()).getByRole("textbox", { name: "Rename" }) as HTMLInputElement;
+    fireEvent.change(field, { target: { value: field.value.replace("letter.txt", "lettera.txt") } });
+    await press(field, "Enter");
+    expect(await titleOf(api, task.id)).toBe("Replace the file lettera.txt with a new version: one that");
   });
 });
 
@@ -184,6 +250,7 @@ describe("the task menu in a project's list", () => {
     expect(within(document.querySelector(".proj") as HTMLElement).getByText("Alpi proposal")).toBeTruthy();
     // Still on the project's page: the menu doesn't open the task.
     expect(screen.getByRole("heading", { level: 1, name: "Alpi" })).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector(".proj .item")));
   });
 
   it("carries out the menu's other items, such as Show in folder", async () => {

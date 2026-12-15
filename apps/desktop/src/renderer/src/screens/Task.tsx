@@ -15,7 +15,7 @@ import { keyed } from "@/lib/keys";
 import { withShortcut } from "@/lib/shortcut";
 import { useT } from "@/lib/useT";
 import { dropAll, dropSent, useUnsent } from "@/lib/useUnsent";
-import { RenameField } from "@/shell/Sidebar";
+import { editableTitle, RenameField } from "@/shell/Sidebar";
 import type { NewTaskInput, SaveResult, TostWorkApi } from "../../../shared/api";
 import type { DebugView } from "../../../shared/debug";
 import type { MessageKey } from "../../../shared/i18n";
@@ -954,6 +954,8 @@ export function Task({
   const [reporting, setReporting] = useState(false);
   // A double-click on the title renames it here, wherever the menu bar's Rename would.
   const [retitling, setRetitling] = useState(false);
+  // Whether the header cuts the title, checked as the pointer comes over it: then its tooltip gives it whole.
+  const [titleCut, setTitleCut] = useState(false);
   const followSending = useRef(false);
   // A task without a project is a quick edit: it works on copies in a temporary folder until the user saves.
   const quick = task.projectId === null;
@@ -1176,8 +1178,9 @@ export function Task({
   const heading =
     renaming || retitling ? (
       <RenameField
-        title={task.title}
+        title={editableTitle(task.title)}
         label={t("menu.rename")}
+        returnTo={`title:${task.id}`}
         onDone={(title) => {
           setRetitling(false);
           onRenamed?.(title);
@@ -1185,7 +1188,18 @@ export function Task({
       />
     ) : (
       // The task's heading. The hint is the only sign of the double-click; the keyboard renames from the menu bar.
-      <h1 className="retitle" onDoubleClick={() => onRenamed && setRetitling(true)}>
+      // It takes the focus back after a rename, so it can be focused, but it isn't a stop for Tab.
+      <h1
+        className="retitle"
+        tabIndex={-1}
+        data-rename-return={`title:${task.id}`}
+        title={titleCut ? task.title : undefined}
+        onPointerEnter={(e) => {
+          const text = e.currentTarget.firstElementChild;
+          setTitleCut(!!text && text.scrollWidth > text.clientWidth);
+        }}
+        onDoubleClick={() => onRenamed && setRetitling(true)}
+      >
         <span className="truncate">{task.title}</span>
         {onRenamed && (
           <span className="tip" aria-hidden="true">
@@ -1218,7 +1232,7 @@ export function Task({
           )}
           {project && (
             <>
-              <button type="button" className="link" onClick={onOpenProject}>
+              <button type="button" className="link crumb-project" title={project.name} onClick={onOpenProject}>
                 {project.name}
               </button>
               <span className="t3">/</span>

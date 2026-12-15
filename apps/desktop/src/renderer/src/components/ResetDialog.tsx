@@ -7,9 +7,18 @@ import type { TostWorkApi } from "../../../shared/api";
 import type { MessageKey } from "../../../shared/i18n";
 import { busyStatus, type Project, type Settings, type Task } from "../../../shared/model";
 
-/** The name typed matches when it's the same once spaces at the ends and capital letters are left aside. */
-export const nameMatches = (typed: string, name: string): boolean =>
-  typed.trim().toLocaleLowerCase() === name.trim().toLocaleLowerCase();
+/**
+ * The name typed matches when it's the same once spaces at the ends and capital letters are left aside, and with a
+ * typographic apostrophe (’ or ‘) taken for a straight one, which keyboards and autocorrect swap for each other.
+ */
+export const nameMatches = (typed: string, name: string): boolean => {
+  const plain = (text: string) =>
+    text
+      .trim()
+      .toLocaleLowerCase()
+      .replace(/[\u2018\u2019]/g, "'");
+  return plain(typed) === plain(name);
+};
 
 /**
  * What a confirmed reset hands back to its card: the folders and files it couldn't remove, whether the database
@@ -247,7 +256,7 @@ export function AppResetDialog({
               ? [t("reset.app.projects", { n: String(counts.projects.length) })]
               : []),
           t("reset.app.you"),
-          t("reset.app.logs"),
+          t(counts.tasks.length === 1 ? "reset.app.oneLog" : "reset.app.logs"),
         ];
   return (
     <ResetCard
@@ -255,7 +264,13 @@ export function AppResetDialog({
       title={t("reset.app.ask")}
       lede={t("reset.app.lede")}
       goes={goes}
-      stays={[t("reset.app.folders"), t("reset.app.saved"), t("reset.app.skills"), t("reset.app.signIns")]}
+      stays={[
+        t("reset.app.folders"),
+        t("reset.app.saved"),
+        t("reset.app.skills"),
+        t("reset.app.signIns"),
+        t("reset.app.events"),
+      ]}
       name="Tost Work"
       yes={t("reset.app")}
       onConfirm={async () => {
@@ -310,7 +325,7 @@ export function ProjectResetDialog({
             ...taskLines(t, tasks, { one: "reset.project.oneTask", many: "reset.project.tasks" }),
             t("reset.kept"),
             t("reset.pasted"),
-            t("reset.project.logs"),
+            t(tasks.length === 1 ? "reset.project.oneLog" : "reset.project.logs"),
           ];
   return (
     <ResetCard
@@ -318,7 +333,7 @@ export function ProjectResetDialog({
       title={t("reset.project.ask", { name: shown?.name ?? "" })}
       lede={t("reset.project.lede")}
       goes={goes}
-      stays={[t("reset.project.folder"), t("reset.project.details"), t("reset.project.jobs")]}
+      stays={[t("reset.project.folder"), t("reset.project.details"), t("reset.project.ai"), t("reset.project.jobs")]}
       name={shown?.name ?? ""}
       yes={t("reset.project.yes")}
       onConfirm={async () => {

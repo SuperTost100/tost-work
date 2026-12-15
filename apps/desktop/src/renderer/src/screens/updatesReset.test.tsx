@@ -41,6 +41,14 @@ describe("nameMatches", () => {
     expect(nameMatches("Tost", "Tost Work")).toBe(false);
     expect(nameMatches("", "Tost Work")).toBe(false);
   });
+
+  it("takes a typographic apostrophe for a straight one, but still wants the accents and inner spaces", () => {
+    expect(nameMatches("Prova d’Été", "Prova d'Été")).toBe(true);
+    expect(nameMatches("prova d‘été", "Prova d'Été")).toBe(true);
+    expect(nameMatches("Prova d'Été", "Prova d’Été")).toBe(true);
+    expect(nameMatches("Prova d’Ete", "Prova d'Été")).toBe(false);
+    expect(nameMatches("Prova  d’Été", "Prova d'Été")).toBe(false);
+  });
 });
 
 describe("the Updates page", () => {
@@ -219,7 +227,7 @@ describe("resetting a project", () => {
     api.pickInProjectMenu("reset");
     await click("More for Alpi");
     const card = await screen.findByRole("alertdialog", { name: 'Reset "Alpi"?' });
-    expect(within(card).getByText("The tasks' logs")).toBeTruthy();
+    expect(within(card).getByText("The task's log")).toBeTruthy();
     const typed = await typeInCard("alpi", "Reset the project");
     await act(async () => {
       fireEvent.click(typed.yes);
@@ -293,7 +301,37 @@ describe("the app's reset card", () => {
       ),
     ).toBeTruthy();
     expect(within(card).getByText("Files pasted into messages, such as screenshots")).toBeTruthy();
-    expect(within(card).getByText("The app log and the tasks' logs")).toBeTruthy();
+    expect(within(card).getByText("The app log and the task's log")).toBeTruthy();
     expect(within(card).getByText('Copies of quick edit results you saved elsewhere with "Save a copy"')).toBeTruthy();
+    expect(within(card).getByText("The app's events log, which has no text or file names of yours")).toBeTruthy();
+  });
+
+  it("names the tasks' logs in the plural when there are several", async () => {
+    const api = createMemoryApi();
+    await api.tasks.start({ projectId: null, brief: "Fix the typos", attachments: [] });
+    await api.tasks.start({ projectId: null, brief: "Fix the commas", attachments: [] });
+    render(<App userName="Giulia" api={api} settings={settings} />);
+    await openUpdates();
+    await click("Reset…");
+    const card = await screen.findByRole("alertdialog");
+    expect(await within(card).findByText("The app log and the tasks' logs")).toBeTruthy();
+  });
+});
+
+describe("the project's reset card", () => {
+  it("speaks of one task in the singular, and says the AI for new tasks stays", async () => {
+    const api = createMemoryApi();
+    const alpi = await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
+    await api.tasks.start({ projectId: alpi.id, brief: "Write the quote", attachments: [] });
+    render(<App userName="Giulia" api={api} settings={settings} />);
+    await click("Projects");
+    await click(/^Alpi/);
+    api.pickInProjectMenu("reset");
+    await click("More for Alpi");
+    const card = await screen.findByRole("alertdialog", { name: 'Reset "Alpi"?' });
+    expect(await within(card).findByText(/^The project's task, with its conversation and history/)).toBeTruthy();
+    expect(within(card).getByText("The task's log")).toBeTruthy();
+    expect(within(card).queryByText("The tasks' logs")).toBeNull();
+    expect(within(card).getByText("The AI the project's new tasks start on")).toBeTruthy();
   });
 });

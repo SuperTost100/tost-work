@@ -145,8 +145,9 @@ export function Sidebar({
         <div key={task.id} className={`rec split${openTaskId === task.id ? " on" : ""}`}>
           {renaming === task.id ? (
             <RenameField
-              title={task.title}
+              title={editableTitle(task.title)}
               label={t("menu.rename")}
+              returnTo={`recent:${task.id}`}
               onDone={(title) => {
                 setRenaming(null);
                 if (title && title !== task.title) onRenameTask(task.id, title);
@@ -156,6 +157,7 @@ export function Sidebar({
             <button
               type="button"
               className="open"
+              data-rename-return={`recent:${task.id}`}
               aria-current={openTaskId === task.id ? "page" : undefined}
               // On hover the … covers the status icon, so the row itself says the state in its tooltip.
               title={statusWord(task, t) ?? undefined}
@@ -521,6 +523,12 @@ export function SidebarRail({
   );
 }
 
+/**
+ * A task's title as its rename field starts. A title made from a long brief ends with the "…" that marks the cut, which
+ * would otherwise stay in a title the user edits only in part.
+ */
+export const editableTitle = (title: string): string => title.replace(/…$/, "");
+
 /** The task's name, editable in place. Enter or leaving the field keeps the new name; Escape keeps the old one. */
 /** A title being renamed: Enter or leaving the field saves, Escape cancels. */
 export function RenameField({
@@ -531,16 +539,25 @@ export function RenameField({
   placeholder,
   allowEmpty = false,
   maxLength = 200,
+  returnTo,
 }: {
   title: string;
   label: string;
-  /** The new text, or null when the user kept the old one with Escape (or, unless `allowEmpty`, emptied it). */
+  /**
+   * The new text, or null when the user kept the old one: with Escape, by leaving the field as it opened, or, unless
+   * `allowEmpty`, by emptying it.
+   */
   onDone: (title: string | null) => void;
   className?: string;
   placeholder?: string;
   /** Whether an empty field counts, as for a description that can be cleared. */
   allowEmpty?: boolean;
   maxLength?: number;
+  /**
+   * The `data-rename-return` of the element that takes the field's place. Enter and Escape put the focus there, since
+   * the field leaves the page and would drop it on the body.
+   */
+  returnTo?: string;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const done = useRef(false);
@@ -552,11 +569,20 @@ export function RenameField({
     field.setSelectionRange(0, field.value.length, "backward");
     field.scrollLeft = 0;
   }, []);
-  const finish = (value: string | null) => {
+  const finish = (value: string | null, fromKey = false) => {
     if (done.current) return;
     done.current = true;
     const trimmed = value?.trim() ?? null;
-    onDone(trimmed === null ? null : trimmed || (allowEmpty ? "" : null));
+    onDone(trimmed === null || trimmed === title.trim() ? null : trimmed || (allowEmpty ? "" : null));
+    // After the parent has drawn what replaces the field. A blur means the focus already went somewhere: it stays there.
+    if (fromKey && returnTo)
+      setTimeout(() => {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        const targets = document.querySelectorAll<HTMLElement>("[data-rename-return]");
+        Array.from(targets)
+          .find((el) => el.dataset.renameReturn === returnTo)
+          ?.focus();
+      });
   };
   return (
     <input
@@ -567,8 +593,8 @@ export function RenameField({
       defaultValue={title}
       maxLength={maxLength}
       onKeyDown={(e) => {
-        if (e.key === "Enter") finish(e.currentTarget.value);
-        if (e.key === "Escape") finish(null);
+        if (e.key === "Enter") finish(e.currentTarget.value, true);
+        if (e.key === "Escape") finish(null, true);
       }}
       onBlur={(e) => finish(e.currentTarget.value)}
     />
