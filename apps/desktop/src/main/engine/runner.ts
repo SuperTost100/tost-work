@@ -25,7 +25,7 @@ import { applyEvent, resume } from "../../shared/reduce";
 import { inside } from "../files";
 import type { Guard } from "../guard";
 import type { Store } from "../store/store";
-import { SandboxNotReady, StartsHeld, UserError, userMessage } from "../userError";
+import { CliTooOld, SandboxNotReady, StartsHeld, UserError, userMessage } from "../userError";
 import { noteText } from "./activity";
 import type { Engine } from "./engine";
 import { folderThere, sameAsCopies, untilStop } from "./listing";
@@ -287,7 +287,7 @@ export class TaskRunner {
       // An interrupted task stays resumable until its run really starts: a resume that fails at once, for example
       // offline, leaves Resume on the task to try again.
       // A sandbox that couldn't start last time may have been fixed since: this run checks again. So may a sign-in.
-      const { sandboxNotReady: _fixed, sandboxRun: _replayed, signIn: _signedIn, ...rest } = task;
+      const { sandboxNotReady: _fixed, sandboxRun: _replayed, signIn: _signedIn, updateCli: _updated, ...rest } = task;
       // A task is done only when its last run finished the work, not when it asked something, put up a card, was
       // stopped or failed. The files that run made are the user's from now on, so changing them asks.
       const released = task.status === "done" ? { own: [], ownSeen: {} } : {};
@@ -357,20 +357,28 @@ export class TaskRunner {
       // was started with, which Resume replays once it's fixed.
       const notReady = err instanceof SandboxNotReady ? err.readiness : undefined;
       const replay = notReady ? { sandboxRun: { followUp } } : {};
-      const current = this.mustGet(taskId);
+      const updateCli = err instanceof CliTooOld ? { updateCli: err.provider } : {};
+      // A mark from an earlier failure goes: only this one's error says whether the Update button is the way out.
+      const { updateCli: _earlier, ...current } = this.mustGet(taskId);
       task = current.interrupted
         ? this.save({
             ...current,
             status: "stopped",
             error: message,
             ...(notReady ? { sandboxNotReady: notReady } : {}),
+            ...updateCli,
             ...replay,
             updatedAt: this.now(),
           })
         : this.save({
             ...applyEvent(
               current,
-              { type: "failed", error: message, ...(notReady ? { sandboxNotReady: notReady } : {}) },
+              {
+                type: "failed",
+                error: message,
+                ...(notReady ? { sandboxNotReady: notReady } : {}),
+                ...updateCli,
+              },
               this.now(),
             ),
             ...replay,
@@ -851,6 +859,13 @@ export class TaskRunner {
 
   isRunning(taskId: string): boolean {
     return this.running.has(taskId);
+  }
+
+  /** The AIs whose program a working task is using, each once. Tasks from before Claude ran on Codex. */
+  providersInUse(): AgentProvider[] {
+    const used = new Set<AgentProvider>();
+    for (const id of this.running.keys()) used.add(this.store.getTask(id)?.provider ?? "codex");
+    return [...used];
   }
 
   private mustGet(id: string): Task {

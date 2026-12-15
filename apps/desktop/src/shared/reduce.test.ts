@@ -125,3 +125,13 @@ describe("applyEvent skills", () => {
     expect(next.skillsUsed).toEqual(["brand-voice", "word"]);
   });
 });
+
+describe("applyEvent failed", () => {
+  it("keeps the way to the Update button only when the latest failure asks for it", () => {
+    const old = { status: "failed", updateCli: "claude", question: null, approval: null } as unknown as Task;
+    const other = applyEvent(old, { type: "failed", error: "Claude Code is being updated." }, "t");
+    expect(other).not.toHaveProperty("updateCli");
+    const again = applyEvent(old, { type: "failed", error: "Too old", updateCli: "codex" }, "t");
+    expect(again.updateCli).toBe("codex");
+  });
+});

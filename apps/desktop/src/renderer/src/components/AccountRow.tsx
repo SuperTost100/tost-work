@@ -5,7 +5,7 @@ import { useAccount } from "@/lib/useAccount";
 import { useT } from "@/lib/useT";
 import type { TostWorkApi } from "../../../shared/api";
 import type { MessageKey } from "../../../shared/i18n";
-import { installLine } from "../../../shared/install";
+import { type CliUpdateResult, installLine, UPDATE_LINE } from "../../../shared/install";
 import { MAKER, PROVIDER_OF, type Subscription, VENDOR_OF } from "../../../shared/model";
 import { UnconfinedNote, useAskUnconfined } from "./Unconfined";
 
@@ -18,6 +18,93 @@ const INSTALL_FAILED: Record<"offline" | "space" | "failed", MessageKey> = {
 };
 
 /**
+ * The line under an installed AI in Settings: the program it runs through and its version, with the Update button, or
+ * how the last update went. While a task is using the program the button is off and the line says why.
+ */
+function UpdateLine({
+  ai,
+  version,
+  updating,
+  updated,
+  inUse,
+  focus,
+  onUpdate,
+}: {
+  ai: Subscription;
+  version: string | undefined;
+  updating: boolean;
+  updated: CliUpdateResult | null;
+  inUse: boolean;
+  focus: boolean;
+  onUpdate: () => void;
+}) {
+  const t = useT();
+  // Once, when the row first shows its button: the focus is the user's after that.
+  const focused = useRef(false);
+  const button = useCallback(
+    (el: HTMLButtonElement | null) => {
+      if (!el || !focus || focused.current) return;
+      focused.current = true;
+      el.scrollIntoView?.({ block: "nearest" });
+      el.focus();
+    },
+    [focus],
+  );
+  const cli = CLI[ai];
+  const through = version ? t("ai.through", { cli, version }) : t("ai.throughPlain", { cli });
+  const blocked = inUse || (updated?.ok === false && updated.reason === "busy");
+  let text: React.ReactNode = through;
+  let look: "ok" | "bad" | null = null;
+  let label = t("ai.update");
+  let aria = t("ai.updateFor", { cli });
+  if (updating) text = t("ai.updating", { cli });
+  else if (blocked) text = `${through} · ${t("ai.inUse")}`;
+  else if (updated?.ok) {
+    look = "ok";
+    const { from, to } = updated;
+    if (from && to && from !== to) text = t("ai.updated", { cli, from, to });
+    else if (from && to) text = `${t("ai.through", { cli, version: to })} · ${t("ai.latest")}`;
+    // Without the version before, the update may or may not have changed it.
+    else if (to) text = `${t("ai.updatedPlain", { cli })} · ${t("ai.through", { cli, version: to })}`;
+    else text = t("ai.updatedPlain", { cli });
+  } else if (updated && "detail" in updated) {
+    const failed = updated;
+    look = "bad";
+    label = t("ai.updateAgain");
+    aria = t("ai.updateAgainFor", { cli });
+    const cause =
+      failed.reason === "failed" ? t("ai.update.failed", { detail: failed.detail }) : t(`ai.update.${failed.reason}`);
+    const stays = failed.version ? ` ${t("ai.update.stays", { cli, version: failed.version })}` : "";
+    text = (
+      <>
+        {cause}
+        {stays} {t(`ai.update.next.${failed.reason}`)}
+        <code className="prog-cmd">{UPDATE_LINE[PROVIDER_OF[ai]]}</code>
+      </>
+    );
+  }
+  return (
+    <>
+      <span className={look ? `prog ${look}` : "prog"} role={look === "bad" ? "alert" : "status"}>
+        {look && <Icon name={look === "ok" ? "check" : "alert"} className="prog-ic" />}
+        <span>{text}</span>
+      </span>
+      {updating ? (
+        // The button stays, so the row keeps its shape and the update can't be started twice.
+        <button type="button" className="btn busy" disabled aria-busy="true" aria-label={aria}>
+          <Spinner />
+          {label}
+        </button>
+      ) : (
+        <button type="button" className="btn" ref={button} disabled={blocked} aria-label={aria} onClick={onUpdate}>
+          {label}
+        </button>
+      )}
+    </>
+  );
+}
+
+/**
  * One subscription: whether its CLI is there and signed in, the sign-in with its link and code, and in Settings the
  * sign-out. Setup shows it as an option card, Settings as an account row.
  */
@@ -25,6 +112,7 @@ export function AccountRow({
   api,
   ai,
   variant,
+  focusUpdate = false,
   onConnected,
   onSignedIn,
   onSignedOut,
@@ -32,6 +120,8 @@ export function AccountRow({
   api: TostWorkApi;
   ai: Subscription;
   variant: "setup" | "settings";
+  /** Puts the focus on the Update button once it's there, and brings the row into view. */
+  focusUpdate?: boolean;
   onConnected?: (ai: Subscription, connected: boolean) => void;
   onSignedIn?: (ai: Subscription) => void;
   onSignedOut?: (ai: Subscription) => void;
@@ -57,6 +147,10 @@ export function AccountRow({
     sendCode,
     signOut,
     install,
+    updating,
+    updated,
+    inUse,
+    update,
   } = useAccount(api, provider, {
     onConnected: connected,
     onSignedIn: () => onSignedIn?.(ai),
@@ -175,9 +269,21 @@ export function AccountRow({
     </span>
   );
   return (
-    <div className={setup ? (ok ? "opt on" : "opt") : "acct"}>
+    <div className={setup ? (ok ? "opt on" : "opt") : "acct"} id={setup ? undefined : `account-${ai}`}>
       {body}
       {action}
+      {/* Signed in or not: a task on the course key runs through the same program. */}
+      {!setup && account?.installed && !installing && !checking && (
+        <UpdateLine
+          ai={ai}
+          version={account?.version}
+          updating={updating}
+          updated={updated}
+          inUse={inUse}
+          focus={focusUpdate}
+          onUpdate={() => void update()}
+        />
+      )}
       {unconfined && <UnconfinedNote />}
     </div>
   );

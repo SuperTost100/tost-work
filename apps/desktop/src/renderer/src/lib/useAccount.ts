@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentAccount, TostWorkApi } from "../../../shared/api";
-import type { InstallResult } from "../../../shared/install";
+import type { CliUpdateResult, InstallResult } from "../../../shared/install";
 import type { AgentProvider } from "../../../shared/model";
 import { errorText } from "./errorText";
 
 /**
  * A subscription through its agent CLI (ChatGPT through Codex, Claude through Claude Code): its state, the sign-in
- * with its link and code, and the sign-out. `onConnected` hears every state it learns, `onSignedIn` and `onSignedOut`
+ * with its link and code, the sign-out, and the update of the CLI, which waits while a task is using it. `onConnected` hears every state it learns, `onSignedIn` and `onSignedOut`
  * only the user's own sign-in and sign-out.
  */
 export function useAccount(
@@ -27,6 +27,9 @@ export function useAccount(
   const [link, setLink] = useState<string | null>(null);
   const [codePrompt, setCodePrompt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [updating, setUpdating] = useState(false);
+  const [updated, setUpdated] = useState<CliUpdateResult | null>(null);
+  const [inUse, setInUse] = useState(false);
   // Kept in a ref so a new callback each render doesn't resubscribe to the sign-in events.
   const signedIn = useRef(onSignedIn);
   signedIn.current = onSignedIn;
@@ -44,6 +47,23 @@ export function useAccount(
       setChecking(false);
     }
   }, [api, provider, onConnected]);
+
+  useEffect(() => {
+    let live = true;
+    const hear = (providers: AgentProvider[]) => {
+      if (!live) return;
+      const used = providers.includes(provider);
+      setInUse(used);
+      // An update refused because a task was using the CLI can be tried again once the task ends.
+      if (!used) setUpdated((last) => (last && !last.ok && last.reason === "busy" ? null : last));
+    };
+    const off = api.account.onInUse(hear);
+    api.account.inUse().then(hear, (err: unknown) => live && setError(errorText(err)));
+    return () => {
+      live = false;
+      off();
+    };
+  }, [api, provider]);
 
   // Leaving the screen ends a sign-in still open, so the next one can start.
   useEffect(() => () => void api.account.cancel(provider), [api, provider]);
@@ -115,6 +135,22 @@ export function useAccount(
     }
   };
 
+  /** Runs the CLI's own updater, then reads its state again without the row going back to "Checking". */
+  const update = async () => {
+    setError(null);
+    setUpdated(null);
+    setUpdating(true);
+    try {
+      const result = await api.account.update(provider);
+      setUpdated(result);
+      setAccount(await api.account.status(provider));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setUpdating(false);
+    }
+  };
+
   return {
     account,
     checking,
@@ -130,5 +166,9 @@ export function useAccount(
     sendCode,
     signOut,
     install,
+    updating,
+    updated,
+    inUse,
+    update,
   };
 }

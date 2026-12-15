@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import type { EngineEvent, Task } from "../../shared/model";
 import { PRESET_MODELS } from "../../shared/modelChoice";
 import { Store } from "../store/store";
-import { SandboxNotReady, UserError } from "../userError";
+import { CliTooOld, SandboxNotReady, UserError } from "../userError";
 import type { Engine, RunContext } from "./engine";
 import { FakeEngine, PROPOSAL_SCRIPT } from "./fake";
 import { decisionNote, FILES_ONLY, RESUME_PROMPT, TaskRunner, taskTitle, titleFrom, withFiles } from "./runner";
@@ -427,6 +427,89 @@ describe("TaskRunner when a project's folder is gone", () => {
     const task = runner.create({ projectId: null, brief: "Sum up the quotes", workdir: await gone() });
     expect((await runner.start(task.id)).status).toBe("done");
     expect(runs).toEqual([task.id]);
+  });
+});
+
+describe("TaskRunner and the program each AI runs through", () => {
+  it("marks a task its AI's program is too old for, and clears the mark when the next run starts", async () => {
+    const store = new Store(":memory:");
+    let updated = false;
+    const engine: Engine = {
+      defaults: async () => ({ provider: "claude", model: "m", effort: "low" }),
+      choices: async () => ({ ai: "claude", provider: "claude", lists: [] }),
+      async *run() {
+        if (!updated)
+          throw new CliTooOld("claude", "error.claudeFolderSettings", {
+            files: "/p/.mcp.json",
+            min: "2",
+            version: "1",
+          });
+        yield { type: "message", text: "Done" };
+      },
+      answer: () => false,
+      decide: () => false,
+    };
+    const runner = new TaskRunner(store, engine, () => {});
+    const task = runner.create({ projectId: null, brief: "Write a proposal", workdir: "/tmp/p", provider: "claude" });
+    await runner.start(task.id);
+    expect(store.getTask(task.id)).toMatchObject({
+      status: "failed",
+      error: expect.stringContaining("Settings > AI accounts"),
+      updateCli: "claude",
+    });
+
+    updated = true;
+    await runner.start(task.id, "Try again");
+    const after = store.getTask(task.id);
+    expect(after?.status).toBe("done");
+    expect(after).not.toHaveProperty("updateCli");
+  });
+
+  it("keeps the mark on a task Tost Work closed on whose resume finds the program too old", async () => {
+    const store = new Store(":memory:");
+    const engine: Engine = {
+      defaults: async () => ({ provider: "claude", model: "m", effort: "low" }),
+      choices: async () => ({ ai: "claude", provider: "claude", lists: [] }),
+      // The check throws before the run's first event, as checkClaudeFolder does.
+      async *run() {
+        yield* [] as EngineEvent[];
+        throw new CliTooOld("claude", "error.claudeFolderSettings", { files: "/p/.mcp.json", min: "2", version: "1" });
+      },
+      answer: () => false,
+      decide: () => false,
+    };
+    const runner = new TaskRunner(store, engine, () => {});
+    const task = runner.create({ projectId: null, brief: "Write a proposal", workdir: "/tmp/p", provider: "claude" });
+    store.saveTask({ ...(store.getTask(task.id) as Task), status: "stopped", interrupted: true, sessionId: "s1" });
+    runner.resume(task.id);
+    await waitFor(() => store.getTask(task.id)?.error != null && !runner.isRunning(task.id));
+    expect(store.getTask(task.id)).toMatchObject({ status: "stopped", interrupted: true, updateCli: "claude" });
+  });
+
+  it("says which AIs a working task is using, until its run has ended", async () => {
+    const store = new Store(":memory:");
+    let finish = () => {};
+    const engine: Engine = {
+      defaults: async () => ({ provider: "claude", model: "m", effort: "low" }),
+      choices: async () => ({ ai: "claude", provider: "claude", lists: [] }),
+      async *run() {
+        await new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+        yield { type: "message", text: "Done" };
+      },
+      answer: () => false,
+      decide: () => false,
+    };
+    const runner = new TaskRunner(store, engine, () => {});
+    expect(runner.providersInUse()).toEqual([]);
+    const task = runner.create({ projectId: null, brief: "Write a proposal", workdir: "/tmp/p", provider: "claude" });
+    const run = runner.start(task.id);
+    expect(runner.providersInUse()).toEqual(["claude"]);
+    await waitFor(() => store.getTask(task.id)?.status === "running");
+    finish();
+    await run;
+    expect(runner.providersInUse()).toEqual([]);
   });
 });
 

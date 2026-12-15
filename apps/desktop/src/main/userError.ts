@@ -28,6 +28,21 @@ export class UserError extends Error {
  */
 export class StartsHeld extends UserError {}
 
+/**
+ * A task that can't start because its AI's program is too old for something the task needs. The window offers the way
+ * to that AI's Update button in Settings.
+ */
+export class CliTooOld extends UserError {
+  constructor(
+    readonly provider: AgentProvider,
+    key: MessageKey,
+    vars?: Record<string, string>,
+  ) {
+    super(key, vars);
+    this.name = "CliTooOld";
+  }
+}
+
 const MISSING_KEYS: Record<SandboxMissing, MessageKey> = {
   bwrap: "sandbox.missing.bwrap",
   socat: "sandbox.missing.socat",

@@ -31,6 +31,7 @@ import { RECENT, type ReadyUpdate, type Section, Sidebar, SidebarRail } from "@/
 import { useData } from "@/state/useData";
 import type { MenuAction, ProjectMenuAction, TaskMenuAction, TostWorkApi } from "../../shared/api";
 import {
+  type AgentProvider,
   ATTACH_MAX,
   DEFAULT_SETTINGS,
   type ProjectOverview,
@@ -52,8 +53,11 @@ type Route =
   | { name: "project"; id: string }
   | { name: "task"; id: string }
   | { name: "profile" }
-  /** `visit` opens the group again when Settings is already open, as the menu's "Check for updates" does. */
-  | { name: "settings"; group?: SettingsGroup; visit?: number }
+  /**
+   * `visit` opens the group again when Settings is already open, as the menu's "Check for updates" does. `ai` opens AI
+   * accounts at that AI's Update button, as an old program's message asks.
+   */
+  | { name: "settings"; group?: SettingsGroup; visit?: number; ai?: AgentProvider }
   | { name: "about"; page: AboutPage }
   | { name: "soon"; section: "skills" | "jobs" | "board" };
 
@@ -733,7 +737,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           }
           onMarkReviewed={() => void api.tasks.markReviewed(task.id).then(addTask, report)}
           onOpenProject={() => project && setRoute({ name: "project", id: project.id })}
-          onOpenSettings={() => setRoute({ name: "settings", group: "accounts" })}
+          onOpenSettings={(ai) => setRoute({ name: "settings", group: "accounts", ...(ai ? { ai } : {}) })}
           onError={report}
           // Recent tasks are renamed in the sidebar; with the sidebar hidden, here.
           renaming={renaming === task.id && (sidebarHidden || !tasks.slice(0, RECENT).some((x) => x.id === task.id))}
@@ -751,6 +755,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         key={route.visit}
         api={api}
         group={route.group}
+        updateAi={route.ai}
         settings={current}
         onChange={(next) => onSettings?.(next)}
         onAbout={() => setRoute({ name: "about", page: "home" })}

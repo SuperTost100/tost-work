@@ -13,6 +13,7 @@ import { REPO_URL } from "../../../shared/feedback";
 import type { MessageKey } from "../../../shared/i18n";
 import { whenText } from "../../../shared/jobText";
 import {
+  type AgentProvider,
   AIS,
   type AiId,
   LEVELS,
@@ -21,6 +22,7 @@ import {
   NOTIFY_KINDS,
   NOTIFY_LEVELS,
   type NotifyLevel,
+  PROVIDER_OF,
   SECTION_LEVEL,
   type SectionKey,
   type Settings as SettingsData,
@@ -188,6 +190,7 @@ function UpdatesRow({
 export function Settings({
   api,
   group = "level",
+  updateAi,
   settings,
   onChange,
   onAbout,
@@ -201,6 +204,8 @@ export function Settings({
   api: TostWorkApi;
   /** The pane it opens on: the level unless a screen sends the user to another, such as the AI accounts. */
   group?: SettingsGroup;
+  /** The AI whose Update button gets the focus, when a task's message sent the user here to update its program. */
+  updateAi?: AgentProvider;
   settings: SettingsData;
   onChange: (settings: SettingsData) => void;
   onAbout: () => void;
@@ -360,6 +365,7 @@ export function Settings({
                     api={api}
                     ai={ai}
                     variant="settings"
+                    focusUpdate={updateAi === PROVIDER_OF[ai]}
                     onConnected={onConnected}
                     // The account connected last runs new tasks; signing out of it leaves the choice to the others.
                     onSignedIn={(signedIn) => save({ defaultAi: signedIn })}

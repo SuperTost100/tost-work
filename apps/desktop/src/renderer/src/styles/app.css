@@ -3067,9 +3067,16 @@ label.opt input {
   margin-top: 4px;
 }
 /* What a task failed on: a message may list files, one to a line, and a long path wraps instead of widening the page. */
-.agent.failure {
+.agent.failure,
+.agent > .failure {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+/* The way to fix it, under the message of a task that failed. */
+.fail-acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
 }
 /* Tables in a message, now that a "take stock" answer comes in the chat. Wide ones scroll sideways. */
 .agent table {
@@ -4302,6 +4309,52 @@ fieldset.fld > legend {
   display: block;
   color: var(--need);
   margin-top: 4px;
+}
+/* The AI's program under its account: the version, what the last update did, and the Update button. */
+.acct:has(.prog) {
+  row-gap: 8px;
+}
+.settings .acct > .btn {
+  justify-self: end;
+}
+.acct .prog {
+  grid-column: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.acct .prog + .btn {
+  align-self: start;
+}
+.prog-ic {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2.5px;
+}
+.prog.ok .prog-ic {
+  color: var(--done);
+}
+.acct .prog.bad,
+.acct .prog.bad span {
+  color: var(--need);
+}
+.prog-cmd {
+  display: table;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font:
+    500 12px / 1.5 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
+  user-select: all;
+}
+.acct .btn.busy {
+  gap: 8px;
 }
 .asking .q .err {
   color: var(--need);
