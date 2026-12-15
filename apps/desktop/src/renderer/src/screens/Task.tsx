@@ -474,10 +474,15 @@ function QuestionCard({
   // What the boxes and the text say now, on a question that takes several answers.
   const picks = (): Answer => ({ picked: ticked, own: draft.trim() });
   // Stepping away with new words in the box, or boxes ticked, makes them that question's answer, as the send button
-  // would, so a changed answer is never left behind in the box while the old one goes.
+  // would, so a changed answer is never left behind in the box while the old one goes. On a question that takes
+  // several, taking every tick off an answer given before is a change too, so the old ticks aren't sent.
   const step = (to: number) => {
     const typed = draft.trim();
-    const now = item.many ? (ticked.length || typed ? picks() : undefined) : typed || undefined;
+    const now = item.many
+      ? ticked.length || typed || answers[at] !== undefined
+        ? picks()
+        : undefined
+      : typed || undefined;
     if (now === undefined || now === answers[at]) return go(to, answers);
     const next = [...answers];
     next[at] = now;

@@ -988,6 +988,27 @@ describe("a question that takes several answers", () => {
       "Who pays the insurance?\n→ We do\n\nWhich sections? (more than one allowed)\n- Trainers' profiles\n\nWhich formats? (more than one allowed)\n- Word\n- PDF",
     );
   });
+
+  it("sends no ticks for a question whose ticks were all taken off after going back to it", async () => {
+    const { api, task } = await open({
+      id: "m5",
+      text: "Which sections?",
+      options: SECTIONS,
+      many: true,
+      more: [{ text: "Who pays the insurance?", options: ["The client", "We do"] }],
+    });
+    fireEvent.click(box("Payment terms"));
+    fireEvent.click(screen.getByRole("button", { name: "Next question" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(box("Payment terms"));
+    fireEvent.click(screen.getByRole("button", { name: "Forward" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /We do/ }));
+    });
+    expect((await api.tasks.get(task.id))?.messages.at(-1)?.text).toBe(
+      "Which sections? (more than one allowed)\nNone of the options.\n\nWho pays the insurance?\n→ We do",
+    );
+  });
 });
 
 describe("a round of questions", () => {

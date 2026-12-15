@@ -87,7 +87,8 @@ export function answerFor(item: QuestionItem, answer: Answer): Answer | null {
   if (!item.many) return typeof answer === "string" ? answer : null;
   if (typeof answer === "string")
     return item.options.includes(answer) ? { picked: [answer], own: "" } : { picked: [], own: answer.trim() };
-  return { picked: item.options.filter((o) => answer.picked.includes(o)), own: answer.own.trim() };
+  const picked = item.options.filter((o, i) => answer.picked.includes(o) && item.options.indexOf(o) === i);
+  return { picked, own: answer.own.trim() };
 }
 
 /** One answer as the agent reads it. Ticked options go one to a line, so an option with a comma stays whole. */

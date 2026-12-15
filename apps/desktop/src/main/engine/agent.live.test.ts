@@ -58,6 +58,7 @@ for (const ai of SUBSCRIPTIONS) {
       const engine = new AgentEngine(funnel, () => "en", { codexHook, ai: async () => ai, leavesFolderOut: leaves });
       const tools = new ToolServer(engine);
       await tools.start();
+      onTestFinished(() => tools.stop());
       engine.attachTools(tools);
       const store = new Store(":memory:");
       const runner = new TaskRunner(
@@ -88,7 +89,6 @@ for (const ai of SUBSCRIPTIONS) {
             questionItems(t.question).map((q) => q.options[0] ?? "Go ahead"),
           );
       });
-      await tools.stop();
 
       console.log(
         JSON.stringify(
@@ -117,6 +117,7 @@ for (const ai of SUBSCRIPTIONS) {
       const engine = new AgentEngine(funnel, () => "en", { codexHook, ai: async () => ai, leavesFolderOut: leaves });
       const tools = new ToolServer(engine);
       await tools.start();
+      onTestFinished(() => tools.stop());
       engine.attachTools(tools);
       const store = new Store(":memory:");
       // An agent that asks before changing hello.md gets a yes, and the guard keeps a copy as the app does.
@@ -152,7 +153,6 @@ for (const ai of SUBSCRIPTIONS) {
       runner.followUp(task.id, text);
       runner.launch(task.id, text);
       const final = await settle(runner, store, task.id, go);
-      await tools.stop();
       console.log(JSON.stringify({ status: final.status, review: final.review }, null, 2));
       expect(final.status).toBe("done");
       expect(await readFile(join(work, "hello.md"), "utf8")).toMatch(/world/);
@@ -164,6 +164,7 @@ for (const ai of SUBSCRIPTIONS) {
       const engine = new AgentEngine(funnel, () => "en", { codexHook, ai: async () => ai, leavesFolderOut: leaves });
       const tools = new ToolServer(engine);
       await tools.start();
+      onTestFinished(() => tools.stop());
       engine.attachTools(tools);
       const store = new Store(":memory:");
       const runner = new TaskRunner(store, engine, () => {});
@@ -186,7 +187,6 @@ for (const ai of SUBSCRIPTIONS) {
         expect(store.getTask(task.id)?.files).toEqual([]);
         runner.answer(task.id, ["Agree the course dates"]);
       });
-      await tools.stop();
       console.log(JSON.stringify({ status: final.status, messages: final.messages.map((m) => m.text) }, null, 2));
       expect(final.status).toBe("done");
       expect(await readFile(join(work, "goal.md"), "utf8")).toMatch(/dates/i);
@@ -199,6 +199,7 @@ for (const ai of SUBSCRIPTIONS) {
       const engine = new AgentEngine(funnel, () => "en", { codexHook, ai: async () => ai, leavesFolderOut: leaves });
       const tools = new ToolServer(engine);
       await tools.start();
+      onTestFinished(() => tools.stop());
       engine.attachTools(tools);
       const store = new Store(":memory:");
       const runner = new TaskRunner(store, engine, () => {});
@@ -231,7 +232,6 @@ for (const ai of SUBSCRIPTIONS) {
         });
         runner.answer(task.id, answers);
       });
-      await tools.stop();
       const plan = await readFile(join(work, "offsite.md"), "utf8").catch(() => "");
       console.log(
         JSON.stringify(

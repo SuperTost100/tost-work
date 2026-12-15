@@ -78,6 +78,11 @@ describe("questions that take several answers", () => {
     expect(answerFor({ text: "Who pays?", options: ["Us", "Them"] }, { picked: ["Us"], own: "" })).toBeNull();
   });
 
+  it("keeps a ticked answer once when the question lists it twice", () => {
+    const twice = { text: "Which activities?", options: ["Hiking", "Hiking", "Museum"], many: true };
+    expect(answerFor(twice, { picked: ["Hiking"], own: "" })).toEqual({ picked: ["Hiking"], own: "" });
+  });
+
   it("puts each ticked answer on its own line for the agent, with the user's words after them", () => {
     expect(answerText({ picked: ["Hiking", "Cooking class, with lunch"], own: "" })).toBe(
       "- Hiking\n- Cooking class, with lunch",
