@@ -1,0 +1,189 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { App } from "@/App";
+import { nameMatches } from "@/components/ResetDialog";
+import { createMemoryApi } from "@/lib/memoryApi";
+import { Root } from "@/Root";
+import { DEFAULT_SETTINGS } from "../../../shared/model";
+
+const settings = {
+  ...DEFAULT_SETTINGS,
+  name: "Giulia",
+  level: "intermediate" as const,
+  setupDone: true,
+  welcomed: __APP_VERSION__,
+};
+
+// Find first, then act: waiting inside act holds back the updates the wait is for.
+const click = async (name: string | RegExp) => {
+  const target = await screen.findByRole("button", { name });
+  await act(async () => {
+    fireEvent.click(target);
+  });
+};
+
+const openUpdates = async () => {
+  await click("Settings");
+  await click("Updates and reset");
+};
+
+/** Types in the reset card's field and returns the card and its confirm button. */
+const typeInCard = async (text: string, yes: string) => {
+  const card = await screen.findByRole("alertdialog");
+  const field = within(card).getByRole("textbox");
+  fireEvent.change(field, { target: { value: text } });
+  return { card, yes: within(card).getByRole("button", { name: yes }) as HTMLButtonElement };
+};
+
+describe("nameMatches", () => {
+  it("ignores case and the spaces around the name, but not a different name", () => {
+    expect(nameMatches("  tost work ", "Tost Work")).toBe(true);
+    expect(nameMatches("Tost", "Tost Work")).toBe(false);
+    expect(nameMatches("", "Tost Work")).toBe(false);
+  });
+});
+
+describe("the Updates page", () => {
+  it("shows each state of the updater, with the action that fits it", async () => {
+    const api = createMemoryApi();
+    render(<App userName="Giulia" api={api} settings={settings} />);
+    await openUpdates();
+    expect(await screen.findByText(/runs from the source code/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Check now" })).toBeNull();
+
+    act(() => api.setUpdate({ status: "upToDate", at: new Date().toISOString() }));
+    expect(await screen.findByText(/This is the latest version · checked/)).toBeTruthy();
+    await click("Check now");
+    expect(api.updateCalls.checks).toBe(1);
+
+    act(() => api.setUpdate({ status: "checking" }));
+    expect(await screen.findByText("Looking for a new version…")).toBeTruthy();
+
+    act(() => api.setUpdate({ status: "downloading", version: "0.0.40-dev", percent: 42 }));
+    expect(await screen.findByText("Downloading 0.0.40 dev · 42%")).toBeTruthy();
+    expect((screen.getByRole("progressbar", { name: "Download" }) as HTMLProgressElement).value).toBe(42);
+
+    act(() => api.setUpdate({ status: "failed", reason: "offline" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/isn't connected to the internet/);
+    expect(screen.getByRole("link", { name: "Download from GitHub" }).getAttribute("href")).toMatch(/\/releases$/);
+    await click("Try again");
+    expect(api.updateCalls.checks).toBe(2);
+
+    act(() => api.setUpdate({ status: "unavailable", reason: "store" }));
+    expect(await screen.findByText(/Microsoft Store, which keeps it up to date/)).toBeTruthy();
+
+    act(() => api.setUpdate({ status: "ready", version: "0.0.40-dev" }));
+    expect(await screen.findByText(/installs when you restart Tost Work/)).toBeTruthy();
+    // The sidebar's notice has the same words, followed by the version; this is the page's own button.
+    await click("Restart to update");
+    expect(api.updateCalls.restarts).toBe(1);
+  });
+
+  it("opens from the app menu's Check for Updates and starts a check", async () => {
+    const api = createMemoryApi();
+    render(<App userName="Giulia" api={api} settings={settings} />);
+    await screen.findByRole("button", { name: "Settings" });
+    await act(async () => api.pressMenu("updates"));
+    expect(await screen.findByRole("heading", { name: "Updates and reset", level: 1 })).toBeTruthy();
+    expect(api.updateCalls.checks).toBe(1);
+  });
+});
+
+describe("the notice in the sidebar", () => {
+  it("shows a downloaded update, hides it on Later until a newer one, and restarts on click", async () => {
+    const api = createMemoryApi();
+    render(<App userName="Giulia" api={api} settings={settings} />);
+    await screen.findByRole("button", { name: "Settings" });
+    expect(screen.queryByText("0.0.40 dev is ready")).toBeNull();
+
+    act(() => api.setUpdate({ status: "ready", version: "0.0.40-dev" }));
+    expect(await screen.findByText("0.0.40 dev is ready")).toBeTruthy();
+    await click("Later");
+    expect(screen.queryByText("0.0.40 dev is ready")).toBeNull();
+
+    act(() => api.setUpdate({ status: "ready", version: "0.0.41-dev" }));
+    expect(await screen.findByText("0.0.41 dev is ready")).toBeTruthy();
+    await click(/Restart to update/);
+    expect(api.updateCalls.restarts).toBe(1);
+  });
+});
+
+describe("resetting Tost Work", () => {
+  it("lists what goes and stays, confirms only with the name typed, and starts setup again", async () => {
+    const api = createMemoryApi();
+    await api.settings.update(settings);
+    const project = await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
+    await api.tasks.start({ projectId: project.id, brief: "Write the quote", attachments: [] });
+    render(<Root api={api} />);
+    await openUpdates();
+    await click("Reset…");
+
+    const card = await screen.findByRole("alertdialog");
+    expect(within(card).getByText("The project, with its instructions and scheduled jobs")).toBeTruthy();
+    expect(within(card).getByText("The Skills folder")).toBeTruthy();
+    expect(within(card).getByText(/sign-ins/)).toBeTruthy();
+
+    let typed = await typeInCard("Tost", "Reset Tost Work");
+    expect(typed.yes.disabled).toBe(true);
+    typed = await typeInCard("tost work", "Reset Tost Work");
+    expect(typed.yes.disabled).toBe(false);
+    await act(async () => {
+      fireEvent.click(typed.yes);
+    });
+
+    expect(api.resets).toEqual(["app"]);
+    expect(await screen.findByLabelText("Your name")).toBeTruthy();
+    expect(await api.projects.list()).toEqual([]);
+  });
+
+  it("changes nothing when the card is cancelled", async () => {
+    const api = createMemoryApi();
+    render(<App userName="Giulia" api={api} settings={settings} />);
+    await openUpdates();
+    await click("Reset…");
+    const card = await screen.findByRole("alertdialog");
+    await act(async () => {
+      fireEvent.click(within(card).getByRole("button", { name: "Cancel" }));
+    });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(api.resets).toEqual([]);
+  });
+});
+
+describe("resetting a project", () => {
+  it("clears only that project's tasks, from its ⋯ menu", async () => {
+    const api = createMemoryApi();
+    const alpi = await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
+    const corso = await api.projects.create({ name: "Corso", folder: "/home/giulia/Corso" });
+    await api.tasks.start({ projectId: alpi.id, brief: "Write the quote", attachments: [] });
+    await api.tasks.start({ projectId: alpi.id, brief: "Write the letter", attachments: [] });
+    await api.tasks.start({ projectId: corso.id, brief: "Course outline", attachments: [] });
+    render(<App userName="Giulia" api={api} settings={settings} />);
+    await click("Projects");
+    await click(/^Alpi/);
+
+    api.pickInProjectMenu("reset");
+    await click("More for Alpi");
+    const card = await screen.findByRole("alertdialog", { name: 'Reset "Alpi"?' });
+    expect(
+      await within(card).findByText(
+        "The project's 2 tasks, with their conversations and history. 2 are still working or waiting for your answer, and stop first.",
+      ),
+    ).toBeTruthy();
+    expect(within(card).getByText("Its scheduled jobs")).toBeTruthy();
+
+    let typed = await typeInCard("Corso", "Reset the project");
+    expect(typed.yes.disabled).toBe(true);
+    typed = await typeInCard("alpi", "Reset the project");
+    await act(async () => {
+      fireEvent.click(typed.yes);
+    });
+
+    expect(api.resets).toEqual([alpi.id]);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(await api.tasks.listForProject(alpi.id)).toEqual([]);
+    expect(await api.tasks.listForProject(corso.id)).toHaveLength(1);
+    expect((await api.projects.list()).map((p) => p.name).sort()).toEqual(["Alpi", "Corso"]);
+    expect(screen.queryByText("Write the quote")).toBeNull();
+  });
+});

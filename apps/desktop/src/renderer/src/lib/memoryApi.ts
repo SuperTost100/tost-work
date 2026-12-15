@@ -13,6 +13,7 @@ import type {
   SkillMenuAction,
   TaskMenuAction,
   TostWorkApi,
+  UpdateState,
   WindowQuestion,
 } from "../../../shared/api";
 import type { LogLine } from "../../../shared/debug";
@@ -88,6 +89,12 @@ export type MemoryApi = TostWorkApi & {
   licensesOpened: number;
   /** What "Report this result" asked the main process to do, in order. */
   reports: { taskId: string; input: ResultReportInput }[];
+  /** Moves the updater to this state, as the main process does, and tells the window. */
+  setUpdate(state: UpdateState): void;
+  /** How many times the window asked for a check and for the restart. */
+  updateCalls: { checks: number; restarts: number };
+  /** The resets the window asked for, in order: "app", or a project's id. */
+  resets: string[];
   /** What the debug log buttons and menu items asked for, in order. */
   debugCalls: {
     revealed: string[];
@@ -152,6 +159,8 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     claude: { installed: true, version: "2.1.310", loggedIn: false },
   };
   let courseKey: CourseKey | null = null;
+  let update: UpdateState = { status: "unavailable", reason: "notPackaged" };
+  const updateListeners = new Set<(state: UpdateState) => void>();
   const settingsListeners = new Set<(s: Settings) => void>();
   const menuListeners = new Set<(a: MenuAction) => void>();
   const openListeners = new Set<(id: string) => void>();
@@ -297,12 +306,50 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     openLicenses: async () => {
       api.licensesOpened++;
     },
-    // As in a development run, which doesn't update itself.
+    // As in a development run, which doesn't update itself, until a test sets another state.
     updates: {
-      state: async () => ({ status: "unavailable", reason: "notPackaged" }),
-      check: async () => ({ status: "unavailable", reason: "notPackaged" }),
-      restart: async () => {},
-      onChange: () => () => {},
+      state: async () => update,
+      check: async () => {
+        api.updateCalls.checks++;
+        return update;
+      },
+      restart: async () => {
+        api.updateCalls.restarts++;
+      },
+      onChange: (l) => {
+        updateListeners.add(l);
+        return () => updateListeners.delete(l);
+      },
+    },
+    setUpdate: (state) => {
+      update = state;
+      for (const l of updateListeners) l(state);
+    },
+    updateCalls: { checks: 0, restarts: 0 },
+    resets: [],
+    // As the app: the data goes, and the settings are a new install's, so setup starts again.
+    reset: {
+      app: async () => {
+        api.resets.push("app");
+        projects = [];
+        tasks.clear();
+        logs.clear();
+        for (const id of [...jobs.keys()]) {
+          jobs.delete(id);
+          for (const l of jobListeners) l({ id, removed: true });
+        }
+        settings = { ...DEFAULT_SETTINGS };
+        return settings;
+      },
+      project: async (id) => {
+        if (!projects.some((p) => p.id === id)) throw new Error("That project doesn't exist");
+        api.resets.push(id);
+        for (const t of [...tasks.values()])
+          if (t.projectId === id) {
+            tasks.delete(t.id);
+            logs.delete(t.id);
+          }
+      },
     },
     onOpenTask: (l) => {
       openListeners.add(l);

@@ -5,6 +5,7 @@ import { ModelPicker } from "@/components/ModelPicker";
 import { NewProjectDialog } from "@/components/NewProjectDialog";
 import { ProjectInstructionsDialog } from "@/components/ProjectInstructionsDialog";
 import { ReportDialog } from "@/components/ReportDialog";
+import { AppResetDialog, ProjectResetDialog } from "@/components/ResetDialog";
 import { SavedToast } from "@/components/SavedToast";
 import { SearchDialog } from "@/components/SearchDialog";
 import { useClaudeGate } from "@/components/Unconfined";
@@ -14,6 +15,7 @@ import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
 import { useAsk, useConfirm } from "@/lib/useConfirm";
 import { useT } from "@/lib/useT";
+import { useUpdates } from "@/lib/useUpdates";
 import { About, type AboutPage } from "@/screens/About";
 import { Board } from "@/screens/Board";
 import { Home } from "@/screens/Home";
@@ -25,7 +27,7 @@ import { type SettingsGroup, Settings as SettingsScreen } from "@/screens/Settin
 import { Skills } from "@/screens/Skills";
 import { Soon } from "@/screens/Soon";
 import { Task } from "@/screens/Task";
-import { RECENT, type Section, Sidebar, SidebarRail } from "@/shell/Sidebar";
+import { RECENT, type ReadyUpdate, type Section, Sidebar, SidebarRail } from "@/shell/Sidebar";
 import { useData } from "@/state/useData";
 import type { MenuAction, ProjectMenuAction, TaskMenuAction, TostWorkApi } from "../../shared/api";
 import {
@@ -50,7 +52,8 @@ type Route =
   | { name: "project"; id: string }
   | { name: "task"; id: string }
   | { name: "profile" }
-  | { name: "settings"; group?: SettingsGroup }
+  /** `visit` opens the group again when Settings is already open, as the menu's "Check for updates" does. */
+  | { name: "settings"; group?: SettingsGroup; visit?: number }
   | { name: "about"; page: AboutPage }
   | { name: "soon"; section: "skills" | "jobs" | "board" };
 
@@ -116,7 +119,9 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   const debugOn = current.debug;
   useEffect(() => {
     if (!debugOn) return;
-    const { name, ...ids } = route;
+    // The visit count is no id: only names and ids go to the log.
+    const { name, ...ids } =
+      route.name === "settings" ? { name: route.name, ...(route.group ? { group: route.group } : {}) } : route;
     api?.debug.screen({ name, ...ids });
   }, [route, debugOn, api]);
   // The project whose "Add job" opened Jobs, so the builder starts in it.
@@ -146,6 +151,12 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   const [describingProject, setDescribingProject] = useState<string | null>(null);
   // The project whose instructions are being edited in the dialog.
   const [instructionsFor, setInstructionsFor] = useState<string | null>(null);
+  // The reset cards: the app's, from Settings, and a project's, from its menu.
+  const [resetAppOpen, setResetAppOpen] = useState(false);
+  const [resetFor, setResetFor] = useState<string | null>(null);
+  // The app's updater. The notice's × hides it for that version until the next start.
+  const update = useUpdates(api);
+  const [laterFor, setLaterFor] = useState<string | null>(null);
   // useT gives a new function on each render; through a ref, report stays the same function and effects that use it
   // don't run again.
   const words = useRef(t);
@@ -233,7 +244,20 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     else if (action === "describe") setDescribingProject(id);
     else if (action === "instructions") setInstructionsFor(id);
     else if (action === "reveal") void api?.projects.reveal(id).catch(report);
+    else if (action === "reset") setResetFor(id);
     else if (action === "remove") dropProject(id);
+  };
+  const restartForUpdate = () => void api?.updates.restart().catch(report);
+  const readyUpdate: ReadyUpdate | null =
+    update?.status === "ready" && update.version !== laterFor
+      ? { version: update.version, onRestart: restartForUpdate, onDismiss: () => setLaterFor(update.version) }
+      : null;
+  // The project stays, empty: its tasks leave the lists, and a task of it that was open gives way to the project.
+  const projectWasReset = (id: string) => {
+    const gone = tasks.filter((x) => x.projectId === id).map((x) => x.id);
+    for (const taskId of gone) removeTask(taskId);
+    setResetFor(null);
+    setRoute((r) => (r.name === "task" && gone.includes(r.id) ? { name: "project", id } : r));
   };
   // Starting a saved task opens it, to watch it work, as starting a new one does.
   const startSaved = async (id: string) => {
@@ -404,7 +428,14 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     } else if (action === "new-project") setDialogOpen(true);
     else if (action === "settings") setRoute({ name: "settings" });
     else if (action === "about") setRoute({ name: "about", page: "home" });
-    else if (action === "report") setReportOpen(true);
+    else if (action === "updates") {
+      setRoute((r) => ({
+        name: "settings",
+        group: "updates",
+        visit: (r.name === "settings" ? (r.visit ?? 0) : 0) + 1,
+      }));
+      void api?.updates.check().catch(report);
+    } else if (action === "report") setReportOpen(true);
     else if (action === "quick-edit") {
       if (!api || !quickEdit) return;
       void api.files.pick().then((picked) => {
@@ -673,6 +704,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   } else if (route.name === "settings") {
     screen = api ? (
       <SettingsScreen
+        key={route.visit}
         api={api}
         group={route.group}
         settings={current}
@@ -680,6 +712,10 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         onAbout={() => setRoute({ name: "about", page: "home" })}
         onNews={() => setRoute({ name: "about", page: "news" })}
         onReport={() => setReportOpen(true)}
+        update={update}
+        onRestart={restartForUpdate}
+        onResetApp={() => setResetAppOpen(true)}
+        onProjects={() => setRoute({ name: "projects" })}
       />
     ) : null;
   } else if (route.name === "about") {
@@ -756,6 +792,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           onOpenProject: (id) => setRoute({ name: "project", id }),
         }
       }
+      update={readyUpdate}
     />
   );
   return (
@@ -769,6 +806,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           isMac={isMac}
           onExpand={toggleSidebar}
           onSearch={() => setSearchOpen(true)}
+          update={readyUpdate}
         >
           {sidebar(false)}
         </SidebarRail>
@@ -830,6 +868,26 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
             closeWelcome();
             setReportOpen(true);
           }}
+        />
+      )}
+      {api && (
+        <AppResetDialog
+          api={api}
+          open={resetAppOpen}
+          onClose={() => setResetAppOpen(false)}
+          // The settings of a new install: Root shows setup again in place of the app.
+          onDone={(fresh) => {
+            setResetAppOpen(false);
+            onSettings?.(fresh);
+          }}
+        />
+      )}
+      {api && (
+        <ProjectResetDialog
+          api={api}
+          project={projects.find((p) => p.id === resetFor) ?? null}
+          onClose={() => setResetFor(null)}
+          onDone={(p) => projectWasReset(p.id)}
         />
       )}
       {api && (

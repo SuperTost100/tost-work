@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { lstat } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
-import { type Language, trashName } from "../../shared/i18n";
+import { type Language, type MessageKey, trashName } from "../../shared/i18n";
 import type {
   AgentProvider,
   Approval,
@@ -516,7 +516,7 @@ export class TaskRunner {
    */
   resume(taskId: string): Task {
     const task = this.mustGet(taskId);
-    if (this.running.has(taskId)) throw new UserError("error.stillWorking");
+    if (this.running.has(taskId)) throw new UserError("error.anyStillWorking");
     if (!task.interrupted && !task.sandboxNotReady) throw new UserError("error.onlyInterrupted");
     // A run started now could write to a file the restore is about to put back.
     if (this.restoring.has(taskId)) throw new UserError("error.waitRestore");
@@ -537,7 +537,7 @@ export class TaskRunner {
    */
   followUp(taskId: string, text: string, files: string[] = []): Task {
     const task = this.mustGet(taskId);
-    if (this.running.has(taskId)) throw new UserError("error.stillWorking");
+    if (this.running.has(taskId)) throw new UserError("error.anyStillWorking");
     // A run started now could write to a file the restore is about to put back.
     if (this.restoring.has(taskId)) throw new UserError("error.waitRestore");
     if (task.question || task.approval) throw new UserError("error.waitingAnswer");
@@ -752,7 +752,7 @@ export class TaskRunner {
   async stopProject(projectId: string): Promise<void> {
     this.removing.add(projectId);
     try {
-      await this.stopAll(projectId);
+      await this.stopAll(() => this.store.listProjectTasks(projectId), "error.projectStillWorking");
     } catch (err) {
       // Removal called off: the project stays, and takes new tasks again.
       this.removing.delete(projectId);
@@ -765,12 +765,19 @@ export class TaskRunner {
     this.removing.delete(projectId);
   }
 
-  private async stopAll(projectId: string): Promise<void> {
+  /**
+   * Stops every working or waiting task, in every project and in none, and waits for their runs to end, before the
+   * app's data is reset. The caller keeps new runs from starting meanwhile.
+   */
+  async stopEverything(): Promise<void> {
+    await this.stopAll(() => this.store.listAllTasks(), "error.anyStillWorking");
+  }
+
+  private async stopAll(tasksNow: () => Task[], stillWorking: MessageKey): Promise<void> {
     // A task putting files back or acting on a decision saves itself when done, whatever its status: it goes first.
-    if (this.store.listProjectTasks(projectId).some((t) => this.deciding.has(t.id) || this.restoring.has(t.id)))
+    if (tasksNow().some((t) => this.deciding.has(t.id) || this.restoring.has(t.id)))
       throw new UserError("error.savingFiles");
-    const active = () =>
-      this.store.listProjectTasks(projectId).filter((t) => t.status === "needs-you" || this.running.has(t.id));
+    const active = () => tasksNow().filter((t) => t.status === "needs-you" || this.running.has(t.id));
     // More than one round: a job can start a run in the gap while the first ones end.
     for (let round = 0; round < 5 && active().length > 0; round++) {
       const tasks = active();
@@ -780,12 +787,23 @@ export class TaskRunner {
       }
       await Promise.all(tasks.map((task) => this.ended.get(task.id)));
     }
-    if (active().length > 0) throw new UserError("error.projectStillWorking");
+    if (active().length > 0) throw new UserError(stillWorking);
   }
 
   /** How many tasks are working right now, so quitting can ask first. */
   workingCount(): number {
     return this.running.size;
+  }
+
+  /**
+   * What a restart would meet: runs still working, which it cuts off, and tasks waiting for the user's answer with no
+   * run left, which wait on after it. A task waiting on a card while its run is still on counts as working.
+   */
+  busyCounts(): { working: number; waiting: number } {
+    const waiting = this.store
+      .listActiveTasks()
+      .filter((t) => t.status === "needs-you" && !this.running.has(t.id)).length;
+    return { working: this.running.size, waiting };
   }
 
   isRunning(taskId: string): boolean {

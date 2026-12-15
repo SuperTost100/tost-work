@@ -80,7 +80,7 @@ Download the file for your computer from the [releases page](https://github.com/
 | Computer | File |
 | --- | --- |
 | Mac with Apple silicon (M1 and later) | `Tost.Work-<version>-arm64.dmg` |
-| Mac with Intel | `Tost.Work-<version>.dmg` |
+| Mac with Intel | `Tost.Work-<version>-x64.dmg` |
 | Windows (64-bit Intel or AMD) | `Tost.Work.Setup.<version>.exe` |
 | Linux (64-bit Intel or AMD) | `Tost.Work-<version>.AppImage` |
 
@@ -88,7 +88,7 @@ Download the file for your computer from the [releases page](https://github.com/
 - **Windows:** run the installer. It isn't signed yet, so Windows SmartScreen warns about an unknown publisher: choose More info, then Run anyway. On a Windows 11 PC with Smart App Control turned on, Windows blocks unsigned installers with no Run anyway button, so the app can't be installed there until it's signed ([#148](https://github.com/SuperTost100/tost-work/issues/148)).
 - **Linux:** make the file executable (`chmod +x Tost.Work-*.AppImage`) and open it. AppImages need FUSE 2, which Ubuntu 24.04 and later don't install by default: `sudo apt install libfuse2t64`. The AIs run their commands in a sandbox that needs `bubblewrap`, and `socat` for Claude Code. When something is missing, the app shows the commands to install it.
 
-Tost Work doesn't update itself yet, so download each new version from the releases page ([#149](https://github.com/SuperTost100/tost-work/issues/149)).
+From the next dev build on, Tost Work downloads new versions by itself and asks you to restart when one is ready, and Settings > Updates and reset shows your version and checks for a new one. Earlier builds don't update themselves, so download the next version from the releases page once ([#149](https://github.com/SuperTost100/tost-work/issues/149)).
 
 ### First launch
 

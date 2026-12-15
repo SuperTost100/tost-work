@@ -11,6 +11,7 @@ import {
   loadEngine,
   pickRelease,
   type Release,
+  restartQuestion,
   testFeed,
   type UpdateEngine,
   Updater,
@@ -243,6 +244,7 @@ function setup(over: Partial<UpdaterDeps> = {}) {
       error: (where) => events.push(["error", { where }]),
     },
     log: () => {},
+    now: () => new Date("2026-12-15T08:12:00.000Z"),
     ...over,
   };
   const updater = new Updater(deps);
@@ -255,6 +257,36 @@ function setup(over: Partial<UpdaterDeps> = {}) {
     restartFailed: () => restartFailed,
   };
 }
+
+describe("restartQuestion", () => {
+  it("restarts without asking when no task works or waits", () => {
+    expect(restartQuestion("en", { working: 0, waiting: 0 })).toBeNull();
+  });
+
+  it("asks, in red, while a task works, since the restart stops it", () => {
+    expect(restartQuestion("en", { working: 1, waiting: 0 })).toEqual({
+      message: "Restart now?",
+      detail: "A task is still working, and it stops if you restart now. You can resume it when Tost Work opens again.",
+      yes: "Restart now",
+      danger: true,
+    });
+  });
+
+  it("asks without red while tasks only wait for an answer, which they still do after it", () => {
+    const question = restartQuestion("it", { working: 0, waiting: 2 });
+    expect(question?.danger).toBe(false);
+    expect(question?.message).toBe("Riavviare adesso?");
+    expect(question?.detail).toBe(
+      "2 attività aspettano una tua risposta. Restano in attesa, e potrai risponder loro quando Tost Work si riapre.",
+    );
+  });
+
+  it("says both when tasks work and others wait", () => {
+    const detail = restartQuestion("en", { working: 3, waiting: 1 })?.detail ?? "";
+    expect(detail).toContain("3 tasks are still working");
+    expect(detail).toContain("A task is waiting for your answer");
+  });
+});
 
 describe("the updater", () => {
   afterEach(() => {
@@ -298,14 +330,14 @@ describe("the updater", () => {
 
   it("is up to date without loading electron-updater when there's no newer release", async () => {
     const { updater, loads } = setup({ fetch: latestIs("v0.1.0-alpha") });
-    expect(await updater.check()).toEqual({ status: "upToDate" });
+    expect(await updater.check()).toEqual({ status: "upToDate", at: "2026-12-15T08:12:00.000Z" });
     expect(loads()).toBe(0);
   });
 
   it("is up to date when the release's files name a version that isn't newer", async () => {
     const { updater, engine } = setup();
     engine.answer.available = false;
-    expect(await updater.check()).toEqual({ status: "upToDate" });
+    expect(await updater.check()).toEqual({ status: "upToDate", at: "2026-12-15T08:12:00.000Z" });
   });
 
   it("doesn't start a second check while one runs or an update is downloading", async () => {
@@ -391,7 +423,7 @@ describe("the updater", () => {
     const { updater, engine } = setup({ fetch });
     updater.start();
     await vi.advanceTimersByTimeAsync(0);
-    expect(updater.state).toEqual({ status: "upToDate" });
+    expect(updater.state).toEqual({ status: "upToDate", at: "2026-12-15T08:12:00.000Z" });
     expect(fetch).toHaveBeenCalledTimes(1);
     // The next check finds a release published meanwhile.
     latest = "v0.2.0-alpha";

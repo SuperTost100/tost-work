@@ -32,6 +32,8 @@ export function menuTemplate(o: MenuOptions): MenuItemConstructorOptions[] {
     click: action("settings"),
   };
   const about: MenuItemConstructorOptions = { label: t("appMenu.about"), click: o.about };
+  // Opens Settings on the Updates row, which checks at once (#149).
+  const updates: MenuItemConstructorOptions = { label: t("appMenu.checkUpdates"), click: action("updates") };
 
   const file: MenuItemConstructorOptions = {
     label: t("appMenu.file"),
@@ -110,7 +112,7 @@ export function menuTemplate(o: MenuOptions): MenuItemConstructorOptions[] {
     submenu: [
       { label: t("report.menu"), click: action("report") },
       { label: "tost.one", click: o.openSite },
-      ...(isMac ? [] : [{ type: "separator" } as const, about]),
+      ...(isMac ? [] : [{ type: "separator" } as const, about, updates]),
     ],
   };
 
@@ -119,6 +121,7 @@ export function menuTemplate(o: MenuOptions): MenuItemConstructorOptions[] {
     label: "Tost Work",
     submenu: [
       about,
+      updates,
       { type: "separator" },
       settingsItem,
       { type: "separator" },

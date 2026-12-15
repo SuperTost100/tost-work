@@ -684,6 +684,19 @@ export class DebugLogs {
     }
   }
 
+  /**
+   * Deletes every task log and the app log, for a reset of the app. The events log stays: it names no task, file or
+   * text of the user's, and a problem report after the reset still needs it.
+   */
+  async removeAll(): Promise<void> {
+    await this.flush();
+    this.sizes.clear();
+    this.capped.clear();
+    this.reported = false;
+    await rm(join(this.dir, "tasks"), { recursive: true, force: true });
+    for (const name of ["app.log", "app.1.log"]) await rm(join(this.dir, name), { force: true });
+  }
+
   /** Resolves once every line asked for so far is written. */
   flush(): Promise<void> {
     return this.queue;

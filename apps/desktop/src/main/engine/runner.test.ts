@@ -1196,6 +1196,28 @@ describe("stopping a project's tasks", () => {
   });
 });
 
+describe("stopping every task, before a reset of the app", () => {
+  it("stops the working and the waiting tasks of every project and of none, and counts them for a restart first", async () => {
+    const { store, runner } = setup();
+    const folder = await mkdtemp(join(tmpdir(), "tw-project-"));
+    store.saveProject({ id: "p", name: "P", description: "", folder, instructions: "", createdAt: "2026-10-01" });
+    const mine = runner.create({ projectId: "p", brief: "Write a proposal", workdir: folder });
+    const loose = runner.create({ projectId: null, brief: "Write a proposal", workdir: "/q" });
+    // Waiting for an answer with no run left, as after the app restarted.
+    const waiting = runner.create({ projectId: null, brief: "Write a proposal", workdir: "/q" });
+    store.saveTask({ ...(store.getTask(waiting.id) as Task), status: "needs-you" });
+    const runs = [runner.start(mine.id), runner.start(loose.id)];
+    await waitFor(() => runner.isRunning(mine.id) && runner.isRunning(loose.id));
+    expect(runner.busyCounts()).toEqual({ working: 2, waiting: 1 });
+
+    await runner.stopEverything();
+    await Promise.all(runs);
+    for (const id of [mine.id, loose.id, waiting.id]) expect(store.getTask(id)?.status).toBe("stopped");
+    expect(runner.busyCounts()).toEqual({ working: 0, waiting: 0 });
+    await rm(folder, { recursive: true });
+  });
+});
+
 describe("a rename while the run ends", () => {
   it("keeps the new name when the engine ends without a last event", async () => {
     let release: () => void = () => {};

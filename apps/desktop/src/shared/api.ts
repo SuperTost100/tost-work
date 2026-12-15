@@ -92,7 +92,9 @@ export type MenuAction =
   | "rename"
   | "reveal"
   | "toggle-sidebar"
-  | "report";
+  | "report"
+  /** Opens Settings on the Updates row and checks for a new version. */
+  | "updates";
 
 /**
  * How "Report this result" reaches the AI's maker, from what cli-funnel says about the AI: the AI sends the report
@@ -143,7 +145,8 @@ export type JobChange = Job | { id: string; removed: true };
 export type UpdateState =
   | { status: "idle" }
   | { status: "checking" }
-  | { status: "upToDate" }
+  /** `at` is when the check found nothing newer, as an ISO time. */
+  | { status: "upToDate"; at: string }
   | { status: "downloading"; version: string; percent: number }
   | { status: "ready"; version: string }
   | { status: "failed"; reason: UpdateFailure }
@@ -201,6 +204,19 @@ export interface TostWorkApi {
      */
     restart(): Promise<void>;
     onChange(listener: (state: UpdateState) => void): () => void;
+  };
+  /**
+   * Resetting the app or one project (#150), after stopping the tasks still working. Neither touches a project's folder
+   * or its files, the Skills folder, or the AIs' sign-ins. The window asks the user first.
+   */
+  reset: {
+    /**
+     * Clears the settings, setup, projects, tasks with their history and copies, jobs and logs, and resolves with the
+     * settings of a new install, which start setup again.
+     */
+    app(): Promise<Settings>;
+    /** Clears the project's tasks with their history and copies. The project, its folder and its jobs stay. */
+    project(id: string): Promise<void>;
   };
   /** The subscriptions, one per agent CLI. */
   account: {
@@ -422,7 +438,7 @@ export type TaskMenuAction =
 export type SkillMenuAction = "rename" | "reveal" | "delete" | "export";
 
 /** What the project menu offers. */
-export type ProjectMenuAction = "rename" | "describe" | "instructions" | "reveal" | "remove";
+export type ProjectMenuAction = "rename" | "describe" | "instructions" | "reveal" | "reset" | "remove";
 
 /** Where the panel's buttons take the main window. */
 export type PanelTarget = { taskId: string } | { action: "new-task" | "settings" };
@@ -551,4 +567,6 @@ export const IPC = {
   updatesCheck: "updates:check",
   updatesRestart: "updates:restart",
   updatesChanged: "updates:changed",
+  resetApp: "reset:app",
+  resetProject: "reset:project",
 } as const;

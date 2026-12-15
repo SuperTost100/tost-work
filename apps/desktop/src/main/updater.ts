@@ -1,4 +1,5 @@
-import type { UpdateFailure, UpdateState } from "../shared/api";
+import type { UpdateFailure, UpdateState, WindowQuestion } from "../shared/api";
+import { type Language, translate } from "../shared/i18n";
 import type { AppLog } from "./engine/runner";
 import type { EventLog } from "./eventLog";
 
@@ -197,6 +198,30 @@ export function failureOf(err: unknown, phase: "check" | "download" | "install",
   return phase === "download" ? "download" : "network";
 }
 
+/**
+ * The question before restarting for an update, or null to restart at once. Tost decided on 2026-12-15 that it asks
+ * only while a task is working, which the restart stops, or waiting for the user's answer, which waits on.
+ */
+export function restartQuestion(
+  lang: Language,
+  busy: { working: number; waiting: number },
+): Omit<WindowQuestion, "id"> | null {
+  if (busy.working === 0 && busy.waiting === 0) return null;
+  const n = (count: number) => ({ n: String(count) });
+  const detail: string[] = [];
+  if (busy.working === 1) detail.push(translate(lang, "update.askWorking"));
+  else if (busy.working > 1) detail.push(translate(lang, "update.askWorkingMany", n(busy.working)));
+  if (busy.waiting === 1) detail.push(translate(lang, "update.askWaiting"));
+  else if (busy.waiting > 1) detail.push(translate(lang, "update.askWaitingMany", n(busy.waiting)));
+  return {
+    message: translate(lang, "update.askTitle"),
+    detail: detail.join(" "),
+    yes: translate(lang, "update.restartNow"),
+    // Red only when the restart cuts something off.
+    danger: busy.working > 0,
+  };
+}
+
 /** What the updater uses of electron-updater's AppUpdater, so the tests can stand in for it. */
 export interface UpdateEngine {
   autoDownload: boolean;
@@ -240,6 +265,8 @@ export interface UpdaterDeps {
   restartFailed: () => void;
   events: Pick<EventLog, "app" | "error">;
   log: AppLog;
+  /** The time a check found no newer version, which Settings shows. */
+  now?: () => Date;
 }
 
 /**
@@ -298,7 +325,7 @@ export class Updater {
         clearTimeout(timer),
       );
       if (!tag) {
-        this.set({ status: "upToDate" });
+        this.set(this.upToDate());
         return this.current;
       }
       const engine = await this.loadEngine();
@@ -311,7 +338,7 @@ export class Updater {
       const result = await engine.checkForUpdates();
       // The release's files can name a version that isn't newer, and electron-updater then has nothing to download.
       if (!result?.isUpdateAvailable || !result.downloadPromise) {
-        this.set({ status: "upToDate" });
+        this.set(this.upToDate());
         return this.current;
       }
       phase = "download";
@@ -345,6 +372,10 @@ export class Updater {
     } catch (err) {
       this.installFailed(err);
     }
+  }
+
+  private upToDate(): UpdateState {
+    return { status: "upToDate", at: (this.deps.now?.() ?? new Date()).toISOString() };
   }
 
   private loadEngine(): Promise<UpdateEngine> {
