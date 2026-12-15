@@ -239,8 +239,10 @@ export class TaskRunner {
     const project: Project | null = task.projectId ? (this.store.getProject(task.projectId) ?? null) : null;
     const controller = new AbortController();
     this.running.set(taskId, controller);
-    // Copies kept after the last run ended wait for this one, which makes the change.
-    for (const u of this.unconfirmed.get(taskId) ?? []) u.next = false;
+    // Copies kept after the last run ended wait for the run that uses their permission. The engine reads the
+    // permissions it carries before its first event, so a run that fails or stops before any event leaves them for
+    // the next run, and their copies wait with them instead of being dropped at this run's end.
+    const carried = (this.unconfirmed.get(taskId) ?? []).filter((u) => u.next);
     let release = () => {};
     this.ended.set(taskId, new Promise<void>((resolve) => (release = resolve)));
     try {
@@ -269,6 +271,7 @@ export class TaskRunner {
       if (!checked) task = this.save(applyEvent(this.mustGet(taskId), { type: "stopped" }, this.now()));
       const events = checked ? this.engine.run({ task, project, workdir, followUp, signal: controller.signal }) : [];
       for await (const sent of events) {
+        for (const u of carried.splice(0)) u.next = false;
         // The run's files are settled by now, and the task still shows as running while they're checked.
         if (sent.type === "done" || sent.type === "failed" || sent.type === "stopped")
           await this.unlistUnchanged(taskId, controller.signal);

@@ -24,7 +24,7 @@ async function setup(provider: "codex" | "claude") {
   const keptDir = await mkdtemp(join(tmpdir(), "tw-listed-kept-"));
   const note = join(work, "note.txt");
   await writeFile(note, "v1");
-  const holder: { engine?: AgentEngine; steps: Steps } = { steps: async () => {} };
+  const holder: { engine?: AgentEngine; steps: Steps; online: boolean } = { steps: async () => {}, online: true };
   const funnel = {
     models: async () => [{ id: "m", efforts: [{ id: "medium" }], defaultEffort: "medium" }],
     stream: (input: { onApproval?: (r: ApprovalRequest) => Promise<unknown> }) => {
@@ -50,7 +50,11 @@ async function setup(provider: "codex" | "claude") {
       };
     },
   } as unknown as AgentFunnel;
-  const engine = new AgentEngine(funnel, () => "en", { codexHook: async () => {}, claudeFolder: async () => {} });
+  const engine = new AgentEngine(funnel, () => "en", {
+    codexHook: async () => {},
+    claudeFolder: async () => {},
+    online: () => holder.online,
+  });
   holder.engine = engine;
   engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
   const store = new Store(":memory:");
@@ -185,6 +189,34 @@ describe("a file replaced with the user's permission", () => {
     expect(listing(decided, note)).toEqual({ path: note, ...CHANGED });
     await waitFor(() => get().status === "done");
     expect(listing(get(), note)).toEqual({ path: note, ...CHANGED });
+    await runner.restore(id, note);
+    expect(await readFile(note, "utf8")).toBe("v1");
+  });
+
+  it("keeps its copy when the run the decision started fails before the AI starts", async () => {
+    const { id, note, runner, get, go, holder } = await setup("claude");
+    // The AI asks and ends its turn. The user allows the overwrite while offline, so the run the decision starts fails
+    // before the engine reads the permission it carries.
+    await go(({ engine }) => engine.approve(id, "overwrite", [note]), []);
+    holder.online = false;
+    await runner.decide(id, "allow");
+    await waitFor(() => get().status === "failed");
+    expect(get().kept?.map((k) => k.path)).toEqual([note]);
+    // Back online, the follow-up replaces the file with no card, so the copy kept on the decision is its only copy.
+    holder.online = true;
+    runner.followUp(id, "Try again");
+    const answers: unknown[] = [];
+    await go(
+      async ({ approve }) => {
+        answers.push(await approve({ id: "w1", tool: "Write", input: { file_path: "note.txt", content: "v9" } }));
+        await writeFile(note, "v9");
+      },
+      [],
+      "Try again",
+    );
+    expect(answers).toEqual(["allow"]);
+    expect(listing(get(), note)).toEqual({ path: note, ...CHANGED });
+    expect(get().kept?.map((k) => k.path)).toEqual([note]);
     await runner.restore(id, note);
     expect(await readFile(note, "utf8")).toBe("v1");
   });
