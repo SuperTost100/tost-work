@@ -779,6 +779,8 @@ const en = {
   "unconfined.p2":
     "When Claude edits files itself, it works only in the task's folder and asks before it changes or deletes a file that already exists. Commands that delete files are refused, but other commands aren't checked this way and could change a file without asking. ChatGPT stays inside the folder on Windows too.",
   "unconfined.go": "Continue",
+  "error.updateRestarting":
+    "Tost Work is restarting to install an update, so the task didn't start. Send it again once Tost Work has opened.",
   "error.unconfinedNotOk":
     "Claude didn't start, because on Windows it isn't limited to the task's folder and you haven't accepted the notice that says so. Start a task on Claude in Tost Work to read it.",
   "sandbox.title": "The AIs' sandbox isn't ready",
@@ -1599,6 +1601,8 @@ const it: Record<MessageKey, string> = {
   "unconfined.p2":
     "Quando modifica i file direttamente, Claude lavora solo nella cartella dell'attività e chiede il permesso prima di cambiare o eliminare un file che esiste già. I comandi che eliminano file vengono rifiutati, mentre gli altri comandi non hanno questo controllo e potrebbero cambiare un file senza chiedere. ChatGPT, anche su Windows, resta dentro la cartella.",
   "unconfined.go": "Continua",
+  "error.updateRestarting":
+    "Tost Work si sta riavviando per installare un aggiornamento, quindi l'attività non è partita. Inviala di nuovo quando Tost Work si sarà riaperto.",
   "error.unconfinedNotOk":
     "Claude non è partito, perché su Windows non è limitato alla cartella dell'attività e non hai ancora accettato l'avviso che lo spiega. Avvia un'attività con Claude in Tost Work per leggerlo.",
   "sandbox.title": "Il sandbox delle AI non è pronto",

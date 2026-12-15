@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UpdateState } from "../shared/api";
 import {
   CHECK_EVERY_MS,
+  CHECK_TIMEOUT_MS,
   type Fetch,
   failureOf,
   findRelease,
@@ -344,6 +345,27 @@ describe("the updater", () => {
     expect(await updater.check()).toEqual({ status: "failed", reason: "download" });
   });
 
+  it("gives up on a release check that stalls, and checks again afterwards", async () => {
+    vi.useFakeTimers();
+    let stall = true;
+    const signals: (AbortSignal | undefined)[] = [];
+    const fetch: Fetch = async (url, init) => {
+      signals.push(init?.signal);
+      // GitHub sends the headers, then the body never comes.
+      return stall ? new Response(new ReadableStream({ start: () => {} })) : latestIs("v0.2.0-alpha")(url, init);
+    };
+    const { updater } = setup({ fetch });
+    const checked = updater.check();
+    await vi.advanceTimersByTimeAsync(CHECK_TIMEOUT_MS - 1);
+    expect(updater.state).toEqual({ status: "checking" });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await checked).toEqual({ status: "failed", reason: "network" });
+    // The request itself is cancelled too, not only the wait for it.
+    expect(signals[0]?.aborted).toBe(true);
+    stall = false;
+    expect(await updater.check()).toEqual({ status: "ready", version: "0.2.0-alpha" });
+  });
+
   it("writes each step to the events log, not each percent", async () => {
     const { updater, engine, events } = setup();
     let finish = (_: unknown) => {};
@@ -414,12 +436,53 @@ describe("restarting to update", () => {
     expect(events.at(-1)).toEqual(["update", { status: "restart", version: "0.2.0-alpha" }]);
   });
 
-  it("stays ready when the user cancels the question about working tasks", async () => {
-    const { updater, engine } = setup({ confirmRestart: async () => false });
+  it("stays ready when the user cancels the question about working tasks, and asks again next time", async () => {
+    let asked = 0;
+    const { updater, engine } = setup({
+      confirmRestart: async () => {
+        asked++;
+        return false;
+      },
+    });
     await updater.check();
     await updater.restart();
     expect(engine.installs).toEqual([]);
     expect(updater.state).toEqual({ status: "ready", version: "0.2.0-alpha" });
+    await updater.restart();
+    expect(asked).toBe(2);
+  });
+
+  it("asks once and installs once when Restart is pressed again while the question is open", async () => {
+    const answers: ((yes: boolean) => void)[] = [];
+    const { updater, engine } = setup({ confirmRestart: () => new Promise((resolve) => answers.push(resolve)) });
+    await updater.check();
+    const first = updater.restart();
+    const second = updater.restart();
+    for (const answer of answers) answer(true);
+    await Promise.all([first, second]);
+    expect(answers).toHaveLength(1);
+    expect(engine.installs).toEqual([[true, true]]);
+  });
+
+  it("holds new runs from the user's yes until the app quits, and lets them run again if the install fails", async () => {
+    const answers: ((yes: boolean) => void)[] = [];
+    const { updater, engine } = setup({ confirmRestart: () => new Promise((resolve) => answers.push(resolve)) });
+    await updater.check();
+    expect(updater.restarting).toBe(false);
+    // While the question is open, tasks still run: the user may say no.
+    const cancelled = updater.restart();
+    expect(updater.restarting).toBe(false);
+    answers[0]?.(false);
+    await cancelled;
+    expect(updater.restarting).toBe(false);
+    const approved = updater.restart();
+    answers[1]?.(true);
+    await approved;
+    expect(engine.installs).toHaveLength(1);
+    expect(updater.restarting).toBe(true);
+    // On a Mac, Squirrel.Mac reports a failed install after quitAndInstall has returned.
+    engine.emit("error", new Error("Squirrel.Mac couldn't install"));
+    expect(updater.restarting).toBe(false);
   });
 
   it("fails as an install, and lets the app carry on, when the installer reports an error", async () => {

@@ -448,6 +448,47 @@ app.whenReady().then(async () => {
     if (needsUnconfinedOk(provider, process.platform, store.getSettings().unconfinedAcknowledged))
       throw new UserError("error.unconfinedNotOk");
   };
+  // The app's own updater (#149): GitHub's releases at start and every few hours, downloaded in the background and
+  // installed only when the user restarts for it. Made before the tasks and jobs, which wait while it restarts; it
+  // starts checking further down.
+  const updater = new Updater({
+    version: app.getVersion(),
+    unavailable: unavailableReason({
+      packaged: app.isPackaged,
+      windowsStore: process.windowsStore === true,
+      platform: process.platform,
+      appImage: process.env.APPIMAGE,
+    }),
+    load: () => loadEngine(process.platform),
+    fetch: (url, init) => net.fetch(url, init),
+    // Only a build made for testing the updater reads the variable; in any other the condition is false at build time.
+    feed:
+      __UPDATE_TEST_BUILD__ && process.env.TOST_WORK_UPDATE_FEED ? testFeed(process.env.TOST_WORK_UPDATE_FEED) : GITHUB,
+    online: () => net.isOnline(),
+    changed: (state) => toWindows(IPC.updatesChanged, state),
+    // Tasks still working stop at the restart, so it asks first, as quitting does. Then the quit it starts goes ahead.
+    confirmRestart: async () => {
+      const working = runner.workingCount();
+      if (working > 0) {
+        const lang = language();
+        const answer = await askInWindow({
+          message:
+            working === 1 ? translate(lang, "quit.title") : translate(lang, "quit.titleMany", { n: String(working) }),
+          detail: translate(lang, working === 1 ? "update.restartDetail" : "update.restartDetailMany"),
+          yes: translate(lang, "update.restart"),
+          danger: true,
+        }).catch((): QuestionAnswer => "no");
+        if (answer !== "yes") return false;
+      }
+      quitting = true;
+      return true;
+    },
+    restartFailed: () => {
+      quitting = false;
+    },
+    events,
+    log,
+  });
   const runner = new TaskRunner(
     store,
     engine,
@@ -465,7 +506,11 @@ app.whenReady().then(async () => {
     },
     appLog,
     language,
-    (task) => refuseUnconfined(task.provider ?? "codex"),
+    (task) => {
+      // Between the yes to an update's restart and the quit, a run would be cut off without being asked about.
+      if (updater.restarting) throw new UserError("error.updateRestarting");
+      refuseUnconfined(task.provider ?? "codex");
+    },
   );
   // Set once the tray exists below; jobs and tasks changing before that have nothing to update.
   let trayChanged = () => {};
@@ -506,12 +551,16 @@ app.whenReady().then(async () => {
     },
   });
   // Every half minute, and on waking up, when a missed run is due straight away.
-  const lookAtJobs = () =>
+  // While the app restarts for an update, a job that's due waits: the new version runs it, or the next look does if
+  // the install fails.
+  const lookAtJobs = () => {
+    if (updater.restarting) return;
     void jobs.tick().catch((err: unknown) => {
       console.error("Jobs couldn't run", err);
       appLog("error", "Jobs couldn't run", err);
       events.error("jobs", err);
     });
+  };
   setInterval(lookAtJobs, 30_000);
   powerMonitor.on("resume", lookAtJobs);
   powerMonitor.on("unlock-screen", lookAtJobs);
@@ -717,46 +766,6 @@ app.whenReady().then(async () => {
     void tools?.stop();
     funnel.close();
     store.close();
-  });
-  // The app's own updater (#149): GitHub's releases at start and every few hours, downloaded in the background and
-  // installed only when the user restarts for it.
-  const updater = new Updater({
-    version: app.getVersion(),
-    unavailable: unavailableReason({
-      packaged: app.isPackaged,
-      windowsStore: process.windowsStore === true,
-      platform: process.platform,
-      appImage: process.env.APPIMAGE,
-    }),
-    load: () => loadEngine(process.platform),
-    fetch: (url, init) => net.fetch(url, init),
-    // Only a build made for testing the updater reads the variable; in any other the condition is false at build time.
-    feed:
-      __UPDATE_TEST_BUILD__ && process.env.TOST_WORK_UPDATE_FEED ? testFeed(process.env.TOST_WORK_UPDATE_FEED) : GITHUB,
-    online: () => net.isOnline(),
-    changed: (state) => toWindows(IPC.updatesChanged, state),
-    // Tasks still working stop at the restart, so it asks first, as quitting does. Then the quit it starts goes ahead.
-    confirmRestart: async () => {
-      const working = runner.workingCount();
-      if (working > 0) {
-        const lang = language();
-        const answer = await askInWindow({
-          message:
-            working === 1 ? translate(lang, "quit.title") : translate(lang, "quit.titleMany", { n: String(working) }),
-          detail: translate(lang, working === 1 ? "update.restartDetail" : "update.restartDetailMany"),
-          yes: translate(lang, "update.restart"),
-          danger: true,
-        }).catch((): QuestionAnswer => "no");
-        if (answer !== "yes") return false;
-      }
-      quitting = true;
-      return true;
-    },
-    restartFailed: () => {
-      quitting = false;
-    },
-    events,
-    log,
   });
   ipc.handle(IPC.updatesState, () => updater.state);
   ipc.handle(IPC.updatesCheck, () => updater.check());

@@ -5,6 +5,9 @@ import type { EventLog } from "./eventLog";
 /** How often a running app looks for a new version, after the check at start. */
 export const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
 
+/** How long the question to GitHub may take, answer included, before the check fails and the next one can run. */
+export const CHECK_TIMEOUT_MS = 30_000;
+
 /** Where releases are listed and downloaded: GitHub, or a local server in a build made for testing the updater. */
 export interface Feed {
   /** The repository's page: `<site>/releases/latest` and `<site>/releases/download/<tag>/`. */
@@ -83,7 +86,10 @@ export function pickRelease(current: string, releases: Release[]): string | null
 }
 
 /** `fetch` as Electron's `net.fetch` offers it, which goes through the system's proxy. */
-export type Fetch = (url: string, init?: { headers?: Record<string, string> }) => Promise<Response>;
+export type Fetch = (
+  url: string,
+  init?: { headers?: Record<string, string>; signal?: AbortSignal },
+) => Promise<Response>;
 
 /** An HTTP error with its status, which `failureOf` reads as electron-updater's own. */
 class HttpStatusError extends Error {
@@ -93,10 +99,25 @@ class HttpStatusError extends Error {
   }
 }
 
-async function getJson(fetch: Fetch, url: string): Promise<unknown> {
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
-  if (!res.ok) throw new HttpStatusError(res.status);
-  return res.json();
+/** `work`, or the signal's reason once it aborts, whichever comes first. */
+function until<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    if (signal.aborted) return abort();
+    signal.addEventListener("abort", abort, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
+}
+
+async function getJson(fetch: Fetch, url: string, signal: AbortSignal): Promise<unknown> {
+  // The deadline also covers reading the body, which can stall after the headers, and not every fetch stops that.
+  return until(
+    fetch(url, { headers: { Accept: "application/json" }, signal }).then((res) => {
+      if (!res.ok) throw new HttpStatusError(res.status);
+      return res.json();
+    }),
+    signal,
+  );
 }
 
 /** A release from GitHub's answer, which comes from the network and is checked like any other input. */
@@ -112,17 +133,22 @@ function releaseOf(item: unknown): (Release & { draft: boolean }) | null {
  * for GitHub's latest full release, at the repository's own address, which has no API rate limit: a classroom behind
  * one address could pass the API's 60 requests an hour. A dev build lists the newest releases through the API.
  */
-export async function findRelease(current: string, feed: Feed, fetch: Fetch): Promise<string | null> {
+export async function findRelease(
+  current: string,
+  feed: Feed,
+  fetch: Fetch,
+  signal: AbortSignal = new AbortController().signal,
+): Promise<string | null> {
   let releases: Release[];
   if (stageOf(current) === "dev") {
-    const list = await getJson(fetch, `${feed.api}/releases?per_page=30`);
+    const list = await getJson(fetch, `${feed.api}/releases?per_page=30`, signal);
     releases = (Array.isArray(list) ? list : [])
       .map(releaseOf)
       .filter((r): r is Release & { draft: boolean } => r !== null && !r.draft);
   } else {
     let latest: unknown;
     try {
-      latest = await getJson(fetch, `${feed.site}/releases/latest`);
+      latest = await getJson(fetch, `${feed.site}/releases/latest`, signal);
     } catch (err) {
       // No full release yet, so nothing to update to.
       if (err instanceof HttpStatusError && err.statusCode === 404) return null;
@@ -195,7 +221,7 @@ export async function loadEngine(platform: NodeJS.Platform): Promise<UpdateEngin
   const updater = await import("electron-updater");
   if (platform === "darwin") return new updater.MacUpdater();
   if (platform === "win32") return new updater.NsisUpdater();
-  return new updater.AppImageUpdater();
+  return new (await import("./appImage")).AppImageInstaller();
 }
 
 export interface UpdaterDeps {
@@ -224,7 +250,8 @@ export class Updater {
   private current: UpdateState;
   private engine: Promise<UpdateEngine> | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
-  private installing = false;
+  /** Where a restart for the update is: asking the user, or installing once they said yes. */
+  private restartStep: "asking" | "installing" | null = null;
 
   constructor(private deps: UpdaterDeps) {
     this.current = deps.unavailable ? { status: "unavailable", reason: deps.unavailable } : { status: "idle" };
@@ -232,6 +259,14 @@ export class Updater {
 
   get state(): UpdateState {
     return this.current;
+  }
+
+  /**
+   * True from the user's yes to the restart until the app quits, or until the install fails. A task started then would
+   * be cut off without the question, which counted only the tasks working when it was asked, so none may start.
+   */
+  get restarting(): boolean {
+    return this.restartStep === "installing";
   }
 
   /** The first check now, then one every `every` milliseconds. Nothing on a build that doesn't update itself. */
@@ -252,8 +287,16 @@ export class Updater {
       return this.current;
     this.set({ status: "checking" });
     let phase: "check" | "download" = "check";
+    // A timer of its own rather than AbortSignal.timeout, so the tests' fake clock runs it.
+    const deadline = new AbortController();
+    const timer = setTimeout(
+      () => deadline.abort(new Error(`GitHub didn't answer in ${CHECK_TIMEOUT_MS / 1000} s`)),
+      CHECK_TIMEOUT_MS,
+    );
     try {
-      const tag = await findRelease(this.deps.version, this.deps.feed, this.deps.fetch);
+      const tag = await findRelease(this.deps.version, this.deps.feed, this.deps.fetch, deadline.signal).finally(() =>
+        clearTimeout(timer),
+      );
       if (!tag) {
         this.set({ status: "upToDate" });
         return this.current;
@@ -283,10 +326,17 @@ export class Updater {
 
   /** Quits and installs the update that's ready, then opens the new version. */
   async restart(): Promise<void> {
-    if (this.current.status !== "ready" || this.installing) return;
+    if (this.current.status !== "ready" || this.restartStep) return;
     const { version } = this.current;
-    if (!(await this.deps.confirmRestart())) return;
-    this.installing = true;
+    // Taken before the question, so Restart pressed again while it's open neither asks twice nor installs twice.
+    this.restartStep = "asking";
+    let yes = false;
+    try {
+      yes = await this.deps.confirmRestart();
+    } finally {
+      this.restartStep = yes ? "installing" : null;
+    }
+    if (!yes) return;
     this.deps.events.app("update", { status: "restart", version });
     try {
       const engine = await this.loadEngine();
@@ -323,7 +373,7 @@ export class Updater {
       // Errors of a check or a download also reject their promise; only the install's come here alone, as on a Mac,
       // where Squirrel.Mac installs after quitAndInstall has returned.
       engine.on("error", (err) => {
-        if (this.installing) this.installFailed(err);
+        if (this.restartStep === "installing") this.installFailed(err);
       });
       return engine;
     });
@@ -335,7 +385,7 @@ export class Updater {
   }
 
   private installFailed(err: unknown): void {
-    this.installing = false;
+    this.restartStep = null;
     this.fail("install", err);
     this.deps.restartFailed();
   }
