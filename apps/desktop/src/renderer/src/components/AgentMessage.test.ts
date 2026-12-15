@@ -50,6 +50,19 @@ describe("messageHtml", () => {
       expect(performance.now() - start).toBeLessThan(500);
     });
 
+    it("but leaves text that only looks like a link, such as code in a sentence", () => {
+      const html = messageHtml("Call callbacks[i](first, second).");
+      expect(html).toContain("callbacks[i](first, second)");
+    });
+
+    it("for a path with a bracketed folder after a space", () =>
+      shows("Vedi [a.txt](/home/anna/Documenti (2024)/a.txt).", "a.txt"));
+
+    it("and leaves a normal link with a bracket in its title to Markdown", () => {
+      shows("Vedi [Report](/reports/q4.pdf '1) Summary').", "Report");
+      expect(messageHtml("Vedi [Report](/reports/q4.pdf '1) Summary').")).not.toContain("Summary");
+    });
+
     it("but leaves code alone", () => {
       const html = messageHtml("Scrivi `[a](/x y/a.txt)` così.");
       expect(html).toContain("<code>[a](/x y/a.txt)</code>");

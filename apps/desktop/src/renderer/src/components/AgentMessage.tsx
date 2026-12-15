@@ -8,6 +8,9 @@ import { sentText } from "../../../shared/jobText";
 /** The `[text](` that opens a link. Its two alternatives never match the same character, so it can't backtrack. */
 const LINK_OPEN = /^\[((?:\\.|[^[\]\\\n])+)\]\(/;
 
+/** An address that starts like a file's path: from the root, the home folder, a drive, a share or the folder here. */
+const FILE_PATH = /^(?:\/|~[\\/]|[A-Za-z]:[\\/]|\\\\|\.{1,2}[\\/]|file:)/;
+
 /**
  * `[text](address)` whose address holds a space, such as a file in "Preventivi città". Markdown reads no such link,
  * yet the AIs write them for files in folders with spaces. One level of brackets may sit in the address, as in
@@ -29,14 +32,17 @@ function spacedLinkAt(src: string): { raw: string; text: string; href: string } 
     }
   }
   if (end >= src.length) return undefined;
-  let href = src.slice(open[0].length, end).trim();
+  const inside = src.slice(open[0].length, end).trim();
+  // A normal link, whose address ends at a space followed by its title or nothing, is Markdown's own to read.
+  if (/^\S+(?:$|\s+["']|\s+\([^()]*\)$)/.test(inside)) return undefined;
+  let href = inside;
   // A title in quotes after the address, separated by a space.
   if (href.endsWith('"')) {
     const quote = href.lastIndexOf('"', href.length - 2);
     if (quote > 0 && /\s/.test(href.charAt(quote - 1))) href = href.slice(0, quote).trimEnd();
   }
   // An address without a space, or in angle brackets, is left to Markdown's own reading.
-  if (!/\s/.test(href) || /[<>"]/.test(href)) return undefined;
+  if (!/\s/.test(href) || /[<>"]/.test(href) || !FILE_PATH.test(href)) return undefined;
   return { raw: src.slice(0, end + 1), text: open[1], href };
 }
 
