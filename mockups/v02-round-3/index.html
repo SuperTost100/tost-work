@@ -1,0 +1,1063 @@
+<!doctype html>
+<html lang="it" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tost Work 0.2 · mockup, round 3</title>
+<!--
+  Built on mockups/v02-round-1: the same page around the window, the same way of choosing a state.
+  The screens are the app's own markup, captured from the built app (0.1.0-alpha, commit 9160f71) and drawn by the
+  app's own stylesheet: styles/app.css is a copy of apps/desktop/src/renderer/src/styles/app.css, with the fonts and
+  icons it uses in assets/. Only the parts marked "new" below are the proposal.
+  English text sits in data-en attributes beside the Italian, or in the script for the parts it draws.
+-->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles/app.css">
+<style>
+  /* ===== 1. The page around the mockup ===== */
+  html, body { height: auto; }
+  body { overflow: auto; background: var(--side); }
+  [hidden] { display: none !important; }
+  .mk-bar { position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 10px 24px; background: var(--paper); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--t2); }
+  .mk-bar .grow { flex: 1; }
+  .mk-bar .grp { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+  .mk-bar button, .mk-chips button { height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line); white-space: nowrap; }
+  .mk-bar button:hover, .mk-chips button:hover { border-color: var(--t3); }
+  .mk-bar button.on, .mk-chips button.on { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+  /* On a phone the tabs stay on one row that scrolls sideways, so the bar that stays on top is two rows tall. */
+  @media (max-width: 720px) {
+    .mk-bar { padding: 8px 14px; }
+    .mk-bar #tabs { flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .mk-bar .grow { display: none; }
+  }
+  .mk-wrap { max-width: 1328px; margin: 0 auto; padding: 28px 24px 80px; }
+  .mk-wrap > h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
+  .mk-lead { color: var(--t2); font-size: 15px; max-width: 860px; margin: 8px 0 18px; }
+  .mk-q { max-width: 860px; margin: 0 0 26px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .mk-q summary { padding: 10px 0; font-weight: 600; font-size: 15px; cursor: pointer; }
+  .mk-q ol { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 8px; color: var(--t2); font-size: 14px; }
+  .mk-q li b { color: var(--ink); font-weight: 600; }
+  .mk-q li em { font-style: normal; color: var(--ink); }
+  .mk-feature h2 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .mk-feature p { color: var(--t2); font-size: 14px; max-width: 860px; margin: 4px 0 12px; }
+  .mk-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; font-size: 13px; color: var(--t2); }
+  .mk-chips > span { min-width: 104px; color: var(--t3); }
+  .mk-scroll { overflow-x: auto; margin-top: 14px; padding-bottom: 8px; }
+  .mk-stage { position: relative; }
+
+  /* ===== 2. The window: 1280×800, as on a Mac ===== */
+  /* Fixed parts of the app (dialogs, toasts) stay inside the window, since `contain` makes it their containing block. */
+  .mk-win { position: relative; width: 1280px; height: 800px; contain: layout paint; border-radius: 10px; overflow: hidden; background: var(--canvas); box-shadow: 0 0 0 1px var(--line), 0 10px 40px rgba(0, 0, 0, 0.12); }
+  .mk-win .app { height: 800px; }
+  .mk-say { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: 560px; padding: 9px 14px; border-radius: 10px; background: var(--bubble); color: #f4f1ea; font-size: 14px; text-align: center; z-index: 90; pointer-events: none; }
+  body.bare { background: var(--canvas); }
+  body.bare .mk-bar, body.bare .mk-wrap > :not(.mk-scroll) { display: none; }
+  body.bare .mk-wrap { max-width: none; margin: 0; padding: 0; }
+  body.bare .mk-scroll { margin: 0; padding: 0; overflow: hidden; }
+  body.bare .mk-win { border-radius: 0; box-shadow: none; }
+
+  /* ===== 3. Drawn by macOS, not by the app: the window buttons ===== */
+  .mk-lights { position: absolute; left: 11px; top: 16px; display: flex; gap: 8px; z-index: 5; }
+  .mk-lights i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.16); }
+  .mk-lights i:nth-child(1) { background: #ff5f57; }
+  .mk-lights i:nth-child(2) { background: #febc2e; }
+  .mk-lights i:nth-child(3) { background: #28c840; }
+
+  /* ===== 4. New in 0.2: what the app's stylesheet would gain ===== */
+  /* 1 · A question that takes several answers: a real checkbox where a single-answer question has its number. */
+  .asking .o.many { align-items: flex-start; cursor: pointer; }
+  .asking .o .tick { flex: none; width: 16px; height: 16px; margin: 3px 1px 0; accent-color: var(--btn); cursor: pointer; }
+  /* The whole row shows the keyboard's place, since the row is what a click or Space ticks. */
+  .asking .o .tick:focus-visible { outline: none; }
+  :root[data-keys] .asking .o.many:has(.tick:focus-visible) { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 4px; }
+  /* The keys, beside the send button, only while the keyboard is on one of the answers. */
+  .asking .keys { display: none; align-items: center; gap: 5px; margin-right: 6px; font-size: 12px; color: var(--t3); white-space: nowrap; }
+  :root[data-keys] .asking:has(.tick:focus-visible) .keys { display: inline-flex; }
+  .asking .keys kbd { padding: 2px 5px; border-radius: 4px; background: var(--panel); color: var(--t2); font: 500 11px / 1.2 "IBM Plex Mono", ui-monospace, monospace; }
+  .asking .keys kbd + kbd { margin-left: -2px; }
+  .asking .keys .sep { color: var(--line); }
+  /* 1 · The answered round: ticked answers one to a line with their check, the user's own words under them. */
+  .answered .a .picks { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; white-space: normal; }
+  .answered .a .picks li { display: grid; grid-template-columns: 15px 1fr; gap: 8px; }
+  .answered .a .picks .ic { width: 15px; height: 15px; margin-top: 4px; color: var(--t3); }
+  .answered .a .picks + .own { display: block; margin-top: 3px; }
+
+  /* 2 · The AI's program in its account row: the version, what the update did, and the button. */
+  .acct:has(.prog) { row-gap: 8px; }
+  .acct > .btn, .acct > .pacts { justify-self: end; }
+  .acct > .pacts { align-self: start; }
+  .acct .prog { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+  .acct .prog > .ic, .srow .lbl .state > .ic { flex: none; width: 14px; height: 14px; margin-top: 2.5px; }
+  .acct .prog.ok > .ic, .srow .lbl .state.ok > .ic { color: var(--done); }
+  .acct .prog.bad, .acct .prog.bad span { color: var(--need); }
+  .prog .cmd, .state .cmd { display: inline-block; margin: 6px 0 0; padding: 3px 8px; border-radius: 6px; background: var(--panel); color: var(--ink) !important; font: 500 12px / 1.5 "IBM Plex Mono", ui-monospace, monospace; user-select: all; }
+  .prog .cmd-line { display: block; }
+  .prog .ver, .state .ver { white-space: nowrap; }
+  .acct .btn.busy, .srow .btn.busy { gap: 8px; }
+  /* 2 · The same thing as a group of its own (variant B), with the rows of the rest of Settings. */
+  .srow .lbl .state { display: flex; align-items: flex-start; gap: 6px; }
+  .srow .lbl .state span { display: inline; }
+  .srow .lbl .state .cmd-line { display: block; }
+  .srow .lbl .state.bad, .srow .lbl .state.bad span { color: var(--need); }
+  .sgroup.progs > p { margin: 4px 0 0; font-size: 13px; color: var(--t3); }
+  /* 2 · Under the message of a task that an old Claude Code can't run. */
+  .fail-acts { display: flex; gap: 8px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<header class="mk-bar">
+  <span class="grp" id="tabs">
+    <button type="button" data-tab="multi" data-en="1 · Several answers">1 · Più risposte</button>
+    <button type="button" data-tab="update" data-en="2 · Update the AIs">2 · Aggiorna le AI</button>
+  </span>
+  <span class="grow"></span>
+  <span class="grp">
+    <button type="button" data-lang="it">Italiano</button>
+    <button type="button" data-lang="en">English</button>
+  </span>
+  <span class="grp">
+    <button type="button" data-theme-set="light" data-en="Light">Chiaro</button>
+    <button type="button" data-theme-set="dark" data-en="Dark">Scuro</button>
+  </span>
+</header>
+
+<div class="mk-wrap">
+  <h1 data-en="Two more features for 0.2, to look at before they're built">Altre due novità della 0.2, da vedere prima di costruirle</h1>
+  <p class="mk-lead" data-en="As in round 1, the screens are today's app, drawn by its own styles in the Mac layout, with invented data. The new parts are clickable: choose a feature at the top, then a state below, or use the screen itself.">Come nel round 1, le schermate sono quelle dell'app di oggi, disegnate dai suoi stili nella versione per Mac, con dati inventati. Le parti nuove si cliccano: scegli una novità in alto, poi uno stato qui sotto, oppure usa direttamente lo schermo.</p>
+
+  <details class="mk-q" open>
+    <summary data-en="Open questions (10), each with my recommendation">Domande aperte (10), ognuna con il mio consiglio</summary>
+    <ol>
+      <li><b data-en="Several answers.">Più risposte.</b> <span data-en="How the two kinds of question differ: numbers when one answer is enough (a click answers at once, as today), square boxes and the line &quot;You can choose more than one&quot; when several are allowed. The other way would be round buttons on today's questions too.">Come si distinguono i due tipi di domanda: i numeri quando basta una risposta (un clic risponde subito, come oggi), le caselle quadrate e la riga «Puoi scegliere più risposte» quando se ne possono dare diverse. L'alternativa sarebbe mettere i pallini anche alle domande di oggi.</span> <em data-en="Recommended: as in the mockup, so today's question doesn't change.">Consiglio: come nel mockup, così la domanda di oggi non cambia.</em></li>
+      <li><b data-en="Several answers.">Più risposte.</b> <span data-en="With boxes ticked, do your own words add to them or replace them?">Con delle caselle spuntate, le parole tue si aggiungono o le sostituiscono?</span> <em data-en="Recommended: they add, and the field says &quot;Add more in your own words&quot;. To answer only in your own words, tick nothing.">Consiglio: si aggiungono, e il campo dice «Aggiungi altro con parole tue». Per rispondere solo a parole tue basta non spuntare niente.</em></li>
+      <li><b data-en="Several answers.">Più risposte.</b> <span data-en="Can the AI ask for a least or a most (&quot;choose up to two&quot;)?">L'AI può chiedere un minimo o un massimo («scegline al massimo due»)?</span> <em data-en="Recommended: not in 0.2. The send button turns on with one box ticked or some text, and a limit, when there is one, is written in the question.">Consiglio: non nella 0.2. Il pulsante di invio si attiva con una casella spuntata o del testo, e un eventuale limite sta scritto nella domanda.</em></li>
+      <li><b data-en="Several answers.">Più risposte.</b> <span data-en="How the answers read afterwards in the conversation: the ticked ones one to a line, each with its check, and your own words under them. The line stays closed until you click it, as today (the mockup shows it open).">Come si leggono dopo le risposte nella conversazione: quelle spuntate una per riga, ognuna con la sua spunta, e sotto le parole tue. La riga resta chiusa finché non la clicchi, come oggi (nel mockup è aperta).</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="Several answers.">Più risposte.</b> <span data-en="From the keyboard: Tab enters the list, ↑ and ↓ move, Space ticks, Enter sends. The line with the keys shows only while the keyboard is on an answer.">Dalla tastiera: Tab entra nell'elenco, ↑ e ↓ si spostano, Spazio spunta, Invio invia. La riga con i tasti compare solo mentre la tastiera è su una risposta.</span> <em data-en="Recommended: yes, with the line. People who use the mouse never see it.">Consiglio: sì, con la riga. Chi usa il mouse non la vede mai.</em></li>
+      <li><b data-en="Update the AIs.">Aggiorna le AI.</b> <span data-en="Where the button sits: A, inside each AI's row, or B, a group of its own, &quot;AI programs&quot;, at the bottom of the page?">Dove sta il pulsante: A, dentro la riga di ogni AI, o B, in un gruppo a parte, «Programmi delle AI», in fondo alla pagina?</span> <em data-en="Recommended: A. Installing, signing in and updating one AI stay in the same row.">Consiglio: A. Installare, accedere e aggiornare un'AI restano nella stessa riga.</em></li>
+      <li><b data-en="Update the AIs.">Aggiorna le AI.</b> <span data-en="The row names the program: &quot;Runs through Claude Code 2.1.321&quot;. Is the program's name fine for people who aren't developers?">La riga nomina il programma: «Tramite Claude Code 2.1.321». Va bene il nome del programma anche per chi non è uno sviluppatore?</span> <em data-en="Recommended: yes. Setup already says &quot;Tost Work runs it through Claude Code&quot;, and the error messages name it too.">Consiglio: sì. La configurazione iniziale dice già «Tost Work lo usa tramite Claude Code», e lo nominano anche i messaggi di errore.</em></li>
+      <li><b data-en="Update the AIs.">Aggiorna le AI.</b> <span data-en="Does the app look for new versions of the programs by itself and say &quot;new version available&quot;?">L'app cerca da sola le nuove versioni dei programmi e avvisa «nuova versione disponibile»?</span> <em data-en="Recommended: not in 0.2. The button is always &quot;Update&quot;, and when there's nothing new it answers &quot;Already the latest version&quot;.">Consiglio: non nella 0.2. Il pulsante è sempre «Aggiorna» e, se non c'è niente di nuovo, risponde «È già l'ultima versione».</em></li>
+      <li><b data-en="Update the AIs.">Aggiorna le AI.</b> <span data-en="While a task is working with that AI: is the button off until it ends, as in the mockup, or does the update run anyway?">Mentre un'attività lavora con quell'AI: il pulsante è spento finché non finisce, come nel mockup, o l'aggiornamento parte lo stesso?</span> <em data-en="Recommended: off, with the reason beside it. Replacing a program while it runs can break the task.">Consiglio: spento, con il motivo accanto. Sostituire un programma mentre gira può rompere l'attività.</em></li>
+      <li><b data-en="Update the AIs.">Aggiorna le AI.</b> <span data-en="The message about an old Claude Code: does its button open Settings on AI accounts, as in the mockup, or update right there in the task?">Il messaggio sul Claude Code vecchio: il suo pulsante apre Impostazioni su Account AI, come nel mockup, o aggiorna direttamente lì nell'attività?</span> <em data-en="Recommended: it opens Settings, so the update and its states are in one place.">Consiglio: apre Impostazioni, così l'aggiornamento e i suoi stati stanno in un posto solo.</em></li>
+    </ol>
+  </details>
+
+  <section class="mk-feature" data-show="multi">
+    <h2 data-en="1 · Questions where more than one answer can be chosen (#321)">1 · Domande con più risposte (#321)</h2>
+    <p data-en="Today a question takes one answer: a click on a ready answer sends it at once, or you write your own. When the AI allows several, square boxes take the place of the numbers and the line &quot;You can choose more than one&quot; sits under the question. Ticking sends nothing: you tick the ones you want, add something in your own words if needed, then send with the button in the box. When there are several questions, the ones with one answer still move on at the click and the ones with several wait for the button. Try it: the card works, with the mouse and with the keyboard.">Oggi una domanda accetta una sola risposta: un clic su una risposta pronta la invia subito, oppure scrivi la tua. Quando l'AI ne permette diverse, al posto dei numeri ci sono le caselle quadrate e sotto la domanda la riga «Puoi scegliere più risposte». Spuntare non invia niente: spunti quelle che vuoi, aggiungi qualcosa con parole tue se serve, poi invii con il pulsante della casella. Quando le domande sono più di una, quelle a risposta singola continuano a passare avanti al clic e quelle a più risposte aspettano il pulsante. Prova: la scheda funziona, con il mouse e con la tastiera.</p>
+    <div class="mk-chips">
+      <span data-en="One question">Una domanda</span>
+      <button type="button" data-go="multi:single" data-en="One answer (today)">Una risposta (oggi)</button>
+      <button type="button" data-go="multi:empty" data-en="Several: nothing ticked">Più risposte: vuota</button>
+      <button type="button" data-go="multi:ticked" data-en="Some ticked">Alcune spuntate</button>
+      <button type="button" data-go="multi:own" data-en="With your own words">Con parole tue</button>
+      <button type="button" data-go="multi:keys" data-en="From the keyboard">Dalla tastiera</button>
+      <button type="button" data-go="multi:sent" data-en="Sent">Inviata</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="Three questions">Tre domande</span>
+      <button type="button" data-go="multi:round-1" data-en="1 of 3 · one answer">1 di 3 · una risposta</button>
+      <button type="button" data-go="multi:round-2" data-en="2 of 3 · several">2 di 3 · più risposte</button>
+      <button type="button" data-go="multi:round-3" data-en="3 of 3 · several">3 di 3 · più risposte</button>
+      <button type="button" data-go="multi:round-sent" data-en="Sent">Inviate</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="update">
+    <h2 data-en="2 · An Update button for each AI (#325)">2 · Un pulsante Aggiorna per ogni AI (#325)</h2>
+    <p data-en="In Settings > AI accounts each AI gets one more line: the program that runs it and its version, Codex for ChatGPT and Claude Code for Claude. &quot;Update&quot; starts the program's own updater and then says how it went: from which version to which, or that it was already the latest. When it fails, the line says why and what to do. The message that today asks you to run &quot;claude update&quot; in a terminal sends you to this page instead. Try it: &quot;Update&quot; on Claude Code goes from 2.1.321 to 2.1.325, and on Codex it answers that it's already up to date.">In Impostazioni > Account AI ogni AI ha una riga in più: il programma che la fa funzionare e la sua versione, Codex per ChatGPT e Claude Code per Claude. «Aggiorna» avvia l'aggiornamento del programma stesso e poi dice com'è andata: da quale versione a quale, oppure che era già l'ultima. Se non riesce, la riga dice perché e cosa fare. Il messaggio che oggi chiede di eseguire «claude update» in un terminale porta invece a questa pagina. Prova: «Aggiorna» su Claude Code passa dalla 2.1.321 alla 2.1.325, e su Codex risponde che è già aggiornato.</p>
+    <div class="mk-chips">
+      <span data-en="In Settings">In Impostazioni</span>
+      <button type="button" data-go="update:idle" data-en="Installed version">Versione installata</button>
+      <button type="button" data-go="update:busy" data-en="Updating">Aggiornamento in corso</button>
+      <button type="button" data-go="update:updated" data-en="Updated">Aggiornato</button>
+      <button type="button" data-go="update:current" data-en="Already up to date">Già aggiornato</button>
+      <button type="button" data-go="update:failed" data-en="Failed">Non riuscito</button>
+      <button type="button" data-go="update:blocked" data-en="A task is using it">Un'attività lo sta usando</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="Where">Dove</span>
+      <button type="button" data-variant="a" data-en="A · in each AI's row">A · nella riga di ogni AI</button>
+      <button type="button" data-variant="b" data-en="B · a group of its own">B · in un gruppo a parte</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="In the task">Nell'attività</span>
+      <button type="button" data-go="update:message-old" data-en="The message today">Il messaggio di oggi</button>
+      <button type="button" data-go="update:message-new" data-en="The new message">Il messaggio nuovo</button>
+    </div>
+  </section>
+
+  <div class="mk-scroll">
+    <div class="mk-stage">
+      <div class="mk-win">
+        <div class="mk-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="app mac">
+          <aside class="side">
+            <div class="chrome">
+              <span class="lights-space"></span>
+              <span class="grow"></span>
+              <button type="button" class="iconbtn" title="Comprimi la barra laterale (⌘B)" aria-label="Comprimi la barra laterale" data-en-title="Collapse sidebar (⌘B)" data-en-aria-label="Collapse sidebar">
+                <span aria-hidden="true" class="ic" data-i="layout-leftbar-close"></span>
+              </button>
+            </div>
+            <div class="brand">
+              <svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true">
+                <rect width="64" height="64" rx="14" fill="var(--ink)"></rect>
+                <path d="M14 17h36v6H35v26h-6V23H14z" fill="var(--canvas)"></path>
+              </svg>
+              <b>Tost Work</b>
+            </div>
+            <div class="search">
+              <span aria-hidden="true" class="ic" data-i="search"></span>
+              <input role="combobox" aria-label="Cerca attività e progetti" aria-expanded="false" aria-autocomplete="list" placeholder="Cerca" maxlength="200" value="" data-en-aria-label="Search tasks and projects" data-en-placeholder="Search">
+            </div>
+            <nav aria-label="Sections">
+              <button type="button" class="nav" title="Nuova attività (⌘N)" data-en="New task" data-en-title="New task (⌘N)"><span aria-hidden="true" class="ic" data-i="edit"></span>Nuova attività</button>
+              <button type="button" class="nav" data-en="Projects"><span aria-hidden="true" class="ic" data-i="folder"></span>Progetti</button>
+              <button type="button" class="nav" data-en="Skills"><span aria-hidden="true" class="ic" data-i="magic-2"></span>Skill</button>
+              <button type="button" class="nav" data-en="Jobs"><span aria-hidden="true" class="ic" data-i="calendar"></span>Lavori pianificati</button>
+              <button type="button" class="nav" data-en="Board"><span aria-hidden="true" class="ic" data-i="task"></span>Bacheca</button>
+            </nav>
+            <h4 data-en="Recent tasks">Attività recenti</h4>
+            <div class="rec split" id="rec-ask">
+              <button type="button" class="open" data-go="multi:empty">
+                <span class="truncate grow" data-en="Write a proposal for Ferraris Trasporti">Scrivi una proposta per Ferraris Trasporti</span>
+                <span class="st need" id="rec-ask-need" role="img" aria-label="tocca a te" title="tocca a te" data-en-title="needs you" data-en-aria-label="needs you">
+                  <span aria-hidden="true" class="ic" data-i="hand"></span>
+                </span>
+                <span class="st run" id="rec-ask-run" role="img" aria-label="al lavoro" title="al lavoro" data-en-title="working" data-en-aria-label="working" hidden>
+                  <svg class="spinner" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" opacity="0.25"></circle><path d="M8 2a6 6 0 0 1 6 6"></path></svg>
+                </span>
+              </button>
+              <button type="button" class="more" aria-label="Altro per Scrivi una proposta per Ferraris Trasporti" title="Altro per Scrivi una proposta per Ferraris Trasporti" data-en-title="More for Write a proposal for Ferraris Trasporti" data-en-aria-label="More for Write a proposal for Ferraris Trasporti">
+                <span aria-hidden="true" class="ic" data-i="more-1"></span>
+              </button>
+            </div>
+            <div class="rec split" id="rec-failed">
+              <button type="button" class="open" title="non riuscita" data-en-title="failed" data-go="update:message-new">
+                <span class="truncate grow" data-en="Update the price list with the new prices">Aggiorna il listino con i prezzi nuovi</span>
+                <span class="st failed" role="img" aria-label="non riuscita" title="non riuscita" data-en-title="failed" data-en-aria-label="failed">
+                  <span aria-hidden="true" class="ic" data-i="alert"></span>
+                </span>
+              </button>
+              <button type="button" class="more" aria-label="Altro per Aggiorna il listino con i prezzi nuovi" title="Altro per Aggiorna il listino con i prezzi nuovi" data-en-title="More for Update the price list with the new prices" data-en-aria-label="More for Update the price list with the new prices">
+                <span aria-hidden="true" class="ic" data-i="more-1"></span>
+              </button>
+            </div>
+            <div class="rec split">
+              <button type="button" class="open">
+                <span class="truncate grow" data-en="Summarise October's expenses in a table">Riassumi le spese di ottobre in una tabella</span>
+                <span class="st review" data-hide="p-blocked" role="img" aria-label="da vedere" title="da vedere" data-en-title="to check" data-en-aria-label="to check">
+                  <i class="dot"></i>
+                </span>
+                <!-- In the state "a task is using it", this is the task that works with Claude. -->
+                <span class="st run" data-show="p-blocked" role="img" aria-label="al lavoro" title="al lavoro" data-en-title="working" data-en-aria-label="working">
+                  <svg class="spinner" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" opacity="0.25"></circle><path d="M8 2a6 6 0 0 1 6 6"></path></svg>
+                </span>
+              </button>
+              <button type="button" class="more" aria-label="Altro per Riassumi le spese di ottobre in una tabella" title="Altro per Riassumi le spese di ottobre in una tabella" data-en-title="More for Summarise October's expenses in a table" data-en-aria-label="More for Summarise October's expenses in a table">
+                <span aria-hidden="true" class="ic" data-i="more-1"></span>
+              </button>
+            </div>
+            <div class="rec split">
+              <button type="button" class="open" title="da vedere" data-en-title="to check">
+                <span class="truncate grow" data-en="Prepare the 2027 price list">Prepara il listino prezzi 2027</span>
+                <span class="st review" role="img" aria-label="da vedere" title="da vedere" data-en-title="to check" data-en-aria-label="to check">
+                  <i class="dot"></i>
+                </span>
+              </button>
+              <button type="button" class="more" aria-label="Altro per Prepara il listino prezzi 2027" title="Altro per Prepara il listino prezzi 2027" data-en-title="More for Prepare the 2027 price list" data-en-aria-label="More for Prepare the 2027 price list">
+                <span aria-hidden="true" class="ic" data-i="more-1"></span>
+              </button>
+            </div>
+            <div class="rec split">
+              <button type="button" class="open" title="da vedere" data-en-title="to check">
+                <span class="truncate grow" data-en="Compare the rates of the three couriers">Confronta le tariffe dei tre corrieri</span>
+                <span class="st review" role="img" aria-label="da vedere" title="da vedere" data-en-title="to check" data-en-aria-label="to check">
+                  <i class="dot"></i>
+                </span>
+              </button>
+              <button type="button" class="more" aria-label="Altro per Confronta le tariffe dei tre corrieri" title="Altro per Confronta le tariffe dei tre corrieri" data-en-title="More for Compare the rates of the three couriers" data-en-aria-label="More for Compare the rates of the three couriers">
+                <span aria-hidden="true" class="ic" data-i="more-1"></span>
+              </button>
+            </div>
+            <span class="spacer"></span>
+            <div class="me">
+              <button type="button" class="who-btn" title="Su di te" aria-label="Tost, Su di te" data-en-title="About you" data-en-aria-label="Tost, About you">
+                <span class="avatar">T</span>
+                <span class="who grow truncate">Tost</span>
+              </button>
+              <button type="button" class="iconbtn" id="open-settings" data-go="update:idle" title="Impostazioni (⌘,)" aria-label="Impostazioni" data-en-title="Settings (⌘,)" data-en-aria-label="Settings">
+                <span aria-hidden="true" class="ic" data-i="settings-3"></span>
+              </button>
+            </div>
+          </aside>
+
+          <!-- ===== A task that asks a question ===== -->
+          <main class="main" data-screen="task">
+            <div class="top">
+              <span class="crumb">
+                <button type="button" class="link">Alpi Logistica</button>
+                <span class="t3">/</span>
+                <h1 class="retitle"><span class="truncate" data-en="Write a proposal for Ferraris Trasporti">Scrivi una proposta per Ferraris Trasporti</span></h1>
+              </span>
+              <span class="grow"></span>
+              <span class="tag mine" id="ask-tag" data-en="needs you">tocca a te</span>
+              <button type="button" class="tbtn" title="Interrompi (⌘.)" data-en="Stop" data-en-title="Stop (⌘.)"><span aria-hidden="true" class="ic" data-i="stop"></span>Interrompi</button>
+            </div>
+            <div class="task">
+              <div class="mid">
+                <div class="scroll">
+                  <div class="col">
+                    <div class="msg mine">
+                      <div class="you" data-en="Write a proposal for Ferraris Trasporti from the notes of the call">Scrivi una proposta per Ferraris Trasporti dagli appunti della chiamata</div>
+                      <div class="msg-tools">
+                        <button type="button" class="iconbtn" title="Copia" aria-label="Copia" data-en-title="Copy" data-en-aria-label="Copy">
+                          <span aria-hidden="true" class="ic" data-i="copy-2"></span>
+                        </button>
+                        <time class="sent" title="15/12/2026, 11:20:31" data-en-title="12/15/2026, 11:20:31 AM">11:20</time>
+                      </div>
+                    </div>
+                    <!-- new · 1 · The round once it's answered: drawn by the script from the answers given. -->
+                    <div class="answered" id="answered" hidden></div>
+                    <div class="steps">
+                      <p class="t3" style="font-size: 13px; margin: 0px;" data-en="Step 3 of 5">Passo 3 di 5</p>
+                      <div data-en="Read the notes of the call"><span aria-hidden="true" class="ic" data-i="check"></span>Leggo gli appunti della chiamata</div>
+                      <div data-en="Open the proposal template"><span aria-hidden="true" class="ic" data-i="check"></span>Apro il modello di proposta</div>
+                      <div class="now" data-en="Write goals and calendar"><span aria-hidden="true" class="ic" data-i="pencil"></span>Scrivo obiettivi e calendario</div>
+                      <div data-en="Build the price table"><span aria-hidden="true" class="ic" data-i="time"></span>Preparo la tabella dei prezzi</div>
+                      <div data-en="Save the Word file"><span aria-hidden="true" class="ic" data-i="time"></span>Salvo il file Word</div>
+                    </div>
+                    <div class="answered activity">
+                      <button type="button" aria-expanded="false" data-en="What it's doing"><span aria-hidden="true" class="ic" data-i="history"></span>Cosa sta facendo<span aria-hidden="true" class="ic chev" data-i="down"></span></button>
+                    </div>
+                  </div>
+                  <div class="foot">
+                    <div class="col">
+                      <span class="sr-only" aria-live="polite" id="ask-live"></span>
+                      <!-- The question card: today's box, with the question and its answers above the text field. -->
+                      <div class="composer asking" id="ask">
+                        <!-- new · 1 · Drawn by the script: a single-answer question as today, or one with boxes to tick. -->
+                        <div id="ask-body" style="display: contents"></div>
+                        <textarea id="ask-text" style="min-height: 44px;"></textarea>
+                        <div class="in">
+                          <button type="button" class="iconbtn" title="Allega file" aria-label="Allega file" data-en-title="Attach files" data-en-aria-label="Attach files"><span aria-hidden="true" class="ic" data-i="add"></span></button>
+                          <span class="atts"></span>
+                          <!-- new · 1 · The keys, only while the keyboard is on an answer. -->
+                          <span class="keys" aria-hidden="true"><kbd data-en="Space">Spazio</kbd><span data-en="ticks">spunta</span><span class="sep">·</span><kbd>↑</kbd><kbd>↓</kbd><span data-en="move">si sposta</span><span class="sep">·</span><kbd data-en="Enter">Invio</kbd><span id="keys-send">invia</span></span>
+                          <button type="button" class="send" id="ask-send" disabled><span aria-hidden="true" class="ic" data-i="arrow-up"></span></button>
+                        </div>
+                      </div>
+                      <!-- After the answers are sent the task works again, and the box is the usual one. -->
+                      <div class="composer" id="ask-after" hidden><textarea aria-label="Scrivi cosa fare adesso" placeholder="Scrivi cosa fare adesso" style="min-height: 44px;" data-en-aria-label="Say what to do next" data-en-placeholder="Say what to do next"></textarea><div class="in"><button type="button" class="iconbtn" title="Allega file" aria-label="Allega file" data-en-title="Attach files" data-en-aria-label="Attach files"><span aria-hidden="true" class="ic" data-i="add"></span></button><span class="atts"></span><button type="button" class="send" title="Invia (⌘↩)" aria-label="Invia" disabled data-en-title="Send (⌘↩)" data-en-aria-label="Send"><span aria-hidden="true" class="ic" data-i="arrow-up"></span></button></div></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="side-col">
+                <aside class="rp">
+                  <div class="body">
+                    <h3 data-en="Made by this task">Creati da questa attività</h3>
+                    <div class="fileline" title="/Users/tost/Documents/Alpi Logistica/Proposta.docx">
+                      <button type="button" class="pick-file grow">
+                        <span class="thumb"><i></i><i></i><i></i><i></i><i></i></span>
+                        <span class="grow"><span class="nm truncate" style="display: block;">Proposta.docx</span></span>
+                      </button>
+                      <button type="button" class="tbtn" data-say="same" data-en="Open"><span aria-hidden="true" class="ic" data-i="external-link"></span>Apri</button>
+                    </div>
+                    <h3 data-en="Skills it followed">Skill seguite</h3>
+                    <div class="setrow">
+                      <span aria-hidden="true" class="ic" data-i="magic-2"></span>
+                      <span class="grow truncate">docx</span>
+                    </div>
+                    <h3 data-en="Task settings">Impostazioni dell'attività</h3>
+                    <div class="setrow">
+                      <span aria-hidden="true" class="ic" data-i="chip"></span>
+                      <span class="grow">
+                        <span class="k" data-en="Balanced">Equilibrato</span>
+                        <span class="v" data-en="GPT-6.1 Terra · medium">GPT-6.1 Terra · medio</span>
+                      </span>
+                    </div>
+                    <div class="setrow">
+                      <span aria-hidden="true" class="ic" data-i="folder"></span>
+                      <span class="grow">
+                        <span class="k" data-en="Saves to">Salva in</span>
+                        <span class="v">/Users/tost/Documents/Alpi Logistica</span>
+                      </span>
+                    </div>
+                  </div>
+                </aside>
+              </div>
+            </div>
+          </main>
+
+          <!-- ===== Settings > AI accounts ===== -->
+          <main class="main" data-screen="settings">
+            <div class="top">
+              <span class="crumb">
+                <b data-en="Settings">Impostazioni</b>
+              </span>
+            </div>
+            <div class="settings">
+              <nav class="snav" aria-label="Impostazioni" data-en-aria-label="Settings">
+                <button type="button" data-say="same" data-en="Level and sections"><span aria-hidden="true" class="ic" data-i="layers"></span>Livello e sezioni</button>
+                <button type="button" class="on" aria-current="true" data-en="AI accounts"><span aria-hidden="true" class="ic" data-i="key-2"></span>Account AI</button>
+                <button type="button" data-say="same" data-en="Language and appearance"><span aria-hidden="true" class="ic" data-i="translate"></span>Lingua e aspetto</button>
+                <button type="button" data-say="same" data-en="Notifications and startup"><span aria-hidden="true" class="ic" data-i="notification"></span>Notifiche e avvio</button>
+                <span class="off" aria-disabled="true" title="Arrivano nella 0.2" data-en="Integrations" data-en-title="Arrives in 0.2"><span aria-hidden="true" class="ic" data-i="plugin-2"></span>Integrazioni<span class="lock"><span aria-hidden="true" class="ic" data-i="lock"></span><span class="sr" data-en="Arrives in 0.2">Arrivano nella 0.2</span></span></span>
+                <button type="button" class="report" data-say="same" data-en="Report a problem"><span aria-hidden="true" class="ic" data-i="bug"></span>Segnala un problema</button>
+                <button type="button" class="news" data-say="same" data-en="What's new"><span aria-hidden="true" class="ic" data-i="sparkles"></span>Novità</button>
+                <button type="button" class="about" data-say="same" data-en="About"><span aria-hidden="true" class="ic" data-i="information"></span>Informazioni</button>
+              </nav>
+              <div class="scontent">
+                <div class="sbody">
+                  <section aria-labelledby="settings-accounts">
+                    <h1 id="settings-accounts" data-en="AI accounts">Account AI</h1>
+                    <p class="lede"><span data-en="A task sends your request and the files it reads to the AI you connect, OpenAI or Anthropic. ">Un'attività invia la tua richiesta e i file che legge all'AI che colleghi, OpenAI o Anthropic. </span><button type="button" class="link" data-say="same" data-en="Privacy notice">Informativa privacy</button></p>
+                    <div class="acct">
+                      <span><b data-en="ChatGPT subscription">Abbonamento ChatGPT</b><span data-en="Connected as tost@example.com">Collegato come tost@example.com</span></span>
+                      <button type="button" class="btn" aria-label="Esci da ChatGPT" data-say="same" data-en="Sign out" data-en-aria-label="Sign out of ChatGPT">Esci</button>
+                      <!-- new · 2 · A: the program, its version and the button, in the AI's own row -->
+                      <span class="prog" data-prog="codex" data-show="var-a" role="status"></span>
+                      <div class="pacts" data-prog-acts="codex" data-show="var-a"></div>
+                    </div>
+                    <div class="acct">
+                      <span><b data-en="Claude subscription">Abbonamento Claude</b><span data-en="Connected as tost@example.com">Collegato come tost@example.com</span></span>
+                      <button type="button" class="btn" aria-label="Esci da Claude" data-say="same" data-en="Sign out" data-en-aria-label="Sign out of Claude">Esci</button>
+                      <!-- new · 2 · A -->
+                      <span class="prog" data-prog="claude" data-show="var-a" role="status"></span>
+                      <div class="pacts" data-prog-acts="claude" data-show="var-a"></div>
+                    </div>
+                    <div class="acct">
+                      <span>
+                        <b data-en="API key from your course">Chiave API del corso</b>
+                        <span data-en="Not connected">Non collegato</span>
+                        <span class="keybox">
+                          <input class="input grow" aria-label="Chiave API" placeholder="sk-…" autocomplete="off" spellcheck="false" type="password" value="" data-en-aria-label="API key">
+                          <button type="button" class="btn" disabled data-en="Use key">Usa la chiave</button>
+                        </span>
+                      </span>
+                    </div>
+                    <div class="srow">
+                      <div class="lbl">
+                        <b data-en="Default AI">AI predefinita</b>
+                        <span data-en="New tasks run on it">Le nuove attività usano questa</span>
+                      </div>
+                      <div class="choice" role="radiogroup" aria-label="AI predefinita" data-en-aria-label="Default AI">
+                        <label><input class="sr" type="radio" checked name="default-ai"><span class="on">ChatGPT</span></label>
+                        <label><input class="sr" type="radio" name="default-ai"><span>Claude</span></label>
+                      </div>
+                    </div>
+                  </section>
+                  <!-- new · 2 · B: the same line and button, as a group of their own -->
+                  <section class="sgroup progs" aria-labelledby="settings-programs" data-show="var-b">
+                    <h2 id="settings-programs" data-en="AI programs">Programmi delle AI</h2>
+                    <div class="srow">
+                      <div class="lbl">
+                        <b>Codex</b>
+                        <span data-en="OpenAI's program, which Tost Work runs ChatGPT through">Il programma di OpenAI con cui Tost Work usa ChatGPT</span>
+                        <span class="state" data-prog-b="codex" role="status"></span>
+                      </div>
+                      <div class="pacts" data-prog-acts="codex"></div>
+                    </div>
+                    <div class="srow">
+                      <div class="lbl">
+                        <b>Claude Code</b>
+                        <span data-en="Anthropic's program, which Tost Work runs Claude through">Il programma di Anthropic con cui Tost Work usa Claude</span>
+                        <span class="state" data-prog-b="claude" role="status"></span>
+                      </div>
+                      <div class="pacts" data-prog-acts="claude"></div>
+                    </div>
+                  </section>
+                  <section class="sgroup" aria-labelledby="settings-advanced">
+                    <h2 id="settings-advanced" data-en="Advanced">Avanzate</h2>
+                    <div class="srow">
+                      <div class="lbl">
+                        <b data-en="Show technical details and debug">Mostra dettagli tecnici e debug</b>
+                        <span data-en="While it's on, every task keeps a full log on this computer, which is never sent anywhere and holds the text of your files and requests.">Finché è attivo, ogni attività salva su questo computer un log completo. Non viene mai inviato e contiene il testo dei tuoi file e delle tue richieste.</span>
+                      </div>
+                      <button type="button" role="switch" aria-checked="false" aria-label="Mostra dettagli tecnici e debug" class="switch" data-en-aria-label="Show technical details and debug"></button>
+                    </div>
+                    <div class="srow">
+                      <button type="button" class="btn" data-say="same" data-en="Open the app log"><span aria-hidden="true" class="ic" data-i="folder-open"></span>Apri il log dell'app</button>
+                      <button type="button" class="btn" data-say="same" data-en="Export logs"><span aria-hidden="true" class="ic" data-i="download-2"></span>Esporta i log</button>
+                    </div>
+                  </section>
+                </div>
+              </div>
+            </div>
+          </main>
+
+          <!-- ===== A task that an old Claude Code can't run ===== -->
+          <main class="main" data-screen="failed">
+            <div class="top">
+              <span class="crumb">
+                <button type="button" class="link">Alpi Logistica</button>
+                <span class="t3">/</span>
+                <h1 class="retitle"><span class="truncate" data-en="Update the price list with the new prices">Aggiorna il listino con i prezzi nuovi</span></h1>
+              </span>
+              <span class="grow"></span>
+              <span class="tag" data-en="failed">non riuscita</span>
+            </div>
+            <div class="task">
+              <div class="mid">
+                <div class="scroll">
+                  <div class="col">
+                    <div class="msg mine">
+                      <div class="you" data-en="Update the price list with the new prices">Aggiorna il listino con i prezzi nuovi</div>
+                      <div class="msg-tools">
+                        <button type="button" class="iconbtn" title="Copia" aria-label="Copia" data-en-title="Copy" data-en-aria-label="Copy">
+                          <span aria-hidden="true" class="ic" data-i="copy-2"></span>
+                        </button>
+                        <time class="sent" title="15/12/2026, 11:21:46" data-en-title="12/15/2026, 11:21:46 AM">11:21</time>
+                      </div>
+                    </div>
+                    <!-- Today's text, for comparison. -->
+                    <p class="agent failure" data-show="msg-old" data-en="Something went wrong: Claude can't work in this folder yet, because it holds Claude Code settings that would change Tost Work's checks. They are in:&#10;&#10;/Users/tost/Documents/Alpi Logistica/.claude/settings.local.json&#10;/Users/tost/Documents/Alpi Logistica/.mcp.json&#10;&#10;Claude Code 2.1.325 or newer leaves such settings out of Tost Work's tasks, and you have 2.1.321. You can update it by running “claude update” in a terminal, or move those files somewhere else or delete them. Then send the task again.">Qualcosa è andato storto: Claude non può ancora lavorare in questa cartella, perché contiene impostazioni di Claude Code che cambierebbero i controlli di Tost Work. Sono in:&#10;&#10;/Users/tost/Documents/Alpi Logistica/.claude/settings.local.json&#10;/Users/tost/Documents/Alpi Logistica/.mcp.json&#10;&#10;Claude Code 2.1.325 o successivo tiene queste impostazioni fuori dalle attività di Tost Work, e tu hai la versione 2.1.321. Puoi aggiornarlo eseguendo «claude update» in un terminale, oppure spostare quei file altrove o eliminarli. Poi invia di nuovo l'attività.</p>
+                    <!-- new · 2 · The same message, now pointing to the button in Settings. -->
+                    <p class="agent failure" data-show="msg-new" data-en="Something went wrong: Claude can't work in this folder yet, because it holds Claude Code settings that would change Tost Work's checks. They are in:&#10;&#10;/Users/tost/Documents/Alpi Logistica/.claude/settings.local.json&#10;/Users/tost/Documents/Alpi Logistica/.mcp.json&#10;&#10;Claude Code 2.1.325 or newer leaves such settings out of Tost Work's tasks, and you have 2.1.321. Update it with the “Update” button in Settings > AI accounts, or move those files somewhere else or delete them. Then send the task again.">Qualcosa è andato storto: Claude non può ancora lavorare in questa cartella, perché contiene impostazioni di Claude Code che cambierebbero i controlli di Tost Work. Sono in:&#10;&#10;/Users/tost/Documents/Alpi Logistica/.claude/settings.local.json&#10;/Users/tost/Documents/Alpi Logistica/.mcp.json&#10;&#10;Claude Code 2.1.325 o successivo tiene queste impostazioni fuori dalle attività di Tost Work, e tu hai la versione 2.1.321. Aggiornalo con il pulsante «Aggiorna» in Impostazioni > Account AI, oppure sposta quei file altrove o eliminali. Poi invia di nuovo l'attività.</p>
+                    <div class="fail-acts" data-show="msg-new">
+                      <button type="button" class="btn" data-go="update:idle" data-en="Open AI accounts">Apri Account AI</button>
+                    </div>
+                  </div>
+                  <div class="foot">
+                    <div class="col">
+                      <span class="sr-only" aria-live="polite"></span>
+                      <div class="composer"><textarea aria-label="Scrivi cosa fare adesso" placeholder="Scrivi cosa fare adesso" style="min-height: 44px;" data-en-aria-label="Say what to do next" data-en-placeholder="Say what to do next"></textarea><div class="in"><button type="button" class="iconbtn" title="Allega file" aria-label="Allega file" data-en-title="Attach files" data-en-aria-label="Attach files"><span aria-hidden="true" class="ic" data-i="add"></span></button><span class="atts"></span><button type="button" class="send" title="Invia (⌘↩)" aria-label="Invia" disabled data-en-title="Send (⌘↩)" data-en-aria-label="Send"><span aria-hidden="true" class="ic" data-i="arrow-up"></span></button></div></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="side-col">
+                <aside class="rp">
+                  <div class="body">
+                    <h3 data-en="Made by this task">Creati da questa attività</h3>
+                    <p class="empty" data-en="The files it makes will appear here.">I file che crea compariranno qui.</p>
+                    <h3 data-en="Task settings">Impostazioni dell'attività</h3>
+                    <div class="setrow">
+                      <span aria-hidden="true" class="ic" data-i="chip"></span>
+                      <span class="grow">
+                        <span class="k" data-en="Balanced">Equilibrato</span>
+                        <span class="v" data-en="Claude Sonnet 5.5 · medium">Claude Sonnet 5.5 · medio</span>
+                      </span>
+                    </div>
+                    <div class="setrow">
+                      <span aria-hidden="true" class="ic" data-i="folder"></span>
+                      <span class="grow">
+                        <span class="k" data-en="Saves to">Salva in</span>
+                        <span class="v">/Users/tost/Documents/Alpi Logistica</span>
+                      </span>
+                    </div>
+                  </div>
+                </aside>
+              </div>
+            </div>
+          </main>
+        </div>
+
+        <div class="mk-say" id="say" role="status" hidden></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+  // Each state: the screen behind it, the parts it shows (data-show / data-hide tokens), and where a narrow window
+  // scrolls to (x, from 0 = left to 1 = right).
+  const FEATURES = {
+    multi: {
+      empty: { screen: "task", x: 0.45 },
+      single: { screen: "task", x: 0.45 },
+      "single-sent": { screen: "task", x: 0.45 },
+      ticked: { screen: "task", x: 0.45 },
+      own: { screen: "task", x: 0.45 },
+      keys: { screen: "task", x: 0.45 },
+      sent: { screen: "task", x: 0.45 },
+      "round-1": { screen: "task", x: 0.45 },
+      "round-2": { screen: "task", x: 0.45 },
+      "round-3": { screen: "task", x: 0.45 },
+      "round-sent": { screen: "task", x: 0.45 },
+    },
+    update: {
+      idle: { screen: "settings", x: 0.62 },
+      busy: { screen: "settings", x: 0.62 },
+      updated: { screen: "settings", x: 0.62 },
+      current: { screen: "settings", x: 0.62 },
+      failed: { screen: "settings", x: 0.62 },
+      blocked: { screen: "settings", show: ["p-blocked"], x: 0.62 },
+      "message-old": { screen: "failed", show: ["msg-old"], x: 0.45 },
+      "message-new": { screen: "failed", show: ["msg-new"], x: 0.45 },
+    },
+  };
+  const first = (feature) => Object.keys(FEATURES[feature])[0];
+  const S = { feature: "multi", state: "empty", lang: "it", theme: "light", bare: false, screen: "task", variant: "a" };
+
+  // ----- Language: the Italian is in the page, the English in data-en (text) and data-en-<attribute>.
+  const ATTRS = ["title", "aria-label", "placeholder"];
+  const textNodes = (el) => [...el.childNodes].filter((n) => n.nodeType === 3 && n.nodeValue.trim());
+  for (const el of $$("[data-en]")) el.dataset.it = textNodes(el).map((n) => n.nodeValue).join("¦");
+  for (const at of ATTRS)
+    for (const el of $$(`[data-en-${at}]`)) el.setAttribute(`data-it-${at}`, el.getAttribute(at) ?? "");
+  const paint = (el) => {
+    if (el.dataset.en !== undefined) {
+      const parts = (S.lang === "en" ? el.dataset.en : el.dataset.it).split("¦");
+      const nodes = textNodes(el);
+      if (nodes.length) nodes.forEach((n, i) => (n.nodeValue = parts[i] ?? ""));
+      else el.append(parts[0]);
+    }
+    for (const at of ATTRS) {
+      const v = el.getAttribute(`data-${S.lang}-${at}`);
+      if (v !== null) el.setAttribute(at, v);
+    }
+  };
+  const tr = (it, en) => (S.lang === "en" ? en : it);
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+  // ----- Icons: MingCute files drawn as masks, as the app's Icon component does.
+  const icons = (root = document) => {
+    for (const el of $$(".ic[data-i]", root)) el.style.maskImage = el.style.webkitMaskImage = `url("assets/icons/${el.dataset.i}.svg")`;
+  };
+  const ic = (name, cls = "") => `<span aria-hidden="true" class="ic${cls ? ` ${cls}` : ""}" data-i="${name}"></span>`;
+  const SPINNER = '<svg class="spinner" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" opacity="0.25"/><path d="M8 2a6 6 0 0 1 6 6"/></svg>';
+
+  // ===== 1 · The question card =====
+  // `many` marks a question that takes several answers. Every text is [Italian, English].
+  const QUESTIONS = {
+    insurance: {
+      text: ["Gli appunti non dicono chi paga l'assicurazione del trasporto. Cosa scrivo nella proposta?", "The notes don't say who pays the transport insurance. What should the proposal say?"],
+      options: [
+        ["La paga il cliente", "The client pays it"],
+        ["La includiamo nel nostro prezzo", "Include it in our price"],
+        ["La lascio fuori e la segno come punto aperto", "Leave it out and mark it as open"],
+      ],
+    },
+    sections: {
+      many: true,
+      text: ["Quali sezioni vuoi nella proposta, oltre a obiettivi e prezzo?", "Which sections do you want in the proposal, besides goals and price?"],
+      options: [
+        ["Calendario delle giornate", "Calendar of the training days"],
+        ["Profilo dei docenti", "Trainers' profiles"],
+        ["Condizioni di pagamento", "Payment terms"],
+        ["Referenze di altri clienti", "References from other clients"],
+        ["Cosa serve da parte del cliente: aula, proiettore e un computer per ogni partecipante, con l'elenco dei programmi da installare prima", "What the client has to provide: a room, a projector and a computer for each participant, with the list of programs to install beforehand"],
+      ],
+    },
+    formats: {
+      many: true,
+      text: ["In quali formati la salvo?", "Which formats should I save it in?"],
+      options: [
+        ["Word (.docx)", "Word (.docx)"],
+        ["PDF", "PDF"],
+        ["Un riepilogo di una pagina, da incollare nell'email", "A one-page summary, to paste into the email"],
+      ],
+    },
+  };
+  const ROUNDS = { single: ["insurance"], many: ["sections"], mixed: ["insurance", "sections", "formats"] };
+  const OWN = ["Aggiungi anche una pagina sulle spese di viaggio", "Add a page about travel costs too"];
+  // An answer is the options picked (their indexes) and the user's own words.
+  const blank = () => ({ picked: [], own: "" });
+  let card = { round: "many", at: 0, answers: [blank()], done: [], sent: false };
+  const items = () => ROUNDS[card.round].map((id) => QUESTIONS[id]);
+  const lang = () => (S.lang === "en" ? 1 : 0);
+
+  /** Draws the question the card is on. Called when the question changes, never while the user ticks or types. */
+  const buildCard = () => {
+    const list = items();
+    const item = list[card.at];
+    const answer = card.answers[card.at] ?? blank();
+    const last = card.at === list.length - 1;
+    let h = '<div class="q" tabindex="-1" id="q-label">';
+    if (list.length > 1) {
+      const n = card.at + 1;
+      h += `<span class="qnav"><span class="grow">${tr(`Domanda ${n} di ${list.length}`, `Question ${n} of ${list.length}`)}</span>`;
+      h += `<button type="button" class="iconbtn" data-q="-1" aria-label="${tr("Indietro", "Back")}" title="${tr("Indietro", "Back")}"${card.at === 0 ? " disabled" : ""}>${ic("left")}</button>`;
+      // Forward only over questions already answered, as today.
+      h += `<button type="button" class="iconbtn" data-q="1" aria-label="${tr("Avanti", "Forward")}" title="${tr("Avanti", "Forward")}"${last || !card.done[card.at] ? " disabled" : ""}>${ic("right")}</button></span>`;
+    }
+    h += esc(item.text[lang()]);
+    if (item.many) h += `<span class="d" id="q-hint">${tr("Puoi scegliere più risposte", "You can choose more than one")}</span>`;
+    h += "</div>";
+    if (item.many) {
+      h += '<div role="group" aria-labelledby="q-label">';
+      item.options.forEach((o, i) => {
+        h += `<label class="o many"><input type="checkbox" class="tick" data-tick="${i}"${answer.picked.includes(i) ? " checked" : ""}>${esc(o[lang()])}</label>`;
+      });
+      h += "</div>";
+    } else {
+      item.options.forEach((o, i) => {
+        const on = answer.picked.includes(i);
+        h += `<button type="button" class="o${on ? " on" : ""}" data-pick="${i}"${list.length > 1 ? ` aria-pressed="${on}"` : ""}><span class="n">${i + 1}</span>${esc(o[lang()])}</button>`;
+      });
+    }
+    $("#ask-body").innerHTML = h;
+    icons($("#ask-body"));
+    const box = $("#ask-text");
+    box.value = answer.own;
+    const hint = item.many ? tr("Aggiungi altro con parole tue", "Add more in your own words") : tr("Oppure rispondi con parole tue", "Or answer in your own words");
+    box.placeholder = hint;
+    box.setAttribute("aria-label", hint);
+    const send = last ? tr("Invia", "Send") : tr("Domanda successiva", "Next question");
+    $("#ask-send").title = `${send} (⌘↩)`;
+    $("#ask-send").setAttribute("aria-label", send);
+    $("#keys-send").textContent = last ? tr("invia", "sends") : tr("va avanti", "moves on");
+    syncCard();
+  };
+  /** What follows from the ticks and the text: whether the answer can be sent. */
+  const syncCard = () => {
+    const answer = card.answers[card.at];
+    // A single-answer question is sent by the click on an answer, so the button waits for the user's own words.
+    const ticked = items()[card.at].many && answer.picked.length > 0;
+    $("#ask-send").disabled = !ticked && !answer.own.trim();
+  };
+  /** The card or, once the round is sent, the line that holds its answers. */
+  const paintCard = () => {
+    $("#ask").hidden = card.sent;
+    $("#ask-after").hidden = !card.sent;
+    $("#ask-tag").hidden = card.sent;
+    $("#rec-ask-need").hidden = card.sent;
+    $("#rec-ask-run").hidden = !card.sent;
+    $("#ask-live").textContent = card.sent ? "" : tr("Ti faccio una domanda", "Asking you a question");
+    const line = $("#answered");
+    line.hidden = !card.sent;
+    if (!card.sent) return buildCard();
+    const list = items();
+    const open = line.dataset.closed === undefined;
+    let h = `<button type="button" aria-expanded="${open}" data-answered>${ic("question")}${list.length === 1 ? tr("Hai risposto a 1 domanda", "You answered 1 question") : tr(`Hai risposto a ${list.length} domande`, `You answered ${list.length} questions`)}${ic("down", "chev")}</button>`;
+    if (open) {
+      h += "<ol>";
+      list.forEach((item, i) => {
+        const answer = card.answers[i] ?? blank();
+        const own = answer.own.trim();
+        let a;
+        // One answer reads as today. Several: each ticked answer on its line with a check, the user's words under them.
+        if (!item.many) a = esc(answer.picked.length ? item.options[answer.picked[0]][lang()] : own);
+        else {
+          a = answer.picked.length ? `<ul class="picks">${answer.picked.map((p) => `<li>${ic("check")}<span>${esc(item.options[p][lang()])}</span></li>`).join("")}</ul>` : "";
+          if (own) a += answer.picked.length ? `<span class="own">${esc(own)}</span>` : esc(own);
+        }
+        h += `<li><span class="q">${esc(item.text[lang()])}</span><span class="a">${a}</span></li>`;
+      });
+      h += "</ol>";
+    }
+    line.innerHTML = h;
+    icons(line);
+  };
+  /** Sends the answer to the question the card is on: the next question, or the whole round. */
+  const answerNow = () => {
+    card.done[card.at] = true;
+    if (card.at < items().length - 1) return stepTo(card.at + 1);
+    card.sent = true;
+    paintCard();
+    pin();
+    mark(card.round === "mixed" ? "round-sent" : card.round === "single" ? "single-sent" : "sent");
+  };
+  const stepTo = (to) => {
+    card.at = to;
+    card.answers[to] ??= blank();
+    buildCard();
+    pin();
+    mark(`round-${to + 1}`);
+    // The old question's answers are gone, so the keyboard moves to the new question, as in the app.
+    $("#q-label").focus({ preventScroll: true });
+  };
+  /** The card as each state's button shows it. */
+  const setCard = (state) => {
+    const pick = (...picked) => ({ picked, own: "" });
+    const at = { "round-1": 0, "round-2": 1, "round-3": 2 }[state];
+    if (state.startsWith("round")) {
+      const answers = [pick(1), { picked: [0, 2], own: "" }, pick(0, 1)];
+      const sent = state === "round-sent";
+      const upTo = sent ? 3 : at;
+      card = { round: "mixed", at: sent ? 2 : at, answers: answers.map((a, i) => (i < upTo ? a : blank())), done: answers.map((_, i) => i < upTo), sent };
+      // The question the card opens on shows a choice half made, so the boxes are seen ticked.
+      if (state === "round-2") card.answers[1] = pick(0, 2);
+      if (state === "round-3") card.answers[2] = pick(0);
+      return;
+    }
+    if (state.startsWith("single")) {
+      card = { round: "single", at: 0, answers: [state === "single-sent" ? pick(0) : blank()], done: [], sent: state === "single-sent" };
+      return;
+    }
+    const answer = { empty: blank(), ticked: pick(0, 2), own: { picked: [0, 2], own: OWN[lang()] }, keys: pick(0), sent: { picked: [0, 2], own: OWN[lang()] } }[state] ?? blank();
+    card = { round: "many", at: 0, answers: [answer], done: [], sent: state === "sent" };
+  };
+
+  // ===== 2 · Each AI's program, and its update =====
+  const PROGS = {
+    codex: { cli: "Codex", latest: "0.166.0" },
+    claude: { cli: "Claude Code", latest: "2.1.325", cmd: "claude update" },
+  };
+  // st: idle · busy · updated · current · failed · blocked. `from` is the version before the update.
+  let prog = {};
+  const resetProgs = () => (prog = { codex: { st: "idle", v: "0.166.0" }, claude: { st: "idle", v: "2.1.321" } });
+  resetProgs();
+  const num = (v) => `<span class="ver">${v}</span>`;
+  /** One program's line and button, drawn into its account row (A) and into the group of its own (B). */
+  const paintProg = (id) => {
+    const { cli, cmd } = PROGS[id];
+    const p = prog[id];
+    const through = (rest) => [`${tr("Tramite", "Runs through")} ${cli} ${num(p.v)}${rest}`, `${tr("Versione", "Version")} ${num(p.v)}${rest}`];
+    // Each state: [the line in the AI's row, the line in the group], its icon and colour, and the button.
+    let lines = through("");
+    let cls = "";
+    let icon = "";
+    let button = `<button type="button" class="btn" data-update="${id}" aria-label="${tr("Aggiorna", "Update")} ${cli}">${tr("Aggiorna", "Update")}</button>`;
+    if (p.st === "busy") {
+      const text = tr(`Aggiorno ${cli}. Ci vuole circa un minuto.`, `Updating ${cli}. It takes about a minute.`);
+      lines = [text, text];
+      // The button stays, so the row keeps its shape and the update can't be started twice.
+      button = `<button type="button" class="btn busy" disabled aria-busy="true">${SPINNER}${tr("Aggiorna", "Update")}</button>`;
+    } else if (p.st === "updated") {
+      const text = tr(`${cli} aggiornato dalla ${num(p.from)} alla ${num(p.v)}`, `${cli} updated from ${num(p.from)} to ${num(p.v)}`);
+      lines = [text, text];
+      cls = "ok";
+      icon = "check";
+    } else if (p.st === "current") {
+      lines = through(tr(" · È già l'ultima versione", " · Already the latest version"));
+      cls = "ok";
+      icon = "check";
+    } else if (p.st === "blocked") {
+      lines = through(tr(" · Un'attività lo sta usando: potrai aggiornarlo quando ha finito.", " · A task is using it: you can update it when the task ends."));
+      button = `<button type="button" class="btn" disabled aria-label="${tr("Aggiorna", "Update")} ${cli}">${tr("Aggiorna", "Update")}</button>`;
+    } else if (p.st === "failed") {
+      let text = tr(
+        `L'aggiornamento non è riuscito: non c'è connessione a internet. ${cli} resta alla ${num(p.v)}. Collegati e riprova`,
+        `The update didn't work: there's no internet connection. ${cli} stays on ${num(p.v)}. Connect and try again`,
+      );
+      text += cmd ? `${tr(", oppure aggiornalo dal Terminale:", ", or update it from Terminal:")}<span class="cmd-line"><code class="cmd">${cmd}</code></span>` : ".";
+      lines = [text, text];
+      cls = "bad";
+      icon = "alert";
+      button = `<button type="button" class="btn" data-update="${id}" aria-label="${tr("Riprova ad aggiornare", "Try updating")} ${cli}${tr("", " again")}">${tr("Riprova", "Try again")}</button>`;
+    }
+    const draw = (el, text, base) => {
+      el.className = `${base}${cls ? ` ${cls}` : ""}`;
+      el.innerHTML = `${icon ? ic(icon) : ""}<span>${text}</span>`;
+      if (cls === "bad") el.setAttribute("role", "alert");
+      else el.setAttribute("role", "status");
+      icons(el);
+    };
+    draw($(`[data-prog="${id}"]`), lines[0], "prog");
+    draw($(`[data-prog-b="${id}"]`), lines[1], "state");
+    for (const el of $$(`[data-prog-acts="${id}"]`)) el.innerHTML = button;
+  };
+  const paintProgs = () => Object.keys(PROGS).forEach(paintProg);
+  /** The Update button: busy for a moment, then what the program's updater found. */
+  let flow = 0;
+  const runUpdate = (id) => {
+    const mine = ++flow;
+    const before = prog[id].v;
+    prog[id] = { st: "busy", v: before };
+    paintProg(id);
+    if (id === "claude") mark("busy");
+    setTimeout(
+      () => {
+        if (mine !== flow || S.feature !== "update") return;
+        const latest = PROGS[id].latest;
+        prog[id] = before === latest ? { st: "current", v: latest } : { st: "updated", v: latest, from: before };
+        paintProg(id);
+        if (id === "claude") mark(prog[id].st);
+      },
+      id === "claude" ? 2600 : 1500,
+    );
+  };
+  /** Claude Code's line as each state's button shows it. Codex stays as it is, to compare. */
+  const setProgs = (state) => {
+    resetProgs();
+    const claude = {
+      busy: { st: "busy", v: "2.1.321" },
+      updated: { st: "updated", v: "2.1.325", from: "2.1.321" },
+      current: { st: "current", v: "2.1.325" },
+      failed: { st: "failed", v: "2.1.321" },
+      blocked: { st: "blocked", v: "2.1.321" },
+    }[state];
+    if (claude) prog.claude = claude;
+  };
+
+  // ----- A line about what a button does outside the mockup.
+  const SAY = {
+    same: ["Questo c'è già oggi e non cambia.", "This exists today and doesn't change."],
+  };
+  let sayTimer = 0;
+  const say = (key) => {
+    const el = $("#say");
+    el.textContent = tr(...SAY[key]);
+    el.hidden = false;
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(() => (el.hidden = true), 3400);
+  };
+
+  // ----- Moving between states.
+  const config = () => FEATURES[S.feature][S.state];
+  function go(feature, state) {
+    if (!FEATURES[feature]?.[state]) state = first(feature);
+    flow++;
+    S.feature = feature;
+    S.state = state;
+    S.screen = config().screen;
+    // What each state sets by itself, so a state opened from its button or its link looks the same.
+    if (feature === "multi") {
+      delete $("#answered").dataset.closed;
+      setCard(state);
+    } else setProgs(state);
+    render();
+    if (feature === "multi" && state === "keys") {
+      // As after a press of Tab and two of ↓: the keyboard is on the third answer.
+      document.documentElement.dataset.keys = "";
+      $$("#ask .tick")[2]?.focus({ preventScroll: true });
+    }
+  }
+  /** A step taken on the screen itself: the state's button and the link follow, and nothing is drawn again. */
+  function mark(state) {
+    if (FEATURES[S.feature][state]) S.state = state;
+    chrome();
+  }
+
+  function render() {
+    const cfg = config();
+    const on = new Set([S.feature, `var-${S.variant}`, ...(cfg.show ?? [])]);
+    const any = (list) => list.split(" ").some((token) => on.has(token));
+    for (const el of $$("[data-show]")) el.hidden = !any(el.dataset.show);
+    for (const el of $$("[data-hide]")) el.hidden = any(el.dataset.hide);
+    for (const el of $$("[data-screen]")) el.hidden = el.dataset.screen !== S.screen;
+
+    document.documentElement.dataset.theme = S.theme;
+    document.documentElement.lang = S.lang;
+    document.body.classList.toggle("bare", S.bare);
+    for (const el of $$("[data-en], [data-en-title], [data-en-aria-label], [data-en-placeholder]")) paint(el);
+    paintCard();
+    paintProgs();
+    chrome();
+    fit();
+    pin();
+  }
+  /** The conversation stays at its end, as in the app, so the last lines sit right above the question. */
+  function pin() {
+    const scroll = $("[data-screen=task] .mid > .scroll");
+    scroll.scrollTop = scroll.scrollHeight;
+    // The group of its own (B) is under the accounts, so the page is scrolled down to it.
+    const page = $(".scontent");
+    page.scrollTop = S.variant === "b" && S.screen === "settings" ? $("#settings-programs").offsetTop - 300 : 0;
+  }
+  /** The page around the window: which buttons are on, where the sidebar says you are, and the link. */
+  function chrome() {
+    for (const el of $$(".side .nav, .side .rec, .side .me .iconbtn")) el.classList.remove("on");
+    if (S.screen === "task") $("#rec-ask").classList.add("on");
+    if (S.screen === "failed") $("#rec-failed").classList.add("on");
+    if (S.screen === "settings") $("#open-settings").classList.add("on");
+    for (const b of $$("[data-tab]")) b.classList.toggle("on", b.dataset.tab === S.feature);
+    // On a phone the tabs scroll sideways, so the open one is brought into view.
+    const tab = $("[data-tab].on");
+    if (tab) $("#tabs").scrollLeft = tab.offsetLeft - $("#tabs").offsetLeft - 40;
+    for (const b of $$("[data-lang]")) b.classList.toggle("on", b.dataset.lang === S.lang);
+    for (const b of $$("[data-theme-set]")) b.classList.toggle("on", b.dataset.themeSet === S.theme);
+    for (const b of $$("[data-variant]")) b.classList.toggle("on", b.dataset.variant === S.variant);
+    for (const b of $$(".mk-chips [data-go]")) b.classList.toggle("on", b.dataset.go === `${S.feature}:${S.state}`);
+    const extra = [...(S.variant === "b" ? ["b"] : []), ...(S.bare ? ["bare"] : [])];
+    history.replaceState(null, "", `#${[S.feature, S.state, S.lang, S.theme, ...extra].join("/")}`);
+  }
+
+  // The window keeps its 1280×800 and shrinks to fit the page, down to 68%; under that it scrolls sideways.
+  function fit() {
+    const scroll = $(".mk-scroll");
+    const k = S.bare ? 1 : Math.max(Math.min(1, scroll.clientWidth / 1280), 0.68);
+    $(".mk-win").style.zoom = k;
+    $(".mk-stage").style.width = `${1280 * k}px`;
+    scroll.scrollLeft = (1280 * k - scroll.clientWidth) * (config().x ?? 0.5);
+  }
+  addEventListener("resize", fit);
+
+  // ----- Clicks.
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-tab], [data-lang], [data-theme-set], [data-variant], [data-go], [data-say], [data-pick], [data-q], [data-update], [data-answered], #ask-send, [role=switch]");
+    if (!el || el.disabled) return;
+    if (el.dataset.tab) return go(el.dataset.tab, first(el.dataset.tab));
+    if (el.dataset.lang) return void ((S.lang = el.dataset.lang), render());
+    if (el.dataset.themeSet) return void ((S.theme = el.dataset.themeSet), render());
+    if (el.dataset.variant) {
+      S.variant = el.dataset.variant;
+      // The two places are compared on the Settings page.
+      if (S.screen !== "settings") return go("update", "idle");
+      return render();
+    }
+    if (el.dataset.say) return say(el.dataset.say);
+    if (el.dataset.update) return runUpdate(el.dataset.update);
+    if (el.matches("[role=switch]")) return el.setAttribute("aria-checked", String(el.getAttribute("aria-checked") !== "true")), el.classList.toggle("on");
+    // 1 · A single-answer question: the click is the answer, as today.
+    if (el.dataset.pick) {
+      card.answers[card.at] = { picked: [Number(el.dataset.pick)], own: "" };
+      return answerNow();
+    }
+    if (el.dataset.q) return stepTo(card.at + Number(el.dataset.q));
+    if (el.id === "ask-send") return answerNow();
+    if (el.dataset.answered !== undefined) {
+      const line = $("#answered");
+      if (line.dataset.closed === undefined) line.dataset.closed = "";
+      else delete line.dataset.closed;
+      return paintCard();
+    }
+    const [feature, state] = el.dataset.go.split(":");
+    go(feature, state);
+  });
+  // 1 · Ticking and typing change the answer and nothing else: the card isn't drawn again, so the keyboard stays put.
+  $("#ask").addEventListener("change", (e) => {
+    if (!e.target.matches(".tick")) return;
+    const answer = card.answers[card.at];
+    const i = Number(e.target.dataset.tick);
+    answer.picked = e.target.checked ? [...answer.picked, i].sort((a, b) => a - b) : answer.picked.filter((p) => p !== i);
+    syncCard();
+    if (card.round === "many") mark(answer.own.trim() ? "own" : answer.picked.length ? "ticked" : "empty");
+  });
+  $("#ask-text").addEventListener("input", (e) => {
+    const answer = card.answers[card.at];
+    answer.own = e.target.value;
+    // On a single-answer question, the user's own words replace a picked answer.
+    if (!items()[card.at].many) answer.picked = [];
+    syncCard();
+    if (card.round === "many") mark(answer.own.trim() ? "own" : answer.picked.length ? "ticked" : "empty");
+  });
+  // 1 · The keyboard on the answers: ↑ and ↓ move, Space ticks (the checkbox's own key), Enter sends.
+  $("#ask").addEventListener("keydown", (e) => {
+    const sends = e.key === "Enter" && !e.shiftKey && !e.isComposing;
+    if (e.target.matches("#ask-text")) {
+      if (!sends) return;
+      e.preventDefault();
+      if (!$("#ask-send").disabled) answerNow();
+      return;
+    }
+    if (!e.target.matches(".tick")) return;
+    const ticks = $$("#ask .tick");
+    const at = ticks.indexOf(e.target);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      ticks[Math.max(0, Math.min(ticks.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))].focus();
+    }
+    if (sends) {
+      e.preventDefault();
+      if (!$("#ask-send").disabled) answerNow();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    // The app shows its focus ring only while the keyboard is in use.
+    if (e.key === "Tab" || e.key.startsWith("Arrow")) document.documentElement.dataset.keys = "";
+  });
+  document.addEventListener("mousedown", () => delete document.documentElement.dataset.keys);
+
+  // ----- Start from the link: #feature/state/language/theme, "b" for the group of its own, "bare" for the window alone.
+  const fromLink = () => {
+    const [feature, state, ...rest] = location.hash.slice(1).split("/");
+    if (rest.includes("en") || rest.includes("it")) S.lang = rest.includes("en") ? "en" : "it";
+    if (rest.includes("dark") || rest.includes("light")) S.theme = rest.includes("dark") ? "dark" : "light";
+    S.variant = rest.includes("b") ? "b" : "a";
+    S.bare = rest.includes("bare");
+    go(FEATURES[feature] ? feature : "multi", state);
+  };
+  // A link pasted into the same tab changes only the hash, so the page follows it without a reload.
+  addEventListener("hashchange", fromLink);
+  icons();
+  fromLink();
+</script>
+</body>
+</html>
