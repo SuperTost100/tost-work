@@ -51,6 +51,19 @@ changing the app, and the map marks them in the section's note and the frame nam
   leave them out of the task (from Claude Code 2.1.325 on, such a folder works), the message naming both files, ChatGPT's step check failing because Codex isn't installed, and a
   Claude task stopped on a missing socat. The window then shows them as it does for a real failure.
 
+- **Updates and sign-ins** (section "Updates and sign-ins"): a capture runs unpackaged, where the updater never checks,
+  so the same preload says it's up to date, then that version 0.1.2-dev is ready, which shows "Restart to update" in
+  Settings and in the sidebar. The preload also says Claude's sign-in has expired, as Settings shows it after a task
+  found it no longer works. Nothing is checked, downloaded or installed, and the restart does nothing.
+- **A task whose sign-in expired** (section "Tasks that can't start", first frame): saved into the database like the
+  other failed tasks, with the app's sentence and the button to Settings.
+- **Native menus** (section "projects": the task menu from a right-click, and the project's ⋯ menu): Electron draws
+  them outside the page, so the capture takes their picture from the X display with ImageMagick's `import`, cut to the
+  window. Playwright's clicks don't move the X pointer, so the capture tells the menu where the click was. On Linux
+  these menus don't follow the dark theme.
+- **The reset cards** (the app's in "settings", a project's in "projects"): each opens with the name typed, then Cancel
+  closes it, so nothing is reset.
+
 - **A project folder that's gone** (section "projects", frame `project-folder-missing`): the capture renames the
   project's folder on disk for that one frame, then gives it back its name.
 

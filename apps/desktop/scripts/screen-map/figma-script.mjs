@@ -20,9 +20,12 @@ const NAMES = {
   linux: "Linux sandbox notice",
   install: "Installing an AI",
   windows: "Windows only",
+  updates: "Updates and sign-ins",
 };
 // A line under a section's name, for frames that aren't the capture's own platform or that a script had to stage.
 const NOTES = {
+  projects:
+    "The task menu and the ⋯ menu are native menus, captured from the display: on this system they don't follow the dark theme. The folder-missing frame renames the folder for that frame only.",
   errors:
     "Staged: the fake engine runs none of the checks, so each failure is saved as the real engine would leave it, with the app's own sentence. The last frame is a Linux state.",
   linux:
@@ -30,6 +33,8 @@ const NOTES = {
   install: "Staged: the status and the install are patched, so nothing is installed and the install never finishes.",
   windows:
     "Windows only, staged on this capture: Claude is set to run unconfined, as on Windows. The window itself is the capture's platform.",
+  updates:
+    "Staged: the updater's state and Claude's expired sign-in are patched in, so nothing is checked, downloaded or installed.",
 };
 const PLATFORMS = { linux: "Linux", darwin: "macOS", win32: "Windows" };
 const manifest = JSON.parse(readFileSync(join(OUT, THEME, "manifest.json"), "utf8"));
