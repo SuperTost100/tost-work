@@ -735,6 +735,66 @@ h3 {
 .crumb > :not(b) {
   flex: none;
 }
+/* A task's title in its header, which a double-click renames: the hint under it is the only sign. */
+.crumb .retitle {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0 -6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: inherit;
+  font-weight: 500;
+  line-height: inherit;
+  letter-spacing: normal;
+  color: var(--ink);
+  overflow: visible;
+  cursor: text;
+  user-select: none;
+  -webkit-app-region: no-drag;
+}
+.crumb .retitle > .truncate {
+  display: block;
+}
+.crumb .retitle:hover {
+  background: var(--hover);
+}
+.crumb .retitle > .tip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--canvas);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+}
+/* After a short rest, so a pointer passing over the header doesn't flash it. */
+.crumb .retitle:hover > .tip {
+  opacity: 1;
+  transition: opacity 120ms ease-out 500ms;
+}
+/* A set width, so the crumb keeps room for the project's name before it. */
+.crumb .rename {
+  flex: 0 1 auto;
+  width: 360px;
+  min-width: 0;
+  height: 26px;
+  margin: 0 -7px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+  font: inherit;
+  font-weight: 500;
+  color: var(--ink);
+  -webkit-app-region: no-drag;
+}
 .link {
   color: var(--t2);
 }
@@ -2700,6 +2760,19 @@ label.opt input {
   font-size: 26px;
   font-weight: 800;
   letter-spacing: -0.03em;
+}
+/* A task's title renamed in the project's list: the row's text, in a field the row's width. */
+.proj .item .rename {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 28px;
+  margin: -3px 0 -3px -7px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: normal;
 }
 .bpanel .head .rename {
   flex: 1;

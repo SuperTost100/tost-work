@@ -122,6 +122,8 @@ export function Sidebar({
               // On hover the … covers the status icon, so the row itself says the state in its tooltip.
               title={statusWord(task, t) ?? undefined}
               onClick={() => onOpenTask(task.id)}
+              // The first click has opened the task already; the second turns its title into the field.
+              onDoubleClick={() => setRenaming(task.id)}
               onContextMenu={contextMenu(task.id)}
             >
               <Clipped className="truncate grow" text={task.title} />
