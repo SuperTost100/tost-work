@@ -63,6 +63,11 @@ describe("messageHtml", () => {
       expect(messageHtml("Vedi [Report](/reports/q4.pdf '1) Summary').")).not.toContain("Summary");
     });
 
+    it("but leaves a link whose text holds code with a bracket to Markdown", () => {
+      const html = messageHtml("Vedi [prima `x](/y z)` dopo](/vero) qui.");
+      expect(html).toContain("<code>x](/y z)</code> dopo");
+    });
+
     it("but leaves code alone", () => {
       const html = messageHtml("Scrivi `[a](/x y/a.txt)` così.");
       expect(html).toContain("<code>[a](/x y/a.txt)</code>");

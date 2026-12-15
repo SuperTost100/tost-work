@@ -65,7 +65,8 @@ function setup(name: string) {
   return { folder, running, downloaded, install, renamed };
 }
 
-describe("installing an AppImage update", () => {
+// AppImages are Linux only, and the stand-in AppImage is a shell script.
+describe.runIf(process.platform !== "win32")("installing an AppImage update", () => {
   it("keeps the running AppImage when the new one can't be moved into place", () => {
     const { folder, running, downloaded, install } = setup("Tost Work.AppImage");
     // The download is gone, as when it sits on a drive that went away: the move fails.

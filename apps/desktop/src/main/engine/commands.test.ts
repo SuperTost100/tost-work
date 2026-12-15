@@ -178,6 +178,8 @@ describe("commandWrites", () => {
       ["[IO.File]::WriteAllText('C:\\w\\note.txt', 'v9')", ["C:\\w\\note.txt"]],
       ['[System.IO.File]::AppendAllLines("log.txt", $lines)', ["C:\\w\\log.txt"]],
       ["[IO.File]::Copy('a.txt', 'b.txt', $true)", ["C:\\w\\b.txt"]],
+      ["[IO.File]::Copy('new' + '.txt', 'note.txt', $true)", ["C:\\w\\note.txt"]],
+      ["[IO.File]::Copy($from, 'note.txt')", ["C:\\w\\note.txt"]],
       ["[IO.File]::WriteAllText(\"$PWD\\note.txt\", 'v9')", ["C:\\w\\note.txt"]],
       ["[IO.File]::WriteAllText(\"$dir\\note.txt\", 'v9')", []],
       ["Set-Location docs; Set-Content a.txt x", ["C:\\w\\docs\\a.txt"]],

@@ -622,9 +622,13 @@ const DOTNET_WRITES = new RegExp(
   String.raw`\[(?:System\.)?IO\.File\]::(?:WriteAll\w*|AppendAll\w*|AppendText|CreateText|Create|OpenWrite)\(\s*(${PS_LITERAL})`,
   "gi",
 );
-/** .NET's Copy, Move and Replace, whose second literal path is the file written. */
+/**
+ * .NET's Copy, Move and Replace, whose second literal path is the file written. The first argument can be anything up
+ * to its comma, such as a variable or 'new' + '.txt'. A literal and a single character never match the same text, so
+ * this can't backtrack.
+ */
 const DOTNET_COPIES = new RegExp(
-  String.raw`\[(?:System\.)?IO\.File\]::(?:Copy|Move|Replace)\(\s*(?:${PS_LITERAL})\s*,\s*(${PS_LITERAL})`,
+  String.raw`\[(?:System\.)?IO\.File\]::(?:Copy|Move|Replace)\(\s*(?:${PS_LITERAL}|[^,'"()\n])+,\s*(${PS_LITERAL})`,
   "gi",
 );
 

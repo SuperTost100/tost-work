@@ -20,6 +20,8 @@ const FILE_PATH = /^(?:\/|~[\\/]|[A-Za-z]:[\\/]|\\\\|\.{1,2}[\\/]|file:)/;
 function spacedLinkAt(src: string): { raw: string; text: string; href: string } | undefined {
   const open = LINK_OPEN.exec(src);
   if (!open || open[1] === undefined) return undefined;
+  // A backtick left open means the `]` closes nothing: it sits in a code span that runs on past it.
+  if ((open[1].match(/`/g)?.length ?? 0) % 2) return undefined;
   let depth = 0;
   let end = open[0].length;
   for (; end < src.length; end++) {
