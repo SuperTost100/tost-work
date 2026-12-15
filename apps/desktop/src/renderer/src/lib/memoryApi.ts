@@ -439,7 +439,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         if (patch.folder !== undefined && !api.missingFolders.has(project.folder))
           throw new Error(translate("en", "error.folderStillThere", { folder: project.folder }));
         if (patch.folder !== undefined && api.missingFolders.has(patch.folder))
-          throw new Error("folder must be a folder that exists");
+          throw new Error(translate("en", "error.folderChosenGone", { folder: patch.folder }));
         const name = patch.name?.trim();
         if (patch.name !== undefined && !name) throw new Error("A project needs a name");
         const next = { ...project, ...patch, ...(name ? { name } : {}) };

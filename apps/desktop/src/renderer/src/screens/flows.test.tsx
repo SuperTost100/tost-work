@@ -43,6 +43,24 @@ describe("starting and finishing a task", () => {
   });
 });
 
+describe("the task's folder row", () => {
+  it("shows the whole path where the task saves as a tooltip, since a long one is cut", async () => {
+    const api = createMemoryApi();
+    const project = await api.projects.create({ name: "Alpi", folder: "/home/giulia/Preventivi città" });
+    const task = await api.tasks.start({ brief: "Sum up the quotes", projectId: project.id, attachments: [] });
+    render(<App userName="Giulia" api={api} />);
+    // The task's button on the project page, not the one in the sidebar.
+    for (const name of ["Projects", /^Alpi/, /Sum up the quotes/]) {
+      const target = (await screen.findAllByRole("button", { name })).at(-1) as HTMLElement;
+      await act(async () => {
+        fireEvent.click(target);
+      });
+    }
+    const path = await screen.findByText(task.workdir);
+    expect(path.closest("[title]")?.getAttribute("title")).toBe(task.workdir);
+  });
+});
+
 describe("where the page stops when a task finishes", () => {
   it("puts the start of the last answer at the top, not the file under it", async () => {
     // jsdom lays nothing out: the agent's answer says it's 400px down the page, and the page's box starts at 100px.

@@ -17,6 +17,37 @@ describe("messageHtml", () => {
     expect(html).toContain("qui");
   });
 
+  describe("shows a link to a file as its text", () => {
+    const shows = (text: string, words: string) => {
+      const html = messageHtml(text);
+      expect(html).toContain(`<a>${words}</a>`);
+      expect(html).not.toMatch(/\]\(|href/);
+    };
+
+    it("for a plain path", () =>
+      shows("Ho scritto [totale-a.txt](/home/anna/Preventivi/totale-a.txt).", "totale-a.txt"));
+
+    it("for a path with a space and an accent", () =>
+      shows("Ho scritto [totale-a.txt](/home/anna/Preventivi città/totale-a.txt).", "totale-a.txt"));
+
+    it("for a Windows path with spaces and brackets", () =>
+      shows("Vedi [nota.md](C:\\Users\\Anna\\My Documents\\Program Files (x86)\\nota.md) qui.", "nota.md"));
+
+    it("for a path in angle brackets", () =>
+      shows("Ho scritto [totale-a.txt](</home/anna/Preventivi città/totale-a.txt>).", "totale-a.txt"));
+
+    it("for an encoded path", () =>
+      shows("Ho scritto [totale-a.txt](/home/anna/Preventivi%20citt%C3%A0/totale-a.txt).", "totale-a.txt"));
+
+    it("with bold text and a title", () =>
+      shows('Vedi [**il riepilogo**](/home/anna/Due parole/r.md "Riepilogo").', "<strong>il riepilogo</strong>"));
+
+    it("but leaves code alone", () => {
+      const html = messageHtml("Scrivi `[a](/x y/a.txt)` così.");
+      expect(html).toContain("<code>[a](/x y/a.txt)</code>");
+    });
+  });
+
   it("keeps no data- or aria- attribute, on a tag it keeps or one it drops", () => {
     const html = messageHtml(
       '<span data-x="1" aria-label="y">Uno</span> <strong data-x="1" aria-label="y">due</strong>',

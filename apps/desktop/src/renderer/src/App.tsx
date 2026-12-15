@@ -171,12 +171,17 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     setDescribingProject(null);
     if (description !== null && api) void api.projects.update(id, { description }).then(updateProject, report);
   };
+  // Set while a folder picker is open, so a double click opens only one.
+  const picking = useRef(false);
   // Cancel in the picker changes nothing. Once the project has its new folder, its page shows it as there again, and
   // the focus goes to the task box, as the button it was on is gone.
   const chooseFolder = (id: string) => {
-    if (!api) return;
+    if (!api || picking.current) return;
+    picking.current = true;
     void (async () => {
-      const folder = await api.projects.pickFolder();
+      const folder = await api.projects.pickFolder().finally(() => {
+        picking.current = false;
+      });
       if (!folder) return;
       updateProject(await api.projects.update(id, { folder }));
       focusComposer();

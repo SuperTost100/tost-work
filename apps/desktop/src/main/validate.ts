@@ -91,12 +91,13 @@ export async function folderThere(path: string): Promise<boolean> {
 
 /**
  * The folder the user chose for a project whose folder is gone. It's refused while the project's folder is there,
- * because then the tasks still work where they are, and it must be a folder that exists, as the picker gives.
+ * because then the tasks still work where they are, and it must be a folder that exists, as the picker gives. The
+ * picker gives only such folders, so a refusal means the folder went away before the save, and the user reads that.
  */
 export async function movedFolder(project: Project, v: unknown): Promise<string> {
-  const folder = absolutePath(v, "folder");
+  const folder = text(v, "folder", 4096);
   if (await folderThere(project.folder)) throw new UserError("error.folderStillThere", { folder: project.folder });
-  if (!(await folderThere(folder))) throw new Error("folder must be a folder that exists");
+  if (!isAbsolute(folder) || !(await folderThere(folder))) throw new UserError("error.folderChosenGone", { folder });
   return folder;
 }
 

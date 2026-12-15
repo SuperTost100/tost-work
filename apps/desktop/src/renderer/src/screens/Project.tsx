@@ -170,7 +170,10 @@ export function Project({
               <Icon name="folder" />
               <span className="grow">
                 <span className="k">{t("project.folder")}</span>
-                <span className="v">{project.folder}</span>
+                {/* Cut at its start when long, so the folder's own name shows, and whole in the tooltip. */}
+                <span className="v path" title={project.folder}>
+                  <span dir="ltr">{project.folder}</span>
+                </span>
                 {/* Always in the page, so a screen reader hears the warning when it appears. */}
                 <span role="status">{folderGone && <span className="v gone">{t("project.folderMissing")}</span>}</span>
               </span>

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, mergeSettings, PASTED_MAX_BYTES, type Project } from "../shared/model";
+import { UserError } from "./userError";
 import {
   absolutePath,
   droppedInput,
@@ -299,27 +300,39 @@ describe("movedFolder", () => {
     );
   });
 
+  /** The refusal for a chosen folder that can't be used, in the user's words in both languages. */
+  const refusesChosen = async (project: Project, folder: unknown) => {
+    const refusal = await movedFolder(project, folder).then(
+      () => null,
+      (err: unknown) => err,
+    );
+    expect(refusal).toBeInstanceOf(UserError);
+    const said = refusal as UserError;
+    expect(said.say("en")).toBe(`The folder you chose isn't there any more: ${String(folder)}. Choose it again.`);
+    expect(said.say("it")).toBe(`La cartella che hai scelto non c'è più: ${String(folder)}. Sceglila di nuovo.`);
+  };
+
   it("refuses a folder that isn't there", async () => {
     const { project, root } = await place();
-    await expect(movedFolder(project, join(root, "Nowhere"))).rejects.toThrow("folder must be a folder that exists");
+    await refusesChosen(project, join(root, "Nowhere"));
   });
 
   it("refuses a file", async () => {
     const { project, root } = await place();
     const file = join(root, "notes.txt");
     await writeFile(file, "");
-    await expect(movedFolder(project, file)).rejects.toThrow("folder must be a folder that exists");
+    await refusesChosen(project, file);
   });
 
   it("refuses the gone folder itself", async () => {
     const { project } = await place();
-    await expect(movedFolder(project, project.folder)).rejects.toThrow("folder must be a folder that exists");
+    await refusesChosen(project, project.folder);
   });
 
   it("refuses what isn't an absolute path", async () => {
     const { project } = await place();
-    await expect(movedFolder(project, "Quotes 2026")).rejects.toThrow("folder must be an absolute path");
-    await expect(movedFolder(project, "")).rejects.toThrow("folder must be an absolute path");
+    await refusesChosen(project, "Quotes 2026");
+    await refusesChosen(project, "");
     await expect(movedFolder(project, 42)).rejects.toThrow("folder must be text");
     await expect(movedFolder(project, null)).rejects.toThrow("folder must be text");
     await expect(movedFolder(project, `/${"a".repeat(5000)}`)).rejects.toThrow("folder is too long");

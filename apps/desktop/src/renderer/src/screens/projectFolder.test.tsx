@@ -74,6 +74,31 @@ describe("the project page's folder row", () => {
     expect(document.activeElement?.tagName).toBe("TEXTAREA");
   });
 
+  it("opens one picker for a double click, and another once it closed", async () => {
+    const { api } = await setup({ gone: true });
+    let answer: (folder: string | null) => void = () => {};
+    const pick = vi.spyOn(api.projects, "pickFolder").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const button = await screen.findByRole("button", { name: "Choose the folder" });
+    await act(async () => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+    expect(pick).toHaveBeenCalledOnce();
+    await act(async () => answer(null));
+    await click("Choose the folder");
+    expect(pick).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows the whole path as a tooltip, since a long one is cut", async () => {
+    await setup({ gone: true });
+    expect((await screen.findByText(FOLDER)).closest("[title]")?.getAttribute("title")).toBe(FOLDER);
+  });
+
   it("changes nothing when the user cancels the picker", async () => {
     const { api, project } = await setup({ gone: true });
     vi.spyOn(api.projects, "pickFolder").mockResolvedValue(null);

@@ -1,13 +1,40 @@
 import DOMPurify from "dompurify";
-import { marked } from "marked";
+import { Marked, type TokenizerExtension, type Tokens } from "marked";
 import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/lib/Icon";
 import { LanguageContext, useT } from "@/lib/useT";
 import { sentText } from "../../../shared/jobText";
 
+/**
+ * `[text](address)` whose address holds a space, such as a file in "Preventivi città". Markdown reads no such link,
+ * yet the AIs write them for files in folders with spaces. One level of brackets may sit in the address, as in
+ * "Program Files (x86)", and a quoted title may follow it.
+ */
+const SPACED_LINK =
+  /^\[((?:\\.|[^[\]\\\n])+)\]\(\s*((?:[^()<>\s"]|\([^()\n]*\))(?:[^()\n"]|\([^()\n]*\))*?)\s*(?:"[^"\n]*")?\s*\)/;
+
+/** Reads a link whose address holds a space as a link, which then shows as its text like any other. */
+const spacedLink: TokenizerExtension = {
+  name: "spacedLink",
+  level: "inline",
+  start: (src) => src.indexOf("["),
+  tokenizer(src) {
+    if (this.lexer.state.inLink) return undefined;
+    const [raw, text, href] = SPACED_LINK.exec(src) ?? [];
+    // An address without a space is left to Markdown's own reading.
+    if (raw === undefined || text === undefined || href === undefined || !/\s/.test(href)) return undefined;
+    this.lexer.state.inLink = true;
+    const tokens = this.lexer.inlineTokens(text);
+    this.lexer.state.inLink = false;
+    return { type: "link", raw, href, title: null, text, tokens } satisfies Tokens.Link;
+  },
+};
+
+const messageMarked = new Marked({ async: false, gfm: true, breaks: true, extensions: [spacedLink] });
+
 /** Simple Markdown to safe HTML: line breaks are kept, and links stay as their text, since a click would open them inside the app. */
 export function messageHtml(text: string): string {
-  const html = marked.parse(text, { async: false, gfm: true, breaks: true }) as string;
+  const html = messageMarked.parse(text) as string;
   // Only text formatting, and no attributes: nothing in a message can load a resource or style itself. DOMPurify keeps
   // data- and aria- attributes unless told not to, whatever ALLOWED_ATTR says.
   return DOMPurify.sanitize(html, {
