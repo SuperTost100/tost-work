@@ -27,7 +27,8 @@ function UpdateNotice({ update }: { update: ReadyUpdate }) {
   const t = useT();
   return (
     <div className="upd">
-      <button type="button" className="go" onClick={update.onRestart}>
+      {/* data-nav: the rail's update button hands focus here when its peek opens, and Escape hands it back. */}
+      <button type="button" className="go" data-nav="update" onClick={update.onRestart}>
         <Icon name="refresh-2" />
         <span className="grow">
           <b>{t("updates.restart")}</b>

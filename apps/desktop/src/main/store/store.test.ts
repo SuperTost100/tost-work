@@ -300,6 +300,42 @@ describe("Store", () => {
     }
   });
 
+  it("moves a draft's tasks row with it to another project, so resetting either project finds it where it is", () => {
+    const s = new Store(":memory:");
+    const draft = { ...task("d", "draft", "2026-12-15T09:00:00Z"), projectId: "p" };
+    s.saveTask(draft);
+    s.saveTask({ ...draft, projectId: "q", updatedAt: "2026-12-15T09:05:00Z" });
+    expect(s.listProjectTasks("p")).toEqual([]);
+    expect(s.listProjectTasks("q").map((t) => t.id)).toEqual(["d"]);
+    expect(s.resetProject("p").tasks).toEqual([]);
+    expect(s.getTask("d")).toBeDefined();
+    expect(s.resetProject("q").tasks.map((t) => t.id)).toEqual(["d"]);
+    expect(s.getTask("d")).toBeUndefined();
+  });
+
+  it("puts a draft moved before this fix back under the project it was moved to, when it opens", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tw-store-"));
+    const path = join(dir, "tost-work.db");
+    try {
+      const first = new Store(path);
+      first.saveTask({ ...task("d", "draft", "2026-12-15T09:00:00Z"), projectId: "q" });
+      first.saveTask({ ...task("n", "done", "2026-12-15T09:00:00Z"), projectId: null });
+      first.close();
+      // As an older version left a draft moved from p to q: the task says q, its row still p.
+      const db = new DatabaseSync(path);
+      db.prepare("update tasks set project_id = 'p' where id = 'd'").run();
+      db.close();
+
+      const store = new Store(path);
+      expect(store.listProjectTasks("p")).toEqual([]);
+      expect(store.listProjectTasks("q").map((t) => t.id)).toEqual(["d"]);
+      expect(store.getTask("n")?.projectId).toBeNull();
+      store.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("moves tasks saved before 0.1 into the new tables, after copying the database", () => {
     const dir = mkdtempSync(join(tmpdir(), "tw-store-"));
     const path = join(dir, "tost-work.db");

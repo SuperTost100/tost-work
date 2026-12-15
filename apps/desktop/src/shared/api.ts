@@ -138,6 +138,19 @@ export interface RemovalText {
 /** What the preload exposes to the interface as `window.tostWork`. */
 export type JobChange = Job | { id: string; removed: true };
 
+/** What a reset did. `leftOver` lists the folders it couldn't remove, which the window names so they can go by hand. */
+export interface AppResetDone {
+  /** The settings of a new install. */
+  settings: Settings;
+  leftOver: string[];
+}
+
+export interface ProjectResetDone {
+  /** Every task the reset removed, so the window drops each, including ones its lists hadn't loaded. */
+  taskIds: string[];
+  leftOver: string[];
+}
+
 /**
  * Where the app's own updater stands. `unavailable` is a build that doesn't update itself: the Microsoft Store's, which
  * the Store updates, a development run, or a Linux copy that isn't an AppImage.
@@ -214,9 +227,9 @@ export interface TostWorkApi {
      * Clears the settings, setup, projects, tasks with their history and copies, jobs and logs, and resolves with the
      * settings of a new install, which start setup again.
      */
-    app(): Promise<Settings>;
+    app(): Promise<AppResetDone>;
     /** Clears the project's tasks with their history and copies. The project, its folder and its jobs stay. */
-    project(id: string): Promise<void>;
+    project(id: string): Promise<ProjectResetDone>;
   };
   /** The subscriptions, one per agent CLI. */
   account: {

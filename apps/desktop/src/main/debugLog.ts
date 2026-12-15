@@ -476,7 +476,7 @@ export class DebugLogs {
   private named: { name: string | undefined; pattern: RegExp | null } | null = null;
 
   constructor(
-    private dir: string,
+    readonly dir: string,
     private on: () => boolean,
     private user: UserText = { secrets: () => [], name: () => undefined },
     private now: () => string = () => new Date().toISOString(),

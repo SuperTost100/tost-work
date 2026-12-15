@@ -186,4 +186,68 @@ describe("resetting a project", () => {
     expect((await api.projects.list()).map((p) => p.name).sort()).toEqual(["Alpi", "Corso"]);
     expect(screen.queryByText("Write the quote")).toBeNull();
   });
+
+  it("says it couldn't read the tasks, and keeps its button off, rather than listing no tasks", async () => {
+    const api = createMemoryApi();
+    const alpi = await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
+    api.tasks.listForProject = async () => {
+      throw new Error("database is locked");
+    };
+    render(<App userName="Giulia" api={api} settings={settings} />);
+    await click("Projects");
+    await click(/^Alpi/);
+    api.pickInProjectMenu("reset");
+    await click("More for Alpi");
+    const card = await screen.findByRole("alertdialog", { name: 'Reset "Alpi"?' });
+    expect(await within(card).findByText(/couldn't read the tasks/)).toBeTruthy();
+    expect(within(card).queryByText(/No tasks/)).toBeNull();
+    const typed = await typeInCard("Alpi", "Reset the project");
+    expect(typed.yes.disabled).toBe(true);
+    expect(api.resets).toEqual([]);
+    expect(alpi.name).toBe("Alpi");
+  });
+
+  it("names the folders it couldn't remove, and drops the project's tasks once the card is closed", async () => {
+    const api = createMemoryApi();
+    const alpi = await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
+    await api.tasks.start({ projectId: alpi.id, brief: "Write the quote", attachments: [] });
+    api.resetLeftOver = ["/home/giulia/.config/Tost Work/kept/t1"];
+    render(<App userName="Giulia" api={api} settings={settings} />);
+    await click("Projects");
+    await click(/^Alpi/);
+    expect(await screen.findAllByText("Write the quote")).not.toHaveLength(0);
+    api.pickInProjectMenu("reset");
+    await click("More for Alpi");
+    const card = await screen.findByRole("alertdialog", { name: 'Reset "Alpi"?' });
+    expect(within(card).getByText("The tasks' logs")).toBeTruthy();
+    const typed = await typeInCard("alpi", "Reset the project");
+    await act(async () => {
+      fireEvent.click(typed.yes);
+    });
+    const done = await screen.findByRole("alertdialog", { name: "Reset finished, but some folders are left" });
+    expect(within(done).getByText("/home/giulia/.config/Tost Work/kept/t1")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(within(done).getByRole("button", { name: "Close" }));
+    });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.queryByText("Write the quote")).toBeNull();
+  });
+});
+
+describe("the app's reset card", () => {
+  it("says a quick edit's unsaved results go too", async () => {
+    const api = createMemoryApi();
+    await api.tasks.start({ projectId: null, brief: "Fix the typos", attachments: ["/home/giulia/Lettera.docx"] });
+    render(<App userName="Giulia" api={api} settings={settings} />);
+    await openUpdates();
+    await click("Reset…");
+    const card = await screen.findByRole("alertdialog");
+    expect(
+      await within(card).findByText(
+        'The copies quick edits work on, including results you didn\'t keep with "Save a copy"',
+      ),
+    ).toBeTruthy();
+    expect(within(card).getByText("Files pasted into messages, such as screenshots")).toBeTruthy();
+    expect(within(card).getByText("The app log and the tasks' logs")).toBeTruthy();
+  });
 });

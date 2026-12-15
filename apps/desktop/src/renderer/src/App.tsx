@@ -252,9 +252,10 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     update?.status === "ready" && update.version !== laterFor
       ? { version: update.version, onRestart: restartForUpdate, onDismiss: () => setLaterFor(update.version) }
       : null;
-  // The project stays, empty: its tasks leave the lists, and a task of it that was open gives way to the project.
-  const projectWasReset = (id: string) => {
-    const gone = tasks.filter((x) => x.projectId === id).map((x) => x.id);
+  // The project stays, empty: its tasks leave the lists, and a task of it that was open gives way to the project. The
+  // reset names every task it removed, including ones beyond the recent tasks the lists have loaded.
+  const projectWasReset = (id: string, taskIds: string[]) => {
+    const gone = [...new Set([...taskIds, ...tasks.filter((x) => x.projectId === id).map((x) => x.id)])];
     for (const taskId of gone) removeTask(taskId);
     setResetFor(null);
     setRoute((r) => (r.name === "task" && gone.includes(r.id) ? { name: "project", id } : r));
@@ -887,7 +888,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           api={api}
           project={projects.find((p) => p.id === resetFor) ?? null}
           onClose={() => setResetFor(null)}
-          onDone={(p) => projectWasReset(p.id)}
+          onDone={(p, taskIds) => projectWasReset(p.id, taskIds)}
         />
       )}
       {api && (

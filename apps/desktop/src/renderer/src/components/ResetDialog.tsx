@@ -11,9 +11,16 @@ import { busyStatus, type Project, type Settings, type Task } from "../../../sha
 export const nameMatches = (typed: string, name: string): boolean =>
   typed.trim().toLocaleLowerCase() === name.trim().toLocaleLowerCase();
 
+/** What a confirmed reset hands back to its card: the folders it couldn't remove, and what to do once it's closed. */
+interface ResetOutcome {
+  leftOver: string[];
+  finish: () => void;
+}
+
 /**
  * The card before a reset: what goes, what stays, and the name to type. Its button turns on only once the name is
- * typed, and while the reset runs the card stays open and can't be closed, so its outcome or its error is seen.
+ * typed, and while the reset runs the card stays open and can't be closed, so its outcome or its error is seen. When
+ * the reset couldn't remove some folders, the card stays open to name them, and closing it finishes.
  */
 function ResetCard({
   open,
@@ -29,39 +36,78 @@ function ResetCard({
   open: boolean;
   title: string;
   lede: string;
-  /** Null while the counts load: the list waits rather than showing wrong numbers. */
-  goes: string[] | null;
+  /**
+   * Null while the counts load: the list waits rather than showing wrong numbers. "failed" when they couldn't be read,
+   * which says so and keeps the button off, since an empty list would read as nothing to clear.
+   */
+  goes: string[] | null | "failed";
   stays: string[];
   /** What the user types to confirm. */
   name: string;
   yes: string;
-  onConfirm: () => Promise<void>;
+  onConfirm: () => Promise<ResetOutcome>;
   onClose: () => void;
 }) {
   const t = useT();
   const [typed, setTyped] = useState("");
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [left, setLeft] = useState<ResetOutcome | null>(null);
   const field = useRef<HTMLInputElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   // Each opening starts empty.
   useEffect(() => {
     if (!open) return;
     setTyped("");
     setError(null);
+    setLeft(null);
   }, [open]);
-  const ready = goes !== null && nameMatches(typed, name) && !working;
+  const ready = Array.isArray(goes) && nameMatches(typed, name) && !working;
   const go = () => {
     if (!ready) return;
     setWorking(true);
     setError(null);
     onConfirm().then(
-      () => setWorking(false),
+      (outcome) => {
+        setWorking(false);
+        if (outcome.leftOver.length === 0) outcome.finish();
+        else setLeft(outcome);
+      },
       (err: unknown) => {
         setWorking(false);
         setError(errorText(err, t));
       },
     );
   };
+  if (left)
+    return (
+      <AlertDialog.Root open={open} onOpenChange={(isOpen) => !isOpen && left.finish()}>
+        <AlertDialog.Portal>
+          <AlertDialog.Backdrop className="dlg-backdrop" />
+          <AlertDialog.Popup className="modal confirmmodal resetmodal" initialFocus={closeButton}>
+            <div className="cb">
+              <AlertDialog.Title render={<b />}>{t("reset.leftOver.title")}</AlertDialog.Title>
+              <AlertDialog.Description render={<div className="detail" />}>
+                <p className="t2">{t("reset.leftOver")}</p>
+              </AlertDialog.Description>
+              <ul className="leftover">
+                {left.leftOver.map((path) => (
+                  <li key={path}>
+                    <code className="path">{path}</code>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="mf">
+              <span className="grow" />
+              <button ref={closeButton} type="button" className="btn fill" onClick={left.finish}>
+                {t("dialog.close")}
+              </button>
+            </div>
+          </AlertDialog.Popup>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
+    );
   return (
     <AlertDialog.Root open={open} onOpenChange={(isOpen) => !isOpen && !working && onClose()}>
       <AlertDialog.Portal>
@@ -81,14 +127,20 @@ function ResetCard({
               </AlertDialog.Description>
               <div className="fate">
                 <div className="k">{t("reset.goes")}</div>
-                <ul className="goes">
-                  {(goes ?? []).map((line) => (
-                    <li key={line} className="fl">
-                      <Icon name="close" size={15} className="fic" />
-                      <span>{line}</span>
-                    </li>
-                  ))}
-                </ul>
+                {goes === "failed" ? (
+                  <p className="fld-error" role="alert">
+                    {t("reset.cantRead")}
+                  </p>
+                ) : (
+                  <ul className="goes">
+                    {(goes ?? []).map((line) => (
+                      <li key={line} className="fl">
+                        <Icon name="close" size={15} className="fic" />
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <div className="k">{t("reset.stays")}</div>
                 <ul className="stays">
                   {stays.map((line) => (
@@ -157,31 +209,36 @@ export function AppResetDialog({
   onDone: (settings: Settings) => void;
 }) {
   const t = useT();
-  const [counts, setCounts] = useState<{ tasks: Task[]; projects: Project[] } | null>(null);
+  const [counts, setCounts] = useState<{ tasks: Task[]; projects: Project[] } | null | "failed">(null);
   useEffect(() => {
     if (!open) return;
     let alive = true;
     setCounts(null);
     void Promise.all([api.tasks.listAll(), api.projects.list()]).then(
       ([tasks, projects]) => alive && setCounts({ tasks, projects }),
-      // Without the counts the card still says what goes, without numbers.
-      () => alive && setCounts({ tasks: [], projects: [] }),
+      () => alive && setCounts("failed"),
     );
     return () => {
       alive = false;
     };
   }, [api, open]);
-  const goes = counts && [
-    t("reset.app.settings"),
-    ...taskLines(t, counts.tasks, { one: "reset.app.oneTask", many: "reset.app.tasks" }),
-    ...(counts.tasks.length ? [t("reset.kept")] : []),
-    ...(counts.projects.length === 1
-      ? [t("reset.app.oneProject")]
-      : counts.projects.length > 1
-        ? [t("reset.app.projects", { n: String(counts.projects.length) })]
-        : []),
-    t("reset.app.you"),
-  ];
+  // As main/reset.ts clears them: the records, then the kept copies, pasted files, quick edits' copies and logs.
+  const goes =
+    counts === null || counts === "failed"
+      ? counts
+      : [
+          t("reset.app.settings"),
+          ...taskLines(t, counts.tasks, { one: "reset.app.oneTask", many: "reset.app.tasks" }),
+          ...(counts.tasks.length ? [t("reset.kept"), t("reset.pasted")] : []),
+          ...(counts.tasks.some((task) => task.projectId === null) ? [t("reset.quick")] : []),
+          ...(counts.projects.length === 1
+            ? [t("reset.app.oneProject")]
+            : counts.projects.length > 1
+              ? [t("reset.app.projects", { n: String(counts.projects.length) })]
+              : []),
+          t("reset.app.you"),
+          t("reset.app.logs"),
+        ];
   return (
     <ResetCard
       open={open}
@@ -191,7 +248,10 @@ export function AppResetDialog({
       stays={[t("reset.app.folders"), t("reset.app.skills"), t("reset.app.signIns")]}
       name="Tost Work"
       yes={t("reset.app")}
-      onConfirm={async () => onDone(await api.reset.app())}
+      onConfirm={async () => {
+        const done = await api.reset.app();
+        return { leftOver: done.leftOver, finish: () => onDone(done.settings) };
+      }}
       onClose={onClose}
     />
   );
@@ -208,14 +268,15 @@ export function ProjectResetDialog({
   /** The project to reset, or null while the card is closed. */
   project: Project | null;
   onClose: () => void;
-  onDone: (project: Project) => void;
+  /** After the reset, with every task it removed. */
+  onDone: (project: Project, taskIds: string[]) => void;
 }) {
   const t = useT();
   // The last project stays drawn while the card closes.
   const last = useRef<Project | null>(null);
   if (project) last.current = project;
   const shown = project ?? last.current;
-  const [tasks, setTasks] = useState<Task[] | null>(null);
+  const [tasks, setTasks] = useState<Task[] | null | "failed">(null);
   const id = project?.id;
   useEffect(() => {
     if (!id) return;
@@ -223,17 +284,24 @@ export function ProjectResetDialog({
     setTasks(null);
     void api.tasks.listForProject(id).then(
       (list) => alive && setTasks(list),
-      () => alive && setTasks([]),
+      () => alive && setTasks("failed"),
     );
     return () => {
       alive = false;
     };
   }, [api, id]);
+  // A project's tasks are never quick edits, which have no project: their copies stay.
   const goes =
-    tasks &&
-    (tasks.length === 0
-      ? [t("reset.project.noTasks")]
-      : [...taskLines(t, tasks, { one: "reset.project.oneTask", many: "reset.project.tasks" }), t("reset.kept")]);
+    tasks === null || tasks === "failed"
+      ? tasks
+      : tasks.length === 0
+        ? [t("reset.project.noTasks")]
+        : [
+            ...taskLines(t, tasks, { one: "reset.project.oneTask", many: "reset.project.tasks" }),
+            t("reset.kept"),
+            t("reset.pasted"),
+            t("reset.project.logs"),
+          ];
   return (
     <ResetCard
       open={project !== null}
@@ -244,9 +312,9 @@ export function ProjectResetDialog({
       name={shown?.name ?? ""}
       yes={t("reset.project.yes")}
       onConfirm={async () => {
-        if (!shown) return;
-        await api.reset.project(shown.id);
-        onDone(shown);
+        if (!shown) return { leftOver: [], finish: onClose };
+        const done = await api.reset.project(shown.id);
+        return { leftOver: done.leftOver, finish: () => onDone(shown, done.taskIds) };
       }}
       onClose={onClose}
     />

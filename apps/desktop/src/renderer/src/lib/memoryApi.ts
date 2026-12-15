@@ -95,6 +95,8 @@ export type MemoryApi = TostWorkApi & {
   updateCalls: { checks: number; restarts: number };
   /** The resets the window asked for, in order: "app", or a project's id. */
   resets: string[];
+  /** The folders a reset says it couldn't remove: none, unless a test sets some. */
+  resetLeftOver: string[];
   /** What the debug log buttons and menu items asked for, in order. */
   debugCalls: {
     revealed: string[];
@@ -327,6 +329,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     },
     updateCalls: { checks: 0, restarts: 0 },
     resets: [],
+    resetLeftOver: [],
     // As the app: the data goes, and the settings are a new install's, so setup starts again.
     reset: {
       app: async () => {
@@ -339,16 +342,19 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
           for (const l of jobListeners) l({ id, removed: true });
         }
         settings = { ...DEFAULT_SETTINGS };
-        return settings;
+        return { settings, leftOver: api.resetLeftOver };
       },
       project: async (id) => {
         if (!projects.some((p) => p.id === id)) throw new Error("That project doesn't exist");
         api.resets.push(id);
+        const taskIds: string[] = [];
         for (const t of [...tasks.values()])
           if (t.projectId === id) {
             tasks.delete(t.id);
             logs.delete(t.id);
+            taskIds.push(t.id);
           }
+        return { taskIds, leftOver: api.resetLeftOver };
       },
     },
     onOpenTask: (l) => {

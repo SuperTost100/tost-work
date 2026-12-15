@@ -213,11 +213,17 @@ export function registerIpc(
   handle(IPC.tasksStart, async (_e, input: unknown) => {
     const { brief, projectId, attachments: given, workdir } = newTask(input);
     const pick = pickInput(input) ?? store.getSettings().modelPick;
-    // Before any copying: if the engine can't start a task, no folder or copies are left behind.
-    const { provider, auth, model, effort } = await runner.defaults(pick);
-    const attachments = await workFiles(projectId, workdir, given);
-    const choice = choiceOf(pick, { provider, auth, model });
-    const task = runner.create({ projectId, brief, workdir, attachments, provider, auth, model, effort, choice });
+    const task = await runner.prepareStart(
+      async () => {
+        // Before any copying: if the engine can't start a task, no folder or copies are left behind.
+        const defaults = await runner.defaults(pick);
+        return { ...defaults, attachments: await workFiles(projectId, workdir, given) };
+      },
+      ({ provider, auth, model, effort, attachments }) => {
+        const choice = choiceOf(pick, { provider, auth, model });
+        return runner.create({ projectId, brief, workdir, attachments, provider, auth, model, effort, choice });
+      },
+    );
     runner.launch(task.id);
     return task;
   });

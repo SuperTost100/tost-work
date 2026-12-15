@@ -67,6 +67,11 @@ export class Store {
       pragma foreign_keys = on;
     `);
     this.splitOldTasks(path);
+    // Before 0.2 a draft moved to another project kept its old project in this column, which lists, counts and resets
+    // go by: each row takes the project its task names.
+    this.db.exec(
+      "update tasks set project_id = json_extract(data, '$.projectId') where project_id is not json_extract(data, '$.projectId')",
+    );
   }
 
   /**
@@ -132,7 +137,8 @@ export class Store {
     this.db
       .prepare(
         `insert into tasks (id, project_id, status, data, updated_at) values (?, ?, ?, ?, ?)
-         on conflict(id) do update set status = excluded.status, data = excluded.data, updated_at = excluded.updated_at`,
+         on conflict(id) do update set project_id = excluded.project_id, status = excluded.status, data = excluded.data,
+           updated_at = excluded.updated_at`,
       )
       .run(task.id, task.projectId, task.status, JSON.stringify(rest), task.updatedAt);
     for (const table of ["task_steps", "task_files", "task_messages"])
@@ -219,7 +225,8 @@ export class Store {
   /**
    * Removes a project's tasks with their steps, files and messages, all or nothing, for a reset of the project. The
    * project, its jobs and its folder stay; a job whose last run was one of these tasks forgets that run. Gives the
-   * tasks removed, so their logs and copies can go too, and the jobs changed, so the window can show them.
+   * tasks removed, so their logs and copies can go too, and the jobs changed, so the window can show them. The deleted
+   * rows stay in the file's free pages until `compact`.
    */
   resetProject(id: string): { tasks: Task[]; jobs: Job[] } {
     const tasks = this.listProjectTasks(id);
@@ -231,27 +238,27 @@ export class Store {
       this.db.prepare("delete from tasks where project_id = ?").run(id);
       for (const job of jobs) this.saveJob(job);
     });
-    this.compact();
     return { tasks, jobs };
   }
 
   /**
    * Removes everything the app keeps here, all or nothing, for a reset of the app: settings, projects, tasks and jobs.
-   * The next read of the settings gives the defaults, so setup starts again.
+   * The next read of the settings gives the defaults, so setup starts again. The deleted rows stay in the file's free
+   * pages until `compact`.
    */
   resetAll(): void {
     this.transaction(() => {
       for (const table of ["task_messages", "task_files", "task_steps", "tasks", "jobs", "projects", "settings"])
         this.db.exec(`delete from ${table}`);
     });
-    this.compact();
   }
 
   /**
    * Writes the database afresh, so rows just deleted can't be read back from the file's free pages or the write-ahead
-   * log.
+   * log. Apart from the deletion, so a failure here (a full disk) can't lose what the deletion found, and a retry
+   * compacts again.
    */
-  private compact(): void {
+  compact(): void {
     this.db.exec("pragma wal_checkpoint(truncate); vacuum; pragma wal_checkpoint(truncate);");
   }
 

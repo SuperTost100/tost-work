@@ -3,7 +3,7 @@ import { isAbsolute, normalize, sep } from "node:path";
 import type { Language } from "../shared/i18n";
 import type { Job, JobDraft, JobLast } from "../shared/model";
 import { JOB_REPEATS, type JobSchedule, lastRun, nextRun, validTime } from "../shared/schedule";
-import { UserError, userMessage } from "./userError";
+import { StartsHeld, UserError, userMessage } from "./userError";
 import { text } from "./validate";
 
 /** A run found this long after its time still counts as on time: timers drift, and waking up takes a moment. */
@@ -215,6 +215,12 @@ export class Jobs {
       try {
         last = { at: due.toISOString(), taskId: await this.deps.start(job, due) };
       } catch (err) {
+        // Held back while the app restarts or a reset runs: the time isn't dealt with yet, and the next look runs it.
+        if (err instanceof StartsHeld) {
+          const fresh = this.deps.store.getJob(job.id);
+          if (fresh) this.save({ ...fresh, handled: job.handled });
+          continue;
+        }
         last = { at: due.toISOString(), error: userMessage(err, this.deps.language?.() ?? "en") };
       }
       // Deleted while its run started: the task stays, the job doesn't come back.

@@ -16,7 +16,7 @@ import {
   Tray,
 } from "electron";
 import { IPC, type MenuAction, type MenuState, type QuestionAnswer, type WindowQuestion } from "../shared/api";
-import { languageFrom, translate } from "../shared/i18n";
+import { languageFrom, type MessageKey, translate } from "../shared/i18n";
 import type { AgentProvider, Settings } from "../shared/model";
 import { choiceOf } from "../shared/modelChoice";
 import { needsUnconfinedOk } from "../shared/sandbox";
@@ -485,6 +485,11 @@ app.whenReady().then(async () => {
     events,
     log,
   });
+  // The one gate for every start: a new task, a run, a reply and a job's run. Between the yes to an update's restart
+  // and the quit, a run would be cut off without being asked about. While a reset clears the data, a run would save
+  // its task back, or work for a project being reset.
+  const startsHeld = (): MessageKey | null =>
+    updater.restarting ? "error.updateRestarting" : reset.busy ? "error.resetting" : null;
   const runner = new TaskRunner(
     store,
     engine,
@@ -502,13 +507,8 @@ app.whenReady().then(async () => {
     },
     appLog,
     language,
-    (task) => {
-      // Between the yes to an update's restart and the quit, a run would be cut off without being asked about.
-      if (updater.restarting) throw new UserError("error.updateRestarting");
-      // A run started while a reset clears the data would save its task back, or work for a project being reset.
-      if (reset.busy) throw new UserError("error.resetting");
-      refuseUnconfined(task.provider ?? "codex");
-    },
+    (task) => refuseUnconfined(task.provider ?? "codex"),
+    () => startsHeld(),
   );
   // Set once the tray exists below; jobs and tasks changing before that have nothing to update.
   let trayChanged = () => {};
@@ -520,26 +520,30 @@ app.whenReady().then(async () => {
     start: async (job, at) => {
       const project = store.getProject(job.projectId);
       if (!project) throw new Error(translate(language(), "jobs.projectGone"));
-      const { provider, auth, model, effort } = await runner.defaults();
-      // Nobody may be watching a job, so it doesn't run on an unconfined Claude before the user has said yes to the
-      // notice in the window: its run fails with the reason, and the next one runs once they have.
-      refuseUnconfined(provider);
-      // The project may have been removed while the account was being read.
-      if (!store.getProject(job.projectId)) throw new Error(translate(language(), "jobs.projectGone"));
-      const day = new Intl.DateTimeFormat(language(), { day: "numeric", month: "short" }).format(at);
-      const task = runner.create({
-        projectId: project.id,
-        brief: job.brief,
-        workdir: project.folder,
-        provider,
-        auth,
-        model,
-        effort,
-        // A job runs on the engine's default, the middle choice.
-        choice: choiceOf(undefined, { provider, auth, model }),
-        jobId: job.id,
-        title: `${job.title} · ${day}`,
-      });
+      const task = await runner.prepareStart(
+        () => runner.defaults(),
+        ({ provider, auth, model, effort }) => {
+          // Nobody may be watching a job, so it doesn't run on an unconfined Claude before the user has said yes to
+          // the notice in the window: its run fails with the reason, and the next one runs once they have.
+          refuseUnconfined(provider);
+          // The project may have been removed while the account was being read.
+          if (!store.getProject(job.projectId)) throw new Error(translate(language(), "jobs.projectGone"));
+          const day = new Intl.DateTimeFormat(language(), { day: "numeric", month: "short" }).format(at);
+          return runner.create({
+            projectId: project.id,
+            brief: job.brief,
+            workdir: project.folder,
+            provider,
+            auth,
+            model,
+            effort,
+            // A job runs on the engine's default, the middle choice.
+            choice: choiceOf(undefined, { provider, auth, model }),
+            jobId: job.id,
+            title: `${job.title} · ${day}`,
+          });
+        },
+      );
       runner.launch(task.id);
       return task.id;
     },
@@ -548,7 +552,7 @@ app.whenReady().then(async () => {
       trayChanged();
     },
   });
-  // Resetting the app or one project (#150). While it runs, no task or job starts (see the runner's check above).
+  // Resetting the app or one project (#150). While it runs, no task or job starts (see startsHeld).
   const reset = new Reset({
     store,
     runner,
@@ -567,7 +571,7 @@ app.whenReady().then(async () => {
   // the install fails.
   // A reset clears jobs or a project's tasks: a job waits until it's over, and runs at the next look if it's still there.
   const lookAtJobs = () => {
-    if (updater.restarting || reset.busy) return;
+    if (startsHeld()) return;
     void jobs.tick().catch((err: unknown) => {
       console.error("Jobs couldn't run", err);
       appLog("error", "Jobs couldn't run", err);
@@ -683,8 +687,8 @@ app.whenReady().then(async () => {
         applyLook(mainWindow, next);
         toWindows(IPC.settingsChanged, next);
       },
-      // The About page in the window, which opens first if it is closed or hidden.
-      about: () => showWindowWith("about"),
+      // About and Check for Updates open their page in the window, which comes forward first.
+      show: (action) => showWindowWith(action),
       openSite: () => void shell.openExternal("https://tost.one"),
     });
     Menu.setApplicationMenu(Menu.buildFromTemplate(menu));

@@ -515,6 +515,15 @@ const en = {
   "reset.app.oneProject": "The project, with its instructions and scheduled jobs",
   "reset.app.you": 'Your name and what you wrote in "About you"',
   "reset.kept": 'The previous versions of files, the ones "Restore" brings back',
+  "reset.pasted": "Files pasted into messages, such as screenshots",
+  "reset.quick": 'The copies quick edits work on, including results you didn\'t keep with "Save a copy"',
+  "reset.app.logs": "The app log and the tasks' logs",
+  "reset.project.logs": "The tasks' logs",
+  "reset.cantRead":
+    "Tost Work couldn't read the tasks, so it can't list what the reset would clear. Close this and try again.",
+  "reset.leftOver.title": "Reset finished, but some folders are left",
+  "reset.leftOver":
+    "Everything else was cleared, but Tost Work couldn't remove these folders, which may still hold files of the tasks. You can delete them yourself:",
   "reset.oneBusy": "One is still working or waiting for your answer, and stops first.",
   "reset.busy": "{n} are still working or waiting for your answer, and stop first.",
   "reset.app.folders": "The project folders and every file in them",
@@ -1403,6 +1412,15 @@ const it: Record<MessageKey, string> = {
   "reset.app.oneProject": "Il progetto, con le istruzioni e i lavori pianificati",
   "reset.app.you": "Il tuo nome e quello che hai scritto in «Su di te»",
   "reset.kept": "Le versioni precedenti dei file, quelle che «Ripristina» riporta indietro",
+  "reset.pasted": "I file incollati nei messaggi, come gli screenshot",
+  "reset.quick": "Le copie su cui lavorano le modifiche veloci, compresi i risultati non salvati con «Salva una copia»",
+  "reset.app.logs": "Il log dell'app e i log delle attività",
+  "reset.project.logs": "I log delle attività",
+  "reset.cantRead":
+    "Tost Work non è riuscito a leggere le attività, quindi non può elencare cosa cancellerebbe l'azzeramento. Chiudi e riprova.",
+  "reset.leftOver.title": "Azzeramento finito, ma sono rimaste delle cartelle",
+  "reset.leftOver":
+    "Tutto il resto è stato cancellato, ma Tost Work non è riuscito a eliminare queste cartelle, che possono contenere ancora file delle attività. Puoi eliminarle tu:",
   "reset.oneBusy": "Una è ancora al lavoro o aspetta una tua risposta, e viene fermata prima.",
   "reset.busy": "{n} sono ancora al lavoro o aspettano una tua risposta, e vengono fermate prima.",
   "reset.app.folders": "Le cartelle dei progetti e tutti i file al loro interno",

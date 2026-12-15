@@ -1,7 +1,7 @@
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, sep } from "node:path";
-import type { JobChange } from "../shared/api";
+import type { AppResetDone, JobChange, ProjectResetDone } from "../shared/api";
 import type { Settings, Task } from "../shared/model";
 import type { DebugLogs } from "./debugLog";
 import type { AppLog, TaskRunner } from "./engine/runner";
@@ -61,9 +61,12 @@ export function taskFolders(tasks: Task[], folders: Pick<ResetFolders, "kept" | 
 }
 
 export interface ResetDeps {
-  store: Pick<Store, "getProject" | "listAllTasks" | "listJobs" | "resetAll" | "resetProject" | "getSettings">;
-  runner: Pick<TaskRunner, "stopEverything" | "stopProject" | "projectStays">;
-  logs: Pick<DebugLogs, "removeTask" | "removeAll">;
+  store: Pick<
+    Store,
+    "getProject" | "listAllTasks" | "listJobs" | "resetAll" | "resetProject" | "compact" | "getSettings"
+  >;
+  runner: Pick<TaskRunner, "startsSettled" | "stopEverything" | "stopProject" | "projectStays">;
+  logs: Pick<DebugLogs, "dir" | "removeTask" | "removeAll">;
   folders: ResetFolders;
   /** A job changed or went, for the window. */
   jobChanged: (change: JobChange) => void;
@@ -76,8 +79,13 @@ export interface ResetDeps {
 /**
  * Resets the app, or one project, to how it was when new (#150). Tost decided what goes and what stays on 2026-12-15:
  * an app reset clears Tost Work's settings, setup, projects, tasks and jobs; a project reset clears only that project's
- * tasks. Neither touches a project's folder or the files in it, the Skills folder, or the AIs' own sign-ins. Working
- * tasks are stopped first, as removing a project does. While a reset runs, `busy` is true and no task or job may start.
+ * tasks. Neither touches a project's folder or the files in it, the Skills folder, or the AIs' own sign-ins. While a
+ * reset runs, `busy` is true and no task or job may start (the runner's `held`); it waits for the starts already on
+ * their way, then stops the working tasks, as removing a project does.
+ *
+ * The records go first, in one transaction, then the files, then the database is compacted. A folder that can't be
+ * removed doesn't stop the rest: the result lists it, so the window can say where it is. A compaction that fails is
+ * thrown once everything else is done, and a second reset compacts again.
  */
 export class Reset {
   private running = false;
@@ -92,41 +100,50 @@ export class Reset {
   }
 
   /** Resets the app and gives the settings it starts again with, those of a new install. */
-  async app(): Promise<Settings> {
+  async app(): Promise<AppResetDone> {
     return this.once(async () => {
-      const { store, folders } = this.deps;
+      const { store, folders, logs } = this.deps;
+      await this.deps.runner.startsSettled();
       await this.deps.runner.stopEverything();
       const jobs = store.listJobs();
-      // The records go first, in one transaction: a file that can't be removed afterwards belongs to no task any more.
       store.resetAll();
       for (const job of jobs) this.deps.jobChanged({ id: job.id, removed: true });
       // Every kept copy and pasted file belongs to a task, including ones left by tasks deleted before, and the quick
       // edits' folder holds only copies the app made: each goes whole.
-      await this.removeAll([folders.kept, folders.pasted, folders.quick, ...folders.databaseCopies]);
-      await this.deps.logs.removeAll();
+      const leftOver = await this.removeAll([folders.kept, folders.pasted, folders.quick, ...folders.databaseCopies]);
+      await logs.removeAll().catch((err: unknown) => {
+        this.deps.log("error", "Couldn't delete the debug logs", err);
+        leftOver.push(logs.dir);
+      });
       const settings = store.getSettings();
       this.deps.settingsSaved(settings);
-      this.deps.log("info", "Tost Work was reset");
-      return settings;
+      store.compact();
+      this.deps.log("info", "Tost Work was reset", { leftOver: leftOver.length });
+      return { settings, leftOver };
     });
   }
 
   /** Removes the project's tasks and their history. The project, its folder and files, and its jobs stay. */
-  async project(id: string): Promise<void> {
+  async project(id: string): Promise<ProjectResetDone> {
     return this.once(async () => {
-      const { store, runner } = this.deps;
+      const { store, runner, logs } = this.deps;
       if (!store.getProject(id)) throw new UserError("error.noProject");
+      await runner.startsSettled();
       // Its working tasks end first: a run still ending would save its task back after the reset.
       await runner.stopProject(id);
       try {
         const { tasks, jobs } = store.resetProject(id);
         for (const job of jobs) this.deps.jobChanged(job);
+        const leftOver = await this.removeAll(taskFolders(tasks, this.deps.folders));
         for (const task of tasks)
-          await this.deps.logs
-            .removeTask(task.id)
-            .catch((err: unknown) => this.deps.log("error", `Couldn't delete the log of ${task.id}`, err));
-        await this.removeAll(taskFolders(tasks, this.deps.folders));
-        this.deps.log("info", `Project ${id} was reset`, { tasks: tasks.length });
+          await logs.removeTask(task.id).catch((err: unknown) => {
+            this.deps.log("error", `Couldn't delete the log of ${task.id}`, err);
+            const folder = join(logs.dir, "tasks");
+            if (!leftOver.includes(folder)) leftOver.push(folder);
+          });
+        store.compact();
+        this.deps.log("info", `Project ${id} was reset`, { tasks: tasks.length, leftOver: leftOver.length });
+        return { taskIds: tasks.map((t) => t.id), leftOver };
       } finally {
         runner.projectStays(id);
       }
@@ -143,9 +160,14 @@ export class Reset {
     }
   }
 
-  /** Removes each path, going on past one that fails, which is logged. */
-  private async removeAll(paths: string[]): Promise<void> {
+  /** Removes each path, going on past one that fails, which is logged. Gives the paths it couldn't remove. */
+  private async removeAll(paths: string[]): Promise<string[]> {
+    const failed: string[] = [];
     for (const path of paths)
-      await this.remove(path).catch((err: unknown) => this.deps.log("error", "Couldn't delete a reset folder", err));
+      await this.remove(path).catch((err: unknown) => {
+        this.deps.log("error", "Couldn't delete a reset folder", err);
+        failed.push(path);
+      });
+    return failed;
   }
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Job, JobDraft, TaskStatus } from "../shared/model";
 import { upcoming } from "../shared/schedule";
 import { decide, Jobs, jobDraft } from "./jobs";
-import { UserError } from "./userError";
+import { StartsHeld, UserError } from "./userError";
 
 // Local times. 28 Oct 2026 is a Wednesday.
 const at = (d: number, h = 0, m = 0) => new Date(2026, 9, d, h, m);
@@ -107,7 +107,10 @@ function setup(language: "en" | "it" = "en") {
     busy: (jobId) =>
       [...status].some(([id, st]) => runOf.get(id) === jobId && (st === "running" || st === "needs-you")),
     start: async (j, when) => {
-      if (fail) throw failure;
+      if (fail) {
+        fail = false;
+        throw failure;
+      }
       starting();
       started.push({ jobId: j.id, at: when });
       const id = `t${started.length}`;
@@ -219,6 +222,19 @@ describe("Jobs", () => {
     failNext();
     await tick(at(30, 9));
     expect(service.list()[0]?.last).toEqual({ at: at(30, 9).toISOString(), error: "No AI is signed in" });
+  });
+
+  it("runs at the next look a run that a reset held back, rather than noting it as failed", async () => {
+    const { service, started, tick, failNext } = setup();
+    const made = service.create(DRAFT);
+    failNext(new StartsHeld("error.resetting"));
+    await tick(at(28, 9));
+    expect(started).toEqual([]);
+    expect(service.list()[0]?.last).toBeNull();
+    expect(service.list()[0]?.handled).toBe(made.handled);
+    await tick(at(28, 9, 1));
+    expect(started).toEqual([{ jobId: made.id, at: at(28, 9) }]);
+    expect(service.list()[0]?.last).toEqual({ at: at(28, 9).toISOString(), taskId: "t1" });
   });
 
   it("says why a run couldn't start in the app's language", async () => {

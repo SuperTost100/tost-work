@@ -2,10 +2,12 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { JobChange } from "../shared/api";
 import { DEFAULT_SETTINGS, type Job, type Project, type Settings, type Task } from "../shared/model";
 import { DebugLogs } from "./debugLog";
+import { FakeEngine, PROPOSAL_SCRIPT } from "./engine/fake";
+import { TaskRunner } from "./engine/runner";
 import { dataFolders, folderIn, Reset, taskFolders } from "./reset";
 import { Store } from "./store/store";
 
@@ -111,6 +113,9 @@ function setup() {
   const changes: JobChange[] = [];
   const saved: Settings[] = [];
   const runner = {
+    startsSettled: async () => {
+      calls.push("startsSettled");
+    },
     stopEverything: async () => {
       calls.push("stopEverything");
     },
@@ -173,9 +178,10 @@ describe("taskFolders", () => {
 describe("Reset.app", () => {
   it("clears the app's records and files, and leaves the folders, the files, the skills and the sign-ins", async () => {
     const s = setup();
-    const settings = await s.reset.app();
+    const { settings, leftOver } = await s.reset.app();
 
     expect(settings).toEqual(DEFAULT_SETTINGS);
+    expect(leftOver).toEqual([]);
     expect(settings.setupDone).toBe(false);
     expect(s.saved).toEqual([DEFAULT_SETTINGS]);
     expect(s.store.listProjects()).toEqual([]);
@@ -186,7 +192,7 @@ describe("Reset.app", () => {
       { id: "j-alpi", removed: true },
       { id: "j-brera", removed: true },
     ]);
-    expect(s.calls).toEqual(["stopEverything"]);
+    expect(s.calls).toEqual(["startsSettled", "stopEverything"]);
     for (const gone of [
       s.folders.kept,
       s.folders.pasted,
@@ -224,6 +230,7 @@ describe("Reset.app", () => {
     const reset = new Reset({
       store: s.store,
       runner: {
+        startsSettled: async () => {},
         stopEverything: async () => {
           throw new Error("A task is still working");
         },
@@ -248,6 +255,7 @@ describe("Reset.app", () => {
     const reset = new Reset({
       store: s.store,
       runner: {
+        startsSettled: async () => {},
         stopEverything: () =>
           new Promise<void>((resolve) => {
             release = resolve;
@@ -273,9 +281,11 @@ describe("Reset.app", () => {
 describe("Reset.project", () => {
   it("clears the project's tasks with their logs, copies and pasted files, and nothing else", async () => {
     const s = setup();
-    await s.reset.project("alpi");
+    const done = await s.reset.project("alpi");
 
-    expect(s.calls).toEqual(["stopProject alpi", "projectStays alpi"]);
+    expect(done.taskIds.sort()).toEqual(["a1", "a2"]);
+    expect(done.leftOver).toEqual([]);
+    expect(s.calls).toEqual(["startsSettled", "stopProject alpi", "projectStays alpi"]);
     expect(s.store.listProjectTasks("alpi")).toEqual([]);
     expect(s.store.getTask("b1")).toBeDefined();
     expect(s.store.getTask("q1")).toBeDefined();
@@ -312,6 +322,7 @@ describe("Reset.project", () => {
     const reset = new Reset({
       store: s.store,
       runner: {
+        startsSettled: async () => {},
         stopEverything: async () => {},
         stopProject: async () => {
           throw new Error("A task of this project is still working");
@@ -330,9 +341,167 @@ describe("Reset.project", () => {
     expect(calls).toEqual([]);
   });
 
+  it("goes on past a folder it can't remove, and names it in its result", async () => {
+    const s = setup();
+    const locked = join(s.folders.kept, "a1");
+    const reset = new Reset({
+      store: s.store,
+      runner: {
+        startsSettled: async () => {},
+        stopEverything: async () => {},
+        stopProject: async () => {},
+        projectStays: () => {},
+      },
+      logs: new DebugLogs(join(s.userData, "logs"), () => true),
+      folders: s.folders,
+      jobChanged: () => {},
+      settingsSaved: () => {},
+      log: () => {},
+      remove: async (path) => {
+        if (path === locked) throw new Error("EBUSY: resource busy or locked");
+        rmSync(path, { recursive: true, force: true });
+      },
+    });
+    const done = await reset.project("alpi");
+    expect(done.leftOver).toEqual([locked]);
+    expect(existsSync(locked)).toBe(true);
+    expect(existsSync(join(s.folders.kept, "a2"))).toBe(false);
+    expect(existsSync(join(s.folders.pasted, "p1"))).toBe(false);
+    expect(s.store.listProjectTasks("alpi")).toEqual([]);
+  });
+
   it("says so for a project that isn't there", async () => {
     const s = setup();
     await expect(s.reset.project("gone")).rejects.toThrow("That project doesn't exist");
     expect(s.calls).toEqual([]);
+  });
+});
+
+describe("Reset while the database can't be compacted", () => {
+  it("still removes the tasks' files, says so, and compacts on a retry", async () => {
+    const s = setup();
+    // As when the disk fills up during the rewrite: the deletion has already been saved.
+    const compact = vi.spyOn(s.store as unknown as { compact(): void }, "compact").mockImplementationOnce(() => {
+      throw new Error("database or disk is full");
+    });
+    await expect(s.reset.project("alpi")).rejects.toThrow("disk is full");
+    expect(s.store.listProjectTasks("alpi")).toEqual([]);
+    for (const gone of [
+      join(s.folders.kept, "a1"),
+      join(s.folders.kept, "a2"),
+      join(s.folders.pasted, "p1"),
+      join(s.userData, "logs", "tasks", "a1.jsonl"),
+    ])
+      expect(existsSync(gone), gone).toBe(false);
+    expect(s.changes).toEqual([expect.objectContaining({ id: "j-alpi", last: null })]);
+    await s.reset.project("alpi");
+    expect(compact).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives the app's new settings to the menus before it says the compaction failed", async () => {
+    const s = setup();
+    vi.spyOn(s.store as unknown as { compact(): void }, "compact").mockImplementationOnce(() => {
+      throw new Error("database or disk is full");
+    });
+    await expect(s.reset.app()).rejects.toThrow("disk is full");
+    expect(s.saved).toEqual([DEFAULT_SETTINGS]);
+    expect(existsSync(s.folders.kept)).toBe(false);
+    expect(await s.reset.app()).toEqual({ settings: DEFAULT_SETTINGS, leftOver: [] });
+  });
+});
+
+describe("Reset while a task is starting", () => {
+  /** A real runner over the test's data, which holds its starts while the reset runs, as the app does. */
+  function withRunner(s: ReturnType<typeof setup>) {
+    let reset: Reset | null = null;
+    const runner = new TaskRunner(
+      s.store,
+      new FakeEngine(PROPOSAL_SCRIPT, 0),
+      () => {},
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => (reset?.busy ? "error.resetting" : null),
+    );
+    reset = new Reset({
+      store: s.store,
+      runner,
+      logs: new DebugLogs(join(s.userData, "logs"), () => true),
+      folders: s.folders,
+      jobChanged: () => {},
+      settingsSaved: () => {},
+      log: () => {},
+    });
+    return { runner, reset };
+  }
+
+  it("waits for a start copying its files, which then makes no task, and removes the copies", async () => {
+    const s = setup();
+    const { runner, reset } = withRunner(s);
+    const draft = runner.create({
+      projectId: null,
+      brief: "Tidy the price list",
+      workdir: join(s.folders.quick, "q2"),
+    });
+    let copied = () => {};
+    const copying = new Promise<void>((resolve) => {
+      copied = resolve;
+    });
+    const starting = runner.startSaved(draft.id, async (task) => {
+      await copying;
+      write(join(task.workdir, "Listino.xlsx"));
+      return [join(task.workdir, "Listino.xlsx")];
+    });
+    const resetting = reset.app();
+    setTimeout(copied, 30);
+    await expect(starting).rejects.toThrow("A reset is under way");
+    await resetting;
+    expect(s.store.listAllTasks()).toEqual([]);
+    expect(existsSync(join(s.folders.quick, "q2"))).toBe(false);
+  });
+
+  it("makes no task for a new start whose AI was still being read when the reset began", async () => {
+    const s = setup();
+    const { runner, reset } = withRunner(s);
+    let read = () => {};
+    const reading = new Promise<void>((resolve) => {
+      read = resolve;
+    });
+    const starting = runner.prepareStart(
+      async () => {
+        await reading;
+        return runner.defaults();
+      },
+      ({ provider, model, effort }) =>
+        runner.create({ projectId: "brera", brief: "Update the prices", workdir: s.brera, provider, model, effort }),
+    );
+    const resetting = reset.project("alpi");
+    setTimeout(read, 30);
+    await expect(starting).rejects.toThrow("A reset is under way");
+    await resetting;
+    expect(s.store.listProjectTasks("brera").map((t) => t.id)).toEqual(["b1"]);
+    // Once the reset is over, starts go ahead again.
+    const later = await runner.prepareStart(
+      async () => runner.defaults(),
+      ({ provider, model, effort }) =>
+        runner.create({ projectId: "brera", brief: "Update the prices", workdir: s.brera, provider, model, effort }),
+    );
+    expect(s.store.getTask(later.id)).toBeDefined();
+  });
+
+  it("refuses a start asked for while the reset runs", async () => {
+    const s = setup();
+    const { runner, reset } = withRunner(s);
+    const resetting = reset.app();
+    await expect(
+      runner.prepareStart(
+        async () => runner.defaults(),
+        () => runner.create({ projectId: null, brief: "x", workdir: join(s.folders.quick, "q3") }),
+      ),
+    ).rejects.toThrow("A reset is under way");
+    await resetting;
   });
 });
