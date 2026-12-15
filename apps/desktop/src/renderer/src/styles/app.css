@@ -1952,6 +1952,11 @@ textarea {
   padding: 4px 6px;
   border-radius: 6px;
 }
+/* A path cut at its start, so the last folder's name always shows. The path inside still reads left to right. */
+.setrow .v.path {
+  direction: rtl;
+  text-align: left;
+}
 /* The project's folder, when it isn't where the project expects it. */
 .setrow .v.gone {
   color: var(--need);

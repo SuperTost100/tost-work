@@ -1,13 +1,72 @@
 import DOMPurify from "dompurify";
-import { marked } from "marked";
+import { Marked, type TokenizerExtension, type Tokens } from "marked";
 import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/lib/Icon";
 import { LanguageContext, useT } from "@/lib/useT";
 import { sentText } from "../../../shared/jobText";
 
+/** The `[text](` that opens a link. Its two alternatives never match the same character, so it can't backtrack. */
+const LINK_OPEN = /^\[((?:\\.|[^[\]\\\n])+)\]\(/;
+
+/** An address that starts like a file's path: from the root, the home folder, a drive, a share or the folder here. */
+const FILE_PATH = /^(?:\/|~[\\/]|[A-Za-z]:[\\/]|\\\\|\.{1,2}[\\/]|file:)/;
+
+/**
+ * `[text](address)` whose address holds a space, such as a file in "Preventivi città". Markdown reads no such link,
+ * yet the AIs write them for files in folders with spaces. One level of brackets may sit in the address, as in
+ * "Program Files (x86)", and a quoted title may follow it. It's a scan rather than one regex, because a regex for this
+ * backtracks for minutes on a bracket left open before a long run of spaces.
+ */
+function spacedLinkAt(src: string): { raw: string; text: string; href: string } | undefined {
+  const open = LINK_OPEN.exec(src);
+  if (!open || open[1] === undefined) return undefined;
+  let depth = 0;
+  let end = open[0].length;
+  for (; end < src.length; end++) {
+    const c = src[end];
+    if (c === "\n") return undefined;
+    if (c === "(" && ++depth > 1) return undefined;
+    if (c === ")") {
+      if (depth === 0) break;
+      depth--;
+    }
+  }
+  if (end >= src.length) return undefined;
+  const inside = src.slice(open[0].length, end).trim();
+  // A normal link, whose address ends at a space followed by its title or nothing, is Markdown's own to read.
+  if (/^\S+(?:$|\s+["']|\s+\([^()]*\)$)/.test(inside)) return undefined;
+  let href = inside;
+  // A title in quotes after the address, separated by a space.
+  if (href.endsWith('"')) {
+    const quote = href.lastIndexOf('"', href.length - 2);
+    if (quote > 0 && /\s/.test(href.charAt(quote - 1))) href = href.slice(0, quote).trimEnd();
+  }
+  // An address without a space, or in angle brackets, is left to Markdown's own reading.
+  if (!/\s/.test(href) || /[<>"]/.test(href) || !FILE_PATH.test(href)) return undefined;
+  return { raw: src.slice(0, end + 1), text: open[1], href };
+}
+
+/** Reads a link whose address holds a space as a link, which then shows as its text like any other. */
+const spacedLink: TokenizerExtension = {
+  name: "spacedLink",
+  level: "inline",
+  start: (src) => src.indexOf("["),
+  tokenizer(src) {
+    if (this.lexer.state.inLink) return undefined;
+    const link = spacedLinkAt(src);
+    if (!link) return undefined;
+    this.lexer.state.inLink = true;
+    const tokens = this.lexer.inlineTokens(link.text);
+    this.lexer.state.inLink = false;
+    return { type: "link", ...link, title: null, tokens } satisfies Tokens.Link;
+  },
+};
+
+const messageMarked = new Marked({ async: false, gfm: true, breaks: true, extensions: [spacedLink] });
+
 /** Simple Markdown to safe HTML: line breaks are kept, and links stay as their text, since a click would open them inside the app. */
 export function messageHtml(text: string): string {
-  const html = marked.parse(text, { async: false, gfm: true, breaks: true }) as string;
+  const html = messageMarked.parse(text) as string;
   // Only text formatting, and no attributes: nothing in a message can load a resource or style itself. DOMPurify keeps
   // data- and aria- attributes unless told not to, whatever ALLOWED_ATTR says.
   return DOMPurify.sanitize(html, {
