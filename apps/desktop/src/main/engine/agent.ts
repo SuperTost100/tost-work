@@ -16,7 +16,7 @@ import type {
   Skill,
   Task,
 } from "../../shared/model";
-import { KEY_PROVIDER, type Level, PROVIDER_OF } from "../../shared/model";
+import { AI_NAME, KEY_PROVIDER, type Level, PROVIDER_OF } from "../../shared/model";
 import {
   type AiModels,
   DEFAULT_PICK,
@@ -548,6 +548,25 @@ export function isNetworkError(message: string): boolean {
 }
 
 /**
+ * The words Claude Code (2.1.339) and Codex (0.166.0) use when their saved sign-in no longer works: it expired, was
+ * revoked or was refused. Claude Code starts with "Failed to authenticate:" followed by the reason, and says "Please run
+ * /login" in its shorter form. Codex says its access token or session "could not be refreshed", or names the 401 the
+ * server sent. A token another process is refreshing ("Failed to refresh OAuth token") passes by itself, so it isn't
+ * here.
+ */
+const SIGN_IN_ERROR =
+  /Failed to authenticate: |Failed to authenticate\. API Error: 401\b|OAuth token (has expired|revoked)|Please run \/login\b|Your (access token|authentication session) could not be refreshed|unexpected status 401\b/;
+
+/**
+ * Whether a run failed because its AI's sign-in no longer works, so the user has to sign in again. `code` is the one
+ * cli-funnel puts on the error: Claude Code's API status, or "not-logged-in" when cli-funnel saw a CLI exit saying so.
+ * Codex's own kind of error ("unauthorized") doesn't reach Tost Work, so for Codex only the words count.
+ */
+export function isSignInError(message: string, code?: string): boolean {
+  return code === "401" || code === "not-logged-in" || SIGN_IN_ERROR.test(message);
+}
+
+/**
  * Runs tasks through cli-funnel on Codex (the ChatGPT sign-in) or Claude Code (the Claude sign-in), and Tost Work's
  * tools carry questions, approvals, files and the review. Shell commands run in each CLI's own sandbox, so they can
  * write only inside the task's folder and temp folders.
@@ -583,6 +602,7 @@ export class AgentEngine implements Engine, ToolHandler {
   private claudeFolder: (workdir: string) => Promise<void>;
   private leavesFolderOut: (provider: AgentProvider) => Promise<boolean>;
   private copies: Copies | null;
+  private signIn: (provider: AgentProvider, works: boolean) => void;
 
   constructor(
     private funnel: AgentFunnel,
@@ -634,6 +654,11 @@ export class AgentEngine implements Engine, ToolHandler {
        * when the file didn't change. Without it no such copy is kept, and only the card protects the user's files.
        */
       copies?: Copies | null;
+      /**
+       * Hears, for a run on an AI's sign-in, that the sign-in no longer works (`works` false) or that a run on it
+       * finished (true), so Settings can show the AI as signed out until it works again.
+       */
+      signIn?: (provider: AgentProvider, works: boolean) => void;
     } = {},
   ) {
     this.documents = options.documents ?? null;
@@ -657,11 +682,17 @@ export class AgentEngine implements Engine, ToolHandler {
     this.claudeFolder = options.claudeFolder ?? ((workdir) => checkClaudeFolder(workdir));
     this.leavesFolderOut = options.leavesFolderOut ?? (async () => false);
     this.copies = options.copies ?? null;
+    this.signIn = options.signIn ?? (() => {});
   }
 
   /** Why the task can't reach its AI, in the user's language. */
   private offline(provider: AgentProvider): string {
     return translate(this.language(), "task.offline", { ai: provider === "claude" ? "Claude" : "ChatGPT" });
+  }
+
+  /** That the AI's sign-in has expired, in the user's language. */
+  private signInExpired(provider: AgentProvider): string {
+    return translate(this.language(), "task.signInExpired", { ai: AI_NAME[provider] });
   }
 
   /** The tool server takes this engine as its handler, so it's attached after both exist. */
@@ -805,6 +836,7 @@ export class AgentEngine implements Engine, ToolHandler {
     };
 
     // A task started on the course key keeps running on it. Removed or replaced with another vendor's, it can't.
+    const onAccount = task.auth !== "key";
     let apiKey: string | undefined;
     if (task.auth === "key") {
       const key = this.courseKey();
@@ -1014,6 +1046,8 @@ export class AgentEngine implements Engine, ToolHandler {
         if (unchecked) channel.push({ type: "failed", error: translate(this.language(), "error.codexUnchecked") });
         else if (result.finishReason === "cancelled") channel.push({ type: "stopped" });
         else {
+          // The AI answered, so its sign-in works.
+          if (onAccount) this.signIn(provider, true);
           if (result.text.trim()) channel.push({ type: "message", text: result.text.trim() });
           channel.push({ type: "done" });
         }
@@ -1023,13 +1057,20 @@ export class AgentEngine implements Engine, ToolHandler {
         else if (signal.aborted) channel.push({ type: "stopped" });
         else {
           const message = err instanceof Error ? err.message : String(err);
-          log.write({ type: "run.failed", message });
-          channel.push({
-            type: "failed",
-            // Only an error that is about the network gets the plain explanation; any other keeps the CLI's words,
-            // even when the connection dropped meanwhile.
-            error: isNetworkError(message) ? this.offline(provider) : message,
-          });
+          const code = (err as { code?: unknown } | null)?.code;
+          log.write({ type: "run.failed", message, ...(code !== undefined ? { code } : {}) });
+          // A sign-in that no longer works gets its own sentence and a way to Settings. On the course key the same
+          // words are about the key, so they stay as the CLI wrote them.
+          if (onAccount && isSignInError(message, typeof code === "string" ? code : undefined)) {
+            this.signIn(provider, false);
+            channel.push({ type: "failed", error: this.signInExpired(provider), signIn: provider });
+          } else
+            channel.push({
+              type: "failed",
+              // Only an error that is about the network gets the plain explanation; any other keeps the CLI's words,
+              // even when the connection dropped meanwhile.
+              error: isNetworkError(message) ? this.offline(provider) : message,
+            });
         }
       } finally {
         // A step still waiting on a card ends with the turn. Its card stays, and the decision starts the next run.

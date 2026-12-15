@@ -7,7 +7,15 @@ import { describe, expect, it } from "vitest";
 import type { Decision, EngineEvent, Level, Project, Task } from "../../shared/model";
 import type { SandboxReadiness } from "../../shared/sandbox";
 import { SandboxNotReady, UserError } from "../userError";
-import { AgentEngine, type AgentFunnel, asCodexRequest, deletesFiles, isNetworkError, outside } from "./agent";
+import {
+  AgentEngine,
+  type AgentFunnel,
+  asCodexRequest,
+  deletesFiles,
+  isNetworkError,
+  isSignInError,
+  outside,
+} from "./agent";
 
 /** A hook check that passes, for engines whose Codex runs aren't about the hook. */
 const PASSES = { codexHook: async () => {} };
@@ -1164,6 +1172,100 @@ describe("deletesFiles", () => {
     expect(isNetworkError("getaddrinfo ENOTFOUND api.anthropic.com")).toBe(true);
     expect(isNetworkError("You've hit your usage limit")).toBe(false);
     expect(isNetworkError("The network folder is read-only")).toBe(false);
+  });
+
+  it("tells a sign-in that no longer works from the rest, by the CLIs' own words", () => {
+    // Claude Code 2.1.339: the text of Tost's failed task (#362), and the others it gives when its login stops working.
+    for (const message of [
+      "Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again, or use `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN for unattended jobs",
+      "Failed to authenticate: your claude.ai login expired.",
+      "Failed to authenticate: OAuth session expired and could not be refreshed",
+      "Failed to authenticate: OAuth token revoked. Please log in again or contact your administrator.",
+      'Failed to authenticate. API Error: 401 {"type":"error","error":{"type":"authentication_error","message":"OAuth token has expired. Please obtain a new token or refresh your existing token."}}',
+      "Not logged in · Please run /login",
+      "Login expired · Please run /login",
+      // Codex 0.166.0.
+      "Your access token could not be refreshed because your refresh token has expired. Please log out and sign in again.",
+      "Your access token could not be refreshed because your refresh token was revoked. Please log out and sign in again.",
+      "Your access token could not be refreshed. Please log out and sign in again.",
+      "Your authentication session could not be refreshed automatically. Please log out and sign in again.",
+      "unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://chatgpt.com/backend-api/codex/responses",
+    ])
+      expect(isSignInError(message), message).toBe(true);
+    // Claude Code passes the API's status on, and cli-funnel marks a CLI that exited saying it isn't signed in.
+    expect(isSignInError("Claude Code failed (error_during_execution).", "401")).toBe(true);
+    expect(isSignInError("codex exited (1) without a result. Not logged in", "not-logged-in")).toBe(true);
+
+    for (const message of [
+      // A refresh another process is doing: it passes in a minute, and signing in again isn't needed.
+      "Failed to refresh OAuth token: another Claude Code process is refreshing it or exited mid-refresh. This is usually transient; retry in a minute, and if it persists close other Claude Code processes or sign in again",
+      "Failed to authenticate through the broker: ClientAssertionCredential: clientId is a required parameter.",
+      "API Error: 400 duplicate tool_use ID in conversation history.",
+      "API Error: 529 Overloaded",
+      "unexpected status 429 Too Many Requests: rate limit reached",
+      "unexpected status 4010: no such status",
+      "You've hit your usage limit. Upgrade to Pro or try again later.",
+      "API Error: Connection refused (ECONNREFUSED)",
+      "The login page in the task's folder couldn't be read",
+      "model not found",
+    ])
+      expect(isSignInError(message), message).toBe(false);
+    expect(isSignInError("API Error: 429 rate_limit_error", "429")).toBe(false);
+    expect(isSignInError("Claude Code failed (error_max_turns).", "cli-failed")).toBe(false);
+  });
+
+  it("says the AI needs a new sign-in, and marks it, when a run fails on an expired login", async () => {
+    const expired =
+      "Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again, or use `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN for unattended jobs";
+    const heard: [string, boolean][] = [];
+    const engineFor = (script: Script) => {
+      const { funnel } = fakeFunnel(script);
+      const engine = new AgentEngine(funnel, () => "en", {
+        ...PASSES,
+        signIn: (provider, works) => heard.push([provider, works]),
+        courseKey: () => ({ key: "sk-ant-test", vendor: "anthropic" }),
+      });
+      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+      return engine;
+    };
+    const runOn = async (engine: AgentEngine, t: Task) => {
+      const events: EngineEvent[] = [];
+      const signal = new AbortController().signal;
+      for await (const e of engine.run({ task: t, project: null, workdir: "/w", followUp: null, signal }))
+        events.push(e);
+      return events.at(-1);
+    };
+    const failing = engineFor(async () => {
+      throw new Error(expired);
+    });
+    expect(await runOn(failing, task({ provider: "claude", auth: "account" }))).toEqual({
+      type: "failed",
+      error: "Your sign-in to Claude has expired. Sign in again in Settings, then send the task again.",
+      signIn: "claude",
+    });
+    expect(heard).toEqual([["claude", false]]);
+
+    // Codex says it its own way, and the message names ChatGPT.
+    const codex = engineFor(async () => {
+      throw new Error("Your access token could not be refreshed. Please log out and sign in again.");
+    });
+    expect(await runOn(codex, task())).toMatchObject({ type: "failed", signIn: "codex" });
+    expect(heard.at(-1)).toEqual(["codex", false]);
+
+    // On the course key the same words aren't about a sign-in: they stay as the CLI wrote them, and no AI is marked.
+    heard.length = 0;
+    expect(await runOn(failing, task({ provider: "claude", auth: "key" }))).toEqual({ type: "failed", error: expired });
+    expect(heard).toEqual([]);
+
+    // Any other failure says nothing about the sign-in, and a run that works clears the mark.
+    const other = engineFor(async () => {
+      throw new Error("model not found");
+    });
+    expect(await runOn(other, task({ provider: "claude" }))).toEqual({ type: "failed", error: "model not found" });
+    expect(heard).toEqual([]);
+    const works = engineFor(async () => ({ text: "Done." }));
+    expect(await runOn(works, task({ provider: "claude" }))).toEqual({ type: "done" });
+    expect(heard).toEqual([["claude", true]]);
   });
 
   it("finds commands that delete, whatever comes before them", () => {

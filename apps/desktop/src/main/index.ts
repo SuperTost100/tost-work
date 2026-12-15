@@ -264,6 +264,24 @@ app.whenReady().then(async () => {
 
   const language = () => store.getSettings().language ?? languageFrom(app.getLocale());
 
+  // One sign-in per agent CLI, which also knows when a run found it no longer works. Their progress goes to the window
+  // tagged with the CLI it belongs to.
+  const accountsFor = (provider: AgentProvider) =>
+    new Accounts(
+      {
+        detect: () => funnel.providers[provider].detect(),
+        authStatus: () => funnel.authStatus(provider),
+        login: () => funnel.login(provider),
+        logout: () => funnel.logout(provider),
+      },
+      (event) => {
+        if (mainWindow && !mainWindow.isDestroyed())
+          mainWindow.webContents.send(IPC.accountSignInEvent, provider, event);
+      },
+      (url) => shell.openExternal(url),
+    );
+  const accounts = { codex: accountsFor("codex"), claude: accountsFor("claude") };
+
   // Tasks run on Codex or Claude Code. TOST_WORK_ENGINE=fake replays a script instead, for trying the interface without an account.
   let engine: Engine;
   let tools: ToolServer | null = null;
@@ -279,11 +297,7 @@ app.whenReady().then(async () => {
     );
   } else {
     // A failed check is unknown (null), not signed out.
-    const signedIn = (provider: AgentProvider) =>
-      funnel.authStatus(provider).then(
-        (status) => status.loggedIn,
-        () => null,
-      );
+    const signedIn = (provider: AgentProvider) => accounts[provider].signedIn();
     const agent = new AgentEngine(funnel, language, {
       documents,
       user: () => {
@@ -313,6 +327,7 @@ app.whenReady().then(async () => {
       level: () => store.getSettings().level,
       taskLog: (taskId, secrets) => debugLogs.forTask(taskId, secrets),
       copies: guard,
+      signIn: (provider, works) => (works ? accounts[provider].signInWorked() : accounts[provider].signInRefused()),
     });
     tools = new ToolServer(agent);
     await tools.start();
@@ -583,22 +598,6 @@ app.whenReady().then(async () => {
   // The next job's time moves on by itself, so the menu is rebuilt every minute too.
   setInterval(updateTray, 60_000);
 
-  // One sign-in per agent CLI. Their progress goes to the window tagged with the CLI it belongs to.
-  const accountsFor = (provider: AgentProvider) =>
-    new Accounts(
-      {
-        detect: () => funnel.providers[provider].detect(),
-        authStatus: () => funnel.authStatus(provider),
-        login: () => funnel.login(provider),
-        logout: () => funnel.logout(provider),
-      },
-      (event) => {
-        if (mainWindow && !mainWindow.isDestroyed())
-          mainWindow.webContents.send(IPC.accountSignInEvent, provider, event);
-      },
-      (url) => shell.openExternal(url),
-    );
-  const accounts = { codex: accountsFor("codex"), claude: accountsFor("claude") };
   // The menu bar speaks the interface's language and follows the settings, so it's rebuilt when they change.
   let taskState: MenuState = { task: false, running: false };
   const refreshMenu = () => {

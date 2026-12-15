@@ -242,6 +242,11 @@ export interface Task {
    * an answer, a decision or a follow-up. Set and cleared with `sandboxNotReady`; missing on tasks saved before.
    */
   sandboxRun?: { followUp: string | null };
+  /**
+   * Set when the last run failed because the sign-in of this AI no longer works, so the window offers the way to
+   * Settings. `error` has the plain sentence. A new run clears it.
+   */
+  signIn?: AgentProvider;
   createdAt: string;
   updatedAt: string;
 }
@@ -273,7 +278,7 @@ export type EngineEvent =
   | { type: "approval"; approval: Approval }
   | { type: "review"; review: Review }
   | { type: "done" }
-  | { type: "failed"; error: string; sandboxNotReady?: SandboxReadiness }
+  | { type: "failed"; error: string; sandboxNotReady?: SandboxReadiness; signIn?: AgentProvider }
   | { type: "stopped" };
 
 /** A finished task the user hasn't marked as reviewed yet. */

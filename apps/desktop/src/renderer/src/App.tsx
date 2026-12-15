@@ -21,7 +21,7 @@ import { Jobs } from "@/screens/Jobs";
 import { Profile } from "@/screens/Profile";
 import { Project } from "@/screens/Project";
 import { Projects } from "@/screens/Projects";
-import { Settings as SettingsScreen } from "@/screens/Settings";
+import { type SettingsGroup, Settings as SettingsScreen } from "@/screens/Settings";
 import { Skills } from "@/screens/Skills";
 import { Soon } from "@/screens/Soon";
 import { Task } from "@/screens/Task";
@@ -50,7 +50,7 @@ type Route =
   | { name: "project"; id: string }
   | { name: "task"; id: string }
   | { name: "profile" }
-  | { name: "settings" }
+  | { name: "settings"; group?: SettingsGroup }
   | { name: "about"; page: AboutPage }
   | { name: "soon"; section: "skills" | "jobs" | "board" };
 
@@ -656,6 +656,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           }
           onMarkReviewed={() => void api.tasks.markReviewed(task.id).then(addTask, report)}
           onOpenProject={() => project && setRoute({ name: "project", id: project.id })}
+          onOpenSettings={() => setRoute({ name: "settings", group: "accounts" })}
           onError={report}
           // Recent tasks are renamed in the sidebar; with the sidebar hidden, here.
           renaming={renaming === task.id && (sidebarHidden || !tasks.slice(0, RECENT).some((x) => x.id === task.id))}
@@ -671,6 +672,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     screen = api ? (
       <SettingsScreen
         api={api}
+        group={route.group}
         settings={current}
         onChange={(next) => onSettings?.(next)}
         onAbout={() => setRoute({ name: "about", page: "home" })}

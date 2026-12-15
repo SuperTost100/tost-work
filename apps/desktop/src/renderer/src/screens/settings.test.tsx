@@ -195,3 +195,53 @@ describe("settings", () => {
     expect(await api.settings.get()).toMatchObject({ notifications: false, openAtLogin: true, stayInMenuBar: false });
   });
 });
+
+describe("an AI whose sign-in expired", () => {
+  it("fails the task in plain words, and its button opens Settings at the AI, which asks for a new sign-in", async () => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true });
+    const task = await api.tasks.start({
+      projectId: null,
+      brief: "Write a proposal",
+      attachments: [],
+      pick: { ai: "claude", model: "claude-sonnet-5-5", effort: "high" },
+    });
+    api.emit(task.id, {
+      type: "failed",
+      error: "Your sign-in to Claude has expired. Sign in again in Settings, then send the task again.",
+      signIn: "claude",
+    });
+    api.account.status = async (provider) =>
+      provider === "claude"
+        ? { installed: true, version: "2.1.339", loggedIn: false, needsSignIn: true }
+        : { installed: true, loggedIn: false };
+    render(<Root api={api} />);
+    await screen.findByRole("button", { name: "Start task" });
+    await act(async () => {
+      api.openFromOutside(task.id);
+    });
+    await screen.findByText(/Your sign-in to Claude has expired/);
+    await click("Open Settings");
+    // Settings opens on the AI accounts, where Claude's row says why it asks to sign in.
+    expect(await screen.findByRole("heading", { name: "AI accounts" })).toBeTruthy();
+    expect(await screen.findByText("Your sign-in has expired. Sign in again to use it in tasks.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign in to Claude" })).toBeTruthy();
+  });
+
+  it("keeps any other failure as it was, with no way to Settings", async () => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true });
+    const task = await api.tasks.start({
+      projectId: null,
+      brief: "Write a proposal",
+      attachments: [],
+      pick: undefined,
+    });
+    api.emit(task.id, { type: "failed", error: "model not found" });
+    render(<Root api={api} />);
+    await screen.findByRole("button", { name: "Start task" });
+    await act(async () => {
+      api.openFromOutside(task.id);
+    });
+    await screen.findByText("Something went wrong: model not found");
+    expect(screen.queryByRole("button", { name: "Open Settings" })).toBeNull();
+  });
+});

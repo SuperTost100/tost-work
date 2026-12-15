@@ -33,7 +33,7 @@ const GROUPS = [
   { id: "look", icon: "translate", key: "settings.look" },
   { id: "notify", icon: "notification", key: "settings.notify" },
 ] as const;
-type Group = (typeof GROUPS)[number]["id"];
+export type SettingsGroup = (typeof GROUPS)[number]["id"];
 const SECTIONS: { key: SectionKey; label: MessageKey }[] = [
   { key: "skills", label: "nav.skills" },
   { key: "quickEdit", label: "quick.title" },
@@ -77,6 +77,7 @@ function Choice<T extends string>({
 /** Settings: level and sections, AI accounts, language, text size and theme, one pane each. Each change is saved at once. */
 export function Settings({
   api,
+  group = "level",
   settings,
   onChange,
   onAbout,
@@ -84,6 +85,8 @@ export function Settings({
   onReport,
 }: {
   api: TostWorkApi;
+  /** The pane it opens on: the level unless a screen sends the user to another, such as the AI accounts. */
+  group?: SettingsGroup;
   settings: SettingsData;
   onChange: (settings: SettingsData) => void;
   onAbout: () => void;
@@ -94,7 +97,7 @@ export function Settings({
 }) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
-  const [active, setActive] = useState<Group>("level");
+  const [active, setActive] = useState<SettingsGroup>(group);
   const [connected, setConnected] = useState<Partial<Record<AiId, boolean>>>({});
   const onConnected = useCallback((ai: AiId, c: boolean) => setConnected((prev) => ({ ...prev, [ai]: c })), []);
   // Without a choice, new tasks run on the first account signed in, in this order.

@@ -2,7 +2,9 @@
 import type { LoginEvent, LoginSession } from "cli-funnel";
 import { describe, expect, it } from "vitest";
 import type { SignInEvent } from "../shared/api";
+import type { AgentProvider } from "../shared/model";
 import { type AccountSource, Accounts } from "./accounts";
+import { pickAi, usableAis } from "./pickAi";
 
 function source(events: LoginEvent[], state = { installed: true, loggedIn: false }) {
   const codes: string[] = [];
@@ -46,6 +48,40 @@ describe("Accounts", () => {
     const { accounts } = setup([], { installed: true, loggedIn: true });
     expect((await accounts.status()).loggedIn).toBe(true);
     expect(await accounts.signOut()).toMatchObject({ installed: true, loggedIn: false });
+  });
+
+  it("shows an AI whose sign-in a run found expired as signed out, until a sign-in or a run that works", async () => {
+    const { accounts } = setup([{ type: "done", status: { loggedIn: true } }], { installed: true, loggedIn: true });
+    accounts.signInRefused();
+    // The stored login still says signed in, which is why Settings used to say connected (#362).
+    expect(await accounts.status()).toMatchObject({ installed: true, loggedIn: false, needsSignIn: true });
+    accounts.signInWorked();
+    expect(await accounts.status()).toMatchObject({ loggedIn: true });
+    expect((await accounts.status()).needsSignIn).toBeUndefined();
+
+    // A new sign-in clears the mark, and the account it reports is signed in.
+    accounts.signInRefused();
+    await accounts.signIn();
+    expect(await accounts.status()).toMatchObject({ loggedIn: true });
+  });
+
+  it("keeps sending tasks to an AI whose sign-in is marked expired, instead of moving them to another AI", async () => {
+    const accounts = {
+      codex: setup([], { installed: true, loggedIn: true }).accounts,
+      claude: setup([], { installed: true, loggedIn: true }).accounts,
+    };
+    accounts.claude.signInRefused();
+    const signedIn = (provider: AgentProvider) => accounts[provider].signedIn();
+    // The task asked for Claude, so it runs on Claude and fails there with the sign-in message if the login still
+    // doesn't work, rather than sending the brief and files to ChatGPT.
+    expect(await pickAi("claude", signedIn)).toBe("claude");
+    expect(await usableAis(signedIn, false)).toEqual(["chatgpt", "claude"]);
+  });
+
+  it("doesn't say a sign-in expired when there is no stored login at all", async () => {
+    const { accounts } = setup([], { installed: true, loggedIn: false });
+    accounts.signInRefused();
+    expect(await accounts.status()).toEqual({ installed: true, version: "0.158.0", loggedIn: false });
   });
 
   it("reports Codex missing without asking for an account", async () => {

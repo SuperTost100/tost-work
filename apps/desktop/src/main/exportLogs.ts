@@ -37,6 +37,11 @@ export function buildInfo(i: InfoInput) {
     const account = i.accounts[provider];
     return account ? { installed: account.installed, version: account.version ?? null } : null;
   };
+  // An AI whose sign-in a run found expired counts as not connected, as in Settings, and says why.
+  const connected = (account: AgentAccount | null) => ({
+    connected: account?.loggedIn ?? null,
+    ...(account?.needsSignIn ? { needsSignIn: true } : {}),
+  });
   const pick = settings.modelPick;
   return {
     exportedAt: i.at,
@@ -57,8 +62,8 @@ export function buildInfo(i: InfoInput) {
     defaultAi: settings.defaultAi,
     modelPick: "preset" in pick ? { preset: pick.preset } : { ai: pick.ai, model: pick.model, effort: pick.effort },
     ais: [
-      { ai: "chatgpt", kind: "subscription", connected: i.accounts.codex?.loggedIn ?? null },
-      { ai: "claude", kind: "subscription", connected: i.accounts.claude?.loggedIn ?? null },
+      { ai: "chatgpt", kind: "subscription", ...connected(i.accounts.codex) },
+      { ai: "claude", kind: "subscription", ...connected(i.accounts.claude) },
       { ai: "key", kind: "api-key", connected: i.key !== null, ...(i.key ? { vendor: i.key.vendor } : {}) },
     ],
     clis: { codex: cli("codex"), claude: cli("claude") },

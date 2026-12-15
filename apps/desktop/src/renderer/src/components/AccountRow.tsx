@@ -137,6 +137,8 @@ export function AccountRow({
       </>
     );
   } else if (account) {
+    // The CLI still holds a login, but a task found it no longer works.
+    if (account.needsSignIn) detail = t("ai.signInExpired");
     action = (
       <button type="button" className="btn" aria-label={t("ai.signInTo", { name })} onClick={goAhead(signIn)}>
         {t("ai.signIn")}
