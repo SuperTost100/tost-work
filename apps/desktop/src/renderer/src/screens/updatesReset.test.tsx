@@ -207,7 +207,7 @@ describe("resetting a project", () => {
     expect(alpi.name).toBe("Alpi");
   });
 
-  it("names the folders it couldn't remove, and drops the project's tasks once the card is closed", async () => {
+  it("names the files it couldn't remove, and drops the project's tasks once the card is closed", async () => {
     const api = createMemoryApi();
     const alpi = await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
     await api.tasks.start({ projectId: alpi.id, brief: "Write the quote", attachments: [] });
@@ -224,7 +224,7 @@ describe("resetting a project", () => {
     await act(async () => {
       fireEvent.click(typed.yes);
     });
-    const done = await screen.findByRole("alertdialog", { name: "Reset finished, but some folders are left" });
+    const done = await screen.findByRole("alertdialog", { name: "Reset finished, but some files are left" });
     expect(within(done).getByText("/home/giulia/.config/Tost Work/kept/t1")).toBeTruthy();
     await act(async () => {
       fireEvent.click(within(done).getByRole("button", { name: "Close" }));
@@ -234,8 +234,53 @@ describe("resetting a project", () => {
   });
 });
 
+describe("a reset that couldn't compact the database", () => {
+  it("says so after an app reset, and starts setup again once the card is closed", async () => {
+    const api = createMemoryApi();
+    await api.settings.update(settings);
+    api.resetCompactFailed = true;
+    render(<Root api={api} />);
+    await openUpdates();
+    await click("Reset…");
+    const typed = await typeInCard("Tost Work", "Reset Tost Work");
+    await act(async () => {
+      fireEvent.click(typed.yes);
+    });
+    const done = await screen.findByRole("alertdialog", { name: "Reset finished" });
+    expect(within(done).getByText(/couldn't compact its database/)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(within(done).getByRole("button", { name: "Close" }));
+    });
+    expect(await screen.findByLabelText("Your name")).toBeTruthy();
+  });
+
+  it("says so after a project reset, and drops the project's tasks once the card is closed", async () => {
+    const api = createMemoryApi();
+    const alpi = await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
+    await api.tasks.start({ projectId: alpi.id, brief: "Write the quote", attachments: [] });
+    api.resetCompactFailed = true;
+    render(<App userName="Giulia" api={api} settings={settings} />);
+    await click("Projects");
+    await click(/^Alpi/);
+    expect(await screen.findAllByText("Write the quote")).not.toHaveLength(0);
+    api.pickInProjectMenu("reset");
+    await click("More for Alpi");
+    const typed = await typeInCard("alpi", "Reset the project");
+    await act(async () => {
+      fireEvent.click(typed.yes);
+    });
+    const done = await screen.findByRole("alertdialog", { name: "Reset finished" });
+    expect(within(done).getByText(/couldn't compact its database/)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(within(done).getByRole("button", { name: "Close" }));
+    });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.queryByText("Write the quote")).toBeNull();
+  });
+});
+
 describe("the app's reset card", () => {
-  it("says a quick edit's unsaved results go too", async () => {
+  it('says a quick edit\'s unsaved results go too, and the copies saved with "Save a copy" stay', async () => {
     const api = createMemoryApi();
     await api.tasks.start({ projectId: null, brief: "Fix the typos", attachments: ["/home/giulia/Lettera.docx"] });
     render(<App userName="Giulia" api={api} settings={settings} />);
@@ -249,5 +294,6 @@ describe("the app's reset card", () => {
     ).toBeTruthy();
     expect(within(card).getByText("Files pasted into messages, such as screenshots")).toBeTruthy();
     expect(within(card).getByText("The app log and the tasks' logs")).toBeTruthy();
+    expect(within(card).getByText('Copies of quick edit results you saved elsewhere with "Save a copy"')).toBeTruthy();
   });
 });

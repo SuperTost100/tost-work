@@ -178,10 +178,11 @@ describe("taskFolders", () => {
 describe("Reset.app", () => {
   it("clears the app's records and files, and leaves the folders, the files, the skills and the sign-ins", async () => {
     const s = setup();
-    const { settings, leftOver } = await s.reset.app();
+    const { settings, leftOver, compactFailed } = await s.reset.app();
 
     expect(settings).toEqual(DEFAULT_SETTINGS);
     expect(leftOver).toEqual([]);
+    expect(compactFailed).toBe(false);
     expect(settings.setupDone).toBe(false);
     expect(s.saved).toEqual([DEFAULT_SETTINGS]);
     expect(s.store.listProjects()).toEqual([]);
@@ -285,6 +286,7 @@ describe("Reset.project", () => {
 
     expect(done.taskIds.sort()).toEqual(["a1", "a2"]);
     expect(done.leftOver).toEqual([]);
+    expect(done.compactFailed).toBe(false);
     expect(s.calls).toEqual(["startsSettled", "stopProject alpi", "projectStays alpi"]);
     expect(s.store.listProjectTasks("alpi")).toEqual([]);
     expect(s.store.getTask("b1")).toBeDefined();
@@ -378,13 +380,21 @@ describe("Reset.project", () => {
 });
 
 describe("Reset while the database can't be compacted", () => {
-  it("still removes the tasks' files, says so, and compacts on a retry", async () => {
-    const s = setup();
-    // As when the disk fills up during the rewrite: the deletion has already been saved.
-    const compact = vi.spyOn(s.store as unknown as { compact(): void }, "compact").mockImplementationOnce(() => {
+  const compactFails = (s: ReturnType<typeof setup>) =>
+    vi.spyOn(s.store as unknown as { compact(): void }, "compact").mockImplementationOnce(() => {
+      // As when the disk fills up during the rewrite: the deletion has already been saved.
       throw new Error("database or disk is full");
     });
-    await expect(s.reset.project("alpi")).rejects.toThrow("disk is full");
+
+  it("still removes the project's tasks with their files, gives their ids, says so, and compacts on a retry", async () => {
+    const s = setup();
+    const compact = compactFails(s);
+    const done = await s.reset.project("alpi");
+    expect({ ...done, taskIds: done.taskIds.sort() }).toEqual({
+      taskIds: ["a1", "a2"],
+      leftOver: [],
+      compactFailed: true,
+    });
     expect(s.store.listProjectTasks("alpi")).toEqual([]);
     for (const gone of [
       join(s.folders.kept, "a1"),
@@ -394,19 +404,46 @@ describe("Reset while the database can't be compacted", () => {
     ])
       expect(existsSync(gone), gone).toBe(false);
     expect(s.changes).toEqual([expect.objectContaining({ id: "j-alpi", last: null })]);
-    await s.reset.project("alpi");
+    expect(s.calls).toEqual(["startsSettled", "stopProject alpi", "projectStays alpi"]);
+    expect(await s.reset.project("alpi")).toEqual({ taskIds: [], leftOver: [], compactFailed: false });
     expect(compact).toHaveBeenCalledTimes(2);
   });
 
-  it("gives the app's new settings to the menus before it says the compaction failed", async () => {
+  it("still gives the app's new settings, says so, and compacts on a retry", async () => {
     const s = setup();
-    vi.spyOn(s.store as unknown as { compact(): void }, "compact").mockImplementationOnce(() => {
-      throw new Error("database or disk is full");
-    });
-    await expect(s.reset.app()).rejects.toThrow("disk is full");
+    const compact = compactFails(s);
+    expect(await s.reset.app()).toEqual({ settings: DEFAULT_SETTINGS, leftOver: [], compactFailed: true });
     expect(s.saved).toEqual([DEFAULT_SETTINGS]);
     expect(existsSync(s.folders.kept)).toBe(false);
-    expect(await s.reset.app()).toEqual({ settings: DEFAULT_SETTINGS, leftOver: [] });
+    expect(await s.reset.app()).toEqual({ settings: DEFAULT_SETTINGS, leftOver: [], compactFailed: false });
+    expect(compact).toHaveBeenCalledTimes(2);
+  });
+
+  it("names a task's own log it couldn't delete, never the logs folder, along with the failed compaction", async () => {
+    const s = setup();
+    compactFails(s);
+    const stuck = join(s.userData, "logs", "tasks", "a1.jsonl");
+    const reset = new Reset({
+      store: s.store,
+      runner: {
+        startsSettled: async () => {},
+        stopEverything: async () => {},
+        stopProject: async () => {},
+        projectStays: () => {},
+      },
+      logs: {
+        removeTask: async (id) => (id === "a1" ? [stuck] : []),
+        removeAll: async () => [],
+      },
+      folders: s.folders,
+      jobChanged: () => {},
+      settingsSaved: () => {},
+      log: () => {},
+    });
+    const done = await reset.project("alpi");
+    expect(done.leftOver).toEqual([stuck]);
+    expect(done.compactFailed).toBe(true);
+    expect(done.taskIds.sort()).toEqual(["a1", "a2"]);
   });
 });
 

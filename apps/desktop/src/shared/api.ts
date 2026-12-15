@@ -138,17 +138,23 @@ export interface RemovalText {
 /** What the preload exposes to the interface as `window.tostWork`. */
 export type JobChange = Job | { id: string; removed: true };
 
-/** What a reset did. `leftOver` lists the folders it couldn't remove, which the window names so they can go by hand. */
+/**
+ * What a reset did. `leftOver` lists the folders and files it couldn't remove, which the window names so they can go by
+ * hand. `compactFailed` is true when the database couldn't be compacted afterwards, so deleted text may stay in its file
+ * until the next reset, which tries again.
+ */
 export interface AppResetDone {
   /** The settings of a new install. */
   settings: Settings;
   leftOver: string[];
+  compactFailed: boolean;
 }
 
 export interface ProjectResetDone {
   /** Every task the reset removed, so the window drops each, including ones its lists hadn't loaded. */
   taskIds: string[];
   leftOver: string[];
+  compactFailed: boolean;
 }
 
 /**

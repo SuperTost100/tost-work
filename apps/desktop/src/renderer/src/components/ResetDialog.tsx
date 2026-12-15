@@ -11,16 +11,21 @@ import { busyStatus, type Project, type Settings, type Task } from "../../../sha
 export const nameMatches = (typed: string, name: string): boolean =>
   typed.trim().toLocaleLowerCase() === name.trim().toLocaleLowerCase();
 
-/** What a confirmed reset hands back to its card: the folders it couldn't remove, and what to do once it's closed. */
+/**
+ * What a confirmed reset hands back to its card: the folders and files it couldn't remove, whether the database
+ * couldn't be compacted, and what to do once it's closed.
+ */
 interface ResetOutcome {
   leftOver: string[];
+  compactFailed: boolean;
   finish: () => void;
 }
 
 /**
  * The card before a reset: what goes, what stays, and the name to type. Its button turns on only once the name is
  * typed, and while the reset runs the card stays open and can't be closed, so its outcome or its error is seen. When
- * the reset couldn't remove some folders, the card stays open to name them, and closing it finishes.
+ * the reset couldn't remove some folders or files, or compact the database, the card stays open to say so, and closing
+ * it finishes.
  */
 function ResetCard({
   open,
@@ -70,7 +75,7 @@ function ResetCard({
     onConfirm().then(
       (outcome) => {
         setWorking(false);
-        if (outcome.leftOver.length === 0) outcome.finish();
+        if (outcome.leftOver.length === 0 && !outcome.compactFailed) outcome.finish();
         else setLeft(outcome);
       },
       (err: unknown) => {
@@ -86,17 +91,22 @@ function ResetCard({
           <AlertDialog.Backdrop className="dlg-backdrop" />
           <AlertDialog.Popup className="modal confirmmodal resetmodal" initialFocus={closeButton}>
             <div className="cb">
-              <AlertDialog.Title render={<b />}>{t("reset.leftOver.title")}</AlertDialog.Title>
+              <AlertDialog.Title render={<b />}>
+                {t(left.leftOver.length ? "reset.leftOver.title" : "reset.done.title")}
+              </AlertDialog.Title>
               <AlertDialog.Description render={<div className="detail" />}>
-                <p className="t2">{t("reset.leftOver")}</p>
+                {left.leftOver.length > 0 && <p className="t2">{t("reset.leftOver")}</p>}
+                {left.compactFailed && <p className="t2">{t("reset.notCompacted")}</p>}
               </AlertDialog.Description>
-              <ul className="leftover">
-                {left.leftOver.map((path) => (
-                  <li key={path}>
-                    <code className="path">{path}</code>
-                  </li>
-                ))}
-              </ul>
+              {left.leftOver.length > 0 && (
+                <ul className="leftover">
+                  {left.leftOver.map((path) => (
+                    <li key={path}>
+                      <code className="path">{path}</code>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
             <div className="mf">
               <span className="grow" />
@@ -245,12 +255,12 @@ export function AppResetDialog({
       title={t("reset.app.ask")}
       lede={t("reset.app.lede")}
       goes={goes}
-      stays={[t("reset.app.folders"), t("reset.app.skills"), t("reset.app.signIns")]}
+      stays={[t("reset.app.folders"), t("reset.app.saved"), t("reset.app.skills"), t("reset.app.signIns")]}
       name="Tost Work"
       yes={t("reset.app")}
       onConfirm={async () => {
         const done = await api.reset.app();
-        return { leftOver: done.leftOver, finish: () => onDone(done.settings) };
+        return { leftOver: done.leftOver, compactFailed: done.compactFailed, finish: () => onDone(done.settings) };
       }}
       onClose={onClose}
     />
@@ -312,9 +322,13 @@ export function ProjectResetDialog({
       name={shown?.name ?? ""}
       yes={t("reset.project.yes")}
       onConfirm={async () => {
-        if (!shown) return { leftOver: [], finish: onClose };
+        if (!shown) return { leftOver: [], compactFailed: false, finish: onClose };
         const done = await api.reset.project(shown.id);
-        return { leftOver: done.leftOver, finish: () => onDone(shown, done.taskIds) };
+        return {
+          leftOver: done.leftOver,
+          compactFailed: done.compactFailed,
+          finish: () => onDone(shown, done.taskIds),
+        };
       }}
       onClose={onClose}
     />

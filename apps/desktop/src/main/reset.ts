@@ -66,7 +66,7 @@ export interface ResetDeps {
     "getProject" | "listAllTasks" | "listJobs" | "resetAll" | "resetProject" | "compact" | "getSettings"
   >;
   runner: Pick<TaskRunner, "startsSettled" | "stopEverything" | "stopProject" | "projectStays">;
-  logs: Pick<DebugLogs, "dir" | "removeTask" | "removeAll">;
+  logs: Pick<DebugLogs, "removeTask" | "removeAll">;
   folders: ResetFolders;
   /** A job changed or went, for the window. */
   jobChanged: (change: JobChange) => void;
@@ -83,9 +83,10 @@ export interface ResetDeps {
  * reset runs, `busy` is true and no task or job may start (the runner's `held`); it waits for the starts already on
  * their way, then stops the working tasks, as removing a project does.
  *
- * The records go first, in one transaction, then the files, then the database is compacted. A folder that can't be
- * removed doesn't stop the rest: the result lists it, so the window can say where it is. A compaction that fails is
- * thrown once everything else is done, and a second reset compacts again.
+ * The records go first, in one transaction, then the files, then the database is compacted. A folder or log that can't
+ * be removed doesn't stop the rest: the result lists it, so the window can say where it is. A compaction that fails
+ * doesn't either, since the data is already gone: the result says so with `compactFailed`, and the next reset
+ * compacts again.
  */
 export class Reset {
   private running = false;
@@ -111,15 +112,12 @@ export class Reset {
       // Every kept copy and pasted file belongs to a task, including ones left by tasks deleted before, and the quick
       // edits' folder holds only copies the app made: each goes whole.
       const leftOver = await this.removeAll([folders.kept, folders.pasted, folders.quick, ...folders.databaseCopies]);
-      await logs.removeAll().catch((err: unknown) => {
-        this.deps.log("error", "Couldn't delete the debug logs", err);
-        leftOver.push(logs.dir);
-      });
+      leftOver.push(...(await logs.removeAll()));
       const settings = store.getSettings();
       this.deps.settingsSaved(settings);
-      store.compact();
-      this.deps.log("info", "Tost Work was reset", { leftOver: leftOver.length });
-      return { settings, leftOver };
+      const compactFailed = !this.compact();
+      this.deps.log("info", "Tost Work was reset", { leftOver: leftOver.length, compactFailed });
+      return { settings, leftOver, compactFailed };
     });
   }
 
@@ -135,15 +133,22 @@ export class Reset {
         const { tasks, jobs } = store.resetProject(id);
         for (const job of jobs) this.deps.jobChanged(job);
         const leftOver = await this.removeAll(taskFolders(tasks, this.deps.folders));
+        // Each task's own log files, never the folder they share with other tasks' logs.
         for (const task of tasks)
-          await logs.removeTask(task.id).catch((err: unknown) => {
-            this.deps.log("error", `Couldn't delete the log of ${task.id}`, err);
-            const folder = join(logs.dir, "tasks");
-            if (!leftOver.includes(folder)) leftOver.push(folder);
-          });
-        store.compact();
-        this.deps.log("info", `Project ${id} was reset`, { tasks: tasks.length, leftOver: leftOver.length });
-        return { taskIds: tasks.map((t) => t.id), leftOver };
+          leftOver.push(
+            ...(await logs.removeTask(task.id).catch((err: unknown) => {
+              // Only a task id that isn't a safe file name, whose log can't be in the logs folder.
+              this.deps.log("error", `Couldn't delete the log of ${task.id}`, err);
+              return [];
+            })),
+          );
+        const compactFailed = !this.compact();
+        this.deps.log("info", `Project ${id} was reset`, {
+          tasks: tasks.length,
+          leftOver: leftOver.length,
+          compactFailed,
+        });
+        return { taskIds: tasks.map((t) => t.id), leftOver, compactFailed };
       } finally {
         runner.projectStays(id);
       }
@@ -157,6 +162,17 @@ export class Reset {
       return await work();
     } finally {
       this.running = false;
+    }
+  }
+
+  /** Compacts the database, and says whether it could. A failure is logged, and the next reset tries again. */
+  private compact(): boolean {
+    try {
+      this.deps.store.compact();
+      return true;
+    } catch (err) {
+      this.deps.log("error", "Couldn't compact the database after a reset", err);
+      return false;
     }
   }
 

@@ -674,27 +674,41 @@ export class DebugLogs {
     });
   }
 
-  /** Deletes the task's logs, with the task. */
-  async removeTask(taskId: string): Promise<void> {
+  /**
+   * Deletes the task's logs, with the task. Gives the files it couldn't delete, after trying each, so the window can
+   * name them: never the shared tasks folder, which holds other tasks' logs.
+   */
+  async removeTask(taskId: string): Promise<string[]> {
     await this.flush();
-    for (const file of [this.taskFile(taskId), this.rawFile(taskId)]) {
-      this.sizes.delete(file);
-      this.capped.delete(file);
-      await rm(file, { force: true });
-    }
+    return this.removePaths([this.taskFile(taskId), this.rawFile(taskId)]);
   }
 
   /**
-   * Deletes every task log and the app log, for a reset of the app. The events log stays: it names no task, file or
-   * text of the user's, and a problem report after the reset still needs it.
+   * Deletes every task log and the app log, for a reset of the app, and gives what it couldn't delete. The events log
+   * stays: it names no task, file or text of the user's, and a problem report after the reset still needs it.
    */
-  async removeAll(): Promise<void> {
+  async removeAll(): Promise<string[]> {
     await this.flush();
     this.sizes.clear();
     this.capped.clear();
     this.reported = false;
-    await rm(join(this.dir, "tasks"), { recursive: true, force: true });
-    for (const name of ["app.log", "app.1.log"]) await rm(join(this.dir, name), { force: true });
+    return this.removePaths([join(this.dir, "tasks"), join(this.dir, "app.log"), join(this.dir, "app.1.log")]);
+  }
+
+  /** Removes each path, going on past one that fails, which is logged. Gives the paths it couldn't remove. */
+  private async removePaths(paths: string[]): Promise<string[]> {
+    const failed: string[] = [];
+    for (const path of paths) {
+      this.sizes.delete(path);
+      this.capped.delete(path);
+      try {
+        await rm(path, { recursive: true, force: true });
+      } catch (err) {
+        console.error(`Couldn't delete ${path}`, err);
+        failed.push(path);
+      }
+    }
+    return failed;
   }
 
   /** Resolves once every line asked for so far is written. */

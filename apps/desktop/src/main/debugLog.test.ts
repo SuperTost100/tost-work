@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import JSZip from "jszip";
@@ -263,6 +263,29 @@ describe("DebugLogs", () => {
     const { debug } = await logs();
     expect(() => debug.taskFile("../app")).toThrow();
     expect(debug.hasTask("../../etc/passwd")).toBe(false);
+  });
+
+  it("names the log files it couldn't delete, never the folder other tasks' logs share", async () => {
+    const { dir, debug } = await logs();
+    debug.forTask("t1").write({ type: "run" });
+    debug.forTask("t2").write({ type: "run" });
+    await debug.flush();
+    await writeFile(join(dir, "app.log"), "app");
+    const original = console.error;
+    console.error = () => {};
+    // A folder that can't be written to, as when another program holds it, keeps the files in it.
+    await chmod(join(dir, "tasks"), 0o500);
+    try {
+      expect(await debug.removeTask("t1")).toEqual([join(dir, "tasks", "t1.jsonl")]);
+      await chmod(join(dir, "tasks"), 0o700);
+      await chmod(dir, 0o500);
+      expect(await debug.removeAll()).toEqual([join(dir, "tasks"), join(dir, "app.log")]);
+    } finally {
+      console.error = original;
+      await chmod(dir, 0o700);
+      await chmod(join(dir, "tasks"), 0o700);
+    }
+    expect(await debug.removeAll()).toEqual([]);
   });
 
   it("keeps the run going when a line can't be written", async () => {

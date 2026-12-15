@@ -521,12 +521,16 @@ const en = {
   "reset.project.logs": "The tasks' logs",
   "reset.cantRead":
     "Tost Work couldn't read the tasks, so it can't list what the reset would clear. Close this and try again.",
-  "reset.leftOver.title": "Reset finished, but some folders are left",
+  "reset.leftOver.title": "Reset finished, but some files are left",
   "reset.leftOver":
-    "Everything else was cleared, but Tost Work couldn't remove these folders, which may still hold files of the tasks. You can delete them yourself:",
+    "Everything else was cleared, but Tost Work couldn't remove these folders and files, which may still hold data of the tasks. You can delete them yourself:",
+  "reset.done.title": "Reset finished",
+  "reset.notCompacted":
+    "Tost Work couldn't compact its database, so the deleted data may stay in its file until the next reset, which tries again.",
   "reset.oneBusy": "One is still working or waiting for your answer, and stops first.",
   "reset.busy": "{n} are still working or waiting for your answer, and stop first.",
   "reset.app.folders": "The project folders and every file in them",
+  "reset.app.saved": 'Copies of quick edit results you saved elsewhere with "Save a copy"',
   "reset.app.skills": "The Skills folder",
   "reset.app.signIns": "Your ChatGPT and Claude sign-ins, and the course key",
   "reset.type": "To confirm, type",
@@ -1418,12 +1422,16 @@ const it: Record<MessageKey, string> = {
   "reset.project.logs": "I log delle attività",
   "reset.cantRead":
     "Tost Work non è riuscito a leggere le attività, quindi non può elencare cosa cancellerebbe l'azzeramento. Chiudi e riprova.",
-  "reset.leftOver.title": "Azzeramento finito, ma sono rimaste delle cartelle",
+  "reset.leftOver.title": "Azzeramento finito, ma sono rimasti dei file",
   "reset.leftOver":
-    "Tutto il resto è stato cancellato, ma Tost Work non è riuscito a eliminare queste cartelle, che possono contenere ancora file delle attività. Puoi eliminarle tu:",
+    "Tutto il resto è stato cancellato, ma Tost Work non è riuscito a eliminare queste cartelle e questi file, che possono contenere ancora dati delle attività. Puoi eliminarli tu:",
+  "reset.done.title": "Azzeramento finito",
+  "reset.notCompacted":
+    "Tost Work non è riuscito a compattare il database, quindi i dati cancellati possono restare nel suo file fino al prossimo azzeramento, che riproverà.",
   "reset.oneBusy": "Una è ancora al lavoro o aspetta una tua risposta, e viene fermata prima.",
   "reset.busy": "{n} sono ancora al lavoro o aspettano una tua risposta, e vengono fermate prima.",
   "reset.app.folders": "Le cartelle dei progetti e tutti i file al loro interno",
+  "reset.app.saved": "Le copie dei risultati delle modifiche veloci che hai salvato altrove con «Salva una copia»",
   "reset.app.skills": "La cartella delle skill",
   "reset.app.signIns": "Gli accessi a ChatGPT e Claude, e la chiave del corso",
   "reset.type": "Per confermare, scrivi",
