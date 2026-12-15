@@ -218,9 +218,15 @@ const nativeMenu = async (app, page, target, shot, screen, button = "left") => {
   await target.click({ button });
   await page.waitForTimeout(800);
   const { x, y } = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getContentBounds());
-  await shot(page, screen, "", async (path) =>
-    execFileSync("import", ["-window", "root", "-crop", `1280x820+${x}+${y}`, "+repage", path]),
-  );
+  try {
+    await shot(page, screen, "", async (path) =>
+      execFileSync("import", ["-window", "root", "-crop", `1280x820+${x}+${y}`, "+repage", path]),
+    );
+  } catch (err) {
+    // An open menu would take the clicks of every screen after this one.
+    await app.evaluate(() => globalThis.captureMenu?.closePopup());
+    throw err;
+  }
   return {
     pick: (label) =>
       app.evaluate((_, l) => {
