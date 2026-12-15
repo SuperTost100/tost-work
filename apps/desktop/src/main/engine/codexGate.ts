@@ -294,8 +294,7 @@ export function commandPatch(command: string, cwd: string): PatchChange[] | null
 
 /** A request for the policy, or a refusal before it, for one step the hook saw. */
 export type GateRequest =
-  | { refuse: string }
-  | { command?: ApprovalRequest; change?: ApprovalRequest; other?: ApprovalRequest };
+  { refuse: string } | { command?: ApprovalRequest; change?: ApprovalRequest; other?: ApprovalRequest };
 
 const asChange = (id: string, changes: PatchChange[]): ApprovalRequest => ({
   id,

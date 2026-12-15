@@ -12,9 +12,7 @@ import { isAbsolute, join, relative } from "node:path";
  * the folder they must be in.
  */
 export type Question =
-  | { folder: string; max: number }
-  | { there: string }
-  | { same: [file: string, copy: string][]; inside: string };
+  { folder: string; max: number } | { there: string } | { same: [file: string, copy: string][]; inside: string };
 
 /** One entry: its path inside the folder, and for a file its modification time and size. */
 export type Entry = [name: string, mtimeMs?: number, size?: number];
