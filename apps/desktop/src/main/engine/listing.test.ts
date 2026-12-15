@@ -6,10 +6,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { translate } from "../../shared/i18n";
 import type { Task } from "../../shared/model";
 import { Store } from "../store/store";
 import { AgentEngine, type AgentFunnel } from "./agent";
-import { listFolder, pathKey } from "./listing";
+import { FOLDER_ANSWER_MS, folderThere, listFolder, pathKey } from "./listing";
 import { TaskRunner } from "./runner";
 
 // The helper is the real one, unless a test names a stand-in. In the real one a folder can be made to hang, see `hold`.
@@ -23,6 +24,38 @@ vi.mock("node:child_process", async () => {
   };
   return { ...actual, fork, default: { ...actual, fork } };
 });
+
+// A drive that doesn't answer, for the app's own process: every read of a path through a folder named here waits for
+// ever, and is listed in `waiting`. The helper's reads of it hang through `hold`.
+const frozen = vi.hoisted(() => ({ names: new Set<string>(), waiting: [] as string[] }));
+vi.mock("node:fs/promises", async () => {
+  const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+  const onDrive = (path: unknown) =>
+    String(path)
+      .split(/[\\/]/)
+      .some((part) => frozen.names.has(part));
+  const wrap = <F extends (path: never, ...rest: never[]) => Promise<unknown>>(read: F) =>
+    ((path: never, ...rest: never[]) => {
+      if (!onDrive(path)) return read(path, ...rest);
+      frozen.waiting.push(String(path));
+      return new Promise(() => {});
+    }) as F;
+  const reads = {
+    access: wrap(actual.access),
+    lstat: wrap(actual.lstat),
+    readdir: wrap(actual.readdir),
+    readFile: wrap(actual.readFile),
+    realpath: wrap(actual.realpath),
+    stat: wrap(actual.stat),
+  };
+  return { ...actual, ...reads, default: { ...actual, ...reads } };
+});
+
+/** Makes the folder with this name stop answering, for the app's process and the helper alike. */
+function freeze(name: string) {
+  frozen.names.add(name);
+  return hold(name);
+}
 
 /** Where `hold` puts its named pipes. The helper reads the pipe with a folder's name, if there is one, before the folder. */
 let gates: string;
@@ -82,19 +115,23 @@ beforeEach(async () => {
   lines = [];
   helpers.started = [];
   helpers.standIn = "";
+  frozen.names.clear();
+  frozen.waiting = [];
   helpers.preload = join(gates, "preload.cjs");
   await writeFile(
     helpers.preload,
     `const { existsSync } = require("node:fs");
     const disk = require("node:fs/promises");
     const { basename, join } = require("node:path");
-    const { readdir, readFile } = disk;
-    disk.readdir = async (path, options) => {
+    const { readdir, readFile, stat } = disk;
+    const gated = (read) => async (path, options) => {
       const gate = join(${JSON.stringify(gates)}, basename(path));
       const err = existsSync(gate) ? await readFile(gate, "utf8") : "";
       if (err) throw new Error(err);
-      return readdir(path, options);
+      return read(path, options);
     };
+    disk.readdir = gated(readdir);
+    disk.stat = gated(stat);
     require("node:module").syncBuiltinESMExports();`,
   );
 });
@@ -295,40 +332,95 @@ describe("the helper that lists a folder", () => {
   });
 });
 
+describe("the check that a folder is there", () => {
+  it("is true for a folder, and false for a missing path, a file and a path through a file", async () => {
+    await writeFile(join(folder, "notes.txt"), "");
+    expect(await folderThere(folder)).toBe(true);
+    expect(await folderThere(join(folder, "Nowhere"))).toBe(false);
+    expect(await folderThere(join(folder, "notes.txt"))).toBe(false);
+    expect(await folderThere(join(folder, "notes.txt", "inside"))).toBe(false);
+  });
+
+  it("throws any other error, so a folder that can't be read isn't taken for a missing one", async () => {
+    await mkdir(join(folder, "locked"));
+    const locked = hold("locked");
+    const there = folderThere(join(folder, "locked"));
+    await locked.reached();
+    locked.open("EACCES: permission denied");
+    await expect(there).rejects.toThrow("EACCES: permission denied");
+  });
+
+  it("says the folder isn't answering when the time is up, and kills the helper", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await mkdir(join(folder, "frozen"));
+    const drive = freeze("frozen");
+    const there = folderThere(join(folder, "frozen"));
+    await drive.reached();
+    vi.advanceTimersByTime(FOLDER_ANSWER_MS);
+    await expect(there).rejects.toThrow(
+      translate("en", "error.folderNotAnswering", { folder: join(folder, "frozen") }),
+    );
+    expect(await ended(helpers.started[0])).toBe("SIGKILL");
+    expect(vi.getTimerCount()).toBe(0);
+    expect(frozen.waiting).toEqual([]);
+    drive.open();
+  });
+
+  it("ends at once on Stop, and kills the helper", async () => {
+    await mkdir(join(folder, "frozen"));
+    const drive = freeze("frozen");
+    const stop = new AbortController();
+    const there = folderThere(join(folder, "frozen"), stop.signal);
+    await drive.reached();
+    stop.abort();
+    await expect(there).rejects.toThrow();
+    expect(await ended(helpers.started[0])).toBe("SIGKILL");
+    drive.open();
+  });
+
+  it("fails when the helper sends no answer", async () => {
+    await standIn("process.on('message', () => process.send({ real: '/', total: 0 }))");
+    await expect(folderThere(folder)).rejects.toThrow("The folder check sent no answer");
+    await standIn("process.on('message', () => process.exit(3))");
+    await expect(folderThere(folder)).rejects.toThrow("The folder check ended early (3)");
+  });
+});
+
+/** A task on the real engine and runner, with a stand-in for the CLI. */
+function setup(workdir = folder) {
+  const started: unknown[] = [];
+  const closed: string[] = [];
+  let end = () => {};
+  const ended = new Promise<void>((resolve) => {
+    end = resolve;
+  });
+  const funnel = {
+    models: async () => [{ id: "m", efforts: [{ id: "medium" }], defaultEffort: "medium" }],
+    stream: (input: unknown) => {
+      started.push(input);
+      const result = ended.then(() => ({ text: "Fatto.", toolCalls: [], deniedActions: [], finishReason: "stop" }));
+      return {
+        result,
+        async *[Symbol.asyncIterator]() {
+          yield { type: "session", sessionId: "s1" };
+          await result;
+        },
+      };
+    },
+  } as unknown as AgentFunnel;
+  const engine = new AgentEngine(funnel, () => "it", { codexHook: async () => {} });
+  engine.attachTools({
+    open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }),
+    close: (token) => closed.push(token),
+  });
+  const store = new Store(":memory:");
+  const runner = new TaskRunner(store, engine, () => {});
+  const { id } = runner.create({ projectId: "p", brief: "Prepara il preventivo", workdir });
+  const get = () => store.getTask(id) as Task;
+  return { runner, store, id, get, started, closed, end };
+}
+
 describe("a task in a folder that's slow to list", () => {
-  /** A task on the real engine and runner, with a stand-in for the CLI. */
-  function setup() {
-    const started: unknown[] = [];
-    const closed: string[] = [];
-    let end = () => {};
-    const ended = new Promise<void>((resolve) => {
-      end = resolve;
-    });
-    const funnel = {
-      models: async () => [{ id: "m", efforts: [{ id: "medium" }], defaultEffort: "medium" }],
-      stream: (input: unknown) => {
-        started.push(input);
-        const result = ended.then(() => ({ text: "Fatto.", toolCalls: [], deniedActions: [], finishReason: "stop" }));
-        return {
-          result,
-          async *[Symbol.asyncIterator]() {
-            yield { type: "session", sessionId: "s1" };
-            await result;
-          },
-        };
-      },
-    } as unknown as AgentFunnel;
-    const engine = new AgentEngine(funnel, () => "it", { codexHook: async () => {} });
-    engine.attachTools({
-      open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }),
-      close: (token) => closed.push(token),
-    });
-    const store = new Store(":memory:");
-    const runner = new TaskRunner(store, engine, () => {});
-    const { id } = runner.create({ projectId: "p", brief: "Prepara il preventivo", workdir: folder });
-    const get = () => store.getTask(id) as Task;
-    return { runner, store, id, get, started, closed, end };
-  }
   const shown = (task: Task) => (task.activity ?? []).map((line) => line.kind);
 
   let slow: ReturnType<typeof hold>;
@@ -419,5 +511,47 @@ describe("a task in a folder that's slow to list", () => {
     expect((await run).status).toBe("done");
     expect(await ended(helpers.started.at(-1))).toBe("SIGKILL");
     expect(closed).toEqual(["tok"]);
+  });
+});
+
+describe("a task in a folder that doesn't answer", () => {
+  let drive: ReturnType<typeof hold>;
+  let workdir: string;
+  beforeEach(async () => {
+    workdir = join(folder, "frozen");
+    await mkdir(workdir);
+    drive = freeze("frozen");
+  });
+  afterEach(() => drive.open());
+
+  it("stops at once while its folder is checked, and the app's process doesn't wait on the drive", async () => {
+    const { runner, id, get, started } = setup(workdir);
+    const run = runner.start(id);
+    await until(() => get().status === "running");
+    await wait(200);
+    runner.stop(id);
+    const status = await Promise.race([run.then((task) => task.status), wait(2_000).then(() => "still running")]);
+    expect(status).toBe("stopped");
+    // A read the app's process sent to the drive would keep the app from quitting until the drive answers.
+    expect(frozen.waiting).toEqual([]);
+    expect(started).toEqual([]);
+    expect(await ended(helpers.started[0])).toBe("SIGKILL");
+  });
+
+  it("fails after fifteen seconds, saying the folder doesn't answer", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { runner, id, get, started } = setup(workdir);
+    const run = runner.start(id);
+    await drive.reached();
+    vi.advanceTimersByTime(14_900);
+    await wait(20);
+    expect(get().status).toBe("running");
+    vi.advanceTimersByTime(200);
+    const task = await run;
+    expect(task.status).toBe("failed");
+    expect(task.error).toBe(translate("en", "error.folderNotAnswering", { folder: workdir }));
+    expect(frozen.waiting).toEqual([]);
+    expect(started).toEqual([]);
+    expect(await ended(helpers.started[0])).toBe("SIGKILL");
   });
 });

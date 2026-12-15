@@ -328,9 +328,9 @@ describe("config.toml in Tost Work's Codex home", () => {
     try {
       await mkdir(join(root, "real"));
       await symlink(join(root, "real"), join(root, "link"));
-      expect(folderKeys(join(root, "link"))).toEqual([join(root, "real"), join(root, "link")]);
-      expect(folderKeys(join(root, "real", "..", "real"))).toEqual([join(root, "real")]);
-      expect(folderKeys(join(root, "missing"))).toEqual([join(root, "missing")]);
+      expect(await folderKeys(join(root, "link"))).toEqual([join(root, "real"), join(root, "link")]);
+      expect(await folderKeys(join(root, "real", "..", "real"))).toEqual([join(root, "real")]);
+      expect(await folderKeys(join(root, "missing"))).toEqual([join(root, "missing")]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

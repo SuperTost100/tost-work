@@ -8,7 +8,6 @@ import { UserError } from "./userError";
 import {
   absolutePath,
   droppedInput,
-  folderThere,
   movedFolder,
   oneLine,
   paths,
@@ -336,20 +335,5 @@ describe("movedFolder", () => {
     await expect(movedFolder(project, 42)).rejects.toThrow("folder must be text");
     await expect(movedFolder(project, null)).rejects.toThrow("folder must be text");
     await expect(movedFolder(project, `/${"a".repeat(5000)}`)).rejects.toThrow("folder is too long");
-  });
-});
-
-describe("folderThere", () => {
-  it("is true for a folder, and false for a missing path, a file and a path through a file", async () => {
-    const root = await mkdtemp(join(tmpdir(), "tw-there-"));
-    try {
-      await writeFile(join(root, "notes.txt"), "");
-      expect(await folderThere(root)).toBe(true);
-      expect(await folderThere(join(root, "Nowhere"))).toBe(false);
-      expect(await folderThere(join(root, "notes.txt"))).toBe(false);
-      expect(await folderThere(join(root, "notes.txt", "inside"))).toBe(false);
-    } finally {
-      await rm(root, { recursive: true });
-    }
   });
 });

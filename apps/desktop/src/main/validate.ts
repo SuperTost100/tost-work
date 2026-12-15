@@ -1,4 +1,3 @@
-import { stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import type { NewTaskInput } from "../shared/api";
 import {
@@ -30,6 +29,7 @@ import {
   type Theme,
 } from "../shared/model";
 import { isModelPick, type ModelPick } from "../shared/modelChoice";
+import { folderThere } from "./engine/listing";
 import type { Dropped } from "./files";
 import { UserError } from "./userError";
 
@@ -76,18 +76,6 @@ export const droppedInput = (v: unknown): Dropped[] => {
     return { name: name && name !== "." && name !== ".." ? name : "pasted", bytes: input.bytes };
   });
 };
-
-/**
- * Whether the path is there and is a folder. A missing path, or one that runs through a file, is not. Any other error,
- * such as a folder the app may not read, is thrown, so it isn't taken for a missing folder.
- */
-export async function folderThere(path: string): Promise<boolean> {
-  const found = await stat(path).catch((err: NodeJS.ErrnoException) => {
-    if (err.code === "ENOENT" || err.code === "ENOTDIR") return null;
-    throw err;
-  });
-  return found?.isDirectory() ?? false;
-}
 
 /**
  * The folder the user chose for a project whose folder is gone. It's refused while the project's folder is there,

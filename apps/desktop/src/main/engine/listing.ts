@@ -3,6 +3,7 @@ import { stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import type { FileStamp } from "../../shared/model";
 import type { TaskLog } from "../debugLog";
+import { UserError } from "../userError";
 import type { Answer, Question } from "./listingHelper";
 
 /**
@@ -25,6 +26,62 @@ const helperEnv = () => ({
   // Where an AppImage keeps libraries the app's executable may need to start.
   ...(process.env.LD_LIBRARY_PATH ? { LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH } : {}),
 });
+
+/**
+ * How long a folder has to say whether it's there. A disk that was asleep answers within a few seconds; one that takes
+ * longer has most likely stopped answering, as a network or cloud drive whose connection hangs does.
+ */
+export const FOLDER_ANSWER_MS = 15_000;
+
+/** The helper, ready for one question. Killed when `signal` aborts. */
+const startHelper = (signal: AbortSignal): ChildProcess =>
+  fork(HELPER, {
+    env: helperEnv(),
+    execArgv: [],
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+    windowsHide: true,
+    signal,
+    killSignal: "SIGKILL",
+  });
+
+/**
+ * Whether the path is there and is a folder. A missing path, or one that runs through a file, is not. Any other error,
+ * such as a folder the app may not read, is thrown, so it isn't taken for a missing folder.
+ *
+ * The helper looks, never the app's process. A read of a drive that stopped answering never ends, and in the app's
+ * process it would hold one of Node's four file threads until it did: a few such reads leave none for the app's other
+ * files, and Node waits for those threads before the process can end, so the app couldn't quit. A read in the helper
+ * holds only the helper's threads. The helper is killed when the time is up or Stop comes, and the app doesn't wait
+ * for it to end, which on a FUSE drive can take until the drive answers. A folder that doesn't answer in
+ * FOLDER_ANSWER_MS throws a UserError that says so. When `signal` aborts first, this rejects at once.
+ */
+export async function folderThere(path: string, signal?: AbortSignal): Promise<boolean> {
+  const done = new AbortController();
+  const timer = setTimeout(() => done.abort(), FOLDER_ANSWER_MS);
+  const stop = () => done.abort();
+  if (signal?.aborted) stop();
+  else signal?.addEventListener("abort", stop, { once: true });
+  let helper: ChildProcess | undefined;
+  try {
+    helper = startHelper(done.signal);
+    const answer = await new Promise<Answer>((resolve, reject) => {
+      helper?.once("message", resolve);
+      helper?.on("error", reject);
+      helper?.on("exit", (code, killed) => reject(new Error(`The folder check ended early (${killed ?? code})`)));
+      helper?.send({ there: path } satisfies Question);
+    });
+    if ("failed" in answer) throw new Error(answer.failed);
+    if (!("there" in answer) || typeof answer.there !== "boolean") throw new Error("The folder check sent no answer");
+    return answer.there;
+  } catch (err) {
+    if (done.signal.aborted && !signal?.aborted) throw new UserError("error.folderNotAnswering", { folder: path });
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", stop);
+    helper?.kill("SIGKILL");
+  }
+}
 
 /**
  * How a path is looked up in a listing: one form for the spellings a Mac or Windows disk takes as the same name,
@@ -79,14 +136,7 @@ export async function listFolder(
   if (signal.aborted) return null;
   let helper: ChildProcess | undefined;
   try {
-    helper = fork(HELPER, {
-      env: helperEnv(),
-      execArgv: [],
-      stdio: ["ignore", "ignore", "ignore", "ipc"],
-      windowsHide: true,
-      signal,
-      killSignal: "SIGKILL",
-    });
+    helper = startHelper(signal);
     const entries = await answerOf(helper, folder);
     if (!entries) log.write({ type: "listing.skipped", reason: "too many files", max: LISTING_MAX });
     return entries;
@@ -105,7 +155,7 @@ function answerOf(helper: ChildProcess, folder: string): Promise<Map<string, Lis
     const entries = new Map<string, Listed>();
     let real: string;
     let left: number;
-    const take = (answer: Answer) => {
+    const take = (answer: Exclude<Answer, { there: boolean }>) => {
       if ("failed" in answer) throw new Error(answer.failed);
       if ("real" in answer) {
         real = answer.real;
@@ -119,7 +169,7 @@ function answerOf(helper: ChildProcess, folder: string): Promise<Map<string, Lis
         }
       if (left === 0) resolve(entries);
     };
-    helper.on("message", (answer: Answer) => {
+    helper.on("message", (answer: Exclude<Answer, { there: boolean }>) => {
       try {
         take(answer);
       } catch (err) {
