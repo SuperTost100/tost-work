@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { release, tmpdir } from "node:os";
+import { release } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import { app, type BrowserWindow, clipboard, dialog, Menu, type OpenDialogOptions, shell } from "electron";
 import {
@@ -49,6 +49,7 @@ import type { Installer } from "./installer";
 import { type Jobs, jobDraft } from "./jobs";
 import type { KeyStore } from "./keys";
 import type { ResultReports } from "./reportResult";
+import { dataFolders, type Reset } from "./reset";
 import { checkSandbox, type SandboxSystem } from "./sandbox";
 import type { GuideText, SkillFolder } from "./skills";
 import type { Store } from "./store/store";
@@ -89,6 +90,8 @@ export function registerIpc(
   sandboxSystem: SandboxSystem,
   /** "Report this result", which checks what the window sends it. */
   reports: ResultReports,
+  /** Resets the app or one project (#150). */
+  reset: Reset,
 ): void {
   // Every channel answers only the app's own page (see appIpc). A handler that fails goes to the app's debug log too,
   // and on to the window as before.
@@ -117,6 +120,9 @@ export function registerIpc(
     const win = window();
     return win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options);
   };
+
+  // The app's own folders of task files, which a reset clears too. Read when a handler needs one, once the app is ready.
+  const folders = () => dataFolders(app.getPath("userData"));
 
   handle(IPC.settingsGet, () => store.getSettings());
   handle(IPC.settingsUpdate, (_e, patch: unknown) => {
@@ -195,7 +201,7 @@ export function registerIpc(
     placedTask(
       input,
       (id) => store.getProject(id),
-      () => join(tmpdir(), "tost-work", "quick", randomUUID()),
+      () => join(folders().quick, randomUUID()),
     );
   // The files the agent works on. A quick edit's agent edits copies, so the user's originals stay as they are until
   // they save a copy.
@@ -207,11 +213,17 @@ export function registerIpc(
   handle(IPC.tasksStart, async (_e, input: unknown) => {
     const { brief, projectId, attachments: given, workdir } = newTask(input);
     const pick = pickInput(input) ?? store.getSettings().modelPick;
-    // Before any copying: if the engine can't start a task, no folder or copies are left behind.
-    const { provider, auth, model, effort } = await runner.defaults(pick);
-    const attachments = await workFiles(projectId, workdir, given);
-    const choice = choiceOf(pick, { provider, auth, model });
-    const task = runner.create({ projectId, brief, workdir, attachments, provider, auth, model, effort, choice });
+    const task = await runner.prepareStart(
+      async () => {
+        // Before any copying: if the engine can't start a task, no folder or copies are left behind.
+        const defaults = await runner.defaults(pick);
+        return { ...defaults, attachments: await workFiles(projectId, workdir, given) };
+      },
+      ({ provider, auth, model, effort, attachments }) => {
+        const choice = choiceOf(pick, { provider, auth, model });
+        return runner.create({ projectId, brief, workdir, attachments, provider, auth, model, effort, choice });
+      },
+    );
     runner.launch(task.id);
     return task;
   });
@@ -371,9 +383,13 @@ export function registerIpc(
       { label: t("menu.editInstructions"), action: "instructions" },
       { label: t("menu.reveal"), action: "reveal" },
       "separator",
+      { label: t("menu.resetProject"), action: "reset" },
       { label: t("menu.removeProject"), action: "remove" },
     ]);
   });
+  // The window asks the user, with the project's name typed in, before it calls these.
+  handle(IPC.resetProject, (_e, id: unknown) => reset.project(projectOf(id).id));
+  handle(IPC.resetApp, () => reset.app());
   handle(IPC.projectsUpdate, async (_e, id: unknown, patch: unknown) => {
     if (typeof patch !== "object" || patch === null || Array.isArray(patch)) throw new Error("patch must be an object");
     const input = patch as Record<string, unknown>;
@@ -611,9 +627,7 @@ export function registerIpc(
   // Pasted files without a place on disk, such as a screenshot, are kept with the app's data, so a task that comes
   // back to them later still finds them.
   // shortcut: they stay until the user removes the app's data; clean them up with their tasks if they pile up.
-  handle(IPC.filesTake, (_e, items: unknown) =>
-    takeDropped(droppedInput(items), join(app.getPath("userData"), "pasted", randomUUID())),
-  );
+  handle(IPC.filesTake, (_e, items: unknown) => takeDropped(droppedInput(items), join(folders().pasted, randomUUID())));
 
   const fileOf = async (taskId: unknown, path: unknown, limitSize = true) => {
     const task = store.getTask(text(taskId, "taskId", 100));

@@ -16,8 +16,8 @@ import {
   Tray,
 } from "electron";
 import { IPC, type MenuAction, type MenuState, type QuestionAnswer, type WindowQuestion } from "../shared/api";
-import { languageFrom, translate } from "../shared/i18n";
-import type { AgentProvider } from "../shared/model";
+import { languageFrom, type MessageKey, translate } from "../shared/i18n";
+import type { AgentProvider, Settings } from "../shared/model";
 import { choiceOf } from "../shared/modelChoice";
 import { needsUnconfinedOk } from "../shared/sandbox";
 import { Accounts } from "./accounts";
@@ -45,13 +45,14 @@ import { confirmsNotifications, Notifier } from "./notify";
 import { pickAi, usableAis } from "./pickAi";
 import { WindowQuestions } from "./questions";
 import { ResultReports } from "./reportResult";
+import { dataFolders, Reset } from "./reset";
 import { checkSandbox, systemFor } from "./sandbox";
 import { SkillFolder } from "./skills";
 import { SkillVersions } from "./skillVersions";
 import { setStartupTask } from "./startupTask";
 import { Store } from "./store/store";
 import { onSecondLaunch, opensWindow, panelBounds, type SecondLaunch, staysInMenuBar, trayMenu } from "./tray";
-import { GITHUB, loadEngine, testFeed, Updater, unavailableReason } from "./updater";
+import { GITHUB, loadEngine, restartQuestion, testFeed, Updater, unavailableReason } from "./updater";
 import { UserError } from "./userError";
 import { buttonsPosition } from "./windowButtons";
 
@@ -287,7 +288,8 @@ app.whenReady().then(async () => {
   let engine: Engine;
   let tools: ToolServer | null = null;
   // shortcut: kept copies are never cleaned up; add a size limit or an age limit before the public beta.
-  const guard = fileGuard(join(app.getPath("userData"), "kept"), (path) => shell.trashItem(path));
+  const folders = dataFolders(app.getPath("userData"));
+  const guard = fileGuard(folders.kept, (path) => shell.trashItem(path));
   if (process.env.TOST_WORK_ENGINE === "fake") {
     engine = new FakeEngine(
       undefined,
@@ -467,17 +469,11 @@ app.whenReady().then(async () => {
     online: () => net.isOnline(),
     changed: (state) => toWindows(IPC.updatesChanged, state),
     // Tasks still working stop at the restart, so it asks first, as quitting does. Then the quit it starts goes ahead.
+    // Waiting tasks don't stop, but Tost wants the chance to answer them first (#149).
     confirmRestart: async () => {
-      const working = runner.workingCount();
-      if (working > 0) {
-        const lang = language();
-        const answer = await askInWindow({
-          message:
-            working === 1 ? translate(lang, "quit.title") : translate(lang, "quit.titleMany", { n: String(working) }),
-          detail: translate(lang, working === 1 ? "update.restartDetail" : "update.restartDetailMany"),
-          yes: translate(lang, "update.restart"),
-          danger: true,
-        }).catch((): QuestionAnswer => "no");
+      const question = restartQuestion(language(), runner.busyCounts());
+      if (question) {
+        const answer = await askInWindow(question).catch((): QuestionAnswer => "no");
         if (answer !== "yes") return false;
       }
       quitting = true;
@@ -489,6 +485,11 @@ app.whenReady().then(async () => {
     events,
     log,
   });
+  // The one gate for every start: a new task, a run, a reply and a job's run. Between the yes to an update's restart
+  // and the quit, a run would be cut off without being asked about. While a reset clears the data, a run would save
+  // its task back, or work for a project being reset.
+  const startsHeld = (): MessageKey | null =>
+    updater.restarting ? "error.updateRestarting" : reset.busy ? "error.resetting" : null;
   const runner = new TaskRunner(
     store,
     engine,
@@ -506,11 +507,8 @@ app.whenReady().then(async () => {
     },
     appLog,
     language,
-    (task) => {
-      // Between the yes to an update's restart and the quit, a run would be cut off without being asked about.
-      if (updater.restarting) throw new UserError("error.updateRestarting");
-      refuseUnconfined(task.provider ?? "codex");
-    },
+    (task) => refuseUnconfined(task.provider ?? "codex"),
+    () => startsHeld(),
   );
   // Set once the tray exists below; jobs and tasks changing before that have nothing to update.
   let trayChanged = () => {};
@@ -522,26 +520,30 @@ app.whenReady().then(async () => {
     start: async (job, at) => {
       const project = store.getProject(job.projectId);
       if (!project) throw new Error(translate(language(), "jobs.projectGone"));
-      const { provider, auth, model, effort } = await runner.defaults();
-      // Nobody may be watching a job, so it doesn't run on an unconfined Claude before the user has said yes to the
-      // notice in the window: its run fails with the reason, and the next one runs once they have.
-      refuseUnconfined(provider);
-      // The project may have been removed while the account was being read.
-      if (!store.getProject(job.projectId)) throw new Error(translate(language(), "jobs.projectGone"));
-      const day = new Intl.DateTimeFormat(language(), { day: "numeric", month: "short" }).format(at);
-      const task = runner.create({
-        projectId: project.id,
-        brief: job.brief,
-        workdir: project.folder,
-        provider,
-        auth,
-        model,
-        effort,
-        // A job runs on the engine's default, the middle choice.
-        choice: choiceOf(undefined, { provider, auth, model }),
-        jobId: job.id,
-        title: `${job.title} · ${day}`,
-      });
+      const task = await runner.prepareStart(
+        () => runner.defaults(),
+        ({ provider, auth, model, effort }) => {
+          // Nobody may be watching a job, so it doesn't run on an unconfined Claude before the user has said yes to
+          // the notice in the window: its run fails with the reason, and the next one runs once they have.
+          refuseUnconfined(provider);
+          // The project may have been removed while the account was being read.
+          if (!store.getProject(job.projectId)) throw new Error(translate(language(), "jobs.projectGone"));
+          const day = new Intl.DateTimeFormat(language(), { day: "numeric", month: "short" }).format(at);
+          return runner.create({
+            projectId: project.id,
+            brief: job.brief,
+            workdir: project.folder,
+            provider,
+            auth,
+            model,
+            effort,
+            // A job runs on the engine's default, the middle choice.
+            choice: choiceOf(undefined, { provider, auth, model }),
+            jobId: job.id,
+            title: `${job.title} · ${day}`,
+          });
+        },
+      );
       runner.launch(task.id);
       return task.id;
     },
@@ -550,11 +552,26 @@ app.whenReady().then(async () => {
       trayChanged();
     },
   });
+  // Resetting the app or one project (#150). While it runs, no task or job starts (see startsHeld).
+  const reset = new Reset({
+    store,
+    runner,
+    logs: debugLogs,
+    folders,
+    jobChanged: (change) => {
+      toWindows(IPC.jobChanged, change);
+      trayChanged();
+    },
+    // Declared further down, with the menu bar and the panel it updates; a reset can only come after.
+    settingsSaved: (settings) => settingsSaved(settings),
+    log,
+  });
   // Every half minute, and on waking up, when a missed run is due straight away.
   // While the app restarts for an update, a job that's due waits: the new version runs it, or the next look does if
   // the install fails.
+  // A reset clears jobs or a project's tasks: a job waits until it's over, and runs at the next look if it's still there.
   const lookAtJobs = () => {
-    if (updater.restarting) return;
+    if (startsHeld()) return;
     void jobs.tick().catch((err: unknown) => {
       console.error("Jobs couldn't run", err);
       appLog("error", "Jobs couldn't run", err);
@@ -670,8 +687,8 @@ app.whenReady().then(async () => {
         applyLook(mainWindow, next);
         toWindows(IPC.settingsChanged, next);
       },
-      // The About page in the window, which opens first if it is closed or hidden.
-      about: () => showWindowWith("about"),
+      // About and Check for Updates open their page in the window, which comes forward first.
+      show: (action) => showWindowWith(action),
       openSite: () => void shell.openExternal("https://tost.one"),
     });
     Menu.setApplicationMenu(Menu.buildFromTemplate(menu));
@@ -686,6 +703,25 @@ app.whenReady().then(async () => {
     refreshMenu();
   });
   const fake = process.env.TOST_WORK_ENGINE === "fake";
+  // Saved settings reach the window, the menu bar, the panel, the login item and the debug switch: from Settings, and
+  // from a reset of the app, which goes back to the defaults.
+  const settingsSaved = (settings: Settings) => {
+    applyLook(mainWindow, settings);
+    refreshMenu();
+    trayChanged();
+    confirmNotifications(settings);
+    // The window that saved them has them; the panel hears, for its language and theme.
+    if (panel && !panel.isDestroyed()) panel.webContents.send(IPC.settingsChanged, settings);
+    if (settings.openAtLogin !== atLogin) {
+      atLogin = settings.openAtLogin;
+      applyLogin(atLogin);
+    }
+    if (settings.debug !== debugOn) {
+      debugOn = settings.debug;
+      // Written only once it's on: turning it off writes nothing more.
+      appLog("info", "Debug turned on");
+    }
+  };
   registerIpc(
     store,
     runner,
@@ -693,23 +729,7 @@ app.whenReady().then(async () => {
     keys,
     new Installer(),
     () => mainWindow,
-    (settings) => {
-      applyLook(mainWindow, settings);
-      refreshMenu();
-      trayChanged();
-      confirmNotifications(settings);
-      // The window that saved them has them; the panel hears, for its language and theme.
-      if (panel && !panel.isDestroyed()) panel.webContents.send(IPC.settingsChanged, settings);
-      if (settings.openAtLogin !== atLogin) {
-        atLogin = settings.openAtLogin;
-        applyLogin(atLogin);
-      }
-      if (settings.debug !== debugOn) {
-        debugOn = settings.debug;
-        // Written only once it's on: turning it off writes nothing more.
-        appLog("info", "Debug turned on");
-      }
-    },
+    settingsSaved,
     skills,
     jobs,
     debugLogs,
@@ -728,6 +748,7 @@ app.whenReady().then(async () => {
         : (url) => shell.openExternal(url),
       log: (level, message, detail) => appLog(level, message, detail),
     }),
+    reset,
   );
   // Quitting stops the tasks still working, so it asks first, in the window's card. They show as interrupted, with
   // Resume, next time. Quit again while the card is open only brings the window forward.

@@ -1,4 +1,5 @@
 import { type ComponentProps, type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { versionLabel } from "@/lib/changelog";
 import { Icon } from "@/lib/Icon";
 import { Logo } from "@/lib/Logo";
 import { withShortcut } from "@/lib/shortcut";
@@ -12,6 +13,40 @@ import { statusWord, TaskStatusIcon } from "../components/TaskTag";
 export const RECENT = 8;
 
 export type Section = "home" | "projects" | "skills" | "jobs" | "board" | "settings" | "profile";
+
+/** An update downloaded and ready: the notice at the bottom of the sidebar restarts for it, or hides it. */
+export interface ReadyUpdate {
+  version: string;
+  onRestart: () => void;
+  /** Hides the notice until a newer update or the next start (#149). */
+  onDismiss: () => void;
+}
+
+/** "Restart to update", with the version that's ready, above the account row. */
+function UpdateNotice({ update }: { update: ReadyUpdate }) {
+  const t = useT();
+  return (
+    <div className="upd">
+      {/* data-nav: the rail's update button hands focus here when its peek opens, and Escape hands it back. */}
+      <button type="button" className="go" data-nav="update" onClick={update.onRestart}>
+        <Icon name="refresh-2" />
+        <span className="grow">
+          <b>{t("updates.restart")}</b>
+          <span className="d">{t("updates.readyShort", { version: versionLabel(update.version) })}</span>
+        </span>
+      </button>
+      <button
+        type="button"
+        className="iconbtn"
+        title={t("updates.later")}
+        aria-label={t("updates.later")}
+        onClick={update.onDismiss}
+      >
+        <Icon name="close" size={14} />
+      </button>
+    </div>
+  );
+}
 
 const NAV: {
   id: Section;
@@ -43,6 +78,7 @@ export function Sidebar({
   renaming: renamingProp,
   onRenamingChange,
   search,
+  update = null,
 }: {
   current: Section | null;
   onNavigate: (s: Section) => void;
@@ -66,6 +102,8 @@ export function Sidebar({
   onRenamingChange?: (id: string | null) => void;
   /** What the search field looks through and opens. */
   search?: ComponentProps<typeof SearchBox>;
+  /** An update ready to install, whose notice shows above the account row. */
+  update?: ReadyUpdate | null;
 }) {
   const t = useT();
   const [ownRenaming, setOwnRenaming] = useState<string | null>(null);
@@ -175,6 +213,7 @@ export function Sidebar({
         items
       )}
       <span className="spacer" />
+      {update && <UpdateNotice update={update} />}
       <div className="me">
         <button
           type="button"
@@ -262,6 +301,7 @@ export function SidebarRail({
   isMac,
   onExpand,
   onSearch,
+  update = null,
   children,
 }: {
   current: Section | null;
@@ -273,6 +313,8 @@ export function SidebarRail({
   onExpand: () => void;
   /** Opens the search. */
   onSearch?: () => void;
+  /** An update ready to install: the rail gets its button above the account, which restarts for it. */
+  update?: ReadyUpdate | null;
   children: ReactNode;
 }) {
   const t = useT();
@@ -447,6 +489,18 @@ export function SidebarRail({
           item(n.id, n.icon, t(n.key), () => onNavigate(n.id)),
         )}
         <span className="spacer" />
+        {update && (
+          <button
+            type="button"
+            data-nav="update"
+            className="railbtn upd-rail"
+            aria-label={`${t("updates.restart")}, ${t("updates.readyShort", { version: versionLabel(update.version) })}`}
+            onClick={update.onRestart}
+          >
+            <Icon name="refresh-2" />
+            <Tip text={t("updates.restart")} />
+          </button>
+        )}
         <button
           type="button"
           data-nav="profile"

@@ -22,6 +22,12 @@ export class UserError extends Error {
   }
 }
 
+/**
+ * A start refused because new tasks are held for now: while the app restarts for an update, or while a reset clears the
+ * data. A job's run refused this way waits for the next look, where it runs, instead of counting as failed.
+ */
+export class StartsHeld extends UserError {}
+
 const MISSING_KEYS: Record<SandboxMissing, MessageKey> = {
   bwrap: "sandbox.missing.bwrap",
   socat: "sandbox.missing.socat",

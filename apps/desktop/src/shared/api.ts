@@ -92,7 +92,9 @@ export type MenuAction =
   | "rename"
   | "reveal"
   | "toggle-sidebar"
-  | "report";
+  | "report"
+  /** Opens Settings on the Updates row and checks for a new version. */
+  | "updates";
 
 /**
  * How "Report this result" reaches the AI's maker, from what cli-funnel says about the AI: the AI sends the report
@@ -137,13 +139,33 @@ export interface RemovalText {
 export type JobChange = Job | { id: string; removed: true };
 
 /**
+ * What a reset did. `leftOver` lists the folders and files it couldn't remove, which the window names so they can go by
+ * hand. `compactFailed` is true when the database couldn't be compacted afterwards, so deleted text may stay in its file
+ * until the next reset, which tries again.
+ */
+export interface AppResetDone {
+  /** The settings of a new install. */
+  settings: Settings;
+  leftOver: string[];
+  compactFailed: boolean;
+}
+
+export interface ProjectResetDone {
+  /** Every task the reset removed, so the window drops each, including ones its lists hadn't loaded. */
+  taskIds: string[];
+  leftOver: string[];
+  compactFailed: boolean;
+}
+
+/**
  * Where the app's own updater stands. `unavailable` is a build that doesn't update itself: the Microsoft Store's, which
  * the Store updates, a development run, or a Linux copy that isn't an AppImage.
  */
 export type UpdateState =
   | { status: "idle" }
   | { status: "checking" }
-  | { status: "upToDate" }
+  /** `at` is when the check found nothing newer, as an ISO time. */
+  | { status: "upToDate"; at: string }
   | { status: "downloading"; version: string; percent: number }
   | { status: "ready"; version: string }
   | { status: "failed"; reason: UpdateFailure }
@@ -201,6 +223,19 @@ export interface TostWorkApi {
      */
     restart(): Promise<void>;
     onChange(listener: (state: UpdateState) => void): () => void;
+  };
+  /**
+   * Resetting the app or one project (#150), after stopping the tasks still working. Neither touches a project's folder
+   * or its files, the Skills folder, or the AIs' sign-ins. The window asks the user first.
+   */
+  reset: {
+    /**
+     * Clears the settings, setup, projects, tasks with their history and copies, jobs and logs, and resolves with the
+     * settings of a new install, which start setup again.
+     */
+    app(): Promise<AppResetDone>;
+    /** Clears the project's tasks with their history and copies. The project, its folder and its jobs stay. */
+    project(id: string): Promise<ProjectResetDone>;
   };
   /** The subscriptions, one per agent CLI. */
   account: {
@@ -422,7 +457,7 @@ export type TaskMenuAction =
 export type SkillMenuAction = "rename" | "reveal" | "delete" | "export";
 
 /** What the project menu offers. */
-export type ProjectMenuAction = "rename" | "describe" | "instructions" | "reveal" | "remove";
+export type ProjectMenuAction = "rename" | "describe" | "instructions" | "reveal" | "reset" | "remove";
 
 /** Where the panel's buttons take the main window. */
 export type PanelTarget = { taskId: string } | { action: "new-task" | "settings" };
@@ -551,4 +586,6 @@ export const IPC = {
   updatesCheck: "updates:check",
   updatesRestart: "updates:restart",
   updatesChanged: "updates:changed",
+  resetApp: "reset:app",
+  resetProject: "reset:project",
 } as const;

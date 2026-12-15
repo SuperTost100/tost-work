@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { lstat } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
-import { type Language, trashName } from "../../shared/i18n";
+import { type Language, type MessageKey, trashName } from "../../shared/i18n";
 import type {
   AgentProvider,
   Approval,
@@ -25,7 +25,7 @@ import { applyEvent, resume } from "../../shared/reduce";
 import { inside } from "../files";
 import type { Guard } from "../guard";
 import type { Store } from "../store/store";
-import { SandboxNotReady, UserError, userMessage } from "../userError";
+import { SandboxNotReady, StartsHeld, UserError, userMessage } from "../userError";
 import { noteText } from "./activity";
 import type { Engine } from "./engine";
 import { folderThere, sameAsCopies, untilStop } from "./listing";
@@ -157,6 +157,8 @@ export class TaskRunner {
   private drafts = new Map<string, string>();
   /** Tasks saved for later that are being started, so a double click can't start one twice. */
   private starting = new Set<string>();
+  /** Starts on their way: reading their AI's defaults or copying their files, with their task not made or saved yet. */
+  private preparing = new Set<Promise<unknown>>();
 
   constructor(
     private store: Store,
@@ -171,7 +173,41 @@ export class TaskRunner {
     private language: () => Language = () => "en",
     /** Throws a UserError when the task mustn't run now, such as Claude on Windows before the user's OK. */
     private mayRun: (task: Task) => void = () => {},
+    /**
+     * Why no task may start now, or null when they may: while the app restarts for an update, or while a reset clears
+     * the data. It holds new tasks, runs and jobs alike (see prepareStart).
+     */
+    private held: () => MessageKey | null = () => null,
   ) {}
+
+  private refuseHeld(): void {
+    const why = this.held();
+    if (why) throw new StartsHeld(why);
+  }
+
+  /**
+   * Prepares a start, such as reading its AI's defaults and copying its files, then makes or saves its task with
+   * `make`. It's refused while starts are held, and again if they're held by the time the preparation is done, so no
+   * task is written after a reset began. A reset waits for the ones on their way with `startsSettled`.
+   */
+  async prepareStart<T>(prepare: () => Promise<T>, make: (prepared: T) => Task): Promise<Task> {
+    this.refuseHeld();
+    const work = prepare().then((prepared) => {
+      this.refuseHeld();
+      return make(prepared);
+    });
+    this.preparing.add(work);
+    try {
+      return await work;
+    } finally {
+      this.preparing.delete(work);
+    }
+  }
+
+  /** Resolves once every start on its way has made its task or given up. Call it once starts are held. */
+  async startsSettled(): Promise<void> {
+    await Promise.allSettled([...this.preparing]);
+  }
 
   /** What the running task's agent has written of its answer so far, or "" between answers. */
   draft(taskId: string): string {
@@ -246,6 +282,7 @@ export class TaskRunner {
     let release = () => {};
     this.ended.set(taskId, new Promise<void>((resolve) => (release = resolve)));
     try {
+      this.refuseHeld();
       this.mayRun(task);
       // An interrupted task stays resumable until its run really starts: a resume that fails at once, for example
       // offline, leaves Resume on the task to try again.
@@ -374,28 +411,34 @@ export class TaskRunner {
     if (this.starting.has(taskId)) throw new UserError("error.alreadyStarting");
     this.starting.add(taskId);
     try {
-      // Before any copying, as for a new task: if the engine can't start, no folder or copies are left behind.
-      const { provider, auth, model, effort } = await this.defaults(pick);
-      const attachments = await prepare(saved);
-      // Read again: the task may have been renamed, or its project removed, while the files were copied.
-      const task = this.mustGet(taskId);
-      if (task.projectId && this.removing.has(task.projectId)) throw new UserError("error.noProject");
-      const at = this.now();
-      const { auth: _auth, ...rest } = task;
-      this.save({
-        ...rest,
-        provider,
-        ...(auth === "key" ? { auth: "key" as const } : {}),
-        model,
-        effort,
-        choice: choiceOf(pick, { provider, auth, model }),
-        attachments,
-        // The brief is sent now, so that's when the message was written to the agent.
-        messages: task.messages.map((m, i) => (i === 0 ? { ...m, at } : m)),
-        updatedAt: at,
-      });
-      this.launch(taskId);
-      return this.mustGet(taskId);
+      return await this.prepareStart(
+        async () => {
+          // Before any copying, as for a new task: if the engine can't start, no folder or copies are left behind.
+          const defaults = await this.defaults(pick);
+          return { ...defaults, attachments: await prepare(saved) };
+        },
+        ({ provider, auth, model, effort, attachments }) => {
+          // Read again: the task may have been renamed, or its project removed, while the files were copied.
+          const task = this.mustGet(taskId);
+          if (task.projectId && this.removing.has(task.projectId)) throw new UserError("error.noProject");
+          const at = this.now();
+          const { auth: _auth, ...rest } = task;
+          this.save({
+            ...rest,
+            provider,
+            ...(auth === "key" ? { auth: "key" as const } : {}),
+            model,
+            effort,
+            choice: choiceOf(pick, { provider, auth, model }),
+            attachments,
+            // The brief is sent now, so that's when the message was written to the agent.
+            messages: task.messages.map((m, i) => (i === 0 ? { ...m, at } : m)),
+            updatedAt: at,
+          });
+          this.launch(taskId);
+          return this.mustGet(taskId);
+        },
+      );
     } finally {
       this.starting.delete(taskId);
     }
@@ -516,7 +559,7 @@ export class TaskRunner {
    */
   resume(taskId: string): Task {
     const task = this.mustGet(taskId);
-    if (this.running.has(taskId)) throw new UserError("error.stillWorking");
+    if (this.running.has(taskId)) throw new UserError("error.anyStillWorking");
     if (!task.interrupted && !task.sandboxNotReady) throw new UserError("error.onlyInterrupted");
     // A run started now could write to a file the restore is about to put back.
     if (this.restoring.has(taskId)) throw new UserError("error.waitRestore");
@@ -537,7 +580,7 @@ export class TaskRunner {
    */
   followUp(taskId: string, text: string, files: string[] = []): Task {
     const task = this.mustGet(taskId);
-    if (this.running.has(taskId)) throw new UserError("error.stillWorking");
+    if (this.running.has(taskId)) throw new UserError("error.anyStillWorking");
     // A run started now could write to a file the restore is about to put back.
     if (this.restoring.has(taskId)) throw new UserError("error.waitRestore");
     if (task.question || task.approval) throw new UserError("error.waitingAnswer");
@@ -752,7 +795,7 @@ export class TaskRunner {
   async stopProject(projectId: string): Promise<void> {
     this.removing.add(projectId);
     try {
-      await this.stopAll(projectId);
+      await this.stopAll(() => this.store.listProjectTasks(projectId), "error.projectStillWorking");
     } catch (err) {
       // Removal called off: the project stays, and takes new tasks again.
       this.removing.delete(projectId);
@@ -765,12 +808,19 @@ export class TaskRunner {
     this.removing.delete(projectId);
   }
 
-  private async stopAll(projectId: string): Promise<void> {
+  /**
+   * Stops every working or waiting task, in every project and in none, and waits for their runs to end, before the
+   * app's data is reset. The caller keeps new runs from starting meanwhile.
+   */
+  async stopEverything(): Promise<void> {
+    await this.stopAll(() => this.store.listAllTasks(), "error.anyStillWorking");
+  }
+
+  private async stopAll(tasksNow: () => Task[], stillWorking: MessageKey): Promise<void> {
     // A task putting files back or acting on a decision saves itself when done, whatever its status: it goes first.
-    if (this.store.listProjectTasks(projectId).some((t) => this.deciding.has(t.id) || this.restoring.has(t.id)))
+    if (tasksNow().some((t) => this.deciding.has(t.id) || this.restoring.has(t.id)))
       throw new UserError("error.savingFiles");
-    const active = () =>
-      this.store.listProjectTasks(projectId).filter((t) => t.status === "needs-you" || this.running.has(t.id));
+    const active = () => tasksNow().filter((t) => t.status === "needs-you" || this.running.has(t.id));
     // More than one round: a job can start a run in the gap while the first ones end.
     for (let round = 0; round < 5 && active().length > 0; round++) {
       const tasks = active();
@@ -780,12 +830,23 @@ export class TaskRunner {
       }
       await Promise.all(tasks.map((task) => this.ended.get(task.id)));
     }
-    if (active().length > 0) throw new UserError("error.projectStillWorking");
+    if (active().length > 0) throw new UserError(stillWorking);
   }
 
   /** How many tasks are working right now, so quitting can ask first. */
   workingCount(): number {
     return this.running.size;
+  }
+
+  /**
+   * What a restart would meet: runs still working, which it cuts off, and tasks waiting for the user's answer with no
+   * run left, which wait on after it. A task waiting on a card while its run is still on counts as working.
+   */
+  busyCounts(): { working: number; waiting: number } {
+    const waiting = this.store
+      .listActiveTasks()
+      .filter((t) => t.status === "needs-you" && !this.running.has(t.id)).length;
+    return { working: this.running.size, waiting };
   }
 
   isRunning(taskId: string): boolean {

@@ -13,7 +13,8 @@ export interface MenuOptions {
   send: (action: MenuAction) => void;
   /** One step bigger or smaller, or back to normal: the menu's zoom is the Text size setting. */
   textSize: (step: -1 | 0 | 1) => void;
-  about: () => void;
+  /** Shows the window, restored and in front even when it was closed, hidden or minimized, and hands it the action. */
+  show: (action: MenuAction) => void;
   openSite: () => void;
   /** Developer tools, only in a development build. */
   dev: boolean;
@@ -31,7 +32,9 @@ export function menuTemplate(o: MenuOptions): MenuItemConstructorOptions[] {
     accelerator: "CmdOrCtrl+,",
     click: action("settings"),
   };
-  const about: MenuItemConstructorOptions = { label: t("appMenu.about"), click: o.about };
+  const about: MenuItemConstructorOptions = { label: t("appMenu.about"), click: () => o.show("about") };
+  // Opens Settings on the Updates row, which checks at once (#149). The window can be minimized when it's picked.
+  const updates: MenuItemConstructorOptions = { label: t("appMenu.checkUpdates"), click: () => o.show("updates") };
 
   const file: MenuItemConstructorOptions = {
     label: t("appMenu.file"),
@@ -110,7 +113,7 @@ export function menuTemplate(o: MenuOptions): MenuItemConstructorOptions[] {
     submenu: [
       { label: t("report.menu"), click: action("report") },
       { label: "tost.one", click: o.openSite },
-      ...(isMac ? [] : [{ type: "separator" } as const, about]),
+      ...(isMac ? [] : [{ type: "separator" } as const, about, updates]),
     ],
   };
 
@@ -119,6 +122,7 @@ export function menuTemplate(o: MenuOptions): MenuItemConstructorOptions[] {
     label: "Tost Work",
     submenu: [
       about,
+      updates,
       { type: "separator" },
       settingsItem,
       { type: "separator" },

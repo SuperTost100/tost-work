@@ -9,7 +9,7 @@ import { menuTemplate, nextTextSize, textMenuTemplate } from "./appMenu";
 function build(isMac: boolean, settings = DEFAULT_SETTINGS, task = { task: true, running: true }) {
   const sent: MenuAction[] = [];
   const sizes: number[] = [];
-  let abouts = 0;
+  const shown: MenuAction[] = [];
   const menu = menuTemplate({
     t: (key) => translate("it", key),
     isMac,
@@ -18,15 +18,13 @@ function build(isMac: boolean, settings = DEFAULT_SETTINGS, task = { task: true,
     dev: false,
     send: (a) => sent.push(a),
     textSize: (step) => sizes.push(step),
-    about: () => {
-      abouts++;
-    },
+    show: (a) => shown.push(a),
     openSite: () => {},
   });
   const items = (label: string) => (menu.find((m) => m.label === label)?.submenu ?? []) as MenuItemConstructorOptions[];
   const item = (menuLabel: string, label: string) => items(menuLabel).find((i) => i.label === label);
   const click = (menuLabel: string, label: string) => (item(menuLabel, label)?.click as (() => void) | undefined)?.();
-  return { menu, sent, sizes, abouts: () => abouts, items, item, click };
+  return { menu, sent, sizes, shown, items, item, click };
 }
 
 describe("menuTemplate", () => {
@@ -57,10 +55,20 @@ describe("menuTemplate", () => {
   it("opens the About page from the app menu on a Mac and from Help elsewhere", () => {
     const mac = build(true);
     mac.click("Tost Work", "Informazioni su Tost Work");
-    expect(mac.abouts()).toBe(1);
+    expect(mac.shown).toEqual(["about"]);
     const other = build(false);
     other.click("Aiuto", "Informazioni su Tost Work");
-    expect(other.abouts()).toBe(1);
+    expect(other.shown).toEqual(["about"]);
+  });
+
+  it("brings the window forward for Check for Updates, which may be picked while it's minimized", () => {
+    const mac = build(true);
+    mac.click("Tost Work", "Controlla aggiornamenti…");
+    expect(mac.shown).toEqual(["updates"]);
+    expect(mac.sent).toEqual([]);
+    const other = build(false);
+    other.click("Aiuto", "Controlla aggiornamenti…");
+    expect(other.shown).toEqual(["updates"]);
   });
 
   it("hands its actions to the window, and its zoom to the text size", () => {

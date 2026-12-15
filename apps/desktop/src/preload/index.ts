@@ -188,6 +188,10 @@ const api: TostWorkApi = {
     restore: (taskId, path) => ipcRenderer.invoke(IPC.filesRestore, taskId, path),
   },
   openLicenses: () => ipcRenderer.invoke(IPC.licensesOpen),
+  reset: {
+    app: () => ipcRenderer.invoke(IPC.resetApp),
+    project: (id) => ipcRenderer.invoke(IPC.resetProject, id),
+  },
   updates: {
     state: () => ipcRenderer.invoke(IPC.updatesState),
     check: () => ipcRenderer.invoke(IPC.updatesCheck),

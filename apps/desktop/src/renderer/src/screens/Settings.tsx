@@ -1,13 +1,17 @@
-import { type CSSProperties, useCallback, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useContext, useState } from "react";
 import { AccountRow } from "@/components/AccountRow";
 import { AiSends } from "@/components/AiSends";
 import { KeyRow } from "@/components/KeyRow";
 import { Switch } from "@/components/Switch";
+import { versionLabel } from "@/lib/changelog";
 import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
-import { useT } from "@/lib/useT";
-import type { TostWorkApi } from "../../../shared/api";
+import { Spinner } from "@/lib/Spinner";
+import { LanguageContext, useT } from "@/lib/useT";
+import type { TostWorkApi, UpdateState } from "../../../shared/api";
+import { REPO_URL } from "../../../shared/feedback";
 import type { MessageKey } from "../../../shared/i18n";
+import { whenText } from "../../../shared/jobText";
 import {
   AIS,
   type AiId,
@@ -32,6 +36,7 @@ const GROUPS = [
   { id: "accounts", icon: "key-2", key: "settings.accounts" },
   { id: "look", icon: "translate", key: "settings.look" },
   { id: "notify", icon: "notification", key: "settings.notify" },
+  { id: "updates", icon: "refresh-2", key: "settings.updates" },
 ] as const;
 export type SettingsGroup = (typeof GROUPS)[number]["id"];
 const SECTIONS: { key: SectionKey; label: MessageKey }[] = [
@@ -74,6 +79,111 @@ function Choice<T extends string>({
   );
 }
 
+/**
+ * The Updates row: this version, and where the updater stands, with the one action that fits. A copy that doesn't
+ * update itself says why.
+ */
+function UpdatesRow({
+  api,
+  state,
+  onRestart,
+  onError,
+}: {
+  api: TostWorkApi;
+  /** Null until the main process has answered. */
+  state: UpdateState | null;
+  onRestart: () => void;
+  onError: (err: unknown) => void;
+}) {
+  const t = useT();
+  const lang = useContext(LanguageContext);
+  const check = () => void api.updates.check().catch(onError);
+  const version = (v: string) => versionLabel(v);
+  // Every release is listed there, dev builds' pre-releases included.
+  const github = (
+    <a className="btn quiet" href={`${REPO_URL}/releases`} target="_blank" rel="noreferrer">
+      {t("updates.github")}
+      <Icon name="external-link" />
+    </a>
+  );
+  let line: ReactNode = null;
+  let action: ReactNode = null;
+  switch (state?.status) {
+    case undefined:
+    case "idle":
+      action = (
+        <button type="button" className="btn" onClick={check}>
+          {t("updates.check")}
+        </button>
+      );
+      break;
+    case "checking":
+      line = <span>{t("updates.checking")}</span>;
+      action = (
+        <button type="button" className="btn busy" disabled>
+          <Spinner />
+          {t("updates.check")}
+        </button>
+      );
+      break;
+    case "upToDate":
+      line = <span>{t("updates.upToDate", { when: whenText(lang, new Date(state.at), new Date()) })}</span>;
+      action = (
+        <button type="button" className="btn" onClick={check}>
+          {t("updates.check")}
+        </button>
+      );
+      break;
+    case "downloading":
+      line = (
+        <span>{t("updates.downloading", { version: version(state.version), percent: String(state.percent) })}</span>
+      );
+      break;
+    case "ready":
+      line = <span>{t("updates.ready", { version: version(state.version) })}</span>;
+      action = (
+        <button type="button" className="btn dark" onClick={onRestart}>
+          {t("updates.restart")}
+        </button>
+      );
+      break;
+    case "failed":
+      line = (
+        <span className="state bad" role="alert">
+          <Icon name="alert" />
+          <span>{t(`updates.failed.${state.reason}` as MessageKey)}</span>
+        </span>
+      );
+      action = (
+        <>
+          {github}
+          {state.reason !== "install" && (
+            <button type="button" className="btn" onClick={check}>
+              {t("updates.retry")}
+            </button>
+          )}
+        </>
+      );
+      break;
+    case "unavailable":
+      line = <span>{t(`updates.unavailable.${state.reason}` as MessageKey)}</span>;
+      if (state.reason === "notAppImage") action = github;
+      break;
+  }
+  return (
+    <div className="srow">
+      <div className="lbl">
+        <b>{t("updates.version", { version: version(api.versions.app) })}</b>
+        {line}
+      </div>
+      {action && <div className="acts">{action}</div>}
+      {state?.status === "downloading" && (
+        <progress className="upbar" max={100} value={state.percent} aria-label={t("updates.progress")} />
+      )}
+    </div>
+  );
+}
+
 /** Settings: level and sections, AI accounts, language, text size and theme, one pane each. Each change is saved at once. */
 export function Settings({
   api,
@@ -83,6 +193,10 @@ export function Settings({
   onAbout,
   onNews,
   onReport,
+  update = null,
+  onRestart = () => {},
+  onResetApp = () => {},
+  onProjects = () => {},
 }: {
   api: TostWorkApi;
   /** The pane it opens on: the level unless a screen sends the user to another, such as the AI accounts. */
@@ -94,6 +208,14 @@ export function Settings({
   onNews: () => void;
   /** Opens the card that sends a problem to GitHub's bug form. */
   onReport: () => void;
+  /** Where the app's updater stands, for the Updates row. */
+  update?: UpdateState | null;
+  /** Restarts to install the update that's ready. */
+  onRestart?: () => void;
+  /** Opens the card that resets the app. */
+  onResetApp?: () => void;
+  /** Goes to Projects, where each project's ⋯ menu resets it. */
+  onProjects?: () => void;
 }) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
@@ -390,6 +512,42 @@ export function Settings({
                     on={settings.stayInMenuBar}
                     onChange={(stayInMenuBar) => save({ stayInMenuBar })}
                   />
+                </div>
+              </section>
+            )}
+
+            {active === "updates" && (
+              <section aria-labelledby="settings-updates">
+                <h1 id="settings-updates">{t("settings.updates")}</h1>
+                <div className="sgroup first">
+                  <h2>{t("updates.title")}</h2>
+                  <UpdatesRow
+                    api={api}
+                    state={update}
+                    onRestart={onRestart}
+                    onError={(err) => setError(errorText(err, t))}
+                  />
+                </div>
+                <div className="sgroup">
+                  <h2>{t("reset.title")}</h2>
+                  <div className="srow">
+                    <div className="lbl">
+                      <b>{t("reset.app")}</b>
+                      <span>{t("reset.app.d")}</span>
+                    </div>
+                    <button type="button" className="btn danger" onClick={onResetApp}>
+                      {t("reset.app.button")}
+                    </button>
+                  </div>
+                  <div className="srow">
+                    <div className="lbl">
+                      <b>{t("reset.project")}</b>
+                      <span>{t("reset.project.d")}</span>
+                    </div>
+                    <button type="button" className="btn" onClick={onProjects}>
+                      {t("reset.project.button")}
+                    </button>
+                  </div>
                 </div>
               </section>
             )}
