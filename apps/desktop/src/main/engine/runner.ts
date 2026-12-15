@@ -17,20 +17,20 @@ import { inside } from "../files";
 import type { Guard } from "../guard";
 import type { Store } from "../store/store";
 import { SandboxNotReady, UserError, userMessage } from "../userError";
-import { folderThere } from "../validate";
 import { noteText } from "./activity";
 import type { Engine } from "./engine";
+import { folderThere, untilStop } from "./listing";
 
 /**
  * Throws when a project task's folder isn't there any more, or isn't a folder, which happens when it was moved or
  * renamed or its drive was disconnected. The app never makes it again: the agent would work in an empty folder, away
  * from the user's files. When the user has since chosen another folder for the project, the task keeps its own, so it
- * says to start a new task there. A quick task's folder is the app's own, made before its first run, so it isn't
- * checked here.
+ * says to start a new task there. A folder that doesn't answer fails the task too (see folderThere). A quick task's
+ * folder is the app's own, made before its first run, so it isn't checked here.
  */
-async function taskFolderThere(workdir: string, project: Project | null): Promise<void> {
-  if (await folderThere(workdir)) return;
-  if (project && project.folder !== workdir && (await folderThere(project.folder)))
+async function taskFolderThere(workdir: string, project: Project | null, signal: AbortSignal): Promise<true> {
+  if (await folderThere(workdir, signal)) return true;
+  if (project && project.folder !== workdir && (await folderThere(project.folder, signal)))
     throw new UserError("error.folderMoved", { folder: workdir });
   throw new UserError("error.folderGone", { folder: workdir });
 }
@@ -238,8 +238,14 @@ export class TaskRunner {
       });
       // Before the engine, so before anything that reads the folder (the step check, Claude Code's settings, the
       // sandbox, the file list), each of which would fail on a missing one with a sentence about something else.
-      if (task.projectId !== null) await taskFolderThere(workdir, project);
-      for await (const sent of this.engine.run({ task, project, workdir, followUp, signal: controller.signal })) {
+      // Stop doesn't wait for a folder that doesn't answer: the run ends as stopped, and the engine never starts.
+      const checked =
+        task.projectId === null ||
+        (await untilStop(taskFolderThere(workdir, project, controller.signal), controller.signal));
+      // The run never started, so a task stopped by quitting keeps its mark and Resume stays on it.
+      if (!checked) task = this.save(applyEvent(this.mustGet(taskId), { type: "stopped" }, this.now()));
+      const events = checked ? this.engine.run({ task, project, workdir, followUp, signal: controller.signal }) : [];
+      for await (const sent of events) {
         // A reply already waits for the next run, so this run's end isn't the task's: it stays running.
         if (sent.type === "done" && this.queued.has(taskId)) continue;
         // The user answered or decided while the agent was still writing its last words. Those words were written

@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { realpathSync, writeFileSync } from "node:fs";
-import { readFile, rename, rm, writeFile } from "node:fs/promises";
+import { readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { UserError } from "./userError";
@@ -144,11 +144,12 @@ export function untrustedLines(folder: string): string {
  * /var as /private/var on macOS; on Windows Codex compares the names without regard to letter case, and the resolved
  * one has no \\?\ in front, as Node's realpath gives it too.
  */
-export function folderKeys(folder: string): string[] {
+export async function folderKeys(folder: string): Promise<string[]> {
   const given = resolve(folder);
   let real = given;
+  // Not the synchronous call: on a drive that stopped answering it would freeze the whole app, window included.
   try {
-    real = realpathSync.native(given);
+    real = await realpath(given);
   } catch (err) {
     // A folder that isn't there yet has no links to resolve: Codex then uses the name as given.
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
@@ -381,7 +382,7 @@ export async function checkCodexHook(
 ): Promise<void> {
   let lister: HookLister | null = null;
   try {
-    const keys = folderKeys(cwd);
+    const keys = await folderKeys(cwd);
     if (keys.some((k) => /\p{Cs}/u.test(k))) throw new Error("the folder's name can't be written in config.toml");
     await hook.config.untrust(keys);
     lister = await open();

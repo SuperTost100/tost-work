@@ -724,6 +724,8 @@ const en = {
     "This task worked in a folder that isn't there any more: {folder}. The project now uses another folder, so start a new task in the project.",
   "error.folderStillThere": "This project's folder is there again: {folder}. Nothing changed.",
   "error.folderChosenGone": "The folder you chose isn't there any more: {folder}. Choose it again.",
+  "error.folderNotAnswering":
+    "The folder {folder} isn't answering, so Tost Work can't tell whether it's there. The disk, network drive or cloud drive it's on may be stuck or disconnected. Check that you can open the folder, then try again.",
   "error.notRunning": "That task isn't running",
   "error.alreadyRunning": "This task is already running",
   "error.alreadyStarted": "This task has already started",
@@ -1537,6 +1539,8 @@ const it: Record<MessageKey, string> = {
     "Questa attività lavorava in una cartella che non c'è più: {folder}. Il progetto ora usa un'altra cartella: avvia una nuova attività nel progetto.",
   "error.folderStillThere": "La cartella del progetto è di nuovo al suo posto: {folder}. Non è cambiato niente.",
   "error.folderChosenGone": "La cartella che hai scelto non c'è più: {folder}. Sceglila di nuovo.",
+  "error.folderNotAnswering":
+    "La cartella {folder} non risponde, quindi Tost Work non riesce a capire se c'è. Il disco, l'unità di rete o il servizio cloud su cui si trova potrebbe essere bloccato o scollegato. Controlla di riuscire ad aprire la cartella, poi riprova.",
   "error.notRunning": "Quell'attività non è in corso",
   "error.alreadyRunning": "Questa attività è già in corso",
   "error.alreadyStarted": "Questa attività è già partita",

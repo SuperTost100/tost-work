@@ -31,6 +31,7 @@ import { type MenuItem, taskMenuItems } from "../shared/taskMenu";
 import type { Accounts } from "./accounts";
 import { appIpc } from "./appPage";
 import type { DebugLogs } from "./debugLog";
+import { folderThere } from "./engine/listing";
 import { type TaskRunner, withFiles } from "./engine/runner";
 import type { EventLog } from "./eventLog";
 import { buildInfo, logsZip, logsZipName, within } from "./exportLogs";
@@ -55,7 +56,6 @@ import { UserError, userMessage } from "./userError";
 import {
   absolutePath,
   droppedInput,
-  folderThere,
   movedFolder,
   oneLine,
   paths,
