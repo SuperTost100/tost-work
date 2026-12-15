@@ -157,6 +157,22 @@ describe("the board", () => {
     expect(answer).toHaveBeenCalledWith(ids.asking, [option]);
   });
 
+  it("sends a question that takes several answers to the task, where the boxes are", async () => {
+    const { api, ids } = await seeded();
+    act(() =>
+      api.emit(ids.asking, {
+        type: "question",
+        question: { id: "m1", text: "Which sections?", options: ["Calendar", "Prices"], many: true },
+      }),
+    );
+    await openBoard(api);
+    await click(row("Proposal for Alpi"));
+    const panel = await screen.findByRole("complementary", { name: "Proposal for Alpi" });
+    expect(within(panel).getByText("Which sections?")).toBeTruthy();
+    expect(within(panel).queryByRole("button", { name: "Calendar" })).toBeNull();
+    expect(within(panel).getByRole("button", { name: "Answer in the task" })).toBeTruthy();
+  });
+
   it("answers an approval from the side panel too", async () => {
     const { api, ids } = await seeded();
     const decide = vi.spyOn(api.tasks, "decide");

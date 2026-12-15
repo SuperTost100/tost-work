@@ -57,6 +57,7 @@ import type { Store } from "./store/store";
 import { UserError, userMessage } from "./userError";
 import {
   absolutePath,
+  answerInput,
   droppedInput,
   movedFolder,
   oneLine,
@@ -274,7 +275,7 @@ export function registerIpc(
   handle(IPC.tasksAnswer, (_e, id: unknown, answers: unknown, files?: unknown) => {
     if (!Array.isArray(answers) || answers.length > MAX_QUESTIONS) throw new Error("Send one answer per question");
     const taskId = text(id, "id", 100);
-    const given = answers.map((a) => text(a, "answer", BRIEF_MAX));
+    const given = answers.map(answerInput);
     return withAttached(taskId, files, (attached) => runner.answer(taskId, given, attached));
   });
   handle(IPC.tasksStop, (_e, id: unknown) => runner.stop(text(id, "id", 100)));

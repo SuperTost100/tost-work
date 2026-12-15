@@ -773,8 +773,8 @@ function SidePanel({
 }
 
 /**
- * What the task asks, in the panel. A single question with options is answered here; a round of several, or one that
- * wants the user's own words, is answered in the task, where there's room for it.
+ * What the task asks, in the panel. A single question with options is answered here; a round of several, one that
+ * wants the user's own words, or one that takes several answers, is answered in the task, where there's room for it.
  */
 function PanelQuestion({
   question,
@@ -787,7 +787,7 @@ function PanelQuestion({
 }) {
   const t = useT();
   const items = questionItems(question);
-  const here = items.length === 1 && question.options.length > 0;
+  const here = items.length === 1 && question.options.length > 0 && !question.many;
   return (
     <div className="bask">
       <p className="bwait">{question.text}</p>

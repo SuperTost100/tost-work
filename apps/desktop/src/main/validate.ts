@@ -3,6 +3,7 @@ import type { NewTaskInput } from "../shared/api";
 import {
   AIS,
   type AiId,
+  type Answer,
   ATTACH_MAX,
   BOARD_GROUPS,
   BOARD_VIEWS,
@@ -13,6 +14,7 @@ import {
   type Level,
   LOGIN_OPENS,
   type LoginOpens,
+  MAX_MANY_OPTIONS,
   NOTES_MAX,
   NOTIFY_KINDS,
   NOTIFY_LEVELS,
@@ -38,6 +40,16 @@ export const text = (v: unknown, field: string, max = 20_000): string => {
   if (typeof v !== "string") throw new Error(`${field} must be text`);
   if (v.length > max) throw new Error(`${field} is too long`);
   return v;
+};
+
+/** One answer to a question: text, or the options ticked and the user's own words. Whether it fits is the runner's. */
+export const answerInput = (v: unknown): Answer => {
+  if (typeof v === "string") return text(v, "answer", BRIEF_MAX);
+  if (typeof v !== "object" || v === null) throw new Error("answer must be text or ticked options");
+  const { picked, own } = v as { picked?: unknown; own?: unknown };
+  if (!Array.isArray(picked) || picked.length > MAX_MANY_OPTIONS)
+    throw new Error("answer must list its ticked options");
+  return { picked: picked.map((p) => text(p, "option", 500)), own: text(own, "answer", BRIEF_MAX) };
 };
 
 /** Absolute paths only: a relative or empty path would resolve against wherever the app happens to run. */

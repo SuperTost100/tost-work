@@ -23,6 +23,7 @@ import {
   type Activity,
   type ActivityKind,
   type AgentProvider,
+  type Answer,
   type AnsweredQuestion,
   answersText,
   BRIEF_MAX,
@@ -412,7 +413,8 @@ function Checks({ title, items, icon }: { title: string; items: ReviewItem[]; ic
 
 /**
  * A round of questions, one at a time: an option or the user's own words answers it and moves on, and the last answer
- * sends the whole round as one message. A single question sends at once, as before rounds.
+ * sends the whole round as one message. A single question sends at once, as before rounds. A question that takes
+ * several answers has boxes to tick instead of numbers, and waits for the send button.
  */
 function QuestionCard({
   round,
@@ -427,18 +429,22 @@ function QuestionCard({
   question: Question;
   draft: string;
   onDraft: (text: string) => void;
-  onSend: (answers: string[]) => void;
+  onSend: (answers: Answer[]) => void;
   /** Files sent with the round's answers. */
   attach: Attachments;
 }) {
   const t = useT();
   const items = questionItems(question);
   // Kept with the task, so the text in the box stays with the question it was written for when the task opens again.
-  const [answers, setAnswers] = useUnsent<string[]>(`${round}:answers`, []);
+  const [answers, setAnswers] = useUnsent<Answer[]>(`${round}:answers`, []);
   // What's in the box for each question, so stepping back and forth never loses text not sent yet.
   const [drafts, setDrafts] = useUnsent<string[]>(`${round}:drafts`, []);
+  // The boxes ticked on each question that takes several answers, kept as they're ticked, before anything is sent.
+  const [ticks, setTicks] = useUnsent<string[][]>(`${round}:ticks`, []);
   const [at, setAt] = useUnsent(`${round}:at`, 0);
   const [tooLong, setTooLong] = useState(false);
+  // The box that Tab reaches in the list of answers to tick: the last one the keyboard was on. The arrows move it.
+  const [tabStop, setTabStop] = useState(0);
   // After Next or Back the old question's buttons are gone, so keyboard focus moves to the new question: its block
   // is keyed by the question, so it mounts again and takes focus. An open question is answered in the box, so the
   // box takes it instead. The callback is stable, so typing (which renders the card again) doesn't pull focus out.
@@ -450,32 +456,44 @@ function QuestionCard({
   }, []);
   const item = items[at] ?? items[0];
   if (!item) return null;
-  const go = (to: number, given: string[], picked = false) => {
+  const ticked = item.many ? item.options.filter((o) => ticks[at]?.includes(o)) : [];
+  const last = at === items.length - 1;
+  const go = (to: number, given: Answer[], picked = false) => {
     const kept = [...drafts];
     // An option picked replaces what was typed for that question.
     kept[at] = picked ? "" : draft;
     moved.current = true;
     setDrafts(kept);
     setAt(to);
+    setTabStop(0);
     // An answer in the user's own words goes back in the box; a picked option shows as picked instead.
     const before = given[to] ?? "";
-    onDraft(kept[to] ?? (items[to]?.options.includes(before) ? "" : before));
+    const typed = typeof before === "string" ? (items[to]?.options.includes(before) ? "" : before) : before.own;
+    onDraft(kept[to] ?? typed);
   };
-  // Stepping away with new words in the box makes them that question's answer, as the send button would, so a changed
-  // answer is never left behind in the box while the old one goes.
+  // What the boxes and the text say now, on a question that takes several answers.
+  const picks = (): Answer => ({ picked: ticked, own: draft.trim() });
+  // Stepping away with new words in the box, or boxes ticked, makes them that question's answer, as the send button
+  // would, so a changed answer is never left behind in the box while the old one goes. On a question that takes
+  // several, taking every tick off an answer given before is a change too, so the old ticks aren't sent.
   const step = (to: number) => {
     const typed = draft.trim();
-    if (!typed || typed === answers[at]) return go(to, answers);
+    const now = item.many
+      ? ticked.length || typed || answers[at] !== undefined
+        ? picks()
+        : undefined
+      : typed || undefined;
+    if (now === undefined || now === answers[at]) return go(to, answers);
     const next = [...answers];
-    next[at] = typed;
+    next[at] = now;
     setAnswers(next);
     go(to, next);
   };
-  const answer = (text: string, picked = false) => {
+  const answer = (given: Answer, picked = false) => {
     const next = [...answers];
-    next[at] = text;
+    next[at] = given;
     setAnswers(next);
-    if (at < items.length - 1) return go(at + 1, next, picked);
+    if (!last) return go(at + 1, next, picked);
     const message = answersText(question, next);
     // Each box has the message limit, but a round's answers go together, so the whole has to fit too.
     setTooLong(message.length > BRIEF_MAX);
@@ -484,17 +502,51 @@ function QuestionCard({
     if (picked) onDraft("");
     onSend(next);
   };
+  const submit = () => answer(item.many ? picks() : draft.trim());
+  const tick = (option: string, on: boolean) => {
+    const next = [...ticks];
+    next[at] = on ? [...(ticks[at] ?? []), option] : (ticks[at] ?? []).filter((o) => o !== option);
+    setTicks(next);
+  };
+  // ↑ and ↓ move between the boxes, Space ticks (the box's own key), and Enter sends, as the button would.
+  const onTickKey = (e: React.KeyboardEvent<HTMLInputElement>, i: number) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const to = Math.max(0, Math.min(item.options.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+      e.currentTarget.closest("fieldset")?.querySelectorAll("input")[to]?.focus();
+    } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      if (ticked.length || draft.trim() || attach.files.length) submit();
+    }
+  };
   return (
     <Composer
       className="asking"
       value={draft}
       onChange={onDraft}
-      onSubmit={() => answer(draft.trim())}
+      onSubmit={submit}
       // An open question has no options: the box is the only way to answer, so it says so and has room for more.
-      placeholder={t(item.options.length ? "composer.answer" : "composer.openAnswer")}
-      sendLabel={t(at < items.length - 1 ? "task.nextQuestion" : "composer.start")}
+      placeholder={t(item.many ? "composer.addOwn" : item.options.length ? "composer.answer" : "composer.openAnswer")}
+      sendLabel={t(last ? "composer.start" : "task.nextQuestion")}
       minHeight={item.options.length ? 44 : 88}
       attach={attach}
+      filled={ticked.length > 0}
+      beforeSend={
+        item.many && (
+          // Shown by the stylesheet only while the keyboard is on one of the boxes.
+          <span className="keys" aria-hidden="true">
+            <kbd>{t("task.keySpace")}</kbd>
+            <span>{t("task.keyTicks")}</span>
+            <span className="ksep">·</span>
+            <kbd>↑</kbd>
+            <kbd>↓</kbd>
+            <span>{t("task.keyMove")}</span>
+            <span className="ksep">·</span>
+            <kbd>{t("task.keyEnter")}</kbd>
+            <span>{t(last ? "task.keySends" : "task.keyNext")}</span>
+          </span>
+        )
+      }
     >
       <div className="q" key={at} ref={takeFocus} tabIndex={-1} data-open={item.options.length ? undefined : ""}>
         {items.length > 1 && (
@@ -516,7 +568,7 @@ function QuestionCard({
               className="iconbtn"
               aria-label={t("task.questionForward")}
               title={t("task.questionForward")}
-              disabled={at === items.length - 1 || answers[at] === undefined}
+              disabled={last || answers[at] === undefined}
               onClick={() => step(at + 1)}
             >
               <Icon name="right" />
@@ -524,24 +576,44 @@ function QuestionCard({
           </span>
         )}
         {item.text}
+        {item.many && <span className="d">{t("task.many")}</span>}
         {tooLong && (
           <span className="d err" role="alert">
             {t("task.roundTooLong", { max: BRIEF_MAX.toLocaleString() })}
           </span>
         )}
       </div>
-      {item.options.map((option, i) => (
-        <button
-          type="button"
-          key={option}
-          className={answers[at] === option ? "o on" : "o"}
-          aria-pressed={items.length > 1 ? answers[at] === option : undefined}
-          onClick={() => answer(option, true)}
-        >
-          <span className="n">{i + 1}</span>
-          {option}
-        </button>
-      ))}
+      {item.many ? (
+        <fieldset className="ticks" aria-label={item.text} key={`many-${at}`}>
+          {item.options.map((option, i) => (
+            <label className="o many" key={option}>
+              <input
+                type="checkbox"
+                className="tick"
+                checked={ticked.includes(option)}
+                tabIndex={i === tabStop ? 0 : -1}
+                onFocus={() => setTabStop(i)}
+                onChange={(e) => tick(option, e.target.checked)}
+                onKeyDown={(e) => onTickKey(e, i)}
+              />
+              {option}
+            </label>
+          ))}
+        </fieldset>
+      ) : (
+        item.options.map((option, i) => (
+          <button
+            type="button"
+            key={option}
+            className={answers[at] === option ? "o on" : "o"}
+            aria-pressed={items.length > 1 ? answers[at] === option : undefined}
+            onClick={() => answer(option, true)}
+          >
+            <span className="n">{i + 1}</span>
+            {option}
+          </button>
+        ))
+      )}
     </Composer>
   );
 }
@@ -750,7 +822,24 @@ function AnswerLine({ answers, files, at }: { answers: AnsweredQuestion[]; files
             <li key={key}>
               <span className="q">{a.question}</span>
               <span className="a">
-                <LongText text={a.answer} />
+                {/* A question that took several answers: the ones ticked, one to a line, then the user's words. */}
+                {a.picked?.length ? (
+                  <ul className="picks">
+                    {a.picked.map((p) => (
+                      <li className="pick" key={p}>
+                        <Icon name="check" />
+                        <span>{p}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {a.picked?.length && a.answer ? (
+                  <span className="own">
+                    <LongText text={a.answer} />
+                  </span>
+                ) : (
+                  <LongText text={a.answer} />
+                )}
               </span>
             </li>
           ))}
@@ -891,7 +980,7 @@ export function Task({
   /** Settings' debug switch: the technical details strip, and activity lines that open onto their tool calls. */
   debug?: boolean;
   /** Resolves true once the answer is sent, false when it failed and the draft should stay. */
-  onAnswer: (answers: string[], files: string[]) => Promise<boolean>;
+  onAnswer: (answers: Answer[], files: string[]) => Promise<boolean>;
   /** Resolves true once the instruction is sent, false when it failed and the box should keep it. */
   onFollowUp: (text: string, files: string[]) => Promise<boolean>;
   onSaveCopy: () => Promise<SaveResult | null>;
@@ -936,7 +1025,7 @@ export function Task({
     attachments(api, files, set, onError);
   // One answer at a time: a second click before the first returns would be refused and shown as an error.
   const sending = useRef(false);
-  const send = (answers: string[]) => {
+  const send = (answers: Answer[]) => {
     if (sending.current) return;
     sending.current = true;
     // Once the answer is in, the draft and files go, unless they changed while the answer was sending.

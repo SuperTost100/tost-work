@@ -74,6 +74,7 @@ export function Composer({
   sendLabel,
   disabled = false,
   sendOff = false,
+  filled = false,
   minHeight,
   children,
   className,
@@ -81,6 +82,7 @@ export function Composer({
   onSaveLater,
   laterLabel,
   laterDisabled = false,
+  beforeSend,
 }: {
   value: string;
   onChange: (text: string) => void;
@@ -90,6 +92,8 @@ export function Composer({
   disabled?: boolean;
   /** Writing and attaching stay open, but nothing goes until it's off again, for example while the AI works. */
   sendOff?: boolean;
+  /** Something besides the text can be sent, such as answers ticked above the box. */
+  filled?: boolean;
   minHeight?: number;
   /** Shown above the text field, for example the answer choices of a question. */
   children?: ReactNode;
@@ -102,11 +106,14 @@ export function Composer({
   laterLabel?: string;
   /** Turns that button off by itself, for example while there's nothing new to save. */
   laterDisabled?: boolean;
+  /** Shown just before the send button, for example the keys that answer a question. */
+  beforeSend?: ReactNode;
 }) {
   const t = useT();
   const tooLong = value.length > BRIEF_MAX;
   // Files alone can be sent, as in a chat app.
-  const canSend = !disabled && !sendOff && !tooLong && (value.trim().length > 0 || (attach?.files.length ?? 0) > 0);
+  const canSend =
+    !disabled && !sendOff && !tooLong && (filled || value.trim().length > 0 || (attach?.files.length ?? 0) > 0);
   const take = useRef<(files: File[]) => void>(() => {});
   take.current = (files) => {
     if (!disabled) attach?.onDropped(files);
@@ -204,6 +211,7 @@ export function Composer({
             {laterLabel ?? t("composer.later")}
           </button>
         )}
+        {beforeSend}
         <button
           type="button"
           className="send"

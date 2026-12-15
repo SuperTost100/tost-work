@@ -21,6 +21,9 @@ import { guideText, translate } from "../../../shared/i18n";
 import type { CliUpdateResult } from "../../../shared/install";
 import {
   type AgentProvider,
+  type Answer,
+  answeredOf,
+  answerFor,
   answersText,
   BRIEF_MAX,
   busyStatus,
@@ -663,9 +666,11 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         const items = questionItems(t.question);
         // The same checks as the runner, so the screen tests meet the real rules.
         if (answers.length !== items.length) throw new Error("Send one answer per question");
-        const text = answersText(t.question, answers);
+        const fit = items.map((item, i) => answerFor(item, answers[i] ?? "")).filter((a): a is Answer => a !== null);
+        if (fit.length !== items.length) throw new Error("Send an answer that fits each question");
+        const text = answersText(t.question, fit);
         if (text.length > BRIEF_MAX) throw new Error("These answers are too long to send together");
-        const answered = items.map((item, i) => ({ question: item.text, answer: answers[i] ?? "" }));
+        const answered = answeredOf(t.question, fit);
         save({
           ...resume(t, now()),
           attachments: [...new Set([...t.attachments, ...files])],
