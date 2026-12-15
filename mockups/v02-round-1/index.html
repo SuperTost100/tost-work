@@ -1,0 +1,1366 @@
+<!doctype html>
+<html lang="it" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tost Work 0.2 · mockup, round 1</title>
+<!--
+  The screens are the app's own markup, captured from the built app (0.1.0-alpha, commit ae7d482) in Italian and
+  English, and drawn by the app's own stylesheet: styles/app.css is a copy of
+  apps/desktop/src/renderer/src/styles/app.css, with the fonts and icons it uses in assets/.
+  Only the parts marked "new" below are the proposal. English text sits in data-en attributes beside the Italian.
+-->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles/app.css">
+<style>
+  /* ===== 1. The page around the mockup ===== */
+  html, body { height: auto; }
+  body { overflow: auto; background: var(--side); }
+  [hidden] { display: none !important; }
+  .mk-bar { position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 10px 24px; background: var(--paper); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--t2); }
+  .mk-bar .grow { flex: 1; }
+  .mk-bar .grp { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+  .mk-bar button, .mk-chips button { height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line); white-space: nowrap; }
+  .mk-bar button:hover, .mk-chips button:hover { border-color: var(--t3); }
+  .mk-bar button.on, .mk-chips button.on { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+  /* On a phone the five tabs stay on one row that scrolls sideways, so the bar that stays on top is two rows tall. */
+  @media (max-width: 720px) {
+    .mk-bar { padding: 8px 14px; }
+    .mk-bar #tabs { flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .mk-bar .grow { display: none; }
+  }
+  .mk-wrap { max-width: 1328px; margin: 0 auto; padding: 28px 24px 80px; }
+  .mk-wrap > h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
+  .mk-lead { color: var(--t2); font-size: 15px; max-width: 860px; margin: 8px 0 18px; }
+  .mk-q { max-width: 860px; margin: 0 0 26px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .mk-q summary { padding: 10px 0; font-weight: 600; font-size: 15px; cursor: pointer; }
+  .mk-q ol { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 8px; color: var(--t2); font-size: 14px; }
+  .mk-q li b { color: var(--ink); font-weight: 600; }
+  .mk-q li em { font-style: normal; color: var(--ink); }
+  .mk-feature h2 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .mk-feature p { color: var(--t2); font-size: 14px; max-width: 860px; margin: 4px 0 12px; }
+  .mk-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; font-size: 13px; color: var(--t2); }
+  .mk-chips > span { min-width: 104px; color: var(--t3); }
+  .mk-scroll { overflow-x: auto; margin-top: 14px; padding-bottom: 8px; }
+  .mk-stage { position: relative; }
+
+  /* ===== 2. The window: 1280×800, as on a Mac ===== */
+  /* Fixed parts of the app (dialogs, toasts) stay inside the window, since `contain` makes it their containing block. */
+  .mk-win { position: relative; width: 1280px; height: 800px; contain: layout paint; border-radius: 10px; overflow: hidden; background: var(--canvas); box-shadow: 0 0 0 1px var(--line), 0 10px 40px rgba(0, 0, 0, 0.12); }
+  .mk-win .app { height: 800px; }
+  .mk-win .modal.confirmmodal { width: 440px; }
+  .mk-win .menu.model-menu { position: absolute; max-height: 560px; }
+  /* The app marks the item under the pointer itself; here the pointer does. */
+  .mk-win .menu-item:hover { background: var(--hover); }
+  .mk-win .model-level:not([data-checked]):hover { background: var(--hover); }
+  .mk-win [aria-checked="false"] > .menu-check { display: none; }
+  .mk-catch { position: absolute; inset: 0; }
+  .mk-say { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: 560px; padding: 9px 14px; border-radius: 10px; background: var(--bubble); color: #f4f1ea; font-size: 14px; text-align: center; z-index: 90; pointer-events: none; }
+  body.bare { background: var(--canvas); }
+  body.bare .mk-bar, body.bare .mk-wrap > :not(.mk-scroll) { display: none; }
+  body.bare .mk-wrap { max-width: none; margin: 0; padding: 0; }
+  body.bare .mk-scroll { margin: 0; padding: 0; overflow: hidden; }
+  body.bare .mk-win { border-radius: 0; box-shadow: none; }
+
+  /* ===== 3. Drawn by macOS, not by the app: the window buttons and the native menus ===== */
+  .mk-lights { position: absolute; left: 11px; top: 16px; display: flex; gap: 8px; z-index: 5; }
+  .mk-lights i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.16); }
+  .mk-lights i:nth-child(1) { background: #ff5f57; }
+  .mk-lights i:nth-child(2) { background: #febc2e; }
+  .mk-lights i:nth-child(3) { background: #28c840; }
+  .mk-native { position: absolute; z-index: 60; min-width: 190px; padding: 5px; border-radius: 10px; background: rgba(246, 246, 246, 0.86); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.22), 0 10px 30px rgba(0, 0, 0, 0.24); font: 400 13px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif; color: #262626; }
+  .mk-native button { display: block; width: 100%; height: 24px; padding: 0 10px; border-radius: 6px; text-align: left; font: inherit; color: inherit; cursor: default; white-space: nowrap; }
+  .mk-native button:hover { background: #2f7cf6; color: #fff; }
+  .mk-native hr { height: 1px; margin: 5px 10px; border: 0; background: rgba(0, 0, 0, 0.1); }
+  :root[data-theme="dark"] .mk-native { background: rgba(44, 44, 46, 0.86); color: #f2f2f2; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.2), 0 10px 30px rgba(0, 0, 0, 0.5); }
+  :root[data-theme="dark"] .mk-native hr { background: rgba(255, 255, 255, 0.14); }
+
+  /* ===== 4. New in 0.2: what the app's stylesheet would gain ===== */
+  /* 1 · The update notice, A: at the bottom of the sidebar, above the account row. */
+  .upd { display: flex; align-items: center; gap: 2px; margin-top: 8px; padding: 4px; border-radius: 10px; background: var(--paper); box-shadow: var(--raised); }
+  .upd .go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 5px 6px; border-radius: 7px; text-align: left; }
+  .upd .go:hover { background: var(--hover); }
+  .upd .go .ic { color: var(--t2); }
+  .upd .go b { display: block; font-weight: 500; font-size: 14px; line-height: 1.3; }
+  .upd .go .d { display: block; font-size: 12px; line-height: 1.3; color: var(--t3); }
+  .upd .iconbtn { width: 26px; height: 26px; flex: none; }
+  .upd .iconbtn .ic { width: 14px; height: 14px; }
+  .upd + .me { margin-top: 10px; }
+  /* 1 · The update notice, B: a card at the bottom right, clear of the task box. */
+  .toast.updtoast { position: absolute; right: 20px; bottom: 20px; z-index: 40; animation: none; }
+  .toast.updtoast > .ic { color: var(--t2); }
+  .toast.updtoast .btn { height: 30px; margin-left: 6px; }
+  /* 1 · The Updates row in Settings. */
+  .sgroup.first { margin-top: 22px; }
+  .srow .lbl .state { display: flex; align-items: center; gap: 6px; }
+  .srow .lbl .state.bad { align-items: flex-start; color: var(--need); }
+  .srow .lbl .state.bad span { color: inherit; }
+  .srow .lbl .state.bad .ic { flex: none; width: 14px; height: 14px; margin-top: 2px; }
+  .srow .acts { display: flex; gap: 8px; }
+  .srow .upbar { flex: 1 1 100%; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .srow .upbar i { display: block; height: 100%; border-radius: 2px; background: var(--ink); transition: width 300ms ease-out; }
+  /* 2 · The model menu, opened from the project's row. Nothing new but its place. */
+  /* 3 · The task's title in its header: a hint on hover, a field on double-click. */
+  .crumb b.retitle { position: relative; margin: 0 -6px; padding: 2px 6px; border-radius: 6px; cursor: text; overflow: visible; }
+  .crumb b.retitle:hover, .crumb b.retitle.hover { background: var(--hover); }
+  .top > .tip { position: absolute; top: 38px; left: 0; z-index: 30; padding: 4px 8px; border-radius: 6px; background: var(--ink); color: var(--canvas); font-size: 12px; font-weight: 400; white-space: nowrap; pointer-events: none; }
+  .crumb .rename { height: 26px; margin: 0 -7px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--canvas); font: inherit; font-weight: 500; color: var(--ink); }
+  /* 4 · The ⋯ of a row in the project's task list: in the margin beside the row, so the status tag stays where it is. */
+  .itemrow { position: relative; }
+  .itemrow > .more { position: absolute; top: 50%; right: -36px; width: 28px; height: 28px; margin-top: -14px; border-radius: 7px; display: grid; place-items: center; color: var(--t2); opacity: 0; }
+  .itemrow:hover > .more, .itemrow > .more:focus-visible, .itemrow.menu-open > .more { opacity: 1; }
+  .itemrow > .more:hover, .itemrow.menu-open > .more { background: var(--hover); color: var(--ink); }
+  .item .rename { flex: 1; min-width: 0; height: 28px; margin: -3px 0 -3px -7px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--canvas); font: inherit; font-size: 15px; color: var(--ink); }
+  /* 5 · The reset card: the app's confirmation card, with what goes, what stays and the name to type. */
+  .mk-win .modal.confirmmodal.resetmodal { width: 500px; }
+  .resetmodal .cb { gap: 14px; }
+  .resetmodal .cb > b { margin-bottom: -8px; }
+  .fate { display: grid; gap: 5px; }
+  .fate .k { font-size: 13px; color: var(--t3); }
+  .fate ul + .k { margin-top: 8px; }
+  .fate ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+  .fate li { display: grid; grid-template-columns: 15px 1fr; gap: 9px; font-size: 14px; line-height: 1.45; }
+  .fate li .ic { width: 15px; height: 15px; margin-top: 3px; }
+  .fate .goes .ic { color: var(--danger); }
+  .fate .stays .ic { color: var(--t3); }
+  .resetmodal .fld strong { font-weight: 600; color: var(--ink); }
+  .resetmodal .fld .input { width: 100%; }
+</style>
+</head>
+<body>
+<header class="mk-bar">
+  <span class="grp" id="tabs">
+    <button type="button" data-tab="update" data-en="1 · Updates">1 · Aggiornamenti</button>
+    <button type="button" data-tab="model" data-en="2 · Project AI">2 · AI del progetto</button>
+    <button type="button" data-tab="rename" data-en="3 · Rename in the header">3 · Rinomina nel titolo</button>
+    <button type="button" data-tab="menu" data-en="4 · Menu on the list">4 · Menu nell'elenco</button>
+    <button type="button" data-tab="reset" data-en="5 · Reset">5 · Reset</button>
+  </span>
+  <span class="grow"></span>
+  <span class="grp">
+    <button type="button" data-lang="it">Italiano</button>
+    <button type="button" data-lang="en">English</button>
+  </span>
+  <span class="grp">
+    <button type="button" data-theme-set="light" data-en="Light">Chiaro</button>
+    <button type="button" data-theme-set="dark" data-en="Dark">Scuro</button>
+  </span>
+</header>
+
+<div class="mk-wrap">
+  <h1 data-en="Five features for 0.2, to look at before they're built">Cinque novità della 0.2, da vedere prima di costruirle</h1>
+  <p class="mk-lead" data-en="The screens are today's app, drawn by its own styles in the Mac layout, with invented data. The new parts are clickable: choose a feature at the top, then a state below, or click on the screen itself.">Le schermate sono quelle dell'app di oggi, disegnate dai suoi stili nella versione per Mac, con dati inventati. Le parti nuove si cliccano: scegli una novità in alto, poi uno stato qui sotto, oppure clicca direttamente sullo schermo.</p>
+
+  <details class="mk-q" open>
+    <summary data-en="Open questions (10), each with my recommendation">Domande aperte (10), ognuna con il mio consiglio</summary>
+    <ol>
+      <li><b data-en="Updates.">Aggiornamenti.</b> <span data-en="Where does the notice sit: A, at the bottom of the sidebar, or B, a card at the bottom right? The × hides it until the next start.">Dove sta l'avviso: A, in fondo alla barra laterale, o B, una scheda in basso a destra? La × lo nasconde fino al prossimo avvio.</span> <em data-en="Recommended: A, because it stays in view without covering the work.">Consiglio: A, perché resta visibile senza coprire il lavoro.</em></li>
+      <li><b data-en="Updates.">Aggiornamenti.</b> <span data-en="Restart while a task is open: ask first, as in the mockup, or restart at once?">Riavvio con un'attività aperta: chiedere prima, come nel mockup, o riavviare subito?</span> <em data-en="Recommended: ask, and only when a task is working or waiting for an answer.">Consiglio: chiedere, e solo quando un'attività lavora o aspetta una risposta.</em></li>
+      <li><b data-en="Updates and reset.">Aggiornamenti e reset.</b> <span data-en="In Settings: one new page, &quot;Updates and reset&quot;, or the updates inside &quot;About&quot; and the reset at the bottom of another page?">In Impostazioni: una pagina nuova, «Aggiornamenti e reset», oppure gli aggiornamenti dentro «Informazioni» e il reset in fondo a un'altra pagina?</span> <em data-en="Recommended: the new page, which people find by its name.">Consiglio: la pagina nuova, che si trova dal nome.</em></li>
+      <li><b data-en="Project AI.">AI del progetto.</b> <span data-en="Does changing the AI under the task box also change the project's?">Cambiare l'AI sotto la casella dell'attività cambia anche quella del progetto?</span> <em data-en="Recommended: no. Under the box it counts for the task you're about to start, and the row on the right decides what the next ones start from.">Consiglio: no. Sotto la casella vale per l'attività che stai per avviare, e la riga a destra decide da cosa partono le successive.</em></li>
+      <li><b data-en="Rename.">Rinomina.</b> <span data-en="How do people find the double-click?">Come si scopre il doppio clic?</span> <em data-en="Recommended: only the hint &quot;Double-click to rename&quot; on hover. A pencil beside the title would be one more button in a bar that is already full.">Consiglio: solo il suggerimento «Doppio clic per rinominare» al passaggio del mouse. Una matita accanto al titolo sarebbe un pulsante in più in una barra già piena.</em></li>
+      <li><b data-en="Menu on the list.">Menu nell'elenco.</b> <span data-en="Besides the right-click, do the rows get a ⋯ on hover, as Recent tasks has?">Oltre al tasto destro, le righe hanno anche il ⋯ al passaggio del mouse, come in Attività recenti?</span> <em data-en="Recommended: yes. On a Mac the menu can't be opened from the keyboard, and the ⋯ sits in the margin, so the status tag doesn't move.">Consiglio: sì. Su Mac il menu non si apre dalla tastiera, e il ⋯ sta nel margine, quindi l'etichetta di stato non si sposta.</em></li>
+      <li><b data-en="Reset.">Reset.</b> <span data-en="The Italian word for the action: &quot;Azzera&quot;, &quot;Reimposta&quot; or &quot;Ripristina&quot;?">La parola per l'azione: «Azzera», «Reimposta» o «Ripristina»?</span> <em data-en="Recommended: &quot;Azzera&quot;, because &quot;Ripristina&quot; already brings a file back to its previous version in a task's panel.">Consiglio: «Azzera», perché «Ripristina» nel pannello di un'attività già riporta un file alla versione precedente.</em></li>
+      <li><b data-en="Reset.">Reset.</b> <span data-en="Does resetting the app also clear the list of projects and the scheduled jobs?">Azzerando l'app spariscono anche l'elenco dei progetti e i lavori pianificati?</span> <em data-en="Recommended: yes, the app goes back to how it was when first installed. The folders stay and can be added again as projects.">Consiglio: sì, l'app torna com'era appena installata. Le cartelle restano e si possono aggiungere di nuovo come progetti.</em></li>
+      <li><b data-en="Reset.">Reset.</b> <span data-en="Does resetting a project keep its instructions, scheduled jobs and chosen AI?">Azzerando un progetto restano istruzioni, lavori pianificati e AI scelta?</span> <em data-en="Recommended: yes, only the tasks and their history go.">Consiglio: sì, spariscono solo le attività e la loro cronologia.</em></li>
+      <li><b data-en="Reset.">Reset.</b> <span data-en="&quot;Reset the project&quot;: in the project's ⋯ menu, as in the mockup, or in Settings with a list of projects?">«Azzera il progetto»: nel menu ⋯ del progetto, come nel mockup, o in Impostazioni con un elenco di progetti?</span> <em data-en="Recommended: in the menu, with the row in Settings that says where to find it.">Consiglio: nel menu, con la riga in Impostazioni che dice dove trovarlo.</em></li>
+    </ol>
+  </details>
+
+  <section class="mk-feature" data-show="update">
+    <h2 data-en="1 · The update notice (#149)">1 · L'avviso di aggiornamento (#149)</h2>
+    <p data-en="The app checks GitHub's releases at start and every few hours, and downloads a new one in the background. When it's ready the notice appears, and it forces nothing: if you close it, the update installs by itself the next time you quit the app. The row in Settings shows the version and every state of the check. On a Mac, &quot;Check for updates…&quot; in the Tost Work menu opens the same page. Try it: &quot;Check now&quot; runs the whole way to &quot;Restart to update&quot;.">L'app controlla le versioni su GitHub all'avvio e ogni poche ore, e scarica quella nuova senza disturbare. Quando è pronta compare l'avviso, che non obbliga a niente: se lo chiudi, l'aggiornamento si installa da solo alla prossima chiusura dell'app. La riga in Impostazioni mostra la versione e ogni stato del controllo. Su Mac, «Controlla aggiornamenti…» nel menu Tost Work apre la stessa pagina. Prova: «Controlla ora» fa tutto il giro fino a «Riavvia per aggiornare».</p>
+    <div class="mk-chips">
+      <span data-en="The notice">L'avviso</span>
+      <button type="button" data-go="update:notice-a" data-en="A · in the sidebar">A · nella barra laterale</button>
+      <button type="button" data-go="update:notice-b" data-en="B · bottom right">B · in basso a destra</button>
+      <button type="button" data-go="update:dismissed" data-en="Closed with the ×">Chiuso con la ×</button>
+      <button type="button" data-go="update:restart-ask" data-en="Restart with a task open">Riavvio con un'attività aperta</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="In Settings">In Impostazioni</span>
+      <button type="button" data-go="update:uptodate" data-en="Up to date">Aggiornata</button>
+      <button type="button" data-go="update:checking" data-en="Checking">Controllo</button>
+      <button type="button" data-go="update:downloading" data-en="Downloading">Scarico</button>
+      <button type="button" data-go="update:ready" data-en="Ready">Pronta</button>
+      <button type="button" data-go="update:failed" data-en="Failed">Non riuscita</button>
+      <button type="button" data-go="update:store" data-en="Microsoft Store">Microsoft Store</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="model">
+    <h2 data-en="2 · A default AI for each project (#146)">2 · L'AI predefinita di un progetto (#146)</h2>
+    <p data-en="The project's right column has a new row, &quot;AI for new tasks&quot;. It opens the menu that sits under the task box today, with one more item at the top: &quot;Same as the rest of the app&quot;, which is where every project starts. What you choose here becomes the starting point of the picker under the task box, and that picker stays there to change the AI for a single task. Try it: click the row.">Nella colonna a destra del progetto c'è una riga nuova, «AI per le nuove attività». Apre il menu che oggi sta sotto la casella dell'attività, con una voce in più in cima: «Come nel resto dell'app», da cui parte ogni progetto. Quello che scegli qui diventa il punto di partenza del selettore sotto la casella, che resta lì per cambiare AI a una singola attività. Prova: clicca la riga.</p>
+    <div class="mk-chips">
+      <span data-en="State">Stato</span>
+      <button type="button" data-go="model:rest" data-en="The row">La riga</button>
+      <button type="button" data-go="model:menu" data-en="Menu open">Menu aperto</button>
+      <button type="button" data-go="model:list" data-en="List of models">Elenco dei modelli</button>
+      <button type="button" data-go="model:set" data-en="An AI chosen">AI scelta</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="rename">
+    <h2 data-en="3 · Rename a task in its header (#119)">3 · Rinominare un'attività dal titolo (#119)</h2>
+    <p data-en="A double-click on the title in the task's header turns it into a field with the text already selected. Enter saves, Esc cancels, and a click outside the field saves, as renaming in Recent tasks already does. In lists a double-click keeps opening the task, and renaming there stays in the right-click menu. Try it on the title at the top.">Un doppio clic sul titolo, nell'intestazione dell'attività, lo trasforma in un campo con il testo già selezionato. Invio salva, Esc annulla e un clic fuori dal campo salva, come già fa la rinomina in Attività recenti. Negli elenchi il doppio clic continua ad aprire l'attività, e lì si rinomina dal menu del tasto destro. Prova sul titolo in alto.</p>
+    <div class="mk-chips">
+      <span data-en="State">Stato</span>
+      <button type="button" data-go="rename:rest" data-en="At rest">A riposo</button>
+      <button type="button" data-go="rename:hover" data-en="Pointer over it">Mouse sopra</button>
+      <button type="button" data-go="rename:edit" data-en="Editing">In modifica</button>
+      <button type="button" data-go="rename:saved" data-en="Saved">Salvato</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="menu">
+    <h2 data-en="4 · A right-click menu on a project's tasks (#320)">4 · Il menu del tasto destro sulle attività di un progetto (#320)</h2>
+    <p data-en="The rows of the project's &quot;Tasks&quot; list open, on right-click, the menu the sidebar and the Board already have. It is the system's own menu, drawn here as on a Mac. &quot;Rename&quot; turns the row's title into a field. On hover a ⋯ also appears in the margin beside the row and opens the same menu (question 6). Try a right-click on a row.">Le righe dell'elenco «Attività» del progetto aprono, con il tasto destro, il menu che la barra laterale e la Bacheca hanno già. È il menu del sistema, qui disegnato come su Mac. «Rinomina» trasforma il titolo della riga in un campo. Al passaggio del mouse compare anche un ⋯ nel margine accanto alla riga, che apre lo stesso menu (domanda 6). Prova con il tasto destro su una riga.</p>
+    <div class="mk-chips">
+      <span data-en="State">Stato</span>
+      <button type="button" data-go="menu:rest" data-en="The list">L'elenco</button>
+      <button type="button" data-go="menu:open" data-en="Menu open">Menu aperto</button>
+      <button type="button" data-go="menu:renaming" data-en="Rename chosen">Rinomina scelto</button>
+      <button type="button" data-go="menu:renamed" data-en="Renamed">Rinominata</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="reset">
+    <h2 data-en="5 · Reset the app, or one project (#150)">5 · Azzerare l'app, o un solo progetto (#150)</h2>
+    <p data-en="&quot;Reset Tost Work&quot; is in Settings, on the new &quot;Updates and reset&quot; page. &quot;Reset the project…&quot; is in the project's ⋯ menu, above &quot;Remove from Tost Work…&quot;: the actions that delete something of a project are already there, you decide while looking at the project, and Settings would need a list of projects to choose from. Both open a card that says what goes and what stays, and its button turns on only once the name is typed (capital letters don't matter).">«Azzera Tost Work» sta in Impostazioni, nella nuova pagina «Aggiornamenti e reset». «Azzera il progetto…» sta nel menu ⋯ del progetto, sopra «Rimuovi da Tost Work…»: le azioni che cancellano qualcosa di un progetto sono già lì, decidi mentre guardi il progetto, e in Impostazioni servirebbe un elenco di progetti da cui scegliere. Tutti e due aprono una scheda che dice cosa sparisce e cosa resta, e il suo pulsante si attiva solo dopo aver scritto il nome (maiuscole e minuscole non contano).</p>
+    <div class="mk-chips">
+      <span data-en="The app">L'app</span>
+      <button type="button" data-go="reset:settings" data-en="In Settings">In Impostazioni</button>
+      <button type="button" data-go="reset:app-ask" data-en="The card">La scheda</button>
+      <button type="button" data-go="reset:app-typed" data-en="Name typed">Nome scritto</button>
+      <button type="button" data-go="reset:app-done" data-en="After: first-run setup">Dopo: configurazione iniziale</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="A project">Un progetto</span>
+      <button type="button" data-go="reset:project-menu" data-en="The project's menu">Il menu del progetto</button>
+      <button type="button" data-go="reset:project-ask" data-en="The card">La scheda</button>
+      <button type="button" data-go="reset:project-typed" data-en="Name typed">Nome scritto</button>
+      <button type="button" data-go="reset:project-done" data-en="After: an empty project">Dopo: progetto vuoto</button>
+    </div>
+  </section>
+
+  <div class="mk-scroll">
+    <div class="mk-stage">
+      <div class="mk-win">
+        <div class="mk-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="app mac">
+          <aside class="side">
+            <div class="chrome">
+              <span class="lights-space"></span>
+              <span class="grow"></span>
+              <button type="button" class="iconbtn" title="Comprimi la barra laterale (⌘B)" aria-label="Comprimi la barra laterale" data-en-title="Collapse sidebar (⌘B)" data-en-aria-label="Collapse sidebar">
+                <span aria-hidden="true" class="ic" data-i="layout-leftbar-close"></span>
+              </button>
+            </div>
+            <div class="brand">
+              <svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true">
+                <rect width="64" height="64" rx="14" fill="var(--ink)">
+                </rect>
+                <path d="M14 17h36v6H35v26h-6V23H14z" fill="var(--canvas)">
+                </path>
+              </svg>
+              <b>Tost Work</b>
+            </div>
+            <div class="search">
+              <span aria-hidden="true" class="ic" data-i="search"></span>
+              <input data-nav="search" role="combobox" aria-label="Cerca attività e progetti" aria-expanded="false" aria-autocomplete="list" placeholder="Cerca" maxlength="200" value="" data-en-aria-label="Search tasks and projects" data-en-placeholder="Search">
+            </div>
+            <nav aria-label="Sections">
+              <button type="button" data-nav="home" class="nav" title="Nuova attività (⌘N)" data-en="New task" data-en-title="New task (⌘N)"><span aria-hidden="true" class="ic" data-i="edit"></span>Nuova attività</button>
+              <button type="button" data-nav="projects" class="nav" data-en="Projects"><span aria-hidden="true" class="ic" data-i="folder"></span>Progetti</button>
+              <button type="button" data-nav="skills" class="nav" data-en="Skills"><span aria-hidden="true" class="ic" data-i="magic-2"></span>Skill</button>
+              <button type="button" data-nav="jobs" class="nav" data-en="Jobs"><span aria-hidden="true" class="ic" data-i="calendar"></span>Lavori pianificati</button>
+              <button type="button" data-nav="board" class="nav" data-en="Board"><span aria-hidden="true" class="ic" data-i="task"></span>Bacheca</button>
+            </nav>
+            <h4 data-en="Recent tasks">Attività recenti</h4>
+            <div class="rec split">
+              <button type="button" class="open" title="da vedere" data-en-title="to check">
+                <span class="truncate grow" data-en="Summarise October's expenses in a table">Riassumi le spese di ottobre in una tabella</span>
+                <span class="st review" role="img" aria-label="da vedere" title="da vedere" data-en-title="to check" data-en-aria-label="to check">
+                  <i class="dot"></i>
+                </span>
+              </button>
+              <button type="button" class="more" aria-label="Altro per Riassumi le spese di ottobre in una tabella" title="Altro per Riassumi le spese di ottobre in una tabella" data-en-title="More for Summarise October's expenses in a table" data-en-aria-label="More for Summarise October's expenses in a table">
+                <span aria-hidden="true" class="ic" data-i="more-1"></span>
+              </button>
+            </div>
+            <div class="rec split" data-hide="p-done">
+              <button type="button" class="open" title="tocca a te" data-en-title="needs you">
+                <span class="truncate grow" data-en="Update the proposal with the new prices">Aggiorna la proposta con i nuovi prezzi</span>
+                <span class="st need" role="img" aria-label="tocca a te" title="tocca a te" data-en-title="needs you" data-en-aria-label="needs you">
+                  <span aria-hidden="true" class="ic" data-i="hand"></span>
+                </span>
+              </button>
+              <button type="button" class="more" aria-label="Altro per Aggiorna la proposta con i nuovi prezzi" title="Altro per Aggiorna la proposta con i nuovi prezzi" data-en-title="More for Update the proposal with the new prices" data-en-aria-label="More for Update the proposal with the new prices">
+                <span aria-hidden="true" class="ic" data-i="more-1"></span>
+              </button>
+            </div>
+            <div class="rec split" id="rec-open" data-hide="p-done">
+              <button type="button" class="open" title="da vedere" data-en-title="to check">
+                <span class="truncate grow" data-title data-en="Prepare the 2027 price list">Prepara il listino prezzi 2027</span>
+                <span class="st review" role="img" aria-label="da vedere" title="da vedere" data-en-title="to check" data-en-aria-label="to check">
+                  <i class="dot"></i>
+                </span>
+              </button>
+              <button type="button" class="more" aria-label="Altro per Prepara il listino prezzi 2027" title="Altro per Prepara il listino prezzi 2027" data-en-title="More for Prepare the 2027 price list" data-en-aria-label="More for Prepare the 2027 price list">
+                <span aria-hidden="true" class="ic" data-i="more-1"></span>
+              </button>
+            </div>
+            <div class="rec split" data-hide="p-done">
+              <button type="button" class="open" title="da vedere" data-en-title="to check">
+                <span class="truncate grow" data-en="Write the 2027 transport contract">Scrivi il contratto di trasporto 2027</span>
+                <span class="st review" role="img" aria-label="da vedere" title="da vedere" data-en-title="to check" data-en-aria-label="to check">
+                  <i class="dot"></i>
+                </span>
+              </button>
+              <button type="button" class="more" aria-label="Altro per Scrivi il contratto di trasporto 2027" title="Altro per Scrivi il contratto di trasporto 2027" data-en-title="More for Write the 2027 transport contract" data-en-aria-label="More for Write the 2027 transport contract">
+                <span aria-hidden="true" class="ic" data-i="more-1"></span>
+              </button>
+            </div>
+            <div class="rec split" data-hide="p-done">
+              <button type="button" class="open" title="da vedere" data-en-title="to check">
+                <span class="truncate grow" data-en="Compare the rates of the three couriers">Confronta le tariffe dei tre corrieri</span>
+                <span class="st review" role="img" aria-label="da vedere" title="da vedere" data-en-title="to check" data-en-aria-label="to check">
+                  <i class="dot"></i>
+                </span>
+              </button>
+              <button type="button" class="more" aria-label="Altro per Confronta le tariffe dei tre corrieri" title="Altro per Confronta le tariffe dei tre corrieri" data-en-title="More for Compare the rates of the three couriers" data-en-aria-label="More for Compare the rates of the three couriers">
+                <span aria-hidden="true" class="ic" data-i="more-1"></span>
+              </button>
+            </div>
+            <span class="spacer"></span>
+            <!-- new · 1 · The update notice, A -->
+            <div class="upd" data-show="upd-a">
+              <button type="button" class="go" data-go="update:restart-ask">
+                <span aria-hidden="true" class="ic" data-i="refresh-2"></span>
+                <span class="grow"><b data-en="Restart to update">Riavvia per aggiornare</b><span class="d" data-en="0.2.0 alpha is ready">La 0.2.0 alpha è pronta</span></span>
+              </button>
+              <button type="button" class="iconbtn" data-go="update:dismissed" title="Più tardi" aria-label="Più tardi" data-en-title="Later" data-en-aria-label="Later"><span aria-hidden="true" class="ic" data-i="close"></span></button>
+            </div>
+            <div class="me">
+              <button type="button" data-nav="profile" class="who-btn" title="Su di te" aria-label="Tost, Su di te" data-en-title="About you" data-en-aria-label="Tost, About you">
+                <span class="avatar">T</span>
+                <span class="who grow truncate">Tost</span>
+              </button>
+              <button type="button" data-nav="settings" class="iconbtn" title="Impostazioni (⌘,)" aria-label="Impostazioni" data-en-title="Settings (⌘,)" data-en-aria-label="Settings">
+                <span aria-hidden="true" class="ic" data-i="settings-3"></span>
+              </button>
+            </div>
+          </aside>
+          <main class="main" data-screen="home">
+            <div class="top"></div>
+            <div class="scroll">
+              <div class="col home-col">
+                <div class="hello">
+                  <h1 data-en="Good morning, Tost.">Buongiorno, Tost.<br><span data-en="What should I start on?">Cosa togliamo dalla lista?</span></h1>
+                </div>
+                <div class="composer"><textarea aria-label="Cosa c'è da fare?" placeholder="Cosa c'è da fare?" data-en-aria-label="What should get done?" data-en-placeholder="What should get done?"></textarea><div class="in"><button type="button" class="iconbtn" title="Allega file" aria-label="Allega file" data-en-title="Attach files" data-en-aria-label="Attach files"><span aria-hidden="true" class="ic" data-i="add"></span></button><span class="atts"></span><button type="button" class="tbtn later" disabled data-en="Save for later">Salva per dopo</button><button type="button" class="send" title="Avvia l'attività (⌘↩)" aria-label="Avvia l'attività" disabled data-en-title="Start task (⌘↩)" data-en-aria-label="Start task"><span aria-hidden="true" class="ic" data-i="arrow-up"></span></button></div></div>
+                <div class="under">
+                  <button type="button" aria-haspopup="menu" aria-expanded="false" class="pick">
+                    <b>Alpi Logistica</b>
+                    <span aria-hidden="true" class="ic" data-i="down"></span>
+                  </button>
+                  <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="AI per questa attività: Equilibrato" class="pick model-pick" data-en-aria-label="AI for this task: Balanced">
+                    <b data-en="Balanced">Equilibrato</b>
+                    <span aria-hidden="true" class="ic" data-i="down"></span>
+                  </button>
+                </div>
+                <button type="button" class="notice">
+                  <span class="k" data-en="needs you · Alpi Logistica">tocca a te · Alpi Logistica</span>
+                  <div><b data-en="Update the proposal with the new prices">Aggiorna la proposta con i nuovi prezzi</b><p data-en="The task wants to replace Proposta.docx">L'attività vuole sostituire Proposta.docx</p></div>
+                </button>
+              </div>
+            </div>
+          </main>
+          <main class="main" data-screen="project">
+            <div class="top">
+              <span class="crumb">
+                <button type="button" class="link" data-en="Projects">Progetti</button>
+                <span class="t3">/</span>
+                <b>Alpi Logistica</b>
+              </span>
+              <span class="grow"></span>
+              <button type="button" class="iconbtn" data-go="reset:project-menu" aria-label="Altro per Alpi Logistica" title="Altro per Alpi Logistica" data-en-title="More for Alpi Logistica" data-en-aria-label="More for Alpi Logistica">
+                <span aria-hidden="true" class="ic" data-i="more-1"></span>
+              </button>
+            </div>
+            <div class="scroll">
+              <div class="proj">
+                <div>
+                  <h1>Alpi Logistica</h1>
+                  <p class="lede" data-en="Quotes and contracts for Alpi Logistica">Offerte e contratti per Alpi Logistica</p>
+                  <div class="composer"><textarea aria-label="Nuova attività in Alpi Logistica" placeholder="Nuova attività in Alpi Logistica" style="min-height: 56px;" data-en-aria-label="New task in Alpi Logistica" data-en-placeholder="New task in Alpi Logistica"></textarea><div class="in"><button type="button" class="iconbtn" title="Allega file" aria-label="Allega file" data-en-title="Attach files" data-en-aria-label="Attach files"><span aria-hidden="true" class="ic" data-i="add"></span></button><span class="atts"></span><button type="button" class="tbtn later" disabled data-en="Save for later">Salva per dopo</button><button type="button" class="send" title="Avvia l'attività (⌘↩)" aria-label="Avvia l'attività" disabled data-en-title="Start task (⌘↩)" data-en-aria-label="Start task"><span aria-hidden="true" class="ic" data-i="arrow-up"></span></button></div></div>
+                  <div class="under">
+                    <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="AI per questa attività: Equilibrato" class="pick model-pick" data-en-aria-label="AI for this task: Balanced">
+                      <b id="project-pick" data-en="Balanced">Equilibrato</b>
+                      <span aria-hidden="true" class="ic" data-i="down"></span>
+                    </button>
+                  </div>
+                  <div class="sec">
+                    <span data-en="Tasks">Attività</span>
+                  </div>
+                  <!-- new · 4 · Each row gets the task menu on right-click, and a ⋯ in the margin -->
+                  <div class="itemrow" data-hide="p-done">
+                    <button type="button" class="item">
+                      <div class="r1">
+                        <span class="ttl" data-en="Update the proposal with the new prices">Aggiorna la proposta con i nuovi prezzi</span>
+                        <span class="tag mine" data-en="needs you">tocca a te</span>
+                      </div>
+                    </button>
+                    <button type="button" class="more" aria-label="Altro per Aggiorna la proposta con i nuovi prezzi" title="Altro per Aggiorna la proposta con i nuovi prezzi" data-en-title="More for Update the proposal with the new prices" data-en-aria-label="More for Update the proposal with the new prices"><span aria-hidden="true" class="ic" data-i="more-1"></span></button>
+                  </div>
+                  <div class="itemrow" id="row-open" data-hide="p-done">
+                    <button type="button" class="item">
+                      <div class="r1">
+                        <span class="ttl" id="row-title" data-title data-en="Prepare the 2027 price list">Prepara il listino prezzi 2027</span>
+                        <span class="tag mine" data-en="to check">da vedere</span>
+                      </div>
+                    </button>
+                    <button type="button" class="more" aria-label="Altro per Prepara il listino prezzi 2027" title="Altro per Prepara il listino prezzi 2027" data-en-title="More for Prepare the 2027 price list" data-en-aria-label="More for Prepare the 2027 price list"><span aria-hidden="true" class="ic" data-i="more-1"></span></button>
+                  </div>
+                  <div class="itemrow" data-hide="p-done">
+                    <button type="button" class="item">
+                      <div class="r1">
+                        <span class="ttl" data-en="Write the 2027 transport contract">Scrivi il contratto di trasporto 2027</span>
+                        <span class="tag mine" data-en="to check">da vedere</span>
+                      </div>
+                    </button>
+                    <button type="button" class="more" aria-label="Altro per Scrivi il contratto di trasporto 2027" title="Altro per Scrivi il contratto di trasporto 2027" data-en-title="More for Write the 2027 transport contract" data-en-aria-label="More for Write the 2027 transport contract"><span aria-hidden="true" class="ic" data-i="more-1"></span></button>
+                  </div>
+                  <div class="itemrow" data-hide="p-done">
+                    <button type="button" class="item">
+                      <div class="r1">
+                        <span class="ttl" data-en="Compare the rates of the three couriers">Confronta le tariffe dei tre corrieri</span>
+                        <span class="tag mine" data-en="to check">da vedere</span>
+                      </div>
+                    </button>
+                    <button type="button" class="more" aria-label="Altro per Confronta le tariffe dei tre corrieri" title="Altro per Confronta le tariffe dei tre corrieri" data-en-title="More for Compare the rates of the three couriers" data-en-aria-label="More for Compare the rates of the three couriers"><span aria-hidden="true" class="ic" data-i="more-1"></span></button>
+                  </div>
+                  <p class="t3" data-show="p-done" data-en="No tasks in this project yet.">Ancora nessuna attività in questo progetto.</p>
+                </div>
+                <aside class="sidecol">
+                  <button type="button" class="setrow press">
+                    <span aria-hidden="true" class="ic" data-i="edit-2"></span>
+                    <span class="grow">
+                      <span class="k" data-en="Instructions">Istruzioni</span>
+                      <span class="v" data-en="Write in English Cite the source of the prices">Scrivi in italiano Cita la fonte dei prezzi</span>
+                    </span>
+                    <span class="act" data-en="Edit">Modifica</span>
+                  </button>
+                  <!-- new · 2 · The AI this project's new tasks start with -->
+                  <button type="button" class="setrow press" data-go="model:menu">
+                    <span aria-hidden="true" class="ic" data-i="chip"></span>
+                    <span class="grow">
+                      <span class="k" data-en="AI for new tasks">AI per le nuove attività</span>
+                      <span class="v" id="ai-value" data-en="Same as the rest of the app">Come nel resto dell'app</span>
+                    </span>
+                    <span class="act" data-en="Change">Cambia</span>
+                  </button>
+                  <div class="setrow">
+                    <span aria-hidden="true" class="ic" data-i="calendar"></span>
+                    <span class="grow">
+                      <span class="k" data-en="Jobs">Lavori pianificati</span>
+                      <span class="v" data-en="Work that runs by itself, on a schedule">Lavoro che parte da solo, a orari fissi</span>
+                    </span>
+                    <button type="button" class="act" data-en="Add">Aggiungi</button>
+                  </div>
+                  <div class="setrow">
+                    <span aria-hidden="true" class="ic" data-i="folder"></span>
+                    <span class="grow"><span class="k" data-en="Folder">Cartella</span><span class="v" data-en="/Users/tost/Documents/Alpi Logistica">/Users/tost/Documents/Alpi Logistica</span><span role="status"></span></span>
+                  </div>
+                </aside>
+              </div>
+            </div>
+          </main>
+          <main class="main" data-screen="task">
+            <div class="top" style="position: relative">
+              <span class="crumb">
+                <button type="button" class="link">Alpi Logistica</button>
+                <span class="t3">/</span>
+                <!-- new · 3 · Double-click renames -->
+                <b id="task-title" class="retitle" data-title title="Doppio clic per rinominare" data-en-title="Double-click to rename" data-en="Prepare the 2027 price list">Prepara il listino prezzi 2027</b>
+              </span>
+              <span class="tip" id="title-tip" data-show="tip" data-en="Double-click to rename">Doppio clic per rinominare</span>
+              <span class="grow"></span>
+              <span class="tag mine" data-en="to check">da vedere</span>
+            </div>
+            <div class="task">
+              <div class="mid">
+                <div class="scroll">
+                  <div class="col">
+                    <div class="msg mine">
+                      <div class="you" data-en="Prepare the 2027 price list">Prepara il listino prezzi 2027</div>
+                      <div class="msg-tools">
+                        <button type="button" class="iconbtn" title="Copia" aria-label="Copia" data-en-title="Copy" data-en-aria-label="Copy">
+                          <span aria-hidden="true" class="ic" data-i="copy-2"></span>
+                        </button>
+                        <time class="sent" title="15/12/2026, 09:49:21" data-en="09:50" data-en-title="12/15/2026, 9:50:41 AM">09:49</time>
+                      </div>
+                    </div>
+                    <div class="answered worked"><button type="button" aria-expanded="false" data-en="Worked for 4 s"><span aria-hidden="true" class="ic" data-i="time"></span>Ha lavorato per 4 s<span aria-hidden="true" class="ic chev" data-i="down"></span></button></div>
+                    <div class="msg">
+                      <div class="agent">
+                        <p data-en="Done. The proposal and the price table are in the project folder.">Fatto. La proposta e la tabella dei prezzi sono nella cartella del progetto.</p>
+                      </div>
+                      <div class="msg-tools">
+                        <button type="button" class="iconbtn" title="Copia" aria-label="Copia" data-en-title="Copy" data-en-aria-label="Copy">
+                          <span aria-hidden="true" class="ic" data-i="copy-2"></span>
+                        </button>
+                        <time class="sent" title="15/12/2026, 09:49:27" data-en="09:50" data-en-title="12/15/2026, 9:50:47 AM">09:49</time>
+                      </div>
+                    </div>
+                    <div class="artifact">
+                      <div class="head">
+                        <div class="ftabs" role="tablist">
+                          <button type="button" role="tab" aria-selected="false" title="/Users/tost/Documents/Alpi Logistica/Proposta.docx" data-en-title="/Users/tost/Documents/Alpi Logistica/Proposta.docx">Proposta.docx</button>
+                          <button type="button" role="tab" aria-selected="true" class="on" title="/Users/tost/Documents/Alpi Logistica/prezzi.xlsx" data-en-title="/Users/tost/Documents/Alpi Logistica/prezzi.xlsx">prezzi.xlsx</button>
+                        </div>
+                        <span class="grow"></span>
+                        <button type="button" class="tbtn" title="Mostra nella cartella" data-en-title="Show in folder">
+                          <span aria-hidden="true" class="ic" data-i="folder-open"></span>
+                          <span class="lbl" data-en="Show in folder">Mostra nella cartella</span>
+                        </button>
+                        <button type="button" class="tbtn" title="Apri" data-en-title="Open">
+                          <span aria-hidden="true" class="ic" data-i="external-link"></span>
+                          <span class="lbl" data-en="Open">Apri</span>
+                        </button>
+                      </div>
+                      <div class="page pv">
+                        <div class="pv-table">
+                          <table class="tbl">
+                            <tbody>
+                              <tr>
+                                <td>Fase</td>
+                                <td>Giorni</td>
+                                <td>Tariffa giornaliera</td>
+                                <td>Totale</td>
+                              </tr>
+                              <tr>
+                                <td>Analisi</td>
+                                <td>4</td>
+                                <td>600</td>
+                                <td>2400</td>
+                              </tr>
+                              <tr>
+                                <td>Skill</td>
+                                <td>8</td>
+                                <td>600</td>
+                                <td>4800</td>
+                              </tr>
+                              <tr>
+                                <td>Affiancamento</td>
+                                <td>5</td>
+                                <td>450</td>
+                                <td>2250</td>
+                              </tr>
+                              <tr>
+                                <td>Totale</td>
+                                <td></td>
+                                <td></td>
+                                <td>9450</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="check-h">
+                      <b data-en="Check it against your brief">Confrontalo con la tua richiesta</b>
+                      <span class="grow"></span>
+                      <button type="button" class="btn dark" data-en="Mark as checked"><span aria-hidden="true" class="ic" data-i="check"></span>Segna come controllata</button>
+                    </div>
+                    <div class="grp-k" data-en="What you asked">Cosa hai chiesto</div>
+                    <div class="chk">
+                      <span aria-hidden="true" class="ic ok" data-i="check"></span>
+                      <span data-en="A proposal from the call notes">Una proposta dagli appunti della chiamata</span>
+                      <span></span>
+                    </div>
+                    <div class="chk">
+                      <span aria-hidden="true" class="ic ok" data-i="check"></span>
+                      <span data-en="Our template, all sections filled">Il nostro modello, con tutte le sezioni compilate</span>
+                      <span></span>
+                    </div>
+                    <div class="grp-k" data-en="What it decided on its own">Cosa ha deciso da solo</div>
+                    <div class="chk">
+                      <span aria-hidden="true" class="ic" data-i="question"></span>
+                      <span data-en="Travel costs are not included">Le spese di viaggio non sono incluse<span class="sub" data-en="The notes don't mention them">Gli appunti non ne parlano</span></span>
+                      <span></span>
+                    </div>
+                    <div class="grp-k" data-en="To check">Da controllare</div>
+                    <div class="chk">
+                      <span aria-hidden="true" class="ic" data-i="eye-2"></span>
+                      <span data-en="The client's VAT number">La partita IVA del cliente<span class="sub" data-en="Copied from handwritten notes">Copiata da appunti scritti a mano</span></span>
+                      <span></span>
+                    </div>
+                  </div>
+                  <div class="foot">
+                    <div class="col">
+                      <span class="sr-only" aria-live="polite"></span>
+                      <div class="composer"><textarea aria-label="Scrivi cosa fare adesso" placeholder="Scrivi cosa fare adesso" style="min-height: 44px;" data-en-aria-label="Say what to do next" data-en-placeholder="Say what to do next"></textarea><div class="in"><button type="button" class="iconbtn" title="Allega file" aria-label="Allega file" data-en-title="Attach files" data-en-aria-label="Attach files"><span aria-hidden="true" class="ic" data-i="add"></span></button><span class="atts"></span><button type="button" class="send" title="Invia (⌘↩)" aria-label="Invia" disabled data-en-title="Send (⌘↩)" data-en-aria-label="Send"><span aria-hidden="true" class="ic" data-i="arrow-up"></span></button></div></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="side-col">
+                <aside class="rp">
+                  <div class="body">
+                    <h3 data-en="Changed by this task">Modificati da questa attività</h3>
+                    <div class="fileline" title="/Users/tost/Documents/Alpi Logistica/Proposta.docx" data-en-title="/Users/tost/Documents/Alpi Logistica/Proposta.docx">
+                      <button type="button" class="pick-file grow">
+                        <span class="thumb">
+                          <i></i>
+                          <i></i>
+                          <i></i>
+                          <i></i>
+                          <i></i>
+                        </span>
+                        <span class="grow"><span class="nm truncate" style="display: block;">Proposta.docx</span><span class="sb"><span class="kept"><span class="truncate" data-en="Earlier version">Versione precedente</span></span></span></span>
+                      </button>
+                      <button type="button" class="tbtn" data-en="Restore">Ripristina</button>
+                    </div>
+                    <div class="fileline" title="/Users/tost/Documents/Alpi Logistica/prezzi.xlsx" data-en-title="/Users/tost/Documents/Alpi Logistica/prezzi.xlsx">
+                      <button type="button" class="pick-file grow">
+                        <span class="thumb sheet">
+                          <i></i>
+                          <i></i>
+                          <i></i>
+                          <i></i>
+                          <i></i>
+                          <i></i>
+                          <i></i>
+                          <i></i>
+                          <i></i>
+                        </span>
+                        <span class="grow"><span class="nm truncate" style="display: block;">prezzi.xlsx</span><span class="sb"><span class="kept"><span class="truncate" data-en="Earlier version">Versione precedente</span></span></span></span>
+                      </button>
+                      <button type="button" class="tbtn" data-en="Restore">Ripristina</button>
+                    </div>
+                    <h3 data-en="Skills it followed">Skill seguite</h3>
+                    <div class="setrow">
+                      <span aria-hidden="true" class="ic" data-i="magic-2"></span>
+                      <span class="grow truncate">docx</span>
+                    </div>
+                    <h3 data-en="Task settings">Impostazioni dell'attività</h3>
+                    <div class="setrow">
+                      <span aria-hidden="true" class="ic" data-i="chip"></span>
+                      <span class="grow">
+                        <span class="k" data-en="Balanced">Equilibrato</span>
+                        <span class="v" data-en="GPT-6.1 Terra · medium">GPT-6.1 Terra · medio</span>
+                      </span>
+                    </div>
+                    <div class="setrow">
+                      <span aria-hidden="true" class="ic" data-i="folder"></span>
+                      <span class="grow">
+                        <span class="k" data-en="Saves to">Salva in</span>
+                        <span class="v" data-en="/Users/tost/Documents/Alpi Logistica">/Users/tost/Documents/Alpi Logistica</span>
+                      </span>
+                    </div>
+                  </div>
+                </aside>
+                <button type="button" class="result-row">
+                  <span aria-hidden="true" class="ic" data-i="flag"></span>
+                  <span class="grow" data-en="Report this result">Segnala questo risultato</span>
+                </button>
+              </div>
+            </div>
+          </main>
+          <main class="main" data-screen="settings">
+            <div class="top">
+              <span class="crumb">
+                <b data-en="Settings">Impostazioni</b>
+              </span>
+            </div>
+            <div class="settings">
+              <nav class="snav" aria-label="Impostazioni" data-en-aria-label="Settings">
+                <button type="button" data-en="Level and sections"><span aria-hidden="true" class="ic" data-i="layers"></span>Livello e sezioni</button>
+                <button type="button" data-en="AI accounts"><span aria-hidden="true" class="ic" data-i="key-2"></span>Account AI</button>
+                <button type="button" data-en="Language and appearance"><span aria-hidden="true" class="ic" data-i="translate"></span>Lingua e aspetto</button>
+                <button type="button" data-en="Notifications and startup"><span aria-hidden="true" class="ic" data-i="notification"></span>Notifiche e avvio</button>
+                <!-- new · A page for the updates and the reset -->
+                <button type="button" class="on" aria-current="true" data-en="Updates and reset"><span aria-hidden="true" class="ic" data-i="refresh-2"></span>Aggiornamenti e reset</button>
+                <span class="off" aria-disabled="true" title="Arrivano nella 0.2" data-en="Integrations" data-en-title="Arrives in 0.2"><span aria-hidden="true" class="ic" data-i="plugin-2"></span>Integrazioni<span class="lock"><span aria-hidden="true" class="ic" data-i="lock"></span><span class="sr" data-en="Arrives in 0.2">Arrivano nella 0.2</span></span></span>
+                <button type="button" class="report" data-en="Report a problem"><span aria-hidden="true" class="ic" data-i="bug"></span>Segnala un problema</button>
+                <button type="button" class="news" data-en="What's new"><span aria-hidden="true" class="ic" data-i="sparkles"></span>Novità</button>
+                <button type="button" class="about" data-en="About"><span aria-hidden="true" class="ic" data-i="information"></span>Informazioni</button>
+              </nav>
+              <div class="scontent">
+                <div class="sbody">
+                  <section aria-labelledby="settings-upd">
+                    <h1 id="settings-upd" data-en="Updates and reset">Aggiornamenti e reset</h1>
+                    <!-- new · 1 · The Updates row: the version, and each state of the check -->
+                    <div class="sgroup first">
+                      <h2 data-en="Updates">Aggiornamenti</h2>
+                      <div class="srow">
+                        <div class="lbl">
+                          <b data-en="Version 0.1.0 alpha">Versione 0.1.0 alpha</b>
+                          <span data-show="u-uptodate" data-en="This is the latest version · checked today at 9:12">È l'ultima versione · controllato oggi alle 9:12</span>
+                          <span data-show="u-checking" data-en="Looking for a new version…">Cerco una nuova versione…</span>
+                          <span data-show="u-downloading" id="up-mb" data-en="Downloading 0.2.0 alpha · 48 of 131 MB">Scarico la 0.2.0 alpha · 48 di 131 MB</span>
+                          <span data-show="u-ready" data-en="0.2.0 alpha is downloaded. It installs when you restart, or by itself when you quit the app.">La 0.2.0 alpha è scaricata. Si installa al riavvio, o da sola quando chiudi l'app.</span>
+                          <span class="state bad" role="alert" data-show="u-failed"><span aria-hidden="true" class="ic" data-i="alert"></span><span data-en="Tost Work can't download the update. Check your connection and try again.">Tost Work non riesce a scaricare l'aggiornamento. Controlla la connessione e riprova.</span></span>
+                          <span data-show="u-store" data-en="This copy comes from the Microsoft Store, which keeps it up to date.">Questa copia viene dal Microsoft Store, che la tiene aggiornata.</span>
+                        </div>
+                        <div class="acts">
+                          <button type="button" class="btn" data-show="u-uptodate" data-go="update:flow" data-en="Check now">Controlla ora</button>
+                          <button type="button" class="btn busy" data-show="u-checking" disabled data-en="Check now"><svg class="spinner" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" opacity="0.25"/><path d="M8 2a6 6 0 0 1 6 6"/></svg>Controlla ora</button>
+                          <button type="button" class="btn dark" data-show="u-ready" data-go="update:restart-ask" data-en="Restart to update">Riavvia per aggiornare</button>
+                          <button type="button" class="btn quiet" data-show="u-failed" data-say="github" data-en="Download from GitHub">Scarica da GitHub<span aria-hidden="true" class="ic" data-i="external-link"></span></button>
+                          <button type="button" class="btn" data-show="u-failed" data-go="update:flow" data-en="Try again">Riprova</button>
+                          <button type="button" class="btn" data-show="u-store" data-say="store" data-en="Open the Microsoft Store">Apri il Microsoft Store<span aria-hidden="true" class="ic" data-i="external-link"></span></button>
+                        </div>
+                        <div class="upbar" role="progressbar" aria-label="Scaricamento" data-en-aria-label="Download" data-show="u-downloading"><i id="upbar" style="width: 37%"></i></div>
+                      </div>
+                    </div>
+                    <!-- new · 5 · Reset the app, and where to reset one project -->
+                    <div class="sgroup">
+                      <h2>Reset</h2>
+                      <div class="srow">
+                        <div class="lbl">
+                          <b data-en="Reset Tost Work">Azzera Tost Work</b>
+                          <span data-en="Clears the app's settings, tasks and projects, and starts setup again. Your project folders, their files, your skills and your AI sign-ins stay.">Cancella impostazioni, attività e progetti dall'app e riparte dalla configurazione iniziale. Le cartelle dei progetti, i loro file, le skill e gli accessi alle AI restano.</span>
+                        </div>
+                        <button type="button" class="btn danger" data-go="reset:app-ask" data-en="Reset…">Azzera…</button>
+                      </div>
+                      <div class="srow">
+                        <div class="lbl">
+                          <b data-en="Reset one project">Azzera un solo progetto</b>
+                          <span data-en="From the project's page, in its ⋯ menu. It clears only that project's tasks.">Si fa dalla pagina del progetto, nel menu ⋯, e cancella solo le sue attività.</span>
+                        </div>
+                        <button type="button" class="btn" data-go="reset:project-menu" data-en="Open the project">Apri il progetto</button>
+                      </div>
+                    </div>
+                  </section>
+                  <section class="sgroup">
+                    <h2 id="settings-advanced" data-en="Advanced">Avanzate</h2>
+                    <div class="srow">
+                      <div class="lbl">
+                        <b data-en="Show technical details and debug">Mostra dettagli tecnici e debug</b>
+                        <span data-en="While it's on, every task keeps a full log on this computer, which is never sent anywhere and holds the text of your files and requests.">Finché è attivo, ogni attività salva su questo computer un log completo. Non viene mai inviato e contiene il testo dei tuoi file e delle tue richieste.</span>
+                      </div>
+                      <button type="button" role="switch" aria-checked="false" aria-label="Mostra dettagli tecnici e debug" class="switch" data-en-aria-label="Show technical details and debug"></button>
+                    </div>
+                    <div class="srow">
+                      <button type="button" class="btn" data-en="Open the app log"><span aria-hidden="true" class="ic" data-i="folder-open"></span>Apri il log dell'app</button>
+                      <button type="button" class="btn" data-en="Export logs"><span aria-hidden="true" class="ic" data-i="download-2"></span>Esporta i log</button>
+                    </div>
+                  </section>
+                </div>
+              </div>
+            </div>
+          </main>
+          <main class="main" data-screen="setup">
+            <div class="solo">
+              <div class="setup">
+                <div class="brand2">
+                  <svg viewBox="0 0 64 64" width="28" height="28" aria-hidden="true">
+                    <rect width="64" height="64" rx="14" fill="var(--ink)">
+                    </rect>
+                    <path d="M14 17h36v6H35v26h-6V23H14z" fill="var(--canvas)">
+                    </path>
+                  </svg>
+                  <b>Tost Work</b>
+                </div>
+                <div class="dots">
+                  <i class="on"></i>
+                  <i></i>
+                  <i></i>
+                  <i></i>
+                  <i></i>
+                  <i></i>
+                  <span style="margin-left: 6px;" data-en="Step 1 of 6">Passo 1 di 6</span>
+                </div>
+                <h1 data-en="Welcome to Tost Work.">Ti diamo il benvenuto in Tost Work.<br><span data-en="What should we call you?">Come ti chiami?</span></h1>
+                <label class="fld">
+                  <span data-en="Your name">Il tuo nome</span>
+                  <input class="input" maxlength="80" value="">
+                </label>
+                <label class="fld">
+                  <span data-en="Language">Lingua</span>
+                  <select class="input">
+                    <option value="" data-en="Same as the system">Come il sistema</option>
+                    <option value="en">English</option>
+                    <option value="it">Italiano</option>
+                  </select>
+                </label>
+                <div class="row">
+                  <span class="grow"></span>
+                  <button type="button" class="btn dark" disabled data-en="Next">Avanti</button>
+                </div>
+              </div>
+              <svg class="sprig left" viewBox="0 0 120 200" aria-hidden="true" style="left: 90px; width: 96px;">
+                <path d="M60 200 C58 140 62 90 60 20" stroke="var(--ink)" stroke-width="4" fill="none">
+                </path>
+                <path d="M60 60 C40 50 28 34 30 12 C52 16 62 36 60 60Z" fill="#B3A28B">
+                </path>
+                <path d="M60 110 C80 100 92 82 90 60 C68 66 58 86 60 110Z" fill="#CFC3AD">
+                </path>
+                <path d="M60 150 C42 142 32 128 33 110 C52 114 61 130 60 150Z" fill="#B3A28B">
+                </path>
+              </svg>
+              <svg class="sprig right" viewBox="0 0 160 200" aria-hidden="true" style="right: 100px; width: 130px;">
+                <path d="M20 200 C40 150 70 110 140 80" stroke="var(--ink)" stroke-width="4" fill="none">
+                </path>
+                <path d="M62 132 C48 112 46 88 58 66 C74 86 74 112 62 132Z" fill="#CFC3AD">
+                </path>
+                <path d="M96 104 C88 82 92 60 108 44 C118 66 112 88 96 104Z" fill="#B3A28B">
+                </path>
+                <path d="M84 116 C104 108 126 112 142 126 C120 136 100 132 84 116Z" fill="#B3A28B">
+                </path>
+              </svg>
+            </div>
+          </main>
+        </div>
+
+        <!-- new · 1 · The update notice, B -->
+        <div class="toast updtoast" role="status" data-show="upd-b">
+          <span aria-hidden="true" class="ic" data-i="refresh-2"></span>
+          <span class="grow" data-en="Tost Work 0.2.0 alpha is ready">Tost Work 0.2.0 alpha è pronta</span>
+          <button type="button" class="btn dark" data-go="update:restart-ask" data-en="Restart to update">Riavvia per aggiornare</button>
+          <button type="button" class="iconbtn" data-go="update:dismissed" title="Più tardi" aria-label="Più tardi" data-en-title="Later" data-en-aria-label="Later"><span aria-hidden="true" class="ic" data-i="close"></span></button>
+        </div>
+
+        <!-- A click outside an open menu closes it. -->
+        <div class="mk-catch" data-back data-show="ai-menu ai-list task-menu project-menu"></div>
+
+        <!-- new · 2 · The app's model menu, with "Same as the rest of the app" at the top -->
+        <div data-side="bottom" data-align="end" data-open role="menu" class="menu model-menu" id="ai-menu" data-show="ai-menu" style="right: 40px; top: 196px">
+          <div role="group">
+            <div data-checked role="menuitemradio" aria-checked="true" class="menu-item model-item" data-ai="app">
+              <span aria-hidden="true" class="ic model-icon" data-i="settings-3"></span>
+              <span class="model-text">
+                <b data-en="Same as the rest of the app">Come nel resto dell'app</b>
+                <span class="model-d" data-en="Starts from the AI you chose last, as tasks outside a project do.">Parte dall'ultima AI che hai scelto, come le attività senza progetto.</span>
+                <span class="model-line" data-en="Now: Balanced · GPT-6.1 Terra">Ora: Equilibrato · GPT-6.1 Terra</span>
+              </span>
+              <span aria-hidden="true" class="menu-check"><span aria-hidden="true" class="ic" data-i="check"></span></span>
+            </div>
+            <div class="menu-sep"></div>
+            <div data-unchecked role="menuitemradio" aria-checked="false" class="menu-item model-item" data-ai="fast">
+              <span aria-hidden="true" class="ic model-icon" data-i="flash"></span>
+              <span class="model-text">
+                <b data-en="Fast">Veloce</b>
+                <span class="model-d" data-en="Answers quickly. For simple jobs: an email, a summary, a correction.">Risponde in fretta. Per lavori semplici: una mail, un riassunto, una correzione.</span>
+                <span class="model-line" data-en="GPT-6 Luna · medium">GPT-6 Luna · medio</span>
+              </span>
+              <span aria-hidden="true" class="menu-check"><span aria-hidden="true" class="ic" data-i="check"></span></span>
+            </div>
+            <div data-unchecked role="menuitemradio" aria-checked="false" class="menu-item model-item" data-ai="balanced">
+              <span aria-hidden="true" class="ic model-icon" data-i="balance"></span>
+              <span class="model-text">
+                <b data-en="Balanced">Equilibrato</b>
+                <span class="model-d" data-en="The right amount of thinking for almost everything.">Il giusto per quasi tutto.</span>
+                <span class="model-line" data-en="GPT-6.1 Terra · medium">GPT-6.1 Terra · medio</span>
+              </span>
+                  </div>
+            <div data-unchecked role="menuitemradio" aria-checked="false" class="menu-item model-item" data-ai="thorough">
+              <span aria-hidden="true" class="ic model-icon" data-i="brain"></span>
+              <span class="model-text">
+                <b data-en="Thorough">Approfondito</b>
+                <span class="model-d" data-en="Slower, but it thinks harder. For long documents and difficult jobs. It uses up your subscription's limits sooner.">Più lento, ma ragiona di più. Per documenti lunghi e lavori difficili. Consuma prima i limiti del tuo abbonamento.</span>
+                <span class="model-line" data-en="GPT-6.2 Sol · high">GPT-6.2 Sol · alto</span>
+              </span>
+              <span aria-hidden="true" class="menu-check"><span aria-hidden="true" class="ic" data-i="check"></span></span>
+            </div>
+          </div>
+          <div class="menu-sep"></div>
+          <div role="menuitem" class="menu-item model-more" data-go="model:list" data-en="Choose the model…"><span aria-hidden="true" class="ic" data-i="chip"></span>Scegli il modello…<span aria-hidden="true" class="ic menu-check" data-i="right"></span></div>
+        </div>
+        <div data-side="bottom" data-align="end" data-open role="menu" class="menu model-menu all" id="ai-list" data-show="ai-list" style="right: 40px; top: 196px">
+          <div role="menuitem" class="menu-item model-back" data-go="model:menu" data-en="Back to the choices"><span aria-hidden="true" class="ic" data-i="left"></span>Torna alle scelte</div>
+          <div class="menu-sep"></div>
+          <div role="group" class="model-scroll">
+            <div role="presentation">
+              <div class="menu-label">ChatGPT</div>
+              <div data-unchecked role="menuitemradio" aria-checked="false" class="menu-item" data-model="GPT-6.2 Sol">GPT-6.2 Sol<span aria-hidden="true" class="menu-check"><span aria-hidden="true" class="ic" data-i="check"></span></span></div>
+              <div data-checked role="menuitemradio" aria-checked="true" class="menu-item" data-model="GPT-6.1 Terra">GPT-6.1 Terra<span aria-hidden="true" class="menu-check"><span aria-hidden="true" class="ic" data-i="check"></span></span></div>
+              <div data-unchecked role="menuitemradio" aria-checked="false" class="menu-item" data-model="GPT-6 Luna">GPT-6 Luna<span aria-hidden="true" class="menu-check"><span aria-hidden="true" class="ic" data-i="check"></span></span></div>
+            </div>
+            <div role="presentation">
+              <div class="menu-label">Claude</div>
+              <div data-unchecked role="menuitemradio" aria-checked="false" class="menu-item" data-model="Claude Sonnet 5.5">Claude Sonnet 5.5<span aria-hidden="true" class="menu-check"><span aria-hidden="true" class="ic" data-i="check"></span></span></div>
+              <div data-unchecked role="menuitemradio" aria-checked="false" class="menu-item" data-model="Claude Haiku 5.5">Claude Haiku 5.5<span aria-hidden="true" class="menu-check"><span aria-hidden="true" class="ic" data-i="check"></span></span></div>
+              <div data-unchecked role="menuitemradio" aria-checked="false" class="menu-item" data-model="Claude Opus 5.5">Claude Opus 5.5<span aria-hidden="true" class="menu-check"><span aria-hidden="true" class="ic" data-i="check"></span></span></div>
+            </div>
+          </div>
+          <div class="menu-sep"></div>
+          <div class="menu-label" data-en="Reasoning">Ragionamento</div>
+          <div role="group" class="model-levels">
+            <div data-unchecked role="menuitemradio" aria-checked="false" class="model-level" data-effort="low" data-en="Low">Basso</div>
+            <div data-checked role="menuitemradio" aria-checked="true" class="model-level" data-effort="medium" data-en="Medium">Medio</div>
+            <div data-unchecked role="menuitemradio" aria-checked="false" class="model-level" data-effort="high" data-en="High">Alto</div>
+            <div data-unchecked role="menuitemradio" aria-checked="false" class="model-level" data-effort="xhigh" data-en="Very high">Molto alto</div>
+            <div data-unchecked role="menuitemradio" aria-checked="false" class="model-level" data-effort="max" data-en="Maximum">Massimo</div>
+          </div>
+        </div>
+
+        <!-- The system's menus, with the new items in place -->
+        <div class="mk-native" id="task-menu" role="menu" data-show="task-menu" style="left: 520px; top: 466px">
+          <button type="button" role="menuitem" data-go="menu:renaming" data-en="Rename">Rinomina</button>
+          <button type="button" role="menuitem" data-say="reveal" data-en="Show in folder">Mostra nella cartella</button>
+          <hr>
+          <button type="button" role="menuitem" data-say="same" data-en="Mark as checked">Segna come controllata</button>
+          <hr>
+          <button type="button" role="menuitem" data-say="same" data-en="Delete…">Elimina…</button>
+        </div>
+        <div class="mk-native" id="project-menu" role="menu" data-show="project-menu" style="right: 16px; top: 40px">
+          <button type="button" role="menuitem" data-say="same" data-en="Rename">Rinomina</button>
+          <button type="button" role="menuitem" data-say="same" data-en="Edit description">Modifica descrizione</button>
+          <button type="button" role="menuitem" data-say="same" data-en="Edit instructions">Modifica istruzioni</button>
+          <button type="button" role="menuitem" data-say="same" data-en="Show in folder">Mostra nella cartella</button>
+          <hr>
+          <button type="button" role="menuitem" class="new" data-go="reset:project-ask" data-en="Reset the project…">Azzera il progetto…</button>
+          <button type="button" role="menuitem" data-say="same" data-en="Remove from Tost Work…">Rimuovi da Tost Work…</button>
+        </div>
+
+        <!-- The app's confirmation card -->
+        <div class="dlg-backdrop" data-show="veil"></div>
+
+        <!-- new · 1 · Restart while a task is open -->
+        <div class="modal confirmmodal" role="alertdialog" aria-labelledby="restart-t" data-show="card-restart">
+          <div class="cb">
+            <b id="restart-t" data-en="Restart now?">Riavviare adesso?</b>
+            <div class="detail">
+              <p class="t2" data-en="&quot;Update the proposal with the new prices&quot; is still waiting for your answer, and it stops if you restart.">«Aggiorna la proposta con i nuovi prezzi» aspetta ancora una tua risposta, e si interrompe se riavvii.</p>
+              <p class="t2" data-en="If you'd rather finish first, the update installs by itself when you quit the app.">Se preferisci finire prima, l'aggiornamento si installa da solo quando chiudi l'app.</p>
+            </div>
+          </div>
+          <div class="mf">
+            <span class="grow"></span>
+            <button type="button" class="btn" data-back data-en="Later">Più tardi</button>
+            <button type="button" class="btn dark" data-say="restart" data-en="Restart now">Riavvia adesso</button>
+          </div>
+        </div>
+
+        <!-- new · 5 · Reset the app -->
+        <div class="modal confirmmodal resetmodal" role="alertdialog" aria-labelledby="app-reset-t" data-show="card-app">
+          <div class="cb">
+            <b id="app-reset-t" data-en="Reset Tost Work?">Azzerare Tost Work?</b>
+            <div class="detail">
+              <p class="t2" data-en="The app goes back to how it was when first installed and starts setup again. This can't be undone.">L'app torna com'era appena installata e riparte dalla configurazione iniziale. Non si può annullare.</p>
+            </div>
+            <div class="fate">
+              <div class="k" data-en="Gone from the app">Spariscono dall'app</div>
+              <ul class="goes">
+                <li><span aria-hidden="true" class="ic" data-i="close"></span><span data-en="Your settings: level, language, appearance and notifications">Le impostazioni: livello, lingua, aspetto e notifiche</span></li>
+                <li><span aria-hidden="true" class="ic" data-i="close"></span><span data-en="All 5 tasks, with their conversations and history">Le 5 attività, con le conversazioni e la cronologia</span></li>
+                <li><span aria-hidden="true" class="ic" data-i="close"></span><span data-en="All 3 projects, with their instructions and scheduled jobs">I 3 progetti, con le istruzioni e i lavori pianificati</span></li>
+                <li><span aria-hidden="true" class="ic" data-i="close"></span><span data-en="Your name and what you wrote in &quot;About you&quot;">Il tuo nome e quello che hai scritto in «Su di te»</span></li>
+              </ul>
+              <div class="k" data-en="Stay where they are">Restano dove sono</div>
+              <ul class="stays">
+                <li><span aria-hidden="true" class="ic" data-i="check"></span><span data-en="The project folders and every file in them">Le cartelle dei progetti e tutti i file al loro interno</span></li>
+                <li><span aria-hidden="true" class="ic" data-i="check"></span><span data-en="The Skills folder">La cartella delle skill</span></li>
+                <li><span aria-hidden="true" class="ic" data-i="check"></span><span data-en="Your ChatGPT and Claude sign-ins">Gli accessi a ChatGPT e Claude</span></li>
+              </ul>
+            </div>
+            <label class="fld">
+              <span><span data-en="To confirm, type">Per confermare, scrivi</span> <strong>Tost Work</strong></span>
+              <input class="input" data-name="Tost Work" data-enables="app-reset-yes" autocomplete="off" spellcheck="false">
+            </label>
+          </div>
+          <div class="mf">
+            <span class="grow"></span>
+            <button type="button" class="btn" data-go="reset:settings" data-en="Cancel">Annulla</button>
+            <button type="button" class="btn danger fill" id="app-reset-yes" disabled data-go="reset:app-done" data-en="Reset Tost Work">Azzera Tost Work</button>
+          </div>
+        </div>
+
+        <!-- new · 5 · Reset one project -->
+        <div class="modal confirmmodal resetmodal" role="alertdialog" aria-labelledby="project-reset-t" data-show="card-project">
+          <div class="cb">
+            <b id="project-reset-t" data-en="Reset &quot;Alpi Logistica&quot;?">Azzerare «Alpi Logistica»?</b>
+            <div class="detail">
+              <p class="t2" data-en="The project stays in Tost Work, as empty as when it was created. This can't be undone.">Il progetto resta in Tost Work, vuoto come appena creato. Non si può annullare.</p>
+            </div>
+            <div class="fate">
+              <div class="k" data-en="Gone from the app">Spariscono dall'app</div>
+              <ul class="goes">
+                <li><span aria-hidden="true" class="ic" data-i="close"></span><span data-en="The project's 4 tasks, with their conversations and history. One is still waiting for your answer.">Le 4 attività del progetto, con le conversazioni e la cronologia. Una aspetta ancora una tua risposta.</span></li>
+                <li><span aria-hidden="true" class="ic" data-i="close"></span><span data-en="The previous versions of its files, the ones &quot;Restore&quot; brings back">Le versioni precedenti dei file, quelle che «Ripristina» riporta indietro</span></li>
+              </ul>
+              <div class="k" data-en="Stay where they are">Restano dove sono</div>
+              <ul class="stays">
+                <li><span aria-hidden="true" class="ic" data-i="check"></span><span data-en="The folder and every file in it, including the ones the tasks created">La cartella e tutti i suoi file, anche quelli creati dalle attività</span></li>
+                <li><span aria-hidden="true" class="ic" data-i="check"></span><span data-en="The project's name, description and instructions">Nome, descrizione e istruzioni del progetto</span></li>
+                <li><span aria-hidden="true" class="ic" data-i="check"></span><span data-en="Its scheduled jobs and its AI for new tasks">I lavori pianificati e l'AI per le nuove attività</span></li>
+              </ul>
+            </div>
+            <label class="fld">
+              <span><span data-en="To confirm, type">Per confermare, scrivi</span> <strong>Alpi Logistica</strong></span>
+              <input class="input" data-name="Alpi Logistica" data-enables="project-reset-yes" autocomplete="off" spellcheck="false">
+            </label>
+          </div>
+          <div class="mf">
+            <span class="grow"></span>
+            <button type="button" class="btn" data-go="reset:project-rest" data-en="Cancel">Annulla</button>
+            <button type="button" class="btn danger fill" id="project-reset-yes" disabled data-go="reset:project-done" data-en="Reset the project">Azzera il progetto</button>
+          </div>
+        </div>
+
+        <div class="mk-say" id="say" role="status" hidden></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+  // Each state: the screen behind it, the parts it shows (data-show / data-hide tokens), where a click outside goes
+  // back to, and where a narrow window scrolls to (x, from 0 = left to 1 = right).
+  const FEATURES = {
+    update: {
+      "notice-a": { screen: "home", show: ["upd-a"], x: 0 },
+      "notice-b": { screen: "home", show: ["upd-b"], x: 1 },
+      dismissed: { screen: "home", x: 0 },
+      "restart-ask": { screen: null, show: ["upd-a", "u-ready", "veil", "card-restart"], back: "notice-a" },
+      uptodate: { screen: "settings", show: ["u-uptodate"] },
+      checking: { screen: "settings", show: ["u-checking"] },
+      downloading: { screen: "settings", show: ["u-downloading"] },
+      ready: { screen: "settings", show: ["u-ready", "upd-a"] },
+      failed: { screen: "settings", show: ["u-failed"] },
+      store: { screen: "settings", show: ["u-store"] },
+    },
+    model: {
+      rest: { screen: "project", x: 1 },
+      menu: { screen: "project", show: ["ai-menu"], back: "rest", x: 1 },
+      list: { screen: "project", show: ["ai-list"], back: "rest", x: 1 },
+      set: { screen: "project", x: 1 },
+    },
+    rename: {
+      rest: { screen: "task", x: 0.2 },
+      hover: { screen: "task", show: ["tip"], x: 0.2 },
+      edit: { screen: "task", x: 0.2 },
+      saved: { screen: "task", x: 0.2 },
+    },
+    menu: {
+      open: { screen: "project", show: ["task-menu"], back: "rest" },
+      rest: { screen: "project" },
+      renaming: { screen: "project", back: "rest" },
+      renamed: { screen: "project" },
+    },
+    reset: {
+      settings: { screen: "settings", show: ["u-uptodate"] },
+      "app-ask": { screen: "settings", show: ["u-uptodate", "veil", "card-app"], back: "settings" },
+      "app-typed": { screen: "settings", show: ["u-uptodate", "veil", "card-app"], back: "settings" },
+      "app-done": { screen: "setup" },
+      "project-rest": { screen: "project", x: 1 },
+      "project-menu": { screen: "project", show: ["project-menu"], back: "project-rest", x: 1 },
+      "project-ask": { screen: "project", show: ["veil", "card-project"], back: "project-rest" },
+      "project-typed": { screen: "project", show: ["veil", "card-project"], back: "project-rest" },
+      "project-done": { screen: "project", show: ["p-done"] },
+    },
+  };
+  const first = (feature) => Object.keys(FEATURES[feature])[0];
+  const S = { feature: "update", state: "notice-a", lang: "it", theme: "light", bare: false, screen: "home" };
+
+  // ----- Language: the Italian is in the page, the English in data-en (text) and data-en-<attribute>.
+  const ATTRS = ["title", "aria-label", "placeholder"];
+  const textNodes = (el) => [...el.childNodes].filter((n) => n.nodeType === 3 && n.nodeValue.trim());
+  for (const el of $$("[data-en]")) el.dataset.it = textNodes(el).map((n) => n.nodeValue).join("¦");
+  for (const at of ATTRS)
+    for (const el of $$(`[data-en-${at}]`)) el.setAttribute(`data-it-${at}`, el.getAttribute(at) ?? "");
+  const paint = (el) => {
+    if (el.dataset.en !== undefined) {
+      const parts = (S.lang === "en" ? el.dataset.en : el.dataset.it).split("¦");
+      const nodes = textNodes(el);
+      if (nodes.length) nodes.forEach((n, i) => (n.nodeValue = parts[i] ?? ""));
+      else el.append(parts[0]);
+    }
+    for (const at of ATTRS) {
+      const v = el.getAttribute(`data-${S.lang}-${at}`);
+      if (v !== null) el.setAttribute(at, v);
+    }
+  };
+  /** Sets a text that changes while the mockup runs, in both languages. */
+  const setText = (el, it, en) => {
+    el.dataset.it = it;
+    el.dataset.en = en;
+    paint(el);
+  };
+  const tr = (it, en) => (S.lang === "en" ? en : it);
+
+  // ----- Icons: MingCute files drawn as masks, as the app's Icon component does.
+  for (const el of $$(".ic[data-i]")) el.style.maskImage = el.style.webkitMaskImage = `url("assets/icons/${el.dataset.i}.svg")`;
+
+  // ----- 2 · The AI a project's new tasks start with.
+  const PRESETS = {
+    fast: { it: "Veloce", en: "Fast", model: "GPT-6 Luna", effort: "medium", line: ["GPT-6 Luna · medio", "GPT-6 Luna · medium"] },
+    balanced: { it: "Equilibrato", en: "Balanced", model: "GPT-6.1 Terra", effort: "medium", line: ["GPT-6.1 Terra · medio", "GPT-6.1 Terra · medium"] },
+    thorough: { it: "Approfondito", en: "Thorough", model: "GPT-6.2 Sol", effort: "high", line: ["GPT-6.2 Sol · alto", "GPT-6.2 Sol · high"] },
+  };
+  const EFFORTS = { low: ["Basso", "Low"], medium: ["Medio", "Medium"], high: ["Alto", "High"], xhigh: ["Molto alto", "Very high"], max: ["Massimo", "Maximum"] };
+  let ai = { kind: "app" };
+  let custom = { model: "GPT-6.1 Terra", effort: "medium" };
+  const check = (el, on) => {
+    el.setAttribute("aria-checked", String(on));
+    el.toggleAttribute("data-checked", on);
+    el.toggleAttribute("data-unchecked", !on);
+  };
+  const paintAi = () => {
+    const value = $("#ai-value");
+    const pick = $("#project-pick");
+    if (ai.kind === "app") {
+      setText(value, "Come nel resto dell'app", "Same as the rest of the app");
+      setText(pick, "Equilibrato", "Balanced");
+    } else if (ai.kind === "preset") {
+      const p = PRESETS[ai.key];
+      setText(value, `${p.it} · ${p.line[0]}`, `${p.en} · ${p.line[1]}`);
+      setText(pick, p.it, p.en);
+    } else {
+      const [it, en] = EFFORTS[custom.effort];
+      setText(value, `${custom.model} · ${it.toLowerCase()}`, `${custom.model} · ${en.toLowerCase()}`);
+      setText(pick, custom.model, custom.model);
+    }
+    for (const el of $$("#ai-menu [data-ai]")) check(el, ai.kind === "app" ? el.dataset.ai === "app" : ai.kind === "preset" && el.dataset.ai === ai.key);
+    // The full list ticks the model in use, whichever way it was chosen. "app" stands for Balanced here.
+    const used = ai.kind === "custom" ? custom : PRESETS[ai.kind === "preset" ? ai.key : "balanced"];
+    for (const el of $$("#ai-list [data-model]")) check(el, el.dataset.model === used.model);
+    for (const el of $$("#ai-list [data-effort]")) check(el, el.dataset.effort === used.effort);
+  };
+
+  // ----- 3 and 4 · Renaming in place: Enter or leaving the field saves, Escape cancels, as the app's RenameField.
+  const TITLE = { it: "Prepara il listino prezzi 2027", en: "Prepare the 2027 price list" };
+  const RENAMED = { it: "Listino prezzi 2027 per Alpi Logistica", en: "2027 price list for Alpi Logistica" };
+  let title = { ...TITLE };
+  const paintTitle = () => {
+    for (const el of $$("[data-title]")) setText(el, title.it, title.en);
+  };
+  const renameIn = (shown, after) => {
+    const field = document.createElement("input");
+    field.className = "rename";
+    field.maxLength = 200;
+    field.value = title[S.lang];
+    field.setAttribute("aria-label", tr("Rinomina", "Rename"));
+    const size = () => (field.size = Math.max(field.value.length, 14));
+    size();
+    field.addEventListener("input", size);
+    let done = false;
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      field.replaceWith(shown);
+      const next = value?.trim();
+      if (next && next !== title[S.lang]) title = { it: next, en: next };
+      paintTitle();
+      go(S.feature, after(Boolean(next)));
+    };
+    field.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") finish(field.value);
+      if (e.key === "Escape") finish(null);
+    });
+    field.addEventListener("blur", () => finish(field.value));
+    shown.replaceWith(field);
+    field.focus({ preventScroll: true });
+    field.select();
+  };
+
+  // ----- 1 · "Check now" runs the whole way: checking, downloading, ready.
+  let flow = 0;
+  const runUpdate = () => {
+    const mine = ++flow;
+    const alive = () => mine === flow && S.feature === "update";
+    go("update", "checking", { keepFlow: true });
+    setTimeout(() => {
+      if (!alive()) return;
+      go("update", "downloading", { keepFlow: true });
+      let mb = 6;
+      const tick = () => {
+        if (!alive()) return;
+        mb = Math.min(131, mb + 9);
+        progress(mb);
+        if (mb < 131) setTimeout(tick, 220);
+        else setTimeout(() => alive() && go("update", "ready", { keepFlow: true }), 500);
+      };
+      progress(mb);
+      setTimeout(tick, 220);
+    }, 1500);
+  };
+  const progress = (mb) => {
+    $("#upbar").style.width = `${(mb / 131) * 100}%`;
+    setText($("#up-mb"), `Scarico la 0.2.0 alpha · ${mb} di 131 MB`, `Downloading 0.2.0 alpha · ${mb} of 131 MB`);
+  };
+
+  // ----- A line about what a button does outside the mockup.
+  const SAY = {
+    restart: ["Qui l'app si chiude e si riapre aggiornata alla 0.2.0 alpha.", "Here the app quits and reopens on 0.2.0 alpha."],
+    store: ["Apre la pagina di Tost Work nel Microsoft Store.", "Opens Tost Work's page in the Microsoft Store."],
+    github: ["Apre la pagina della versione su GitHub, per scaricarla a mano.", "Opens the release's page on GitHub, to download it by hand."],
+    reveal: ["Mostra la cartella dell'attività nel Finder.", "Shows the task's folder in the Finder."],
+    same: ["Questa voce c'è già oggi e non cambia.", "This item exists today and doesn't change."],
+  };
+  let sayTimer = 0;
+  const say = (key) => {
+    const el = $("#say");
+    el.textContent = tr(...SAY[key]);
+    el.hidden = false;
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(() => (el.hidden = true), 3400);
+  };
+
+  // ----- Moving between states.
+  const config = () => FEATURES[S.feature][S.state];
+  function go(feature, state, { keepFlow = false } = {}) {
+    if (!FEATURES[feature]?.[state]) state = first(feature);
+    if (!keepFlow) flow++;
+    const from = S.feature;
+    S.feature = feature;
+    S.state = state;
+    const cfg = config();
+    if (cfg.screen) S.screen = cfg.screen;
+    else if (from !== feature) S.screen = "home";
+
+    // What each state sets by itself, so a state opened from its button or its link looks the same.
+    if (feature === "update" && state === "downloading" && !keepFlow) progress(48);
+    if (feature === "model") {
+      if (state === "rest") ai = { kind: "app" };
+      if (state === "set") ai = { kind: "preset", key: "thorough" };
+    }
+    if (feature !== "model" && from === "model") ai = { kind: "app" };
+    paintAi();
+    const renamed = (feature === "rename" && state === "saved") || (feature === "menu" && state === "renamed");
+    if (from !== feature || (state === "rest" && (feature === "rename" || feature === "menu"))) title = { ...TITLE };
+    if (renamed && title.it === TITLE.it) title = { ...RENAMED };
+    paintTitle();
+    for (const field of $$(".resetmodal .input")) {
+      field.value = state.endsWith("-typed") ? field.dataset.name : "";
+      $(`#${field.dataset.enables}`).disabled = !state.endsWith("-typed");
+    }
+    render();
+    if (feature === "rename" && state === "edit") renameIn($("#task-title"), (saved) => (saved ? "saved" : "rest"));
+    if (feature === "menu" && state === "renaming") renameIn($("#row-title"), (saved) => (saved ? "renamed" : "rest"));
+    if (state.endsWith("-ask")) $(`.resetmodal:not([hidden]) .input`)?.focus({ preventScroll: true });
+  }
+
+  function render() {
+    const cfg = config();
+    const on = new Set([S.feature, ...(cfg.show ?? [])]);
+    const any = (list) => list.split(" ").some((token) => on.has(token));
+    for (const el of $$("[data-show]")) el.hidden = !any(el.dataset.show);
+    for (const el of $$("[data-hide]")) el.hidden = any(el.dataset.hide);
+    for (const el of $$("[data-screen]")) el.hidden = el.dataset.screen !== S.screen;
+    $(".mk-win .app").classList.toggle("mac", S.screen !== "setup");
+    $(".mk-win .side").hidden = S.screen === "setup";
+
+    // The sidebar marks where you are, as the app does.
+    for (const el of $$(".side .nav, .side .rec, .side .me .iconbtn")) el.classList.remove("on");
+    if (S.screen === "home") $(".side [data-nav=home]").classList.add("on");
+    if (S.screen === "project") $(".side [data-nav=projects]").classList.add("on");
+    if (S.screen === "task") $("#rec-open").classList.add("on");
+    if (S.screen === "settings") $(".side .me .iconbtn").classList.add("on");
+
+    $("#task-title").classList.toggle("hover", S.state === "hover");
+    $("#title-tip").style.left = `${$("#task-title").offsetLeft}px`;
+    $("#row-open").classList.toggle("menu-open", S.feature === "menu" && S.state === "open");
+
+    document.documentElement.dataset.theme = S.theme;
+    document.documentElement.lang = S.lang;
+    document.body.classList.toggle("bare", S.bare);
+    for (const el of $$("[data-en], [data-en-title], [data-en-aria-label], [data-en-placeholder]")) paint(el);
+    for (const b of $$("[data-tab]")) b.classList.toggle("on", b.dataset.tab === S.feature);
+    // On a phone the tabs scroll sideways, so the open one is brought into view.
+    const tab = $("[data-tab].on");
+    if (tab) $("#tabs").scrollLeft = tab.offsetLeft - $("#tabs").offsetLeft - 40;
+    for (const b of $$("[data-lang]")) b.classList.toggle("on", b.dataset.lang === S.lang);
+    for (const b of $$("[data-theme-set]")) b.classList.toggle("on", b.dataset.themeSet === S.theme);
+    for (const b of $$(".mk-chips [data-go]")) b.classList.toggle("on", b.dataset.go === `${S.feature}:${S.state}`);
+    history.replaceState(null, "", `#${[S.feature, S.state, S.lang, S.theme, ...(S.bare ? ["bare"] : [])].join("/")}`);
+    fit();
+  }
+
+  // The window keeps its 1280×800 and shrinks to fit the page, down to 68%; under that it scrolls sideways.
+  function fit() {
+    const scroll = $(".mk-scroll");
+    const k = S.bare ? 1 : Math.max(Math.min(1, scroll.clientWidth / 1280), 0.68);
+    $(".mk-win").style.zoom = k;
+    $(".mk-stage").style.width = `${1280 * k}px`;
+    scroll.scrollLeft = (1280 * k - scroll.clientWidth) * (config().x ?? 0.5);
+  }
+  addEventListener("resize", fit);
+
+  // ----- Clicks.
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-tab], [data-lang], [data-theme-set], [data-go], [data-back], [data-say], [data-ai], [data-model], [data-effort]");
+    if (!el || el.disabled) return;
+    if (el.dataset.tab) return go(el.dataset.tab, first(el.dataset.tab));
+    if (el.dataset.lang) return void ((S.lang = el.dataset.lang), render());
+    if (el.dataset.themeSet) return void ((S.theme = el.dataset.themeSet), render());
+    if (el.dataset.say) {
+      say(el.dataset.say);
+      if (config().back) go(S.feature, config().back);
+      return;
+    }
+    if (el.dataset.back !== undefined) return go(S.feature, config().back ?? first(S.feature));
+    if (el.dataset.ai) {
+      ai = el.dataset.ai === "app" ? { kind: "app" } : { kind: "preset", key: el.dataset.ai };
+      S.state = ai.kind === "app" ? "rest" : "set";
+      paintAi();
+      return render();
+    }
+    if (el.dataset.model || el.dataset.effort) {
+      if (ai.kind !== "custom") {
+        const p = PRESETS[ai.kind === "preset" ? ai.key : "balanced"];
+        custom = { model: p.model, effort: p.effort };
+      }
+      custom = { ...custom, ...(el.dataset.model ? { model: el.dataset.model } : { effort: el.dataset.effort }) };
+      ai = { kind: "custom" };
+      return paintAi();
+    }
+    const [feature, state] = el.dataset.go.split(":");
+    if (state === "flow") return runUpdate();
+    go(feature, state);
+  });
+  // 3 · The double-click on the header's title.
+  $("#task-title").addEventListener("dblclick", () => go("rename", "edit"));
+  // 4 · The right-click on a row of the project's list, and its ⋯, open the task menu where the pointer is.
+  const openTaskMenu = (row, x, y) => {
+    const win = $(".mk-win").getBoundingClientRect();
+    const k = win.width / 1280;
+    const menu = $("#task-menu");
+    menu.style.left = `${Math.min((x - win.left) / k, 1280 - 210)}px`;
+    menu.style.top = `${Math.min((y - win.top) / k, 800 - 150)}px`;
+    go("menu", "open");
+    for (const r of $$(".itemrow")) r.classList.toggle("menu-open", r === row);
+  };
+  for (const row of $$(".itemrow")) {
+    row.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      openTaskMenu(row, e.clientX, e.clientY);
+    });
+    $(".more", row).addEventListener("click", (e) => {
+      const box = e.currentTarget.getBoundingClientRect();
+      openTaskMenu(row, box.left, box.bottom + 4);
+    });
+  }
+  // 5 · The reset button turns on once the name is typed, whatever its capitals.
+  for (const field of $$(".resetmodal .input"))
+    field.addEventListener("input", () => {
+      $(`#${field.dataset.enables}`).disabled = field.value.trim().toLowerCase() !== field.dataset.name.toLowerCase();
+    });
+  // Esc answers no, as on the app's card.
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && config().back && !e.target.matches(".rename")) go(S.feature, config().back);
+    // The app shows its focus ring only while the keyboard is in use.
+    if (e.key === "Tab") document.documentElement.dataset.keys = "";
+  });
+  document.addEventListener("mousedown", () => delete document.documentElement.dataset.keys);
+
+  // ----- Start from the link: #feature/state/language/theme, and "bare" for the window alone.
+  const fromLink = () => {
+    const [feature, state, ...rest] = location.hash.slice(1).split("/");
+    if (rest.includes("en") || rest.includes("it")) S.lang = rest.includes("en") ? "en" : "it";
+    if (rest.includes("dark") || rest.includes("light")) S.theme = rest.includes("dark") ? "dark" : "light";
+    S.bare = rest.includes("bare");
+    go(FEATURES[feature] ? feature : "update", state);
+  };
+  // A link pasted into the same tab changes only the hash, so the page follows it without a reload.
+  addEventListener("hashchange", fromLink);
+  fromLink();
+</script>
+</body>
+</html>
