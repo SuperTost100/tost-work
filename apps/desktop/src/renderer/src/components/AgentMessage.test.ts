@@ -42,6 +42,13 @@ describe("messageHtml", () => {
     it("with bold text and a title", () =>
       shows('Vedi [**il riepilogo**](/home/anna/Due parole/r.md "Riepilogo").', "<strong>il riepilogo</strong>"));
 
+    it("and reads a bracket left open before a long run of spaces quickly", () => {
+      const text = `[a](b${" ".repeat(20_000)}x and more`;
+      const start = performance.now();
+      expect(messageHtml(text)).toContain("[a](b");
+      expect(performance.now() - start).toBeLessThan(500);
+    });
+
     it("but leaves code alone", () => {
       const html = messageHtml("Scrivi `[a](/x y/a.txt)` così.");
       expect(html).toContain("<code>[a](/x y/a.txt)</code>");

@@ -5,13 +5,40 @@ import { Icon } from "@/lib/Icon";
 import { LanguageContext, useT } from "@/lib/useT";
 import { sentText } from "../../../shared/jobText";
 
+/** The `[text](` that opens a link. Its two alternatives never match the same character, so it can't backtrack. */
+const LINK_OPEN = /^\[((?:\\.|[^[\]\\\n])+)\]\(/;
+
 /**
  * `[text](address)` whose address holds a space, such as a file in "Preventivi città". Markdown reads no such link,
  * yet the AIs write them for files in folders with spaces. One level of brackets may sit in the address, as in
- * "Program Files (x86)", and a quoted title may follow it.
+ * "Program Files (x86)", and a quoted title may follow it. It's a scan rather than one regex, because a regex for this
+ * backtracks for minutes on a bracket left open before a long run of spaces.
  */
-const SPACED_LINK =
-  /^\[((?:\\.|[^[\]\\\n])+)\]\(\s*((?:[^()<>\s"]|\([^()\n]*\))(?:[^()\n"]|\([^()\n]*\))*?)\s*(?:"[^"\n]*")?\s*\)/;
+function spacedLinkAt(src: string): { raw: string; text: string; href: string } | undefined {
+  const open = LINK_OPEN.exec(src);
+  if (!open || open[1] === undefined) return undefined;
+  let depth = 0;
+  let end = open[0].length;
+  for (; end < src.length; end++) {
+    const c = src[end];
+    if (c === "\n") return undefined;
+    if (c === "(" && ++depth > 1) return undefined;
+    if (c === ")") {
+      if (depth === 0) break;
+      depth--;
+    }
+  }
+  if (end >= src.length) return undefined;
+  let href = src.slice(open[0].length, end).trim();
+  // A title in quotes after the address, separated by a space.
+  if (href.endsWith('"')) {
+    const quote = href.lastIndexOf('"', href.length - 2);
+    if (quote > 0 && /\s/.test(href.charAt(quote - 1))) href = href.slice(0, quote).trimEnd();
+  }
+  // An address without a space, or in angle brackets, is left to Markdown's own reading.
+  if (!/\s/.test(href) || /[<>"]/.test(href)) return undefined;
+  return { raw: src.slice(0, end + 1), text: open[1], href };
+}
 
 /** Reads a link whose address holds a space as a link, which then shows as its text like any other. */
 const spacedLink: TokenizerExtension = {
@@ -20,13 +47,12 @@ const spacedLink: TokenizerExtension = {
   start: (src) => src.indexOf("["),
   tokenizer(src) {
     if (this.lexer.state.inLink) return undefined;
-    const [raw, text, href] = SPACED_LINK.exec(src) ?? [];
-    // An address without a space is left to Markdown's own reading.
-    if (raw === undefined || text === undefined || href === undefined || !/\s/.test(href)) return undefined;
+    const link = spacedLinkAt(src);
+    if (!link) return undefined;
     this.lexer.state.inLink = true;
-    const tokens = this.lexer.inlineTokens(text);
+    const tokens = this.lexer.inlineTokens(link.text);
     this.lexer.state.inLink = false;
-    return { type: "link", raw, href, title: null, text, tokens } satisfies Tokens.Link;
+    return { type: "link", ...link, title: null, tokens } satisfies Tokens.Link;
   },
 };
 
