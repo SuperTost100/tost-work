@@ -491,8 +491,12 @@ export function RenameField({
   const ref = useRef<HTMLInputElement>(null);
   const done = useRef(false);
   useEffect(() => {
-    ref.current?.focus();
-    ref.current?.select();
+    const field = ref.current;
+    if (!field) return;
+    field.focus();
+    // Selected from the end back to the start, so a title longer than the field shows its beginning, not its end.
+    field.setSelectionRange(0, field.value.length, "backward");
+    field.scrollLeft = 0;
   }, []);
   const finish = (value: string | null) => {
     if (done.current) return;
