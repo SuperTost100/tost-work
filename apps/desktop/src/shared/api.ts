@@ -136,6 +136,26 @@ export interface RemovalText {
 /** What the preload exposes to the interface as `window.tostWork`. */
 export type JobChange = Job | { id: string; removed: true };
 
+/**
+ * Where the app's own updater stands. `unavailable` is a build that doesn't update itself: the Microsoft Store's, which
+ * the Store updates, a development run, or a Linux copy that isn't an AppImage.
+ */
+export type UpdateState =
+  | { status: "idle" }
+  | { status: "checking" }
+  | { status: "upToDate" }
+  | { status: "downloading"; version: string; percent: number }
+  | { status: "ready"; version: string }
+  | { status: "failed"; reason: UpdateFailure }
+  | { status: "unavailable"; reason: "store" | "notPackaged" | "notAppImage" };
+
+/**
+ * Why a check, a download or the restart didn't work: no internet, GitHub couldn't be reached or answered with an error,
+ * the release lacks the update files, the download didn't match its checksum or broke off, or the new version couldn't
+ * be installed.
+ */
+export type UpdateFailure = "offline" | "network" | "missingFiles" | "download" | "install";
+
 export interface TostWorkApi {
   platform: "darwin" | "win32" | "linux";
   /** Whether Claude runs its commands without a sandbox here (Windows), so setup can warn before it's chosen. */
@@ -167,6 +187,21 @@ export interface TostWorkApi {
   menuState(state: MenuState): void;
   /** Opens the file with the licences of everything the app ships, in the app that opens text files. */
   openLicenses(): Promise<void>;
+  /**
+   * The app's updater, which checks GitHub's releases at start and every few hours and downloads a new version in the
+   * background. It installs only when `restart` is called.
+   */
+  updates: {
+    state(): Promise<UpdateState>;
+    /** Checks now, unless a check or a download is already running or an update is ready. Resolves with the state. */
+    check(): Promise<UpdateState>;
+    /**
+     * Quits and installs the downloaded update, then opens the new version. With tasks still working it asks first, as
+     * quitting does, and does nothing if the user cancels.
+     */
+    restart(): Promise<void>;
+    onChange(listener: (state: UpdateState) => void): () => void;
+  };
   /** The subscriptions, one per agent CLI. */
   account: {
     status(provider: AgentProvider): Promise<AgentAccount>;
@@ -512,4 +547,8 @@ export const IPC = {
   debugScreen: "debug:screen",
   debugEvents: "debug:events",
   licensesOpen: "licenses:open",
+  updatesState: "updates:state",
+  updatesCheck: "updates:check",
+  updatesRestart: "updates:restart",
+  updatesChanged: "updates:changed",
 } as const;

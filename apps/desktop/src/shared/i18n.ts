@@ -459,6 +459,10 @@ const en = {
   "quit.detail": "If you quit now, it stops. You can resume it when you open Tost Work again.",
   "quit.detailMany": "If you quit now, they stop. You can resume them when you open Tost Work again.",
   "quit.quit": "Quit",
+  "update.restartDetail": "If you restart now to update, it stops. You can resume it when Tost Work opens again.",
+  "update.restartDetailMany":
+    "If you restart now to update, they stop. You can resume them when Tost Work opens again.",
+  "update.restart": "Restart",
   "task.failed": "Something went wrong: {error}",
   "task.offline": "Tost Work can't reach {ai}. Check your internet connection, then send the task again.",
   "task.signInExpired": "Your sign-in to {ai} has expired. Sign in again in Settings, then send the task again.",
@@ -775,6 +779,8 @@ const en = {
   "unconfined.p2":
     "When Claude edits files itself, it works only in the task's folder and asks before it changes or deletes a file that already exists. Commands that delete files are refused, but other commands aren't checked this way and could change a file without asking. ChatGPT stays inside the folder on Windows too.",
   "unconfined.go": "Continue",
+  "error.updateRestarting":
+    "Tost Work is restarting to install an update, so the task didn't start. Send it again once Tost Work has opened.",
   "error.unconfinedNotOk":
     "Claude didn't start, because on Windows it isn't limited to the task's folder and you haven't accepted the notice that says so. Start a task on Claude in Tost Work to read it.",
   "sandbox.title": "The AIs' sandbox isn't ready",
@@ -1270,6 +1276,11 @@ const it: Record<MessageKey, string> = {
   "quit.detail": "Se esci adesso si interrompe. Potrai riprenderla quando riapri Tost Work.",
   "quit.detailMany": "Se esci adesso si interrompono. Potrai riprenderle quando riapri Tost Work.",
   "quit.quit": "Esci",
+  "update.restartDetail":
+    "Se riavvii adesso per aggiornare si interrompe. Potrai riprenderla quando Tost Work si riapre.",
+  "update.restartDetailMany":
+    "Se riavvii adesso per aggiornare si interrompono. Potrai riprenderle quando Tost Work si riapre.",
+  "update.restart": "Riavvia",
   "task.failed": "Qualcosa è andato storto: {error}",
   "task.offline":
     "Tost Work non riesce a raggiungere {ai}. Controlla la connessione a internet, poi invia di nuovo l'attività.",
@@ -1590,6 +1601,8 @@ const it: Record<MessageKey, string> = {
   "unconfined.p2":
     "Quando modifica i file direttamente, Claude lavora solo nella cartella dell'attività e chiede il permesso prima di cambiare o eliminare un file che esiste già. I comandi che eliminano file vengono rifiutati, mentre gli altri comandi non hanno questo controllo e potrebbero cambiare un file senza chiedere. ChatGPT, anche su Windows, resta dentro la cartella.",
   "unconfined.go": "Continua",
+  "error.updateRestarting":
+    "Tost Work si sta riavviando per installare un aggiornamento, quindi l'attività non è partita. Inviala di nuovo quando Tost Work si sarà riaperto.",
   "error.unconfinedNotOk":
     "Claude non è partito, perché su Windows non è limitato alla cartella dell'attività e non hai ancora accettato l'avviso che lo spiega. Avvia un'attività con Claude in Tost Work per leggerlo.",
   "sandbox.title": "Il sandbox delle AI non è pronto",
