@@ -54,6 +54,7 @@ import {
   scriptsNamed,
   UNWRAPS,
   type Word,
+  type WriteTarget,
   writtenPaths,
 } from "./commands";
 import type { Engine, RunContext } from "./engine";
@@ -1352,13 +1353,17 @@ export class AgentEngine implements Engine, ToolHandler {
     const from = cwd ?? live.workdir;
     const writes = commandWrites(command, from, undefined, powershell);
     // Where a moved file lands: in the target when it's a folder, such as the task's folder itself (mv sub/a.txt .),
-    // or at the target when it's a file's path. Either way the name under the target is outside only when it is.
+    // or at the target, a file's path, otherwise.
+    const lands = async (target: WriteTarget, from: WriteTarget) =>
+      target.folder || (await stat(target.path).catch(() => null))?.isDirectory()
+        ? join(target.path, basename(from.path))
+        : target.path;
     for (const target of writes.targets)
       if (
         target.moves &&
         target.from &&
         !(await outside(live.workdir, target.from.path)) &&
-        (await outside(live.workdir, join(target.path, basename(target.from.path))))
+        (await outside(live.workdir, await lands(target, target.from)))
       )
         return {
           decision: "deny",

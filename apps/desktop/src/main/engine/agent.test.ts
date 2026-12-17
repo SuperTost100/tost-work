@@ -2123,12 +2123,15 @@ describe("Commands that replace a file", () => {
         await run("mv note.txt Bozze/");
         // Into the task's folder itself.
         await run("mv Bozze/lettera.docx .");
+        // Onto a file that's there: the card asks.
+        await run("mv note.txt Bozze/lettera.docx");
         await run(`cp note.txt '${elsewhere}/'`);
       });
-      expect(asked).toEqual([]);
+      expect(asked).toEqual([[join(work, "Bozze", "lettera.docx")]]);
       const refused = { decision: "deny", says: expect.stringMatching(/Don't move files out of the task's folder/) };
       const allowed = { decision: "allow" };
-      expect(answers.map(verdict)).toEqual([refused, refused, refused, allowed, allowed, allowed]);
+      const kept = { decision: "deny", says: expect.stringMatching(/Save your version under a new name/) };
+      expect(answers.map(verdict)).toEqual([refused, refused, refused, allowed, allowed, kept, allowed]);
     });
   }
 });
