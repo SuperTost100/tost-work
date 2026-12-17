@@ -366,6 +366,9 @@ export const BOARD_VIEWS: BoardView[] = ["list", "columns"];
 /** What the board's list groups its tasks by. */
 export type BoardGroup = "status" | "project";
 export const BOARD_GROUPS: BoardGroup[] = ["status", "project"];
+/** How a skill's "What to do" is edited: formatted, as in Word, or as the plain Markdown of the file. */
+export type SkillView = "formatted" | "markdown";
+export const SKILL_VIEWS: SkillView[] = ["formatted", "markdown"];
 
 /** The user's choices, kept on this computer. */
 export interface Settings {
@@ -401,6 +404,8 @@ export interface Settings {
   /** The board's view and grouping, as the user last chose them. */
   boardView: BoardView;
   boardGroup: BoardGroup;
+  /** The view of a skill's text the user last chose, for every skill. Beginner always has the formatted one. */
+  skillView: SkillView;
   /**
    * Technical details on each task and a full log of every run, on this computer only. The switch shows at the Expert
    * level, but once on it stays on at any level.
@@ -514,6 +519,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sidebarHidden: false,
   boardView: "list",
   boardGroup: "status",
+  skillView: "formatted",
   debug: false,
   setupDone: false,
   unconfinedAcknowledged: false,
@@ -565,6 +571,12 @@ export interface SkillVersion {
 }
 
 /** What the editor saves. */
+/**
+ * A skill's steps without the blank lines around them. Only those go: four spaces at the start of the first line make
+ * a code block in Markdown, so they stay.
+ */
+export const trimSteps = (steps: string): string => steps.replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd();
+
 export interface SkillDraft {
   title: string;
   description: string;

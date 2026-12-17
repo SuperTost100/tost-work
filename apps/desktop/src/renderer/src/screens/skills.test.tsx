@@ -419,3 +419,91 @@ describe("skills", () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("a skill's text, formatted or in Markdown", () => {
+  const STEPS =
+    "## Prices\n\n* Always **without VAT**.\n\n<!-- To review in January -->\n\n<example>\n\nDear client.\n\n</example>";
+
+  /** The app at a level, with one skill whose text has what the formatted view can't show. */
+  const setUp = async (level: "beginner" | "intermediate", skillView: "formatted" | "markdown" = "formatted") => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true, level, skillView });
+    const made = await api.skills.create("Proposals");
+    await api.skills.save(made.id, { title: "Proposals", description: "A client asks for a proposal.", steps: STEPS });
+    const save = vi.spyOn(api.skills, "save");
+    render(<Root api={api} />);
+    await click("Skills");
+    await screen.findByLabelText("Skill name");
+    return { api, save };
+  };
+  const pick = async (view: "Formatted" | "Markdown") => {
+    const radio = await screen.findByRole("radio", { name: view });
+    await act(async () => {
+      fireEvent.click(radio);
+    });
+  };
+  const markdownBox = () =>
+    screen.findByRole("textbox", { name: "What to do, in Markdown" }) as Promise<HTMLTextAreaElement>;
+  const saveButton = () => screen.getByRole("button", { name: "Save" });
+
+  it("switches views without changing the text, and remembers the last view", async () => {
+    const { api, save } = await setUp("intermediate");
+    await stepsBox();
+    expect(await screen.findByText(/^3 grey lines: they stay in the file as they are/)).toBeTruthy();
+    await pick("Markdown");
+    expect((await markdownBox()).value).toBe(STEPS);
+    await pick("Formatted");
+    await stepsBox();
+    await pick("Markdown");
+    expect((await markdownBox()).value).toBe(STEPS);
+    expect(saveButton().hasAttribute("disabled")).toBe(true);
+    expect(save).not.toHaveBeenCalled();
+    await waitFor(async () => expect((await api.settings.get()).skillView).toBe("markdown"));
+  });
+
+  it("opens in the view used last", async () => {
+    await setUp("intermediate", "markdown");
+    expect((await markdownBox()).value).toBe(STEPS);
+    expect((screen.getByRole("radio", { name: "Markdown" }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("keeps a Markdown edit as typed, in the formatted view too and when saved", async () => {
+    const { save } = await setUp("intermediate");
+    await pick("Markdown");
+    const edited = STEPS.replace("* Always", "* Always\n* Never by phone,");
+    fireEvent.change(await markdownBox(), { target: { value: edited } });
+    await pick("Formatted");
+    const box = await stepsBox();
+    await waitFor(() => expect(box.querySelectorAll("li")).toHaveLength(2));
+    await click("Save");
+    expect(save).toHaveBeenLastCalledWith("proposals", {
+      title: "Proposals",
+      description: "A client asks for a proposal.",
+      steps: edited,
+    });
+  });
+
+  it("saves an edit made in the formatted view with the grey lines unchanged", async () => {
+    const { save } = await setUp("intermediate");
+    await typeSteps("Net-");
+    await click("Save");
+    expect(save.mock.lastCall?.[1].steps).toBe(
+      "## Net-Prices\n\n- Always **without VAT**.\n\n<!-- To review in January -->\n\n<example>\n\nDear client.\n\n</example>",
+    );
+  });
+
+  it("leads from the line about the grey lines to the Markdown", async () => {
+    await setUp("intermediate");
+    await click("Open in Markdown");
+    expect((await markdownBox()).value).toBe(STEPS);
+  });
+
+  it("has only the formatted view at Beginner, where the line doesn't lead to Markdown", async () => {
+    await setUp("beginner", "markdown");
+    await stepsBox();
+    expect(screen.queryByRole("radiogroup", { name: "How to edit the text" })).toBeNull();
+    expect(
+      await screen.findByText("3 grey lines: the editor can't show them, and they stay in the file as they are."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open in Markdown" })).toBeNull();
+  });
+});
