@@ -5,7 +5,7 @@ import { basename, dirname, join, normalize, sep } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import JSZip from "jszip";
-import type { Skill, SkillDraft, SkillPlace, SkillVersion } from "../shared/model";
+import { type Skill, type SkillDraft, type SkillPlace, type SkillVersion, trimSteps } from "../shared/model";
 import type { SkillPlaces } from "./skillPlaces";
 import type { SkillVersions } from "./skillVersions";
 import { UserError } from "./userError";
@@ -98,7 +98,7 @@ function titleOf(name: string, body: string): string {
 
 /** The body without its first heading, which the editor shows as the title. */
 function stepsOf(body: string): string {
-  return body.replace(/^#\s+.+\r?\n?/m, "").trim();
+  return trimSteps(body.replace(/^#\s+.+\r?\n?/m, ""));
 }
 
 /**
@@ -495,7 +495,7 @@ export class SkillFolder {
   }
 
   private async write(id: string, draft: SkillDraft): Promise<void> {
-    const body = `# ${draft.title.trim()}\n\n${draft.steps.trim()}`;
+    const body = `# ${draft.title.trim()}\n\n${trimSteps(draft.steps)}`;
     // Fields the editor doesn't show, such as a license, stay in the file.
     const { extra } = parseSkill(await readFile(join(this.root, id, "SKILL.md"), "utf8").catch(() => ""));
     await this.writeText(id, formatSkill(id, draft.description, body, extra));
@@ -565,8 +565,10 @@ async function unzipSkill(source: string, to: string): Promise<void> {
     // Unix permissions say when an entry is a link, which would point outside the folder.
     if (f.unixPermissions != null && (Number(f.unixPermissions) & 0o170000) === 0o120000) continue;
     const rel = normalize(f.name.slice(prefix.length));
-    // JSZip cleans a name that climbs out (../), keeping the original: a zip made that way is refused, not repaired.
-    const climbed = f.unsafeOriginalName !== undefined && f.unsafeOriginalName !== f.name;
+    // JSZip cleans a name that climbs out (../) or starts at a root, keeping the original: a zip made that way is
+    // refused, not repaired. It also drops ./ and empty parts, as in ./SKILL.md from Windows' tar, which are fine.
+    const original = f.unsafeOriginalName ?? f.name;
+    const climbed = original.split(/[\\/]/).includes("..") || /^([\\/]|[a-zA-Z]:)/.test(original);
     if (climbed || rel.startsWith("..") || rel.startsWith(sep) || /^[a-zA-Z]:/.test(rel))
       throw new UserError("error.zipOutside");
     await mkdir(dirname(join(to, rel)), { recursive: true });

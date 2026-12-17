@@ -820,7 +820,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         api={api}
         tasks={tasks}
         projects={projects}
-        level={current.level}
+        settings={current}
+        onSettings={(next) => onSettings?.(next)}
         openFirst={skillToOpen}
         onOpenedFirst={clearSkillToOpen}
       />

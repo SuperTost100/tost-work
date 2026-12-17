@@ -46,7 +46,9 @@ describe("the sidebar", () => {
   it("toggles with Ctrl+B, and ignores Cmd+B where Cmd is not the shortcut key", async () => {
     const api = createMemoryApi();
     render(<Root api={api} />);
+    // The button is drawn before the app listens for its shortcuts, so wait for the app as the tests below do.
     await screen.findByRole("button", { name: "Start task" });
+    await act(async () => {});
 
     await press(document.body, { ctrlKey: true });
     expect(sections()).toBeNull();

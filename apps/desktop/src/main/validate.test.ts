@@ -162,6 +162,13 @@ describe("the board's settings", () => {
   });
 });
 
+describe("the skill editor's view", () => {
+  it("keeps formatted or Markdown, and refuses anything else", () => {
+    expect(settingsPatch({ skillView: "markdown" })).toEqual({ skillView: "markdown" });
+    expect(() => settingsPatch({ skillView: "html" })).toThrow(/skillView/);
+  });
+});
+
 describe("IPC validation", () => {
   it("accepts absolute paths and rejects empty or relative ones", () => {
     expect(absolutePath("/Users/giulia/Proposals", "folder")).toBe("/Users/giulia/Proposals");

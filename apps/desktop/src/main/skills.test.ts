@@ -157,6 +157,27 @@ describe("SkillFolder", () => {
     expect(parseSkill(text).description).toBe("Check any PDF.");
   });
 
+  it("writes a skill's text back byte for byte when its steps come back as they were read", async () => {
+    const { root, skills } = await folder();
+    const text =
+      '---\nname: proposals\ndescription: "When the user asks for a proposal."\n---\n\n# Proposals\n\n## Prices\n\n' +
+      "* Always **without VAT**.\n\n<!-- To review in January -->\n\n<example>\n\nDear client.\n\n</example>\n\n" +
+      "[d]: https://example.com\n";
+    await mkdir(join(root, "proposals"), { recursive: true });
+    await writeFile(join(root, "proposals", "SKILL.md"), text);
+    const skill = await skills.get("proposals");
+    if (!skill) throw new Error("no skill");
+    await skills.save("proposals", { title: skill.title, description: skill.description, steps: skill.steps });
+    expect(await readFile(join(root, "proposals", "SKILL.md"), "utf8")).toBe(text);
+  });
+
+  it("keeps the spaces that start a code block at the top of the steps", async () => {
+    const { skills } = await folder();
+    const made = await skills.create("Echo", "", "\n\n    echo hello\n\nThen check.\n\n");
+    expect(made.steps).toBe("    echo hello\n\nThen check.");
+    expect((await skills.get(made.id))?.steps).toBe("    echo hello\n\nThen check.");
+  });
+
   it("puts the folder back when a renamed skill can't be written", async () => {
     const { root, skills } = await folder();
     const made = await skills.create("Old name");
@@ -368,6 +389,21 @@ describe("SkillFolder", () => {
     // Nothing was left behind by the refused import.
     expect((await readdir(root)).filter((n) => !n.startsWith(".")).sort()).toEqual(["brand-voice"]);
     expect((await readdir(root)).some((n) => n.startsWith(".import-"))).toBe(false);
+  });
+
+  it("imports a zip whose names start with ./, as Windows' tar makes them, and refuses one that names a root", async () => {
+    const { base, skills } = await folder();
+    const zip = new JSZip();
+    zip.file("./SKILL.md", "---\nname: tidy\ndescription: x\n---\n# Tidy\n\nx");
+    zip.file("./examples//good.md", "x");
+    await writeFile(join(base, "tidy.zip"), await zip.generateAsync({ type: "nodebuffer" }));
+    expect(await skills.import(join(base, "tidy.zip"))).toMatchObject({ title: "Tidy" });
+
+    const rooted = new JSZip();
+    rooted.file("SKILL.md", "---\nname: bad\ndescription: x\n---\nx");
+    rooted.file("/escape.txt", "x");
+    await writeFile(join(base, "rooted.zip"), await rooted.generateAsync({ type: "nodebuffer" }));
+    await expect(skills.import(join(base, "rooted.zip"))).rejects.toThrow(/outside its folder/);
   });
 
   it("exports a skill as a zip with its folder on top, and imports it back as the same skill", async () => {

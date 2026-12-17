@@ -166,6 +166,7 @@ describe("Store", () => {
       sidebarHidden: false,
       boardView: "list",
       boardGroup: "status",
+      skillView: "formatted",
       debug: false,
       setupDone: false,
       unconfinedAcknowledged: false,

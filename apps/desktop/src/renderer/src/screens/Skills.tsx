@@ -17,21 +17,25 @@ import { useConfirm } from "@/lib/useConfirm";
 import { LanguageContext, useT } from "@/lib/useT";
 import type { TostWorkApi } from "../../../shared/api";
 import {
+  DEFAULT_SETTINGS,
   LEVELS,
-  type Level,
   type Project,
+  type Settings,
+  SKILL_VIEWS,
   type Skill,
   type SkillDraft,
   type SkillPlace,
   type SkillVersion,
+  type SkillView,
   type Task,
+  trimSteps,
 } from "../../../shared/model";
 
 const draftOf = (s: Skill): SkillDraft => ({ title: s.title, description: s.description, steps: s.steps });
 const same = (a: SkillDraft, b: SkillDraft) =>
   a.title.trim() === b.title.trim() &&
   a.description.trim() === b.description.trim() &&
-  a.steps.trim() === b.steps.trim();
+  trimSteps(a.steps) === trimSteps(b.steps);
 const byTitle = (a: Skill, b: Skill) => a.title.localeCompare(b.title);
 
 /** The name a task records when it reads a skill: its id, the folder's name, or @ and the folder's for a guide. */
@@ -47,15 +51,17 @@ export function Skills({
   api,
   tasks = [],
   projects = [],
-  level = "beginner",
+  settings = DEFAULT_SETTINGS,
+  onSettings,
   openFirst = null,
   onOpenedFirst,
 }: {
   api: TostWorkApi;
   tasks?: Task[];
   projects?: Project[];
-  /** From Intermediate, a skill can be kept in one project only. */
-  level?: Level;
+  /** The level, for the Markdown view and, from Intermediate, keeping a skill in one project only. */
+  settings?: Pick<Settings, "level" | "skillView">;
+  onSettings?: (settings: Settings) => void;
   /** The skill to open first, such as one just made from a project's skills card. */
   openFirst?: string | null;
   /** Called once that skill is open, so a later visit opens on the user's first skill again. */
@@ -79,6 +85,19 @@ export function Skills({
     .filter((g) => g.skills.length > 0);
   const open = skills?.find((s) => s.id === openId) ?? null;
   const dirty = open !== null && !open.builtIn && draft !== null && !same(draft, draftOf(open));
+  // "What to do" formatted or as its Markdown, the same draft either way. Beginner has the formatted view only. The
+  // choice changes at once and is saved behind it, so the next skill opens in it too.
+  const switchable = settings.level !== "beginner";
+  const [chosenView, setChosenView] = useState<SkillView>(settings.skillView);
+  const view = switchable ? chosenView : "formatted";
+  const pickView = (next: SkillView) => {
+    if (next === view) return;
+    setChosenView(next);
+    void api.settings.update({ skillView: next }).then(onSettings, (err: unknown) => setError(errorText(err)));
+  };
+  // How many lines the formatted view shows grey, as the open skill's editor counts them.
+  const [raw, setRaw] = useState({ id: "", lines: 0 });
+  const rawLines = raw.id === openId ? raw.lines : 0;
 
   const show = useCallback((skill: Skill | null) => {
     setOpenId(skill?.id ?? null);
@@ -356,7 +375,7 @@ export function Skills({
     const names = new Intl.ListFormat(lang, { type: "conjunction" }).format(offIn.map((p) => p.name));
     return { line, body: t("skills.whereExcept", { names }) };
   };
-  const canKeepInOne = LEVELS.indexOf(level) >= LEVELS.indexOf("intermediate") && projects.length > 0;
+  const canKeepInOne = LEVELS.indexOf(settings.level) >= LEVELS.indexOf("intermediate") && projects.length > 0;
   // A new place, on the skill in the list, without touching what's typed in the editor.
   const placed = (id: string, place: SkillPlace) =>
     setSkills((list) =>
@@ -520,19 +539,78 @@ export function Skills({
                 value={draft.description}
                 onChange={(e) => setDraft({ ...draft, description: e.target.value })}
               />
-              <div className="doc-h" aria-hidden="true">
-                {t("skills.steps")}
+              <div className="doc-h steps-h">
+                <span aria-hidden="true">{t("skills.steps")}</span>
+                {switchable && (
+                  <div className="seg" role="radiogroup" aria-label={t("skills.view")}>
+                    {SKILL_VIEWS.map((v) => (
+                      <label key={v}>
+                        <input
+                          type="radio"
+                          className="sr"
+                          name="skill-view"
+                          checked={view === v}
+                          onChange={() => pickView(v)}
+                        />
+                        <span className={view === v ? "on" : undefined}>
+                          {t(v === "formatted" ? "skills.formatted" : "skills.markdown")}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                )}
               </div>
-              {/* A new editor per skill, so undo never reaches into another skill's text. */}
-              <MarkdownEditor
-                key={open.id}
-                id="skill-steps"
-                label={t("skills.steps")}
-                readOnly={open.builtIn}
-                placeholder={t("skills.stepsHint")}
-                value={draft.steps}
-                onChange={(steps) => setDraft((d) => (d ? { ...d, steps } : d))}
-              />
+              {view === "markdown" ? (
+                <textarea
+                  id="skill-steps"
+                  className="md-plain"
+                  aria-label={t("skills.stepsMarkdown")}
+                  spellCheck={false}
+                  translate="no"
+                  readOnly={open.builtIn}
+                  placeholder={t("skills.stepsHint")}
+                  value={draft.steps}
+                  onChange={(e) => setDraft({ ...draft, steps: e.target.value })}
+                />
+              ) : (
+                <>
+                  {rawLines > 0 && (
+                    <p className="md-note">
+                      <Icon name="information" className="md-note-icon" />
+                      <span>
+                        {switchable
+                          ? rawLines === 1
+                            ? t("skills.rawOne")
+                            : t("skills.raw", { n: String(rawLines) })
+                          : rawLines === 1
+                            ? t("skills.rawOneBeginner")
+                            : t("skills.rawBeginner", { n: String(rawLines) })}
+                        {switchable && (
+                          <>
+                            {" "}
+                            <button type="button" className="md-note-open" onClick={() => pickView("markdown")}>
+                              {t("skills.rawOpen")}
+                            </button>
+                          </>
+                        )}
+                      </span>
+                    </p>
+                  )}
+                  {/* A new editor per skill, so undo never reaches into another skill's text. Switching to the
+                      Markdown and back starts it again from the draft, which it doesn't change until it's edited. */}
+                  <MarkdownEditor
+                    key={open.id}
+                    id="skill-steps"
+                    label={t("skills.steps")}
+                    readOnly={open.builtIn}
+                    placeholder={t("skills.stepsHint")}
+                    value={draft.steps}
+                    onChange={(steps) => setDraft((d) => (d ? { ...d, steps } : d))}
+                    onRawLines={(lines) => setRaw({ id: open.id, lines })}
+                    keepRaw
+                  />
+                </>
+              )}
               {!open.builtIn && (
                 <>
                   <div className="doc-h">{t("skills.files")}</div>

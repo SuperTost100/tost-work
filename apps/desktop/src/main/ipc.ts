@@ -43,6 +43,7 @@ import {
   describe,
   readablePath,
   removeCopies,
+  runsWhenOpened,
   savablePaths,
   saveCopies,
   takeDropped,
@@ -677,8 +678,11 @@ export function registerIpc(
       throw err;
     }
   });
+  // A file that would run when opened, such as a script the AI wrote, is shown in its folder instead.
   handle(IPC.filesOpen, async (_e, taskId: unknown, path: unknown) => {
-    const error = await shell.openPath(await fileOf(taskId, path, false));
+    const file = await fileOf(taskId, path, false);
+    if (await runsWhenOpened(file)) return shell.showItemInFolder(file);
+    const error = await shell.openPath(file);
     if (error) throw new Error(error);
   });
   handle(IPC.filesReveal, async (_e, taskId: unknown, path: unknown) =>

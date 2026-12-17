@@ -15,7 +15,7 @@
   wait here until the release bumps the version.
 -->
 
-## 0.1.1-dev
+## 0.1.2-dev
 
 ### en
 
@@ -25,7 +25,9 @@
 - **Rename with a double-click:** double-click a task's title, in the task's header or in Recent tasks, to rename it. A right-click on a task in a project's list opens the same menu as in Recent tasks and on the Board.
 - **Expired sign-ins:** when your Claude or ChatGPT sign-in has expired, the task now says so, with a button to Settings, where the AI shows "Sign in" again. Before, the task showed a technical message about a terminal command.
 - **A folder that doesn't answer:** when a task starts in a folder on a drive that has stopped answering, the folder check now gives up after 15 seconds with a message, and Stop works at once. Before, the task kept running, and Tost Work couldn't quit.
-- **Smaller fixes:** after "Allow overwrite", a task no longer asks a second time to delete the same file. A link in a reply to a file in a folder with a space in its name now shows as its text. A long folder path is cut at its start, so the folder's name stays visible.
+- **Questions with several answers:** when the AI asks a question where more than one answer fits, the card says "You can choose more than one", and you can tick several and still add your own words.
+- **Update each AI from Settings:** each AI in Settings > AI accounts shows the version of Claude Code or Codex it runs through, with an Update button that installs the newest one. While a task is using that AI, the button can be pressed once the task ends.
+- **Smaller fixes:** after "Allow overwrite", a task no longer asks a second time to delete the same file. A link in a reply to a file in a folder with a space in its name now shows as its text. A long folder path is cut at its start, so the folder's name stays visible. More of the commands that replace a file on Windows now ask you first.
 
 ### it
 
@@ -35,7 +37,9 @@
 - **Rinominare con un doppio clic:** fai doppio clic sul titolo di un'attività, nell'intestazione o in Attività recenti, per rinominarla. Il clic destro su un'attività nell'elenco di un progetto apre lo stesso menu di Attività recenti e della Bacheca.
 - **Accessi scaduti:** quando il tuo accesso a Claude o a ChatGPT è scaduto, ora l'attività lo dice, con un pulsante che porta alle Impostazioni, dove l'AI mostra di nuovo «Accedi». Prima l'attività mostrava un messaggio tecnico su un comando da Terminale.
 - **Una cartella che non risponde:** quando un'attività parte in una cartella su un disco che ha smesso di rispondere, il controllo della cartella ora si arrende dopo 15 secondi con un messaggio, e Interrompi funziona subito. Prima l'attività restava in corso e Tost Work non riusciva a chiudersi.
-- **Correzioni più piccole:** dopo «Consenti di sostituire» un'attività non chiede più una seconda volta di eliminare lo stesso file. Un link a un file in una cartella con uno spazio nel nome ora si vede come testo. Un percorso lungo viene tagliato all'inizio, così il nome della cartella resta visibile.
+- **Domande con più risposte:** quando l'AI fa una domanda a cui si adatta più di una risposta, la scheda dice «Puoi scegliere più risposte», e puoi spuntarne diverse e aggiungere anche parole tue.
+- **Aggiornare ogni AI dalle Impostazioni:** in Impostazioni > Account AI ogni AI mostra la versione di Claude Code o di Codex con cui funziona, con un pulsante Aggiorna che installa la più recente. Se un'attività sta usando quell'AI, il pulsante si può premere quando l'attività finisce.
+- **Correzioni più piccole:** dopo «Consenti di sostituire» un'attività non chiede più una seconda volta di eliminare lo stesso file. Un link a un file in una cartella con uno spazio nel nome ora si vede come testo. Un percorso lungo viene tagliato all'inizio, così il nome della cartella resta visibile. Su Windows, altri comandi che sostituiscono un file ora ti chiedono prima il permesso.
 
 ## 0.1.0-alpha
 

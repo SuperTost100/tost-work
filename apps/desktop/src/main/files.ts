@@ -32,6 +32,29 @@ export async function readablePath(task: Task, requested: string, limitSize = tr
   return real;
 }
 
+/**
+ * Types the system runs, rather than shows, when a file is opened: Windows' programs, scripts and shortcuts (a .js or
+ * .vbs runs in Windows Script Host, a .py or .pyz in Python's launcher), a Mac's .command and .tool in Terminal, and
+ * Linux's .desktop launchers.
+ */
+const RUNS = new Set([
+  ...["exe", "com", "scr", "pif", "msi", "msp", "cpl", "bat", "cmd", "ps1", "psm1", "vbs", "vbe", "js", "jse", "wsf"],
+  ...["wsh", "hta", "lnk", "url", "reg", "jar", "appref-ms", "py", "pyw", "pyz", "pyzw", "msc", "application"],
+  ...["command", "tool", "terminal", "workflow", "app", "pkg", "sh", "desktop", "appimage", "run"],
+]);
+
+/**
+ * Whether opening a file would run it outside the sandbox the AI worked in: its type is one the system runs, or, on a
+ * Mac or Linux, it has no type and is marked as a program, which a Mac opens in Terminal and runs. A document marked
+ * as a program, as every file on some USB sticks and network drives is, opens in its own app. Open shows a file that
+ * would run in its folder.
+ */
+export async function runsWhenOpened(path: string): Promise<boolean> {
+  const ext = extname(path).slice(1).toLowerCase();
+  if (RUNS.has(ext)) return true;
+  return !ext && process.platform !== "win32" && ((await stat(path)).mode & 0o111) !== 0;
+}
+
 /** The files a task made that still exist, resolved through symlinks, each checked to sit inside the task's folder. */
 export async function savablePaths(task: Task): Promise<string[]> {
   const folder = await realpath(task.workdir);
@@ -162,6 +185,10 @@ export async function saveCopies(
   trash: (path: string) => Promise<void>,
 ): Promise<{ saved: string[]; cancelled: boolean }> {
   const saved: string[] = [];
+  // The files this save wrote, by device and inode, so a name that's taken by one of them is found however the disk
+  // compares names: Report.docx and report.docx are one file on a Mac's or Windows' disk.
+  const written = new Set<string>();
+  const fileKey = (info: { dev: number; ino: number }) => `${info.dev}:${info.ino}`;
   const destination = await realpath(folder);
   for (const source of sources) {
     let target = join(destination, basename(source));
@@ -170,13 +197,21 @@ export async function saveCopies(
       saved.push(target);
       continue;
     }
-    if (await exists(target)) {
+    // Two of the task's files share a name, such as site/index.html and docs/index.html: the second gets a free name
+    // rather than a question about the copy saved a moment ago.
+    const there = await stat(target).catch((err: NodeJS.ErrnoException) => {
+      if (err.code === "ENOENT") return null;
+      throw err;
+    });
+    if (there && written.has(fileKey(there))) target = await freeName(destination, basename(source));
+    else if (there) {
       const choice = await ask(basename(source));
       if (choice === "cancel") return { saved, cancelled: true };
       if (choice === "replace") await trash(target);
       else target = await freeName(destination, basename(source));
     }
     await copyFile(source, target, constants.COPYFILE_EXCL);
+    written.add(fileKey(await stat(target)));
     saved.push(target);
   }
   return { saved, cancelled: false };

@@ -1,6 +1,7 @@
 import type { Editor } from "@milkdown/kit/core";
 import { editorViewCtx } from "@milkdown/kit/core";
 import { TextSelection } from "@milkdown/kit/prose/state";
+import type { EditorView } from "@milkdown/kit/prose/view";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createRef } from "react";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -458,5 +459,131 @@ describe("MarkdownEditor", () => {
     expect(screen.getByRole("option", { selected: true }).textContent).toBe("Numbered list");
     await press(box, "Enter");
     expect(seen.at(-1)).toBe("1. Read");
+  });
+
+  describe("what the formatted view can't show", () => {
+    const RAW =
+      "## Prices\n\n* Always **without VAT**.\n\n<!-- To review in January -->\n\n<example>\n\nDear client.\n\n</example>";
+
+    /** Runs a change on the editor's text as a keyboard or menu would, through the editor's own checks. */
+    const change = (editor: Editor | null, edit: (view: EditorView) => void) =>
+      act(async () => {
+        editor?.action((ctx) => edit(ctx.get(editorViewCtx)));
+      });
+
+    it("shows comments and tags as grey lines, counted, and gives them back unchanged after an edit", async () => {
+      const seen: string[] = [];
+      const counts: number[] = [];
+      render(
+        <MarkdownEditor value={RAW} label="Steps" onChange={(m) => seen.push(m)} onRawLines={(n) => counts.push(n)} />,
+      );
+      const box = await started("Steps");
+      const lines = [...box.querySelectorAll(".md-raw")];
+      expect(lines.map((l) => l.textContent)).toEqual(["<!-- To review in January -->", "<example>", "</example>"]);
+      expect(lines.every((l) => l.getAttribute("contenteditable") === "false")).toBe(true);
+      expect(counts.at(-1)).toBe(3);
+      // Showing the text isn't an edit, so the "*" stays until something is changed.
+      expect(seen).toEqual([]);
+      await paste(box, "Net ");
+      expect(seen.at(-1)).toBe(
+        "## Net Prices\n\n- Always **without VAT**.\n\n<!-- To review in January -->\n\n<example>\n\nDear client.\n\n</example>",
+      );
+    });
+
+    it("doesn't take a grey line out, even with all the text selected and deleted", async () => {
+      const seen: string[] = [];
+      const editor = createRef<Editor>();
+      render(<MarkdownEditor value={RAW} label="Steps" editorRef={editor} onChange={(m) => seen.push(m)} keepRaw />);
+      const box = await started("Steps");
+      await change(editor.current, (view) => view.dispatch(view.state.tr.delete(0, view.state.doc.content.size)));
+      await change(editor.current, (view) => {
+        let at = -1;
+        view.state.doc.descendants((node, pos) => {
+          if (at < 0 && node.type.name === "html") at = pos;
+        });
+        view.dispatch(view.state.tr.delete(at, at + 1));
+      });
+      expect(box.querySelectorAll(".md-raw")).toHaveLength(3);
+      expect(seen).toEqual([]);
+    });
+
+    it("lets a grey line be deleted where nothing else could change it, as in a project's instructions", async () => {
+      const seen: string[] = [];
+      const editor = createRef<Editor>();
+      render(<MarkdownEditor value={RAW} label="Steps" editorRef={editor} onChange={(m) => seen.push(m)} />);
+      const box = await started("Steps");
+      expect(box.querySelectorAll(".md-raw")).toHaveLength(3);
+      await change(editor.current, (view) => view.dispatch(view.state.tr.delete(0, view.state.doc.content.size)));
+      expect(box.querySelectorAll(".md-raw")).toHaveLength(0);
+      expect(seen.at(-1)).toBe("");
+    });
+
+    it("doesn't let typing join a grey line, which would change it", async () => {
+      const seen: string[] = [];
+      const editor = createRef<Editor>();
+      render(<MarkdownEditor value={RAW} label="Steps" editorRef={editor} onChange={(m) => seen.push(m)} keepRaw />);
+      const box = await started("Steps");
+      await change(editor.current, (view) => {
+        let after = -1;
+        view.state.doc.descendants((node, pos) => {
+          if (after < 0 && node.type.name === "html") after = pos + node.nodeSize;
+        });
+        view.dispatch(view.state.tr.insertText("x", after));
+      });
+      expect(box.querySelector(".md-raw")?.textContent).toBe("<!-- To review in January -->");
+      expect(seen).toEqual([]);
+    });
+
+    it("keeps a link's definition line, used or not, and the link still goes to its address", async () => {
+      const seen: string[] = [];
+      render(
+        <MarkdownEditor
+          value={
+            "See [the price list][prices].\n\n[prices]: https://example.com/prices\n\n[old]: https://example.com/old"
+          }
+          label="Steps"
+          onChange={(m) => seen.push(m)}
+        />,
+      );
+      const box = await started("Steps");
+      expect([...box.querySelectorAll(".md-raw")].map((l) => l.textContent)).toEqual([
+        "[prices]: https://example.com/prices",
+        "[old]: https://example.com/old",
+      ]);
+      await paste(box, "Please ");
+      expect(seen.at(-1)).toBe(
+        "Please See [the price list](https://example.com/prices).\n\n[prices]: https://example.com/prices\n\n[old]: https://example.com/old",
+      );
+    });
+
+    it("keeps a definition that goes on to a second line inside a quote, with its title on that line", async () => {
+      const seen: string[] = [];
+      render(
+        <MarkdownEditor
+          value={'> See [the list][x].\n>\n> [x]: https://example.com\n>   "The list"'}
+          label="Steps"
+          onChange={(m) => seen.push(m)}
+        />,
+      );
+      const box = await started("Steps");
+      await paste(box, "Please ");
+      expect(seen.at(-1)).toBe(
+        '> Please See [the list](https://example.com "The list").\n>\n> [x]: https://example.com\n>   "The list"',
+      );
+    });
+
+    it("lets a grey line go once a new value without it comes in, such as a restored version", async () => {
+      const seen: string[] = [];
+      const counts: number[] = [];
+      const editor = createRef<Editor>();
+      const props = { label: "Steps", editorRef: editor, onChange: (m: string) => seen.push(m) };
+      const { rerender } = render(<MarkdownEditor value={RAW} {...props} onRawLines={(n) => counts.push(n)} />);
+      const box = await started("Steps");
+      rerender(<MarkdownEditor value="Only text" {...props} onRawLines={(n) => counts.push(n)} />);
+      await waitFor(() => expect(box.textContent).toBe("Only text"));
+      expect(counts.at(-1)).toBe(0);
+      await change(editor.current, (view) => view.dispatch(view.state.tr.insertText("New ", 1)));
+      expect(seen.at(-1)).toBe("New Only text");
+    });
   });
 });
