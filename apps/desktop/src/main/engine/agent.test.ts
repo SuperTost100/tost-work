@@ -2128,14 +2128,16 @@ describe("Commands that replace a file", () => {
         await writeFile(join(work, `d${i}`, "build.py"), "print('ok')\n");
         folders.push(`cd ${join(work, `d${i}`)}`);
       }
+      // Twenty-one scripts of different names in one folder.
+      const names = Array.from({ length: 21 }, (_, i) => `step${i}.py`);
+      for (const name of names) await writeFile(join(work, name), "print('ok')\n");
       const answers = await go(async (run) => {
         await run(`${aliases.join(" && ")} && python3 build.py`);
         await run(`${folders.join(" && ")} && python3 build.py`);
+        await run(names.map((name) => `python3 ${name}`).join(" && "));
       });
-      expect(answers.map(verdict)).toEqual([
-        { decision: "allow" },
-        { decision: "deny", says: expect.stringMatching(/more scripts than Tost Work reads/) },
-      ]);
+      const tooMany = { decision: "deny", says: expect.stringMatching(/more scripts than Tost Work reads/) };
+      expect(answers.map(verdict)).toEqual([{ decision: "allow" }, tooMany, tooMany]);
     });
 
     it(`refuses a command that moves files out of the folder, and lets one move them inside it, on ${provider}`, async () => {

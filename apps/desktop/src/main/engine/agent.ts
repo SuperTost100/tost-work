@@ -1509,8 +1509,7 @@ export class AgentEngine implements Engine, ToolHandler {
     const read = new Set<string>();
     const paths = pathsFor(cwd);
     const folders = commandFolders(command, cwd, powershell);
-    // shortcut: the first 10 scripts a command names are read; a command that names more is rare enough to leave.
-    for (const name of scriptsNamed(command).slice(0, 10))
+    for (const name of scriptsNamed(command))
       for (const path of new Set(folders.map((folder) => paths.resolve(folder, name)))) {
         if (await outside(live.workdir, path)) continue;
         const entry = await stat(path).catch(() => null);
