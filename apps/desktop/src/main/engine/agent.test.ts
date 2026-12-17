@@ -2118,3 +2118,61 @@ describe("Commands that replace a file", () => {
     });
   }
 });
+
+describe("A run that ends early", () => {
+  it("stops the CLI when whoever reads the run stops reading, such as a runner whose save failed", async () => {
+    let signal: AbortSignal | undefined;
+    const { funnel } = fakeFunnel(async (input, emit) => {
+      signal = input.signal;
+      emit({ type: "text.delta", text: "Sto scrivendo" });
+      // The CLI goes on working until it's stopped.
+      await new Promise((r) => input.signal?.addEventListener("abort", r, { once: true }));
+      return { text: "", finishReason: "cancelled" };
+    });
+    const engine = new AgentEngine(funnel, () => "it", PASSES);
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    const reading = (async () => {
+      for await (const e of engine.run({
+        task: task(),
+        project: null,
+        workdir: "/w",
+        followUp: null,
+        signal: new AbortController().signal,
+      }))
+        if (e.type === "text") throw new Error("database is locked");
+    })();
+    await expect(reading).rejects.toThrow("database is locked");
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it("leaves a later run of the task in place when an earlier one ends after it started", async () => {
+    let finishFirst = () => {};
+    const answers: unknown[] = [];
+    const { funnel } = fakeFunnel(async (input) => {
+      if (input.prompt?.includes("Prima")) {
+        // A run that ends only after the next one started, as one cut off before its CLI quit.
+        await new Promise<void>((r) => (finishFirst = r));
+        return { text: "" };
+      }
+      finishFirst();
+      await new Promise((r) => setTimeout(r, 20));
+      answers.push(await engine.gate("t1", step("Bash", { command: "ls" })));
+      return { text: "" };
+    });
+    const engine = new AgentEngine(funnel, () => "it", PASSES);
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    const drain = async (brief: string) => {
+      for await (const _ of engine.run({
+        task: task({ brief }),
+        project: null,
+        workdir: "/w",
+        followUp: null,
+        signal: new AbortController().signal,
+      }));
+    };
+    const first = drain("Prima");
+    await new Promise((r) => setTimeout(r, 20));
+    await Promise.all([first, drain("Seconda")]);
+    expect(answers).toEqual([{ decision: "allow" }]);
+  });
+});

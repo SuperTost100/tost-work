@@ -424,6 +424,8 @@ interface Live {
   queue: Promise<void>;
   /** Approvals a step is waiting on, by id. */
   pending: Set<string>;
+  /** The last card asked for: the next one goes up once it's decided. */
+  cards: Promise<unknown>;
   /** Codex's steps that its hook allowed, by call id: each command and file change it starts must be one. */
   allowed: Set<string>;
   log: TaskLog;
@@ -860,7 +862,8 @@ export class AgentEngine implements Engine, ToolHandler {
     const release = () => {
       stopped.removeEventListener("abort", onStop);
       tools.close(session.token);
-      this.live.delete(task.id);
+      // Only this run's own entry: a run of the task that started meanwhile has its own.
+      if (this.live.get(task.id)?.channel === channel) this.live.delete(task.id);
     };
 
     // A task started on the course key keeps running on it. Removed or replaced with another vendor's, it can't.
@@ -919,6 +922,7 @@ export class AgentEngine implements Engine, ToolHandler {
       trashed: new Set(),
       queue: Promise.resolve(),
       pending: new Set(),
+      cards: Promise.resolve(),
       allowed: new Set(),
       log,
     };
@@ -1112,8 +1116,16 @@ export class AgentEngine implements Engine, ToolHandler {
       }
     })();
 
-    yield* channel;
-    await pump;
+    let drained = false;
+    try {
+      yield* channel;
+      drained = true;
+    } finally {
+      // Whoever reads the run stopped before its end, such as a runner that couldn't save the task: the CLI stops too,
+      // so it doesn't go on working in the folder with nobody to see its cards.
+      if (!drained) abort.abort();
+      await pump;
+    }
   }
 
   /** Questions never hold a run: the agent ended its turn, so the runner sends the answer as the next message. */
@@ -1615,11 +1627,27 @@ export class AgentEngine implements Engine, ToolHandler {
     return "allow";
   }
 
-  /** Shows the card for a step that waits on the user, and waits for the decision or for the run to end. */
+  /**
+   * Shows the card for a step that waits on the user, and waits for the decision or for the run to end. A task shows
+   * one card at a time, so a step that asks while another card is up, as parallel steps can, waits for its decision.
+   */
   private askApproval(taskId: string, action: "overwrite" | "delete", paths: string[]): Promise<Decision | null> {
     const live = this.live.get(taskId);
     // After Stop nothing new goes on the task: an abort that already happened never fires its listener.
     if (!live || live.signal.aborted) return Promise.resolve(null);
+    const asked = live.cards.then(() => this.showCard(taskId, live, action, paths));
+    live.cards = asked;
+    return asked;
+  }
+
+  private showCard(
+    taskId: string,
+    live: Live,
+    action: "overwrite" | "delete",
+    paths: string[],
+  ): Promise<Decision | null> {
+    // The run ended while the card waited its turn, by Stop or with the turn: it never goes up.
+    if (live.signal.aborted || this.live.get(taskId) !== live) return Promise.resolve(null);
     const id = randomUUID();
     this.approvals.set(id, { taskId, action, paths });
     return new Promise((resolve) => {
