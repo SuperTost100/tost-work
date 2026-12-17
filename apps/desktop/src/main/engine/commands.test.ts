@@ -521,6 +521,24 @@ describe("FileNames", () => {
     expect(named("ls")).toEqual([]);
   });
 
+  it("finds a name with an apostrophe, however the command escapes it", () => {
+    const files = ["/w/Relazione dell'anno.docx", "/w/L'offerta.docx"];
+    const named = (text: string) => index(files).named(text, "/w", "/w");
+    const report = "/w/Relazione dell'anno.docx";
+    const offer = "/w/L'offerta.docx";
+    // The backslash of Python, JavaScript and the shells.
+    expect(
+      named("python3 - <<'EOF'\nDocument('Relazione dell\\'anno.docx').save('Relazione dell\\'anno.docx')\nEOF"),
+    ).toEqual([report]);
+    expect(named('node -e "fs.writeFileSync(\'L\\\'offerta.docx\', x)"')).toEqual([offer]);
+    // A POSIX shell closes the quote, escapes the apostrophe and opens it again, in either of its two ways.
+    expect(named("python3 fill.py 'L'\\''offerta.docx'")).toEqual([offer]);
+    expect(named(`python3 fill.py 'L'"'"'offerta.docx'`)).toEqual([offer]);
+    // PowerShell doubles it inside single quotes, or escapes it with a backtick.
+    expect(named("python3 fill.py 'Relazione dell''anno.docx'")).toEqual([report]);
+    expect(named("python3 fill.py Relazione` dell`'anno.docx")).toEqual([report]);
+  });
+
   it("doesn't take a name for part of a longer one", () => {
     const named = (text: string) => index(["/w/a.txt"]).named(text, "/w", "/w");
     for (const text of ["cat data.txt", "cat my-a.txt", "cat a.txt.bak", "cat a.txt2", "cat x.a.txt"])
