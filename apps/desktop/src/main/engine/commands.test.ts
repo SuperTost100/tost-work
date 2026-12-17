@@ -530,7 +530,7 @@ describe("FileNames", () => {
     expect(
       named("python3 - <<'EOF'\nDocument('Relazione dell\\'anno.docx').save('Relazione dell\\'anno.docx')\nEOF"),
     ).toEqual([report]);
-    expect(named('node -e "fs.writeFileSync(\'L\\\'offerta.docx\', x)"')).toEqual([offer]);
+    expect(named("node -e \"fs.writeFileSync('L\\'offerta.docx', x)\"")).toEqual([offer]);
     // A POSIX shell closes the quote, escapes the apostrophe and opens it again, in either of its two ways.
     expect(named("python3 fill.py 'L'\\''offerta.docx'")).toEqual([offer]);
     expect(named(`python3 fill.py 'L'"'"'offerta.docx'`)).toEqual([offer]);

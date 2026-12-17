@@ -347,7 +347,7 @@ for (const provider of ["codex", "claude"] as const) {
         answers.push(await run("python3 fill.py 'L'\\''offerta.docx'", () => writeFile(offer, "v2")));
       });
       expect([cards, answers]).toEqual([[], [true, true]]);
-      expect(ctx.get().kept?.map((k) => k.path).sort()).toEqual([offer, report].sort());
+      expect(ctx.get().kept?.map((k) => k.path)).toEqual([report, offer]);
       expect(ctx.get().unkept ?? []).toEqual([]);
       for (const path of [report, offer]) {
         expect(listed(ctx.get(), path)).toEqual({ path, ...CHANGED });
