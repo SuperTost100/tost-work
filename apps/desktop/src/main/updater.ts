@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { UpdateFailure, UpdateState, WindowQuestion } from "../shared/api";
 import { type Language, translate } from "../shared/i18n";
@@ -180,9 +180,36 @@ export function packageTypeIn(resourcesPath: string): string | null {
 }
 
 /**
+ * Whether a source in apt's sources folder points at the Tost Work apt repository outside a comment, in either format
+ * apt reads there (.list and .sources). The .deb's install script adds one, but it leaves an existing file alone and
+ * only logs a failure, so without one apt brings no new versions.
+ */
+export function aptSourceIn(dir = "/etc/apt/sources.list.d"): boolean {
+  let files: string[];
+  try {
+    files = readdirSync(dir).filter((f) => f.endsWith(".list") || f.endsWith(".sources"));
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw err;
+  }
+  return files.some((f) => {
+    let text: string;
+    try {
+      text = readFileSync(join(dir, f), "utf8");
+    } catch (err) {
+      // A file apt can't use either, such as one only root reads or a folder named like a source, says nothing.
+      if (["ENOENT", "EACCES", "EISDIR"].includes((err as NodeJS.ErrnoException).code ?? "")) return false;
+      throw err;
+    }
+    return text.split("\n").some((line) => /^[^#]*supertost100\.github\.io\/tost-work\/apt/i.test(line));
+  });
+}
+
+/**
  * Why this copy doesn't update itself, or null when it does. The Microsoft Store updates its own build. A development
  * run (`pnpm dev`) has nothing to replace. On Linux only the AppImage can replace itself, and a copy installed from the
- * .deb gets new versions from the apt repository with the system's other updates (#281). The AppImage is checked first
+ * .deb gets new versions from the apt repository with the system's other updates (#281), when its apt source is in
+ * place; without it, it's sent to GitHub like any other Linux copy that isn't the AppImage. The AppImage is checked first
  * because electron-builder packs it from the same folder as the .deb, so a build could leave `package-type` in it.
  */
 export function unavailableReason(app: {
@@ -191,11 +218,12 @@ export function unavailableReason(app: {
   platform: NodeJS.Platform;
   appImage: string | undefined;
   packageType: string | null;
+  aptSource: boolean;
 }): Unavailable | null {
   if (app.windowsStore) return "store";
   if (!app.packaged) return "notPackaged";
   if (app.platform !== "linux" || app.appImage) return null;
-  return app.packageType === "deb" ? "apt" : "notAppImage";
+  return app.packageType === "deb" && app.aptSource ? "apt" : "notAppImage";
 }
 
 /** What electron-updater says when a release lacks the file it looks for, or the file doesn't parse. */

@@ -1,10 +1,11 @@
 import { EventEmitter } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UpdateState } from "../shared/api";
 import {
+  aptSourceIn,
   CHECK_EVERY_MS,
   CHECK_TIMEOUT_MS,
   type Fetch,
@@ -143,6 +144,7 @@ describe("which copies update themselves", () => {
     platform: "darwin" as NodeJS.Platform,
     appImage: undefined,
     packageType: null,
+    aptSource: false,
   };
 
   it("leaves the Microsoft Store build to the Store", () => {
@@ -161,7 +163,10 @@ describe("which copies update themselves", () => {
   });
 
   it("leaves a copy installed from the .deb to apt", () => {
-    expect(unavailableReason({ ...app, platform: "linux", packageType: "deb" })).toBe("apt");
+    expect(unavailableReason({ ...app, platform: "linux", packageType: "deb", aptSource: true })).toBe("apt");
+    // Without the apt source, which the package's install script may have failed to add, apt brings nothing new, so
+    // Settings sends the user to GitHub as before.
+    expect(unavailableReason({ ...app, platform: "linux", packageType: "deb" })).toBe("notAppImage");
     // An .rpm or a pacman package would update through its own system, but none is built, so it keeps the old reason.
     expect(unavailableReason({ ...app, platform: "linux", packageType: "rpm" })).toBe("notAppImage");
     // The AppImage updates itself even if the files it runs from say "deb".
@@ -179,6 +184,25 @@ describe("which copies update themselves", () => {
       expect(packageTypeIn(dir)).toBe("deb");
       writeFileSync(join(dir, "package-type"), "");
       expect(packageTypeIn(dir)).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("finds a source for the Tost Work apt repository", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tost-apt-sources-"));
+    try {
+      expect(aptSourceIn(join(dir, "missing"))).toBe(false);
+      writeFileSync(join(dir, "other.list"), "deb https://example.invalid/apt stable main\n");
+      writeFileSync(join(dir, "commented.list"), "# deb https://supertost100.github.io/tost-work/apt stable main\n");
+      writeFileSync(join(dir, "tost-work.sources.save"), "URIs: https://supertost100.github.io/tost-work/apt\n");
+      mkdirSync(join(dir, "folder.list"));
+      expect(aptSourceIn(dir)).toBe(false);
+      writeFileSync(
+        join(dir, "tost-work.sources"),
+        "# Added by the package.\nURIs: https://supertost100.github.io/tost-work/apt\n",
+      );
+      expect(aptSourceIn(dir)).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
