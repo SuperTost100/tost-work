@@ -116,7 +116,8 @@ export type PlacedInput = Required<Pick<NewTaskInput, "brief" | "projectId" | "a
  */
 export const skillInput = (v: unknown): string | undefined => {
   if (v === undefined || v === null) return undefined;
-  const id = text(v, "skill", 200);
+  // A folder name is at most 255 bytes, or 255 UTF-16 units on Windows, and never longer in UTF-16 units than in bytes.
+  const id = text(v, "skill", 255);
   if (!id || id.startsWith(".") || id.startsWith("@") || /[\\/]/.test(id))
     throw new Error("skill must be the folder name of one of the user's skills");
   return id;
