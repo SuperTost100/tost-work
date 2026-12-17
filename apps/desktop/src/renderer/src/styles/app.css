@@ -4014,68 +4014,6 @@ ol.editable li::before {
   width: min(680px, calc(100vw - 48px));
   max-height: calc(100vh - 48px);
 }
-/* A project's skills: the rows and switches of Settings, each with its "When to use it". */
-.modal.skillsmodal {
-  position: fixed;
-  display: flex;
-  flex-direction: column;
-  width: min(600px, calc(100vw - 48px));
-  max-height: calc(100vh - 48px);
-}
-.skillsmodal .sb {
-  padding: 14px 20px 6px;
-  overflow: auto;
-}
-.skillsmodal .sb > p {
-  margin: 0;
-  font-size: 14px;
-  color: var(--t2);
-}
-.skillsmodal .sb > p + .srow {
-  margin-top: 6px;
-}
-.skillsmodal .sb > p.none {
-  margin-top: 10px;
-  color: var(--t3);
-}
-.skillsmodal h3 {
-  margin: 14px 0 2px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--t3);
-}
-.skillsmodal .srow {
-  flex-wrap: nowrap;
-  padding: 8px 0;
-}
-.skillsmodal .srow:has(+ :is(h3, p.fld-error)),
-.skillsmodal .srow:last-child {
-  border-bottom: 0;
-}
-.skillsmodal .srow .lbl {
-  flex: 1 1 auto;
-}
-.skillsmodal .srow .lbl b {
-  font-size: 14px;
-}
-.skillsmodal .srow .lbl span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.skillsmodal .srow.plain {
-  padding: 5px 0;
-}
-.skillsmodal .srow .tbtn {
-  flex: none;
-  font-size: 13px;
-}
-.skillsmodal .tbtn.add {
-  margin: 2px 0 0 -10px;
-}
-.skillsmodal .mf .t3 {
-  font-size: 13px;
-}
 .modal.legalmodal {
   position: fixed;
   display: flex;
@@ -6638,4 +6576,68 @@ progress.upbar::-webkit-progress-value {
 /* In Skills: the button that moves the open skill between one project and all of them. */
 .smeta .where-acts {
   margin-top: 10px;
+}
+/* A project's skills: the rows and switches of Settings, each with its "When to use it". Near the end, so these
+   narrower rules come after the general rows and dialogs they adjust. */
+.modal.skillsmodal {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  width: min(600px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+}
+.skillsmodal .sb {
+  padding: 14px 20px 6px;
+  overflow: auto;
+}
+.skillsmodal .sb > p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--t2);
+}
+.skillsmodal .sb > p.none {
+  margin-top: 10px;
+  color: var(--t3);
+}
+.skillsmodal h3 {
+  margin: 14px 0 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t3);
+}
+.skillsmodal .srow {
+  flex-wrap: nowrap;
+  padding: 8px 0;
+}
+.skillsmodal .srow:has(+ :is(h3, p.fld-error)),
+.skillsmodal .srow:last-child {
+  border-bottom: 0;
+}
+/* The first row under the lead paragraph keeps a little room from it. */
+.skillsmodal .sb > p + .srow {
+  margin-top: 6px;
+}
+.skillsmodal .srow .lbl {
+  flex: 1 1 auto;
+}
+.skillsmodal .srow .lbl b {
+  font-size: 14px;
+}
+.skillsmodal .srow .lbl span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skillsmodal .srow.plain {
+  padding: 5px 0;
+}
+.skillsmodal .srow .tbtn {
+  flex: none;
+  font-size: 13px;
+}
+.skillsmodal .tbtn.add {
+  margin: 2px 0 0 -10px;
+}
+.skillsmodal .mf .t3 {
+  font-size: 13px;
 }
