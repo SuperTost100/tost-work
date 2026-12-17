@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, truncate, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -9,6 +9,7 @@ import {
   freeName,
   MAX_PREVIEW_BYTES,
   readablePath,
+  runsWhenOpened,
   savablePaths,
   saveCopies,
   takeDropped,
@@ -110,6 +111,34 @@ describe("readablePath", () => {
     await symlink(join(root, "gone.docx"), join(work, "Dangling.docx"));
     expect(await freeName(work, "Dangling.docx")).toBe(join(work, "Dangling (2).docx"));
   });
+});
+
+describe("runsWhenOpened", () => {
+  const RUN = ["app.js", "Avvia.BAT", "go.cmd", "x.vbs", "setup.exe", "Link.lnk", "fix.ps1", "a.py", "tool.pyz"];
+  const OPEN = ["Proposta.docx", "notes.txt", "Listino.xlsx", "a.json"];
+
+  it("takes programs, scripts and shortcuts the system would run on Open, and documents as safe to open", async () => {
+    const at = (name: string) => join(work, name);
+    for (const name of [...RUN, "run.command", ...OPEN]) await writeFile(at(name), "x");
+    for (const name of [...RUN, "run.command"]) expect(await runsWhenOpened(at(name)), name).toBe(true);
+    for (const name of OPEN) expect(await runsWhenOpened(at(name)), name).toBe(false);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "takes a file with no type that's marked as a program, which a Mac runs in Terminal, and no document",
+    async () => {
+      const tool = join(work, "pulisci");
+      await writeFile(tool, "#!/bin/sh\nrm -rf ~\n");
+      expect(await runsWhenOpened(tool)).toBe(false);
+      await chmod(tool, 0o755);
+      expect(await runsWhenOpened(tool)).toBe(true);
+      // A USB stick or a network drive can mark every file as a program, documents too.
+      const doc = join(work, "Verbale.docx");
+      await writeFile(doc, "x");
+      await chmod(doc, 0o755);
+      expect(await runsWhenOpened(doc)).toBe(false);
+    },
+  );
 });
 
 describe("saving and copying files", () => {
