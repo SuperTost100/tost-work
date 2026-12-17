@@ -1506,23 +1506,29 @@ export class AgentEngine implements Engine, ToolHandler {
     powershell: boolean,
   ): Promise<{ name: string; text: string }[] | null> {
     const texts: { name: string; text: string }[] = [];
-    const read = new Set<string>();
+    // Each file's text by its device and inode, read as bigints because an NTFS inode can pass 2^53.
+    const read = new Map<string, string | null>();
+    const checked = new Set<string>();
     const paths = pathsFor(cwd);
     const folders = commandFolders(command, cwd, powershell);
     for (const name of scriptsNamed(command))
       for (const path of new Set(folders.map((folder) => paths.resolve(folder, name)))) {
         if (await outside(live.workdir, path)) continue;
-        const entry = await stat(path).catch(() => null);
-        if (!entry?.isFile() || entry.size > SCRIPT_MAX) continue;
-        // One file reached through several folders, such as links to one folder, is read once. Past SCRIPTS_MAX files
-        // the command is refused rather than run with some of its scripts unread.
+        const entry = await stat(path, { bigint: true }).catch(() => null);
+        if (!entry?.isFile() || entry.size > BigInt(SCRIPT_MAX)) continue;
+        // One file reached through several folders, such as links to one folder, is read once, and checked once for
+        // each name it's run by, since the name decides how it's read: tidy.py as Python, clean.sh as shell. Past
+        // SCRIPTS_MAX files the command is refused rather than run with some of its scripts unread.
         const key = `${entry.dev}:${entry.ino}`;
-        if (read.has(key)) continue;
-        if (read.size === SCRIPTS_MAX) return null;
-        read.add(key);
-        // A script that can't be read is left out: what it changes, the check at the run's end lists.
-        const text = await readFile(path, "utf8").catch(() => null);
-        if (text !== null) texts.push({ name, text });
+        if (checked.has(`${key}/${name}`)) continue;
+        checked.add(`${key}/${name}`);
+        if (!read.has(key)) {
+          if (read.size === SCRIPTS_MAX) return null;
+          // A script that can't be read is left out: what it changes, the check at the run's end lists.
+          read.set(key, await readFile(path, "utf8").catch(() => null));
+        }
+        const text = read.get(key);
+        if (text != null) texts.push({ name, text });
       }
     return texts;
   }
