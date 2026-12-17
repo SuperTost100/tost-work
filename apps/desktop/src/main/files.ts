@@ -199,7 +199,8 @@ export async function saveCopies(
     }
     // Two of the task's files share a name, such as site/index.html and docs/index.html: the second gets a free name
     // rather than a question about the copy saved a moment ago.
-    const there = await stat(target).catch((err: NodeJS.ErrnoException) => {
+    // lstat: a dangling link still takes the name, and the exclusive copy below would fail on it.
+    const there = await lstat(target).catch((err: NodeJS.ErrnoException) => {
       if (err.code === "ENOENT") return null;
       throw err;
     });

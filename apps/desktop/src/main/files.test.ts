@@ -229,6 +229,24 @@ describe("saving and copying files", () => {
     expect(await readFile(join(dest, "a.txt"), "utf8")).toBe("new");
   });
 
+  it("asks about a name a dangling link takes, rather than failing the save", async () => {
+    const [src, dest] = await Promise.all([folder(), folder()]);
+    await writeFile(join(src, "a.txt"), "new");
+    await symlink(join(dest, "gone.txt"), join(dest, "a.txt"));
+    const asked: string[] = [];
+    const result = await saveCopies(
+      [join(src, "a.txt")],
+      dest,
+      async (name) => {
+        asked.push(name);
+        return "keep-both";
+      },
+      async () => {},
+    );
+    expect(asked).toEqual(["a.txt"]);
+    expect(result).toEqual({ saved: [join(dest, "a (2).txt")], cancelled: false });
+  });
+
   it("saves two files of one name under free names, without asking about the copy it just saved", async () => {
     const [site, docs, dest] = await Promise.all([folder(), folder(), folder()]);
     await writeFile(join(site, "index.html"), "site");

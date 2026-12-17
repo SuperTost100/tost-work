@@ -2114,6 +2114,37 @@ describe("Commands that replace a file", () => {
       expect(answers.map(verdict)).toEqual([refused, refused, refused, refused, allowed, allowed, allowed]);
     });
 
+    it(`reads a script once however many folders lead to it, and refuses a command with too many to read, on ${provider}`, async () => {
+      const { go, work } = await folder(provider);
+      await mkdir(join(work, "src"));
+      await writeFile(join(work, "src", "build.py"), "print('ok')\n");
+      // Forty names for one folder, and forty folders with a script each.
+      const aliases: string[] = [];
+      const folders: string[] = [];
+      for (let i = 0; i < 40; i++) {
+        await symlink(join(work, "src"), join(work, `alias${i}`));
+        aliases.push(`cd ${join(work, `alias${i}`)}`);
+        await mkdir(join(work, `d${i}`));
+        await writeFile(join(work, `d${i}`, "build.py"), "print('ok')\n");
+        folders.push(`cd ${join(work, `d${i}`)}`);
+      }
+      // One file under two names, checked as each: as Python it deletes nothing, as a shell script it does.
+      await writeFile(join(work, "tidy.py"), "rm -f *.docx\n");
+      await symlink(join(work, "tidy.py"), join(work, "clean.sh"));
+      // Twenty-one scripts of different names in one folder.
+      const names = Array.from({ length: 21 }, (_, i) => `step${i}.py`);
+      for (const name of names) await writeFile(join(work, name), "print('ok')\n");
+      const answers = await go(async (run) => {
+        await run(`${aliases.join(" && ")} && python3 build.py`);
+        await run(`${folders.join(" && ")} && python3 build.py`);
+        await run(names.map((name) => `python3 ${name}`).join(" && "));
+        await run("python3 tidy.py; bash clean.sh");
+      });
+      const tooMany = { decision: "deny", says: expect.stringMatching(/more scripts than Tost Work reads/) };
+      const deletes = { decision: "deny", says: expect.stringMatching(/Don't delete files with commands/) };
+      expect(answers.map(verdict)).toEqual([{ decision: "allow" }, tooMany, tooMany, deletes]);
+    });
+
     it(`refuses a command that moves files out of the folder, and lets one move them inside it, on ${provider}`, async () => {
       const { asked, go, work } = await folder(provider);
       await mkdir(join(work, "Bozze"));

@@ -134,6 +134,8 @@ export const COPY_MAX = 50 * 1024 * 1024;
 const SLOW_LISTING_MS = 2_000;
 /** The biggest script file in the task's folder whose text is read for the files it names. */
 const SCRIPT_MAX = 256 * 1024;
+/** The most scripts one command may run that the policy reads first. */
+const SCRIPTS_MAX = 20;
 
 /**
  * What a run asks the AI. A task with no conversation yet was stopped, or failed, before its AI read anything, so the
@@ -1285,6 +1287,12 @@ export class AgentEngine implements Engine, ToolHandler {
       const scripts = onlyReads(command, cwd ?? live.workdir, powershell)
         ? []
         : await this.scriptsIn(live, command, cwd ?? live.workdir, powershell);
+      if (!scripts)
+        return {
+          decision: "deny",
+          message:
+            "This command runs more scripts than Tost Work reads before a command runs. Run them in smaller groups.",
+        };
       if (deletesFiles(command) || scripts.some((s) => scriptDeletes(s.name, s.text)))
         return {
           decision: "deny",
@@ -1496,19 +1504,31 @@ export class AgentEngine implements Engine, ToolHandler {
     command: string,
     cwd: string,
     powershell: boolean,
-  ): Promise<{ name: string; text: string }[]> {
+  ): Promise<{ name: string; text: string }[] | null> {
     const texts: { name: string; text: string }[] = [];
+    // Each file's text by its device and inode, read as bigints because an NTFS inode can pass 2^53.
+    const read = new Map<string, string | null>();
+    const checked = new Set<string>();
     const paths = pathsFor(cwd);
     const folders = commandFolders(command, cwd, powershell);
-    // shortcut: the first 10 scripts a command names are read; a command that names more is rare enough to leave.
-    for (const name of scriptsNamed(command).slice(0, 10))
+    for (const name of scriptsNamed(command))
       for (const path of new Set(folders.map((folder) => paths.resolve(folder, name)))) {
         if (await outside(live.workdir, path)) continue;
-        const entry = await stat(path).catch(() => null);
-        if (!entry?.isFile() || entry.size > SCRIPT_MAX) continue;
-        // A script that can't be read is left out: what it changes, the check at the run's end lists.
-        const text = await readFile(path, "utf8").catch(() => null);
-        if (text !== null) texts.push({ name, text });
+        const entry = await stat(path, { bigint: true }).catch(() => null);
+        if (!entry?.isFile() || entry.size > BigInt(SCRIPT_MAX)) continue;
+        // One file reached through several folders, such as links to one folder, is read once, and checked once for
+        // each name it's run by, since the name decides how it's read: tidy.py as Python, clean.sh as shell. Past
+        // SCRIPTS_MAX files the command is refused rather than run with some of its scripts unread.
+        const key = `${entry.dev}:${entry.ino}`;
+        if (checked.has(`${key}/${name}`)) continue;
+        checked.add(`${key}/${name}`);
+        if (!read.has(key)) {
+          if (read.size === SCRIPTS_MAX) return null;
+          // A script that can't be read is left out: what it changes, the check at the run's end lists.
+          read.set(key, await readFile(path, "utf8").catch(() => null));
+        }
+        const text = read.get(key);
+        if (text != null) texts.push({ name, text });
       }
     return texts;
   }
