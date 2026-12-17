@@ -2114,6 +2114,30 @@ describe("Commands that replace a file", () => {
       expect(answers.map(verdict)).toEqual([refused, refused, refused, refused, allowed, allowed, allowed]);
     });
 
+    it(`reads a script once however many folders lead to it, and refuses a command with too many to read, on ${provider}`, async () => {
+      const { go, work } = await folder(provider);
+      await mkdir(join(work, "src"));
+      await writeFile(join(work, "src", "build.py"), "print('ok')\n");
+      // Forty names for one folder, and forty folders with a script each.
+      const aliases: string[] = [];
+      const folders: string[] = [];
+      for (let i = 0; i < 40; i++) {
+        await symlink(join(work, "src"), join(work, `alias${i}`));
+        aliases.push(`cd ${join(work, `alias${i}`)}`);
+        await mkdir(join(work, `d${i}`));
+        await writeFile(join(work, `d${i}`, "build.py"), "print('ok')\n");
+        folders.push(`cd ${join(work, `d${i}`)}`);
+      }
+      const answers = await go(async (run) => {
+        await run(`${aliases.join(" && ")} && python3 build.py`);
+        await run(`${folders.join(" && ")} && python3 build.py`);
+      });
+      expect(answers.map(verdict)).toEqual([
+        { decision: "allow" },
+        { decision: "deny", says: expect.stringMatching(/more scripts than Tost Work reads/) },
+      ]);
+    });
+
     it(`refuses a command that moves files out of the folder, and lets one move them inside it, on ${provider}`, async () => {
       const { asked, go, work } = await folder(provider);
       await mkdir(join(work, "Bozze"));
