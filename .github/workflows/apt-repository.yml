@@ -3,7 +3,9 @@ name: Apt repository
 # Publishes the apt repository at https://supertost100.github.io/tost-work/apt (#281), from which Debian and Ubuntu users
 # install Tost Work and get new versions with the system's updates. It runs when a full release is published, or by
 # hand for a given tag (Actions > Apt repository > Run workflow, or `gh workflow run apt-repository.yml --ref main -f
-# tag=v0.2.0-alpha`), which also puts back an older release after a bad one.
+# tag=v0.2.0-alpha`), which also puts back an older release after a bad one. A release's own run publishes it only when
+# GitHub counts it as the latest release, so publishing a fix for an older line, or turning an old pre-release into a
+# full one, doesn't replace a newer version in the repository.
 #
 # The repository carries only full releases, the ones alpha, beta and stable installs update to (updater.ts), and only
 # the newest of them: each run rebuilds it from scratch with the .deb attached to that release, which the Package
@@ -57,12 +59,19 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: write
+      contents: read
     steps:
       # GitHub lets the workflow's own token start a workflow_dispatch run, unlike most events it causes.
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh workflow run apt-repository.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [ "$latest" != "$TAG" ]; then
+            echo "::notice::$TAG isn't the latest release ($latest is), so the apt repository keeps $latest. To publish $TAG anyway, run the workflow by hand for it."
+            exit 0
+          fi
+          gh workflow run apt-repository.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"
 
   build:
     name: Build the repository
