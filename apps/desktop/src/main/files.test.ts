@@ -1,5 +1,17 @@
 /** @vitest-environment node */
-import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, truncate, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  symlink,
+  truncate,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -141,6 +153,18 @@ describe("runsWhenOpened", () => {
   );
 });
 
+/** Whether the temporary folder's disk takes Probe and probe for one name. */
+const TEMP_IGNORES_CASE = await (async () => {
+  const probe = await mkdtemp(join(tmpdir(), "tw-case-"));
+  await writeFile(join(probe, "Probe"), "");
+  const same = await stat(join(probe, "probe")).then(
+    () => true,
+    () => false,
+  );
+  await rm(probe, { recursive: true });
+  return same;
+})();
+
 describe("saving and copying files", () => {
   const folder = async () => mkdtemp(join(tmpdir(), "tw-save-"));
 
@@ -203,6 +227,42 @@ describe("saving and copying files", () => {
     expect(trashed).toEqual([join(dest, "a.txt")]);
     expect(result).toEqual({ saved: [join(dest, "a.txt")], cancelled: false });
     expect(await readFile(join(dest, "a.txt"), "utf8")).toBe("new");
+  });
+
+  it("saves two files of one name under free names, without asking about the copy it just saved", async () => {
+    const [site, docs, dest] = await Promise.all([folder(), folder(), folder()]);
+    await writeFile(join(site, "index.html"), "site");
+    await writeFile(join(docs, "index.html"), "docs");
+    const result = await saveCopies(
+      [join(site, "index.html"), join(docs, "index.html")],
+      dest,
+      async () => {
+        throw new Error("nothing should be asked");
+      },
+      async () => {
+        throw new Error("nothing should be trashed");
+      },
+    );
+    expect(result).toEqual({ saved: [join(dest, "index.html"), join(dest, "index (2).html")], cancelled: false });
+    expect(await readFile(join(dest, "index (2).html"), "utf8")).toBe("docs");
+  });
+
+  // Linux's disks tell the two names apart, so this runs on a Mac's or Windows' disk only.
+  it.runIf(TEMP_IGNORES_CASE)("saves two files whose names differ only in case under free names", async () => {
+    const [site, docs, dest] = await Promise.all([folder(), folder(), folder()]);
+    await writeFile(join(site, "Report.docx"), "site");
+    await writeFile(join(docs, "report.docx"), "docs");
+    const result = await saveCopies(
+      [join(site, "Report.docx"), join(docs, "report.docx")],
+      dest,
+      async () => {
+        throw new Error("nothing should be asked");
+      },
+      async () => {
+        throw new Error("nothing should be trashed");
+      },
+    );
+    expect(result).toEqual({ saved: [join(dest, "Report.docx"), join(dest, "report (2).docx")], cancelled: false });
   });
 
   it("keeps both under a free name, and stops on cancel", async () => {
