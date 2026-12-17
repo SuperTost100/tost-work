@@ -15,6 +15,8 @@ minimumReleaseAgeExclude:
 # GHSA-c859-jr93-m5j4). Remove this once electron-builder depends on 11.0.8 or later.
 overrides:
   minimatch@>=7.0.0 <11.0.10: 11.0.10
+  # semver before 7.8.6 has the range-parsing ReDoS in Dependabot alert #27; electron-updater asks for ^7.
+  semver@>=7.0.0 <7.8.6: 7.8.6
   # electron-builder 26 asks for tar 7, node-gyp 12 (which asks for tar 7) and @electron/asar 3 (which asks for glob 7).
   # tar before 8.0.2 and glob before 14.0.6 have the bugs in Dependabot alerts #4 to #26. These are the versions that
   # electron-builder 27 and node-gyp 13 use. app-builder-lib calls tar only as create({ file }) and extract({ file }),
