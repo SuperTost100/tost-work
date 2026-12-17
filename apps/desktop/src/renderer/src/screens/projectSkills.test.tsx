@@ -142,6 +142,35 @@ describe("a project's skills card, when saving goes wrong or late", () => {
     await click(within(dialog).getByRole("button", { name: "Done" }));
     await waitFor(async () => expect(await rowValue()).toBe("1 of your 2"));
   });
+
+  it("keeps a switch saved while a list read during the save was on its way", async () => {
+    const { api } = await setup();
+    await click(toProjects());
+    await click(button(/^Alpi/));
+    await click(row());
+    const setOn = api.skills.setOn;
+    let saved = () => {};
+    api.skills.setOn = (...args) =>
+      new Promise((resolve, reject) => {
+        saved = () => setOn(...args).then(resolve, reject);
+      });
+    await click(within(await card()).getByRole("switch", { name: "Meeting minutes: use in this project" }));
+    await click(within(await card()).getByRole("button", { name: "Done" }));
+    // Going out and back in reads the skills while the switch is still saving: that list doesn't have it.
+    const list = api.skills.list;
+    let release = () => {};
+    api.skills.list = () => {
+      const then = list();
+      return new Promise((resolve) => {
+        release = () => resolve(then);
+      });
+    };
+    await click(toProjects());
+    await click(button(/^Alpi/));
+    await act(async () => saved());
+    await act(async () => release());
+    await waitFor(async () => expect(await rowValue()).toBe("1 of your 2"));
+  });
 });
 
 describe("where a skill is on, in Skills", () => {

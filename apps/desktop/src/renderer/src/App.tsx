@@ -342,8 +342,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   // what changed in Skills counts as soon as the user is elsewhere.
   const skillsOn = sectionOn(current, "skills");
   const [skills, setSkills] = useState<Skill[]>([]);
-  // Counts the lists read and the switches saved: a list read before a switch was saved arrives without it, so it's
-  // dropped.
+  // Counts the lists read and the switches saved: a list read before or while a switch was saved arrives without it,
+  // so it's dropped.
   const skillsRead = useRef(0);
   const routeKey = JSON.stringify(route);
   useEffect(() => {
@@ -957,6 +957,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           onSetOn={async (skill, on) => {
             skillsRead.current++;
             const place = await api.skills.setOn(skill.id, skillsProject.id, on);
+            // Again once it's saved: a list read while it was saving may not have it either.
+            skillsRead.current++;
             setSkills((list) =>
               list.map((s) => {
                 if (s.id !== skill.id) return s;
