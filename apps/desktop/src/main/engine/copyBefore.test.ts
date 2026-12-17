@@ -330,6 +330,32 @@ for (const provider of ["codex", "claude"] as const) {
       expect(ctx.get().kept?.map((k) => k.path)).toEqual([ctx.note]);
     });
 
+    it("keeps a copy of a file whose name has an apostrophe, escaped as Python and the shell write it", async () => {
+      const ctx = await setup(provider);
+      const report = join(ctx.work, "Relazione dell'anno.docx");
+      const offer = join(ctx.work, "L'offerta.docx");
+      await writeFile(report, "v1");
+      await writeFile(offer, "v1");
+      const answers: boolean[] = [];
+      const cards = await ctx.go(async ({ run }) => {
+        answers.push(
+          await run(
+            "python3 - <<'EOF'\nfrom docx import Document\nDocument('Relazione dell\\'anno.docx').save('Relazione dell\\'anno.docx')\nEOF",
+            () => writeFile(report, "v2"),
+          ),
+        );
+        answers.push(await run("python3 fill.py 'L'\\''offerta.docx'", () => writeFile(offer, "v2")));
+      });
+      expect([cards, answers]).toEqual([[], [true, true]]);
+      expect(ctx.get().kept?.map((k) => k.path)).toEqual([report, offer]);
+      expect(ctx.get().unkept ?? []).toEqual([]);
+      for (const path of [report, offer]) {
+        expect(listed(ctx.get(), path)).toEqual({ path, ...CHANGED });
+        await ctx.runner.restore(ctx.taskId, path);
+        expect(await readFile(path, "utf8")).toBe("v1");
+      }
+    });
+
     it("keeps a copy before a command writes to a path the policy can't resolve, such as one in a variable", async () => {
       const ctx = await setup(provider);
       const answers: boolean[] = [];

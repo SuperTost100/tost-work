@@ -968,12 +968,18 @@ export function scriptsNamed(command: string): string[] {
 const NAME_GOES_ON = /^(?:[\p{L}\p{N}_-]|\.[\p{L}\p{N}_-])/u;
 const NAME_BEFORE = /[\p{L}\p{N}_.-]/u;
 
-/** Text as names are looked for in it: one Unicode form, lowercase, and the shells' escaped spaces as spaces. */
+/**
+ * Text as names are looked for in it: one Unicode form, lowercase, and escaped spaces and quotes as they are in the
+ * name. A POSIX shell writes the apostrophe of L'offerta.docx in single quotes as '\'' or '"'"', PowerShell as '' or
+ * `', and Python, JavaScript and the shells as \'.
+ */
 const searchable = (text: string) =>
   text
     .normalize("NFC")
     .toLowerCase()
-    .replace(/[\\`] /g, " ");
+    .replace(/'\\''|'"'"'/g, "'")
+    .replace(/[\\`]([ '"])/g, "$1")
+    .replace(/''/g, "'");
 
 /** Whether `text` names `name` as a whole name, not as part of a longer one. Both are `searchable`. */
 function names(text: string, name: string): boolean {
