@@ -777,7 +777,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       />
     ) : null;
   } else if (route.section === "skills" && api) {
-    screen = <Skills api={api} tasks={tasks} />;
+    screen = <Skills api={api} tasks={tasks} settings={current} onSettings={(next) => onSettings?.(next)} />;
   } else if (route.section === "jobs" && api && sectionStillOn) {
     screen = (
       <Jobs

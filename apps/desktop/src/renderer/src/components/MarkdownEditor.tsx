@@ -20,8 +20,8 @@ import { setBlockType } from "@milkdown/kit/prose/commands";
 import type { Node as ProseNode, ResolvedPos } from "@milkdown/kit/prose/model";
 import { liftListItem, wrapInList } from "@milkdown/kit/prose/schema-list";
 import { type Command, type EditorState, Plugin, PluginKey } from "@milkdown/kit/prose/state";
-import type { EditorView, MarkViewConstructor } from "@milkdown/kit/prose/view";
-import { $prose, callCommand, replaceAll } from "@milkdown/kit/utils";
+import { Decoration, DecorationSet, type EditorView, type MarkViewConstructor } from "@milkdown/kit/prose/view";
+import { $prose, $remark, callCommand, replaceAll } from "@milkdown/kit/utils";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/lib/Icon";
 import { useT } from "@/lib/useT";
@@ -52,6 +52,78 @@ function replaceQuietly(made: Editor, text: string, replacing: { current: boolea
     replacing.current = false;
   }
 }
+
+/** The parts of a Markdown tree the editor works on: a node's type, its children and where it is in the text. */
+interface MdNode {
+  type: string;
+  value?: string;
+  children?: MdNode[];
+  position?: { start: { offset?: number }; end: { offset?: number } };
+}
+
+/**
+ * The editor has no place for a link's definition (`[name]: address`): it writes each link with its address in place
+ * and drops the definition line, even one no link uses. A copy of each definition, as it is in the text, goes in as a
+ * raw line, which the editor keeps and writes back unchanged. The definition stays too, for the links that use it.
+ */
+const keepDefinitions = $remark("keepDefinitions", () => () => (tree: unknown, file: { value?: unknown }) => {
+  const text = String(file.value ?? "");
+  const walk = (node: MdNode) => {
+    if (!node.children) return;
+    node.children = node.children.flatMap((child) => {
+      walk(child);
+      const start = child.position?.start.offset;
+      const end = child.position?.end.offset;
+      if (child.type !== "definition" || start === undefined || end === undefined) return [child];
+      return [{ type: "html", value: text.slice(start, end) }, child];
+    });
+  };
+  walk(tree as MdNode);
+});
+
+/**
+ * What the formatted view can't show, such as a comment, a tag or a link's definition: the editor holds each one as it
+ * is in the file, and writes it back unchanged. One that is a line of its own is marked as such, so typing next to it,
+ * which would change that line, counts as changing it.
+ */
+function rawPieces(doc: ProseNode): string[] {
+  const pieces: string[] = [];
+  doc.descendants((node, _pos, parent) => {
+    if (node.type.name !== "html") return;
+    const line = parent?.type.name === "paragraph" && parent.childCount === 1;
+    pieces.push(`${line ? "line" : "inline"}:${String(node.attrs.value)}`);
+  });
+  return pieces;
+}
+
+/** Whether every piece in `kept` is still in `now`, as many times. */
+function keepsAll(kept: string[], now: string[]): boolean {
+  const left = new Map<string, number>();
+  for (const piece of now) left.set(piece, (left.get(piece) ?? 0) + 1);
+  return kept.every((piece) => {
+    const n = left.get(piece) ?? 0;
+    left.set(piece, n - 1);
+    return n > 0;
+  });
+}
+
+/** How many lines of the text hold something the formatted view can't show. */
+export function rawLines(doc: ProseNode): number {
+  let n = 0;
+  doc.descendants((node) => {
+    if (!node.isTextblock) return true;
+    let raw = false;
+    node.forEach((child) => {
+      if (child.type.name === "html") raw = true;
+    });
+    if (raw) n++;
+    return false;
+  });
+  return n;
+}
+
+/** The pieces the text came in with, which no edit may take out. */
+const rawKey = new PluginKey<string[]>("raw");
 
 type ListKind = "bullet_list" | "ordered_list";
 
@@ -300,7 +372,8 @@ function slashFor(
 /**
  * Markdown edited the way it looks, like in Word: headings, bold and lists show formatted and the Markdown marks stay
  * out of sight. The text going in and out is Markdown, so the file on disk stays a plain SKILL.md. Editing tidies the
- * file's spelling of the same formatting, such as `*` for bullets becoming `-`, without changing what it says.
+ * file's spelling of the same formatting, such as `*` for bullets becoming `-`, without changing what it says. What it
+ * can't show, such as a comment or a tag, shows as grey text that stays in the file as it is.
  */
 export function MarkdownEditor({
   id,
@@ -310,6 +383,7 @@ export function MarkdownEditor({
   label,
   placeholder,
   editorRef,
+  onRawLines,
 }: {
   id?: string;
   value: string;
@@ -319,6 +393,8 @@ export function MarkdownEditor({
   placeholder?: string;
   /** The editor, once it's made: for the toolbar and for tests. */
   editorRef?: RefObject<Editor | null>;
+  /** How many lines hold what the formatted view can't show, once the editor has the text and after each change. */
+  onRawLines?: (n: number) => void;
 }) {
   const t = useT();
   const menuId = useId();
@@ -326,8 +402,8 @@ export function MarkdownEditor({
   const editor = useRef<Editor | null>(null);
   // The Markdown the editor holds, so a value the editor itself sent isn't put back, which would move the caret.
   const last = useRef(value);
-  const latest = useRef({ onChange, readOnly, label, id, editorRef, value, t, menuId });
-  latest.current = { onChange, readOnly, label, id, editorRef, value, t, menuId };
+  const latest = useRef({ onChange, onRawLines, readOnly, label, id, editorRef, value, t, menuId });
+  latest.current = { onChange, onRawLines, readOnly, label, id, editorRef, value, t, menuId };
   // Set while the editor puts in a new value itself: its own tidying of that text, such as "*" bullets becoming "-",
   // isn't an edit, so the draft keeps the text as it came.
   const replacing = useRef(false);
@@ -380,6 +456,40 @@ export function MarkdownEditor({
                 return false;
               },
             },
+          },
+        }),
+    );
+    // What the formatted view can't show is drawn as grey lines that stay as they are: an edit that would take one out
+    // or change it doesn't happen. A new value, such as another skill's or a restored version, brings its own.
+    const raw = $prose(
+      () =>
+        new Plugin<string[]>({
+          key: rawKey,
+          state: {
+            init: (_config, state) => rawPieces(state.doc),
+            apply: (tr, kept, _old, state) => (replacing.current && tr.docChanged ? rawPieces(state.doc) : kept),
+          },
+          filterTransaction: (tr, state) =>
+            !tr.docChanged || replacing.current || keepsAll(rawKey.getState(state) ?? [], rawPieces(tr.doc)),
+          props: {
+            decorations: (state) => {
+              const lines: Decoration[] = [];
+              state.doc.descendants((node, pos) => {
+                if (node.type.name !== "paragraph") return true;
+                if (node.childCount === 1 && node.firstChild?.type.name === "html")
+                  lines.push(Decoration.node(pos, pos + node.nodeSize, { class: "md-raw", contenteditable: "false" }));
+                return false;
+              });
+              return DecorationSet.create(state.doc, lines);
+            },
+          },
+          view: (view) => {
+            latest.current.onRawLines?.(rawLines(view.state.doc));
+            return {
+              update: (view, prev) => {
+                if (!view.state.doc.eq(prev.doc)) latest.current.onRawLines?.(rawLines(view.state.doc));
+              },
+            };
           },
         }),
     );
@@ -483,9 +593,12 @@ export function MarkdownEditor({
           },
         }));
       })
+      // Before the presets, whose own step takes the definitions out.
+      .use(keepDefinitions)
       .use(commonmark)
       .use(gfm)
       .use(history)
+      .use(raw)
       .use(changes)
       .use(bubbles)
       .use(slashes);

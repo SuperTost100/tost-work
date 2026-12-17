@@ -15,7 +15,16 @@ import { Icon } from "@/lib/Icon";
 import { useConfirm } from "@/lib/useConfirm";
 import { LanguageContext, useT } from "@/lib/useT";
 import type { TostWorkApi } from "../../../shared/api";
-import type { Skill, SkillDraft, SkillVersion, Task } from "../../../shared/model";
+import {
+  DEFAULT_SETTINGS,
+  type Settings,
+  SKILL_VIEWS,
+  type Skill,
+  type SkillDraft,
+  type SkillVersion,
+  type SkillView,
+  type Task,
+} from "../../../shared/model";
 
 const draftOf = (s: Skill): SkillDraft => ({ title: s.title, description: s.description, steps: s.steps });
 const same = (a: SkillDraft, b: SkillDraft) =>
@@ -32,7 +41,17 @@ export const usedName = (s: Skill) => s.id;
  * Documents/Tost Work/Skills; "When to use it" is its description, which the agent reads to pick it. The guides Tost
  * Work comes with are listed under them, read-only, and Duplicate makes an editable copy.
  */
-export function Skills({ api, tasks = [] }: { api: TostWorkApi; tasks?: Task[] }) {
+export function Skills({
+  api,
+  tasks = [],
+  settings = DEFAULT_SETTINGS,
+  onSettings,
+}: {
+  api: TostWorkApi;
+  tasks?: Task[];
+  settings?: Pick<Settings, "level" | "skillView">;
+  onSettings?: (settings: Settings) => void;
+}) {
   const t = useT();
   const confirm = useConfirm();
   const lang = useContext(LanguageContext);
@@ -46,6 +65,19 @@ export function Skills({ api, tasks = [] }: { api: TostWorkApi; tasks?: Task[] }
   const guides = (skills ?? []).filter((s) => s.builtIn);
   const open = skills?.find((s) => s.id === openId) ?? null;
   const dirty = open !== null && !open.builtIn && draft !== null && !same(draft, draftOf(open));
+  // "What to do" formatted or as its Markdown, the same draft either way. Beginner has the formatted view only. The
+  // choice changes at once and is saved behind it, so the next skill opens in it too.
+  const switchable = settings.level !== "beginner";
+  const [chosenView, setChosenView] = useState<SkillView>(settings.skillView);
+  const view = switchable ? chosenView : "formatted";
+  const pickView = (next: SkillView) => {
+    if (next === view) return;
+    setChosenView(next);
+    void api.settings.update({ skillView: next }).then(onSettings, (err: unknown) => setError(errorText(err)));
+  };
+  // How many lines the formatted view shows grey, as the open skill's editor counts them.
+  const [raw, setRaw] = useState({ id: "", lines: 0 });
+  const rawLines = raw.id === openId ? raw.lines : 0;
 
   const show = useCallback((skill: Skill | null) => {
     setOpenId(skill?.id ?? null);
@@ -447,19 +479,77 @@ export function Skills({ api, tasks = [] }: { api: TostWorkApi; tasks?: Task[] }
                 value={draft.description}
                 onChange={(e) => setDraft({ ...draft, description: e.target.value })}
               />
-              <div className="doc-h" aria-hidden="true">
-                {t("skills.steps")}
+              <div className="doc-h steps-h">
+                <span aria-hidden="true">{t("skills.steps")}</span>
+                {switchable && (
+                  <div className="seg" role="radiogroup" aria-label={t("skills.view")}>
+                    {SKILL_VIEWS.map((v) => (
+                      <label key={v}>
+                        <input
+                          type="radio"
+                          className="sr"
+                          name="skill-view"
+                          checked={view === v}
+                          onChange={() => pickView(v)}
+                        />
+                        <span className={view === v ? "on" : undefined}>
+                          {t(v === "formatted" ? "skills.formatted" : "skills.markdown")}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                )}
               </div>
-              {/* A new editor per skill, so undo never reaches into another skill's text. */}
-              <MarkdownEditor
-                key={open.id}
-                id="skill-steps"
-                label={t("skills.steps")}
-                readOnly={open.builtIn}
-                placeholder={t("skills.stepsHint")}
-                value={draft.steps}
-                onChange={(steps) => setDraft((d) => (d ? { ...d, steps } : d))}
-              />
+              {view === "markdown" ? (
+                <textarea
+                  id="skill-steps"
+                  className="md-plain"
+                  aria-label={t("skills.stepsMarkdown")}
+                  spellCheck={false}
+                  translate="no"
+                  readOnly={open.builtIn}
+                  placeholder={t("skills.stepsHint")}
+                  value={draft.steps}
+                  onChange={(e) => setDraft({ ...draft, steps: e.target.value })}
+                />
+              ) : (
+                <>
+                  {rawLines > 0 && (
+                    <p className="md-note">
+                      <Icon name="information" className="md-note-icon" />
+                      <span>
+                        {switchable
+                          ? rawLines === 1
+                            ? t("skills.rawOne")
+                            : t("skills.raw", { n: String(rawLines) })
+                          : rawLines === 1
+                            ? t("skills.rawOneBeginner")
+                            : t("skills.rawBeginner", { n: String(rawLines) })}
+                        {switchable && (
+                          <>
+                            {" "}
+                            <button type="button" className="md-note-open" onClick={() => pickView("markdown")}>
+                              {t("skills.rawOpen")}
+                            </button>
+                          </>
+                        )}
+                      </span>
+                    </p>
+                  )}
+                  {/* A new editor per skill, so undo never reaches into another skill's text. Switching to the
+                      Markdown and back starts it again from the draft, which it doesn't change until it's edited. */}
+                  <MarkdownEditor
+                    key={open.id}
+                    id="skill-steps"
+                    label={t("skills.steps")}
+                    readOnly={open.builtIn}
+                    placeholder={t("skills.stepsHint")}
+                    value={draft.steps}
+                    onChange={(steps) => setDraft((d) => (d ? { ...d, steps } : d))}
+                    onRawLines={(lines) => setRaw({ id: open.id, lines })}
+                  />
+                </>
+              )}
               {!open.builtIn && (
                 <>
                   <div className="doc-h">{t("skills.files")}</div>
