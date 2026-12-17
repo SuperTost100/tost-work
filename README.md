@@ -82,13 +82,46 @@ Download the file for your computer from the [releases page](https://github.com/
 | Mac with Apple silicon (M1 and later) | `Tost.Work-<version>-arm64.dmg` |
 | Mac with Intel | `Tost.Work-<version>-x64.dmg` |
 | Windows (64-bit Intel or AMD) | `Tost.Work.Setup.<version>.exe` |
-| Linux (64-bit Intel or AMD) | `Tost.Work-<version>.AppImage` |
+| Linux (64-bit Intel or AMD) | `Tost.Work-<version>.AppImage`, or on Ubuntu and Debian the [apt repository](#install-on-ubuntu-or-debian) |
 
 - **Mac:** open the `.dmg` and drag Tost Work to Applications. From 0.0.25-dev on, the app is signed with an Apple Developer ID and notarized by Apple, so it opens like any other app. Builds before that need one extra step on their first launch: open the app once, then go to System Settings > Privacy & Security and choose Open Anyway.
 - **Windows:** run the installer. It isn't signed yet, so Windows SmartScreen warns about an unknown publisher: choose More info, then Run anyway. On a Windows 11 PC with Smart App Control turned on, Windows blocks unsigned installers with no Run anyway button, so the app can't be installed there until it's signed ([#148](https://github.com/SuperTost100/tost-work/issues/148)).
-- **Linux:** make the file executable (`chmod +x Tost.Work-*.AppImage`) and open it. AppImages need FUSE 2, which Ubuntu 24.04 and later don't install by default: `sudo apt install libfuse2t64`. The AIs run their commands in a sandbox that needs `bubblewrap`, and `socat` for Claude Code. When something is missing, the app shows the commands to install it.
+- **Linux:** on Ubuntu, Debian and the distributions built on them, install from the [apt repository](#install-on-ubuntu-or-debian), which also sets up the AIs' sandbox. Elsewhere, make the AppImage executable (`chmod +x Tost.Work-*.AppImage`) and open it. AppImages need FUSE 2, which Ubuntu 24.04 and later don't install by default: `sudo apt install libfuse2t64`. The AIs run their commands in a sandbox that needs `bubblewrap`, and `socat` for Claude Code. When something is missing, the app shows the commands to install it.
 
-From the next dev build on, Tost Work downloads new versions by itself and asks you to restart when one is ready, and Settings > Updates and reset shows your version and checks for a new one. Earlier builds don't update themselves, so download the next version from the releases page once ([#149](https://github.com/SuperTost100/tost-work/issues/149)).
+From the next dev build on, Tost Work downloads new versions by itself and asks you to restart when one is ready, and Settings > Updates and reset shows your version and checks for a new one. Earlier builds don't update themselves, so download the next version from the releases page once ([#149](https://github.com/SuperTost100/tost-work/issues/149)). A copy installed with apt doesn't update itself: new versions arrive with the system's software updates.
+
+### Install on Ubuntu or Debian
+
+From 0.2.0-alpha on, Tost Work has an apt repository for 64-bit Intel and AMD computers, so it installs and updates like the system's other software. The package also installs `bubblewrap` and `socat`, which the AIs' sandbox needs, and on Ubuntu 24.04 the AppArmor rule that lets `bubblewrap` run. The repository carries full releases only, not the `-dev` builds.
+
+1. Add the repository's signing key:
+
+   ```bash
+   sudo install -d -m 0755 /etc/apt/keyrings
+   wget -qO- https://supertost100.github.io/tost-work/apt/tost-work.gpg | sudo tee /etc/apt/keyrings/tost-work.gpg > /dev/null
+   ```
+
+2. Add the repository:
+
+   ```bash
+   sudo tee /etc/apt/sources.list.d/tost-work.sources > /dev/null <<'EOF'
+   Types: deb
+   URIs: https://supertost100.github.io/tost-work/apt
+   Suites: stable
+   Components: main
+   Architectures: amd64
+   Signed-By: /etc/apt/keyrings/tost-work.gpg
+   EOF
+   ```
+
+3. Install Tost Work:
+
+   ```bash
+   sudo apt update
+   sudo apt install tost-work
+   ```
+
+To remove it, run `sudo apt remove tost-work`, then delete the two files the first steps added if you don't want the repository any more.
 
 ### First launch
 
