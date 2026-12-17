@@ -108,9 +108,11 @@ fi
 # Tost Work: the apt source for the repository on GitHub Pages (#281), added the way Google Chrome's package adds its own,
 # so a .deb downloaded from a release gets new versions with the system's updates too, as Settings says. It's added only
 # when no source for the repository exists yet: apt refuses two sources for the same address with different Signed-By
-# keyrings, and a user who followed the manual steps already has one. The first line marks the file as the package's,
-# so after-remove.tpl deletes it on purge and leaves a source the user wrote alone. On every upgrade the key is copied
-# again from the package, so a new signing key can arrive with a package update.
+# keyrings, and a user who followed the manual steps already has one. It's also added only when neither of its two files
+# exists, so the package never takes over a file it didn't write. The first line marks the source file as the package's,
+# so after-remove.tpl deletes it on purge and leaves a source the user wrote alone. On every upgrade the keyring of the
+# package's own source is copied again from the package, so a new signing key, shipped next to the old one while the key
+# is replaced (apt-repository.yml), arrives with a package update.
 TOST_APT_ADDRESS='supertost100\.github\.io/tost-work/apt'
 TOST_APT_KEY_SOURCE='/usr/share/tost-work/apt/tost-work.gpg'
 TOST_APT_KEYRING='/etc/apt/keyrings/tost-work.gpg'
@@ -137,6 +139,7 @@ tost_apt_other_source() {
 }
 
 # The key in /etc/apt/keyrings and the deb822 source, written to a temporary file first so apt never reads half of it.
+# A key left without its source is taken away again, or the next configure would take it for someone else's.
 tost_apt_add_source() {
   install -d -m 0755 /etc/apt/keyrings || return 1
   install -m 0644 "$TOST_APT_KEY_SOURCE" "$TOST_APT_KEYRING" || return 1
@@ -146,18 +149,20 @@ tost_apt_add_source() {
     'Suites: stable' \
     'Components: main' \
     'Architectures: amd64' \
-    "Signed-By: $TOST_APT_KEYRING" > "$TOST_APT_SOURCES.tmp"; then
-    rm -f "$TOST_APT_SOURCES.tmp"
+    "Signed-By: $TOST_APT_KEYRING" > "$TOST_APT_SOURCES.tmp" \
+    || ! chmod 0644 "$TOST_APT_SOURCES.tmp" || ! mv -f "$TOST_APT_SOURCES.tmp" "$TOST_APT_SOURCES"; then
+    rm -f "$TOST_APT_SOURCES.tmp" "$TOST_APT_KEYRING"
     return 1
   fi
-  chmod 0644 "$TOST_APT_SOURCES.tmp" && mv -f "$TOST_APT_SOURCES.tmp" "$TOST_APT_SOURCES"
 }
 
 if [ "$1" = configure ] && [ -f "$TOST_APT_KEY_SOURCE" ]; then
   if tost_apt_source_is_ours; then
     install -m 0644 "$TOST_APT_KEY_SOURCE" "$TOST_APT_KEYRING" || echo "Couldn't update $TOST_APT_KEYRING"
   elif ! tost_apt_other_source; then
-    if ! tost_apt_add_source; then
+    if [ -e "$TOST_APT_SOURCES" ] || [ -e "$TOST_APT_KEYRING" ]; then
+      echo "Didn't add the apt source for Tost Work: $TOST_APT_SOURCES or $TOST_APT_KEYRING exists and isn't the package's."
+    elif ! tost_apt_add_source; then
       echo "Couldn't add the apt source for Tost Work, so it won't get updates through apt."
     fi
   fi

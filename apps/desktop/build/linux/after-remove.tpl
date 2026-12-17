@@ -27,23 +27,29 @@ if [ -f "$APPARMOR_PROFILE_DEST" ]; then
 fi
 
 # Tost Work: the AppArmor profile for bubblewrap that after-install.tpl adds, removed with the app but kept through an
-# upgrade, whose new after-install decides again. Unloading it drops the profile named "bwrap" from the kernel, so
-# another file that defines one, such as the one the app's notice has users write, is loaded again.
+# upgrade, whose new after-install decides again. All the profiles for /usr/bin/bwrap are named "bwrap", so when another
+# file defines one, such as the one the app's notice has users write, loading it replaces the package's in the kernel
+# and nothing is unloaded: if the load fails, the package's profile stays live until the next boot loads the other.
+# Only when no other file defines one is the profile unloaded.
 BWRAP_PROFILE_TARGET='/etc/apparmor.d/tost-work-bwrap'
 case "$1" in
   remove|purge)
     if [ -f "$BWRAP_PROFILE_TARGET" ]; then
+      BWRAP_OTHER_PROFILE=
+      for file in /etc/apparmor.d/*; do
+        [ -f "$file" ] && [ "$file" != "$BWRAP_PROFILE_TARGET" ] || continue
+        [ -e "/etc/apparmor.d/disable/$(basename "$file")" ] && continue
+        if grep -qE '^[[:space:]]*(profile[[:space:]]+[^[:space:]]+[[:space:]]+)?"?/usr/bin/bwrap"?([[:space:]]|[{]|$)' "$file"; then
+          BWRAP_OTHER_PROFILE=$file
+          break
+        fi
+      done
       if apparmor_status --enabled > /dev/null 2>&1 && ! { [ -x '/usr/bin/ischroot' ] && /usr/bin/ischroot; } && hash apparmor_parser 2>/dev/null; then
-        apparmor_parser --remove "$BWRAP_PROFILE_TARGET" || true
-        rm -f "$BWRAP_PROFILE_TARGET"
-        for file in /etc/apparmor.d/*; do
-          [ -f "$file" ] || continue
-          [ -e "/etc/apparmor.d/disable/$(basename "$file")" ] && continue
-          if grep -qE '^[[:space:]]*(profile[[:space:]]+[^[:space:]]+[[:space:]]+)?"?/usr/bin/bwrap"?([[:space:]]|[{]|$)' "$file"; then
-            apparmor_parser --replace --write-cache --skip-read-cache "$file" || echo "Couldn't reload $file"
-            break
-          fi
-        done
+        if [ -n "$BWRAP_OTHER_PROFILE" ]; then
+          apparmor_parser --replace --write-cache --skip-read-cache "$BWRAP_OTHER_PROFILE" || echo "Couldn't reload $BWRAP_OTHER_PROFILE"
+        else
+          apparmor_parser --remove "$BWRAP_PROFILE_TARGET" || true
+        fi
       fi
       rm -f "$BWRAP_PROFILE_TARGET"
     fi
