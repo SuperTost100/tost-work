@@ -63,6 +63,9 @@ export function fill(text: string, values: Record<string, string>): string {
 const PART = readParts(source);
 
 /** The instruction files a project's folder can have for AI tools, in the order they're passed on. */
+/** The built-in guides the Office part names, by folder name. */
+export const GUIDES = ["word", "excel", "powerpoint", "pdf", "email"] as const;
+
 export const FOLDER_FILES = ["CLAUDE.md", "AGENTS.md"] as const;
 /** The most of each file that's passed on: 32 KiB, Codex's own default for its project file. */
 export const FOLDER_FILE_MAX = 32 * 1024;

@@ -558,7 +558,8 @@ export function registerIpc(
   });
   handle(IPC.skillsSetOn, (_e, id: unknown, projectId: unknown, on: unknown) => {
     if (typeof on !== "boolean") throw new Error("on must be true or false");
-    return skills.setOn(skillId(id), projectOf(projectId).id, on);
+    const projects = new Set(store.listProjects().map((p) => p.id));
+    return skills.setOn(skillId(id), projectOf(projectId).id, on, projects);
   });
   handle(IPC.skillsKeepIn, (_e, id: unknown, projectId: unknown) =>
     skills.keepIn(skillId(id), projectId == null ? null : projectOf(projectId).id),

@@ -330,12 +330,9 @@ app.whenReady().then(async () => {
             () => undefined,
           ),
         ),
-      // The user's skills and the guides, with where each is on: the run keeps the ones on in its project.
-      skills: async () =>
-        livePlaces(
-          [...(await skills.list()), ...(await skills.builtIns())],
-          new Set(store.listProjects().map((p) => p.id)),
-        ),
+      // The user's skills, with where each is on: the run keeps the ones on in its project.
+      skills: async () => livePlaces(await skills.list(), new Set(store.listProjects().map((p) => p.id))),
+      guidesOff: (projectId) => skills.guidesOff(projectId),
       job: (id) => store.getJob(id),
       verbose: () => debugOn,
       level: () => store.getSettings().level,

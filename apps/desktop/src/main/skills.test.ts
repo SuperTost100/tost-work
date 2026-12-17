@@ -20,13 +20,16 @@ async function folder() {
   );
   const trashed: string[] = [];
   let clock = 0;
+  // The places have a folder of their own, which a test can make read-only so saving them fails.
+  const placesDir = join(base, "places");
+  await mkdir(placesDir);
   const skills = new SkillFolder(root, async (p) => void trashed.push(p), {
     builtIns: guides,
     versions: new SkillVersions(join(base, "versions")),
-    places: new SkillPlaces(join(base, "skill-places.json")),
+    places: new SkillPlaces(join(placesDir, "skill-places.json")),
     now: () => new Date(Date.UTC(2026, 9, 27, 9, 0, clock++)).toISOString(),
   });
-  return { base, root, trashed, skills };
+  return { base, root, trashed, skills, placesDir, guides };
 }
 
 describe("SKILL.md", () => {
@@ -500,19 +503,22 @@ describe("SkillFolder", () => {
 });
 
 describe("where a skill is on", () => {
+  /** The projects there are. */
+  const LIVE = new Set(["alpi", "ferraris"]);
+
   it("starts on in every project, and switches off and on in one", async () => {
     const { skills } = await folder();
     const skill = await skills.create("Price table");
     expect(skill.only).toBeUndefined();
     expect(skill.off).toBeUndefined();
-    expect(await skills.setOn(skill.id, "alpi", false)).toEqual({ off: ["alpi"] });
+    expect(await skills.setOn(skill.id, "alpi", false, LIVE)).toEqual({ off: ["alpi"] });
     const [listed] = await skills.list();
     expect(listed?.off).toEqual(["alpi"]);
     expect(skillOn(listed ?? skill, "alpi")).toBe(false);
     expect(skillOn(listed ?? skill, "ferraris")).toBe(true);
     // A task without a project reads every skill of every project.
     expect(skillOn(listed ?? skill, null)).toBe(true);
-    expect(await skills.setOn(skill.id, "alpi", true)).toEqual({});
+    expect(await skills.setOn(skill.id, "alpi", true, LIVE)).toEqual({});
     expect((await skills.list())[0]?.off).toBeUndefined();
   });
 
@@ -525,14 +531,14 @@ describe("where a skill is on", () => {
     expect(skillOn(skill, "ferraris")).toBe(false);
     expect(skillOn(skill, null)).toBe(false);
     // It can't be switched on in another project, only off and on in its own.
-    await expect(skills.setOn(skill.id, "ferraris", true)).rejects.toThrow();
-    expect(await skills.setOn(skill.id, "alpi", false)).toEqual({ only: "alpi", off: ["alpi"] });
+    await expect(skills.setOn(skill.id, "ferraris", true, LIVE)).rejects.toThrow();
+    expect(await skills.setOn(skill.id, "alpi", false, LIVE)).toEqual({ only: "alpi", off: ["alpi"] });
   });
 
   it("moves a skill between one project and every project, on everywhere it goes", async () => {
     const { skills } = await folder();
     const skill = await skills.create("Tone of voice");
-    await skills.setOn(skill.id, "ferraris", false);
+    await skills.setOn(skill.id, "ferraris", false, LIVE);
     expect(await skills.keepIn(skill.id, "alpi")).toEqual({ only: "alpi" });
     expect(await skills.keepIn(skill.id, null)).toEqual({});
     expect((await skills.list())[0]).not.toHaveProperty("only");
@@ -554,10 +560,10 @@ describe("where a skill is on", () => {
 
   it("switches a built-in guide off in a project, and refuses one there isn't", async () => {
     const { skills } = await folder();
-    expect(await skills.setOn("@word", "alpi", false)).toEqual({ off: ["alpi"] });
+    expect(await skills.setOn("@word", "alpi", false, LIVE)).toEqual({ off: ["alpi"] });
     const [word] = await skills.builtIns();
     expect(word?.off).toEqual(["alpi"]);
-    await expect(skills.setOn("@excel", "alpi", false)).rejects.toThrow();
+    await expect(skills.setOn("@excel", "alpi", false, LIVE)).rejects.toThrow();
     await expect(skills.keepIn("@word", "alpi")).rejects.toThrow();
   });
 
@@ -571,5 +577,75 @@ describe("where a skill is on", () => {
       new Set(["alpi"]),
     );
     expect(listed).toEqual([{ id: "a" }, { id: "b", off: ["alpi"] }, { id: "c", only: "alpi", off: ["alpi"] }]);
+  });
+
+  it("switches off a skill whose project is gone, since it's on everywhere now, and still not one of a live project", async () => {
+    const { skills } = await folder();
+    const orphan = await skills.create("Old terms", "", "", "gone");
+    expect(await skills.setOn(orphan.id, "ferraris", false, LIVE)).toEqual({ off: ["ferraris"] });
+    const alpi = await skills.create("Alpi rates", "", "", "alpi");
+    await expect(skills.setOn(alpi.id, "ferraris", false, LIVE)).rejects.toThrow();
+  });
+
+  it("names the guides off in a project from their places, even when the guides can't be read", async () => {
+    const { skills, guides } = await folder();
+    await skills.setOn("@word", "alpi", false, LIVE);
+    await rm(guides, { recursive: true });
+    expect(await skills.guidesOff("alpi")).toEqual(["word"]);
+    expect(await skills.guidesOff("ferraris")).toEqual([]);
+    // A task without a project reads every guide.
+    expect(await skills.guidesOff(null)).toEqual([]);
+  });
+
+  it("doesn't take places it can't read for none, so a project's own skill isn't handed to every project", async () => {
+    const { skills, placesDir } = await folder();
+    await skills.create("Alpi terms", "", "", "alpi");
+    await writeFile(join(placesDir, "skill-places.json"), "{broken");
+    await expect(skills.list()).rejects.toThrow();
+    await expect(skills.guidesOff("alpi")).rejects.toThrow();
+  });
+
+  it("keeps a project's own skill there when its place can't follow a new title", async () => {
+    const { skills, placesDir } = await folder();
+    const skill = await skills.create("Draft", "", "", "alpi");
+    await chmod(placesDir, 0o555);
+    await expect(skills.save(skill.id, { title: "Alpi terms", description: "", steps: "" })).rejects.toThrow();
+    await chmod(placesDir, 0o755);
+    expect((await skills.list()).map((s) => [s.id, s.only])).toEqual([["draft", "alpi"]]);
+  });
+
+  it("makes no skill when a new skill of one project can't be kept there", async () => {
+    const { skills, placesDir } = await folder();
+    await skills.create("Warm up");
+    await chmod(placesDir, 0o555);
+    await expect(skills.create("Alpi terms", "", "", "alpi")).rejects.toThrow();
+    await chmod(placesDir, 0o755);
+    expect((await skills.list()).map((s) => s.id)).toEqual(["warm-up"]);
+  });
+});
+
+describe("SkillPlaces", () => {
+  it("reads a missing file as no places, and refuses to save over one it can't read", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "tw-places-"));
+    const file = join(dir, "skill-places.json");
+    const places = new SkillPlaces(file);
+    expect(await places.get("x")).toEqual({});
+    await writeFile(file, "{broken");
+    await expect(places.all()).rejects.toThrow();
+    await expect(places.set("x", { off: ["alpi"] })).rejects.toThrow();
+    expect(await readFile(file, "utf8")).toBe("{broken");
+    await writeFile(file, JSON.stringify({ kept: { only: "alpi" } }));
+    await chmod(file, 0o000);
+    await expect(places.set("x", { off: ["alpi"] })).rejects.toThrow();
+    await chmod(file, 0o644);
+    expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ kept: { only: "alpi" } });
+  });
+
+  it("keeps a place for a skill named like an object's own fields", async () => {
+    const places = new SkillPlaces(join(await mkdtemp(join(tmpdir(), "tw-places-")), "skill-places.json"));
+    await places.set("__proto__", { off: ["alpi"] });
+    await places.set("constructor", { only: "alpi" });
+    expect(await places.get("__proto__")).toEqual({ off: ["alpi"] });
+    expect(await places.get("constructor")).toEqual({ only: "alpi" });
   });
 });

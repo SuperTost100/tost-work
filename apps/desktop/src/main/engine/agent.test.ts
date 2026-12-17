@@ -1116,13 +1116,16 @@ describe("AgentEngine with the document tools", () => {
       skill("off-here", { off: ["p1"] }),
       skill("only-here", { only: "p1" }),
       skill("only-elsewhere", { only: "p2" }),
-      skill("@word", { builtIn: true, folder: "/app/skills/word" }),
-      skill("@pdf", { builtIn: true, folder: "/app/skills/pdf", off: ["p1"] }),
     ];
     const project = { id: "p1", name: "Alpi", description: "", folder: work, instructions: "", createdAt: "" };
     for (const provider of ["codex", "claude"] as const) {
       const { funnel, inputs } = fakeFunnel(async () => ({ text: "" }));
-      const engine = new AgentEngine(funnel, () => "en", { ...PASSES, documents, skills: async () => listed });
+      const engine = new AgentEngine(funnel, () => "en", {
+        ...PASSES,
+        documents,
+        skills: async () => listed,
+        guidesOff: async (projectId) => (projectId === "p1" ? ["pdf"] : []),
+      });
       engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
       const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
       for await (const _ of engine.run({
@@ -1139,6 +1142,41 @@ describe("AgentEngine with the document tools", () => {
       expect(system).not.toContain("/Docs/Skills/only-elsewhere/");
       expect(system).toContain("switched off these guides in this project: /app/skills/pdf/SKILL.md.");
     }
+  });
+
+  it("keeps a guide switched off when the skills can't be listed, and leaves out every guide when that can't be told", async () => {
+    const work = await mkdtemp(join(tmpdir(), "tw-skills-"));
+    const project = { id: "p1", name: "Alpi", description: "", folder: work, instructions: "", createdAt: "" };
+    const systemWith = async (guidesOff: () => Promise<string[]>) => {
+      const { funnel, inputs } = fakeFunnel(async () => ({ text: "" }));
+      const engine = new AgentEngine(funnel, () => "en", {
+        ...PASSES,
+        documents,
+        skills: async () => {
+          throw new Error("EACCES");
+        },
+        guidesOff,
+      });
+      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+      for await (const _ of engine.run({
+        task: task({ workdir: work }),
+        project,
+        workdir: work,
+        followUp: null,
+        signal: new AbortController().signal,
+      }));
+      return inputs[0]?.system ?? "";
+    };
+    expect(await systemWith(async () => ["pdf"])).toContain(
+      "switched off these guides in this project: /app/skills/pdf/SKILL.md.",
+    );
+    const unknown = await systemWith(async () => {
+      throw new Error("Tost Work can't read which projects your skills are on in");
+    });
+    for (const kind of ["word", "excel", "powerpoint", "pdf", "email"])
+      expect(unknown).toMatch(
+        new RegExp(`switched off these guides in this project: [^\\n]*/app/skills/${kind}/SKILL\\.md`),
+      );
   });
 
   it("refuses a file outside the task's folder", async () => {

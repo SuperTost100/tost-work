@@ -2,27 +2,32 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { SkillPlace } from "../shared/model";
+import { UserError } from "./userError";
 
 /**
  * Where each skill is on, by skill id (its folder's name, or @ and a guide's): the project a skill of one project
  * belongs to, and the projects it's switched off in. Kept in Tost Work's own data, like the versions, so a skill's
  * folder stays a plain SKILL.md folder, and a project-only skill stays out of the project's folder, where the AI works.
- * A skill missing here is on in every project, as a new skill is.
+ * A skill missing here is on in every project, as a new skill is. A file that's there but can't be read isn't taken for
+ * none: that would hand a project's own skill to every project, and a change saved over it would lose all the others.
  */
 export class SkillPlaces {
   constructor(private file: string) {}
 
   async all(): Promise<Record<string, SkillPlace>> {
-    const text = await readFile(this.file, "utf8").catch(() => null);
-    if (!text) return {};
+    // Without a prototype, a skill named "__proto__" or "constructor" is a key like any other.
+    const all: Record<string, SkillPlace> = Object.create(null);
+    let data: unknown;
     try {
-      const data = JSON.parse(text) as unknown;
-      if (typeof data !== "object" || data === null || Array.isArray(data)) return {};
-      // A Map-like object read from disk: only own entries count, so "constructor" can't come from the prototype.
-      return Object.fromEntries(Object.entries(data as Record<string, SkillPlace>).map(([id, p]) => [id, clean(p)]));
-    } catch {
-      return {};
+      data = JSON.parse(await readFile(this.file, "utf8"));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return all;
+      throw new UserError("error.skillPlacesUnreadable");
     }
+    if (typeof data !== "object" || data === null || Array.isArray(data))
+      throw new UserError("error.skillPlacesUnreadable");
+    for (const [id, p] of Object.entries(data as Record<string, SkillPlace>)) all[id] = clean(p);
+    return all;
   }
 
   async get(id: string): Promise<SkillPlace> {
@@ -39,20 +44,17 @@ export class SkillPlaces {
     await this.write(all);
   }
 
-  /** The place follows a skill whose folder was renamed. */
-  async rename(from: string, to: string): Promise<void> {
+  /**
+   * Gives a skill's place to the name its folder is about to take, keeping it under the old name too until the folder
+   * has moved, so the skill has its place under either name. A place left under the new name by a skill deleted
+   * earlier isn't this skill's, and goes.
+   */
+  async copy(from: string, to: string): Promise<void> {
     if (from === to) return;
     const all = await this.all();
-    if (!Object.hasOwn(all, from)) {
-      // A skill deleted earlier under the new name may have left its place: it isn't this skill's.
-      if (Object.hasOwn(all, to)) {
-        delete all[to];
-        await this.write(all);
-      }
-      return;
-    }
-    all[to] = all[from] ?? {};
-    delete all[from];
+    if (Object.hasOwn(all, from)) all[to] = all[from] ?? {};
+    else if (Object.hasOwn(all, to)) delete all[to];
+    else return;
     await this.write(all);
   }
 

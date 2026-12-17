@@ -5,7 +5,14 @@ import { basename, dirname, join, normalize, sep } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import JSZip from "jszip";
-import { type Skill, type SkillDraft, type SkillPlace, type SkillVersion, trimSteps } from "../shared/model";
+import {
+  livePlaces,
+  type Skill,
+  type SkillDraft,
+  type SkillPlace,
+  type SkillVersion,
+  trimSteps,
+} from "../shared/model";
 import type { SkillPlaces } from "./skillPlaces";
 import type { SkillVersions } from "./skillVersions";
 import { UserError } from "./userError";
@@ -192,11 +199,12 @@ export class SkillFolder {
     await mkdir(this.root, { recursive: true });
     const title = titled(guide.title);
     const copy = await this.freeName(skillName(title));
+    // Before its folder is there: a place a skill deleted earlier left under this name isn't the copy's.
+    await this.places?.set(copy, {});
     await this.copyFolder(guide.folder, join(this.root, copy));
     const { description, extra } = parseSkill(await readFile(join(this.root, copy, "SKILL.md"), "utf8"));
     await this.writeText(copy, formatSkill(copy, description, `# ${title}\n\n${guide.steps}`, extra));
     await this.versions?.setAside(copy, this.now());
-    await this.places?.set(copy, {});
     await this.keep(copy);
     return (await this.read(copy)) as Skill;
   }
@@ -221,6 +229,8 @@ export class SkillFolder {
       }
       const { name } = parseSkill(await readFile(join(staging, "SKILL.md"), "utf8"));
       const id = await this.freeName(skillName(name || basename(source).replace(/\.zip$/i, "")));
+      // Before its folder is there: a place a skill deleted earlier left under this name isn't the new skill's.
+      await this.places?.set(id, {});
       await rename(staging, join(this.root, id));
       // Only once older history is set aside may a failure drop the version file: before that, it's the old skill's.
       let setAside = false;
@@ -228,7 +238,6 @@ export class SkillFolder {
         await this.rewriteName(id);
         await this.versions?.setAside(id, this.now());
         setAside = true;
-        await this.places?.set(id, {});
         await this.keep(id);
         const skill = await this.read(id);
         if (!skill) throw new UserError("error.skillReadBack");
@@ -291,11 +300,12 @@ export class SkillFolder {
   private async createNow(title: string, description: string, steps: string, only?: string): Promise<Skill> {
     await mkdir(this.root, { recursive: true });
     const id = await this.freeName(skillName(title));
+    // The place is saved before the folder is there, so a skill of one project is never one of every project, not even
+    // when saving the place fails. A skill deleted earlier under this name may have left its place: it goes.
+    await this.places?.set(id, only ? { only } : {});
     await mkdir(join(this.root, id));
     await this.write(id, { title, description, steps });
     await this.versions?.setAside(id, this.now());
-    // A skill deleted earlier under this name may have left its place: a new skill starts on everywhere it can be.
-    await this.places?.set(id, only ? { only } : {});
     // An empty skill is a blank page, not a version: the first save of what the user writes is version 1.
     if (description.trim() || steps.trim()) await this.keep(id);
     return (await this.read(id)) as Skill;
@@ -318,12 +328,23 @@ export class SkillFolder {
     const wanted = skillName(draft.title);
     if (wanted !== skillName(before.title) && wanted !== current) {
       target = await this.freeName(wanted);
-      await rename(join(this.root, current), join(this.root, target));
+      // The place goes to the new name before the folder does, and leaves the old one only once the save is done: a
+      // run in between, or a save that fails, never finds the skill without its place.
+      await this.places?.copy(current, target);
+      try {
+        await rename(join(this.root, current), join(this.root, target));
+      } catch (err) {
+        await this.places?.set(target, {});
+        throw err;
+      }
     }
     try {
       await this.write(target, draft);
     } catch (err) {
-      if (target !== current) await rename(join(this.root, target), join(this.root, current));
+      if (target !== current) {
+        await rename(join(this.root, target), join(this.root, current));
+        await this.places?.set(target, {});
+      }
       throw err;
     }
     if (target !== current) {
@@ -334,7 +355,7 @@ export class SkillFolder {
         const { description, body, extra } = parseSkill(text);
         return formatSkill(target, description, body, extra);
       });
-      await this.places?.rename(current, target);
+      await this.places?.set(current, {});
     }
     await this.keep(target, { note });
     return (await this.read(target)) as Skill;
@@ -426,24 +447,37 @@ export class SkillFolder {
 
   /**
    * Switches a skill on or off in one project: one of the user's, or a built-in guide by its @ id. A skill of another
-   * project can't be switched on here. Resolves with where it's on now.
+   * project can't be switched on here. `projects` are the projects there are: a skill of one that's gone is on
+   * everywhere, as the list shows it (livePlaces), so it can be switched off anywhere. Resolves with where it's on now.
    */
-  setOn(id: string, projectId: string, on: boolean): Promise<SkillPlace> {
-    return this.serial(() => this.setOnNow(id, projectId, on));
+  setOn(id: string, projectId: string, on: boolean, projects: Set<string>): Promise<SkillPlace> {
+    return this.serial(() => this.setOnNow(id, projectId, on, projects));
   }
 
-  private async setOnNow(id: string, projectId: string, on: boolean): Promise<SkillPlace> {
+  private async setOnNow(id: string, projectId: string, on: boolean, projects: Set<string>): Promise<SkillPlace> {
     const places = this.places;
     if (!places) throw new Error("Skills can't be switched off here");
     const guide = id.startsWith("@");
     // A guide is checked against the guides there are; anything else is a folder here, which `checked` makes sure of.
     if (guide && !(await this.builtIns()).some((s) => s.id === id)) throw new UserError("error.notSkill");
     const key = guide ? id : await this.checked(id);
-    const place = await places.get(key);
+    const [place = {}] = livePlaces([await places.get(key)], projects);
     if (place.only && place.only !== projectId) throw new UserError("error.notSkill");
     const off = (place.off ?? []).filter((p) => p !== projectId);
     await places.set(key, { ...place, off: on ? off : [...off, projectId] });
     return places.get(key);
+  }
+
+  /**
+   * The guides switched off in a project, by folder name. They come from the places alone, so a run still leaves them
+   * out when the guides or the user's skills can't be listed. A task without a project reads every guide.
+   */
+  async guidesOff(projectId: string | null): Promise<string[]> {
+    if (projectId === null) return [];
+    const places = await this.allPlaces();
+    return Object.entries(places)
+      .filter(([id, place]) => id.startsWith("@") && place.off?.includes(projectId))
+      .map(([id]) => id.slice(1));
   }
 
   /**
