@@ -7,13 +7,24 @@ name: Apt repository
 #
 # The repository carries only full releases, the ones alpha, beta and stable installs update to (updater.ts), and only
 # the newest of them: each run rebuilds it from scratch with the .deb attached to that release, which the Package
-# workflow built. One ~120 MB package keeps the site far under GitHub Pages' 1 GB limit.
+# workflow built. One ~120 MB package keeps the site far under GitHub Pages' 1 GB limit. A release run stops when the
+# release has no .deb yet, and attaching it later doesn't start the workflow again: after attaching it, run the workflow
+# by hand for that tag, or the repository keeps serving the previous release.
 #
 # Signing: the private key is the APT_SIGNING_KEY secret, an ASCII-armored OpenPGP key without a passphrase that signs
-# nothing else. Its public half is apps/desktop/build/linux/tost-work-apt.gpg, which the .deb installs into
-# /etc/apt/keyrings with the apt source, and which each run also exports as apt/tost-work.gpg for the manual steps. A run
-# stops if the secret's key isn't the shipped one. To replace the key, ship the new public half in a release signed with
-# the old key first, then change the secret.
+# nothing else. Its public half is in apps/desktop/build/linux/tost-work-apt.gpg, the keyring the .deb ships and copies
+# to /etc/apt/keyrings with the apt source, and each run also exports it as apt/tost-work.gpg for the manual steps. A run
+# stops unless the secret's key is one of the keys in the keyring inside the release's .deb.
+#
+# To replace the key, in three releases:
+# 1. Make the keyring hold the old and the new public key (`cat old.gpg new.gpg > tost-work-apt.gpg`, both binary) and
+#    ship a release with it, still signed with the old key. Installing or upgrading the .deb copies both keys into
+#    /etc/apt/keyrings, so installed copies trust either.
+# 2. Change the secret to the new key, once the copies that should follow have had time to update, and publish the next
+#    release, signed with the new key.
+# 3. Drop the old key from the keyring in a later release.
+# Copies set up with the manual steps keep the key file they downloaded: after step 2 their owners must download
+# apt/tost-work.gpg again. A copy that missed the release from step 1 needs a newer .deb installed by hand.
 #
 # Needs Settings > Pages > Source set to "GitHub Actions". That creates the github-pages environment, which by default
 # deploys only from main. A release runs this workflow on its tag, so that run only starts the same workflow on main
@@ -32,9 +43,11 @@ on:
 permissions:
   contents: read
 
-# One deployment at a time, and a newer one waits instead of cancelling the one in progress.
+# One deployment at a time, and a newer one waits instead of cancelling the one in progress. GitHub keeps only one waiting
+# run per group, so a release's run, which only starts the one on main, gets a group of its own: in the shared group it
+# could replace another release's waiting run.
 concurrency:
-  group: apt-repository
+  group: ${{ github.event_name == 'release' && format('apt-repository-start-{0}', github.run_id) || 'apt-repository' }}
   cancel-in-progress: false
 
 jobs:
@@ -99,6 +112,7 @@ jobs:
       - name: Build and sign the repository
         env:
           APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          TAG: ${{ inputs.tag }}
         # gpg's keyring lives in the runner's temp folder, which is wiped after the job, and is removed as soon as the
         # repository is signed. Nothing here prints the key.
         run: |
@@ -112,13 +126,21 @@ jobs:
           printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --quiet --import
           unset APT_SIGNING_KEY
           apps/desktop/scripts/apt-repo.sh "$RUNNER_TEMP/site/apt" "$RUNNER_TEMP"/debs/*.deb
-          # The .deb trusts only the key it ships, so a repository signed with any other key would stop updating.
-          fingerprint() { gpg --batch --with-colons --show-keys "$1" | awk -F: '$1 == "fpr" { print $10; exit }'; }
-          signing=$(fingerprint "$RUNNER_TEMP/site/apt/tost-work.gpg")
-          shipped=$(fingerprint apps/desktop/build/linux/tost-work-apt.gpg)
+          # The .deb trusts only the keys it ships, so a repository signed with any other key would stop updating. Its
+          # keyring holds one key, or two while the key is being replaced.
+          primary_keys() { gpg --batch --with-colons --show-keys "$1" | awk -F: '$1 == "pub" { want = 1; next } $1 == "fpr" && want { print $10; want = 0 }'; }
+          signing=$(primary_keys "$RUNNER_TEMP/site/apt/tost-work.gpg")
+          dpkg-deb -x "$RUNNER_TEMP"/debs/*.deb "$RUNNER_TEMP/unpacked"
+          keyring="$RUNNER_TEMP/unpacked/usr/share/tost-work/apt/tost-work.gpg"
+          shipped=""
+          [ -s "$keyring" ] && shipped=$(primary_keys "$keyring")
           rm -rf "$GNUPGHOME"
-          if [ -z "$signing" ] || [ "$signing" != "$shipped" ]; then
-            echo "::error::APT_SIGNING_KEY is key ${signing:-(none)}, but the .deb ships key $shipped (apps/desktop/build/linux/tost-work-apt.gpg)."
+          if [ -z "$shipped" ]; then
+            echo "::error::The .deb on $TAG has no apt key at /usr/share/tost-work/apt/tost-work.gpg."
+            exit 1
+          fi
+          if [ -z "$signing" ] || ! printf '%s\n' "$shipped" | grep -qxF "$signing"; then
+            echo "::error::APT_SIGNING_KEY is key ${signing:-(none)}, but the .deb on $TAG ships only $(printf '%s' "$shipped" | tr '\n' ' ')."
             exit 1
           fi
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
