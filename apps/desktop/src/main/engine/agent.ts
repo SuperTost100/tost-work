@@ -1462,7 +1462,8 @@ export class AgentEngine implements Engine, ToolHandler {
 
   /**
    * The scripts a command names that are in the task's folder and small enough to read, by name and text. A relative
-   * name is looked for in the folder the command starts in and in each one its cd commands go to.
+   * name is looked for in the folder the command starts in and in each one its cd commands go to, and every one found
+   * is read, since the reader can't tell which of them the command runs.
    */
   private async scriptsIn(
     live: Live,
@@ -1474,22 +1475,15 @@ export class AgentEngine implements Engine, ToolHandler {
     const paths = pathsFor(cwd);
     const folders = commandFolders(command, cwd, powershell);
     // shortcut: the first 10 scripts a command names are read; a command that names more is rare enough to leave.
-    for (const name of scriptsNamed(command).slice(0, 10)) {
-      let path: string | null = null;
-      for (const folder of folders) {
-        const there = paths.resolve(folder, name);
-        if (await outside(live.workdir, there)) continue;
-        const entry = await stat(there).catch(() => null);
-        if (entry?.isFile() && entry.size <= SCRIPT_MAX) {
-          path = there;
-          break;
-        }
+    for (const name of scriptsNamed(command).slice(0, 10))
+      for (const path of new Set(folders.map((folder) => paths.resolve(folder, name)))) {
+        if (await outside(live.workdir, path)) continue;
+        const entry = await stat(path).catch(() => null);
+        if (!entry?.isFile() || entry.size > SCRIPT_MAX) continue;
+        // A script that can't be read is left out: what it changes, the check at the run's end lists.
+        const text = await readFile(path, "utf8").catch(() => null);
+        if (text !== null) texts.push({ name, text });
       }
-      if (!path) continue;
-      // A script that can't be read is left out: what it changes, the check at the run's end lists.
-      const text = await readFile(path, "utf8").catch(() => null);
-      if (text !== null) texts.push({ name, text });
-    }
     return texts;
   }
 

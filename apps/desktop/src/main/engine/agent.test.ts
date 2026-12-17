@@ -2093,6 +2093,8 @@ describe("Commands that replace a file", () => {
       await writeFile(join(work, "fix.py"), "open('new.txt', 'w').write('x')\n");
       await mkdir(join(work, "sub"));
       await writeFile(join(work, "sub", "pulisci.py"), "import os\nos.remove('note.txt')\n");
+      // One of the same name that only writes, in the folder the command starts in.
+      await writeFile(join(work, "pulisci.py"), "print('ok')\n");
       const answers = await go(async (run) => {
         await run("python3 tidy.py");
         await run(`/bin/bash -lc "bash ./clean.sh"`);
