@@ -2086,16 +2086,21 @@ describe("A run that ends early", () => {
   });
 
   it("leaves a later run of the task in place when an earlier one ends after it started", async () => {
+    let started = () => {};
+    const firstStarted = new Promise<void>((r) => (started = r));
     let finishFirst = () => {};
+    const firstMayEnd = new Promise<void>((r) => (finishFirst = r));
+    let firstEnded: Promise<void> = Promise.resolve();
     const answers: unknown[] = [];
     const { funnel } = fakeFunnel(async (input) => {
       if (input.prompt?.includes("Prima")) {
         // A run that ends only after the next one started, as one cut off before its CLI quit.
-        await new Promise<void>((r) => (finishFirst = r));
+        started();
+        await firstMayEnd;
         return { text: "" };
       }
       finishFirst();
-      await new Promise((r) => setTimeout(r, 20));
+      await firstEnded;
       answers.push(await engine.gate("t1", step("Bash", { command: "ls" })));
       return { text: "" };
     });
@@ -2110,9 +2115,9 @@ describe("A run that ends early", () => {
         signal: new AbortController().signal,
       }));
     };
-    const first = drain("Prima");
-    await new Promise((r) => setTimeout(r, 20));
-    await Promise.all([first, drain("Seconda")]);
+    firstEnded = drain("Prima");
+    await firstStarted;
+    await drain("Seconda");
     expect(answers).toEqual([{ decision: "allow" }]);
   });
 });
