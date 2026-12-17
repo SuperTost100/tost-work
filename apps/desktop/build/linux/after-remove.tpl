@@ -49,3 +49,16 @@ case "$1" in
     fi
     ;;
 esac
+
+# Tost Work: the apt source and key after-install.tpl adds, deleted on purge and kept on remove, as apt keeps other
+# configuration. Only a source file the package wrote goes (its first line is the marker), and the key goes with it
+# unless another source still names the keyring, such as one the user wrote by hand.
+TOST_APT_KEYRING='/etc/apt/keyrings/tost-work.gpg'
+TOST_APT_SOURCES='/etc/apt/sources.list.d/tost-work.sources'
+TOST_APT_MARKER='# Added by the tost-work package. "apt purge tost-work" removes this file and its key.'
+if [ "$1" = purge ] && [ -f "$TOST_APT_SOURCES" ] && [ "$(head -n 1 "$TOST_APT_SOURCES")" = "$TOST_APT_MARKER" ]; then
+  rm -f "$TOST_APT_SOURCES"
+  if ! grep -qsF "$TOST_APT_KEYRING" /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; then
+    rm -f "$TOST_APT_KEYRING"
+  fi
+fi

@@ -10,8 +10,10 @@ name: Apt repository
 # workflow built. One ~120 MB package keeps the site far under GitHub Pages' 1 GB limit.
 #
 # Signing: the private key is the APT_SIGNING_KEY secret, an ASCII-armored OpenPGP key without a passphrase that signs
-# nothing else. Users trust its public half, which each run exports as apt/tost-work.gpg, so replacing the key means
-# every user has to download the new tost-work.gpg.
+# nothing else. Its public half is apps/desktop/build/linux/tost-work-apt.gpg, which the .deb installs into
+# /etc/apt/keyrings with the apt source, and which each run also exports as apt/tost-work.gpg for the manual steps. A run
+# stops if the secret's key isn't the shipped one. To replace the key, ship the new public half in a release signed with
+# the old key first, then change the secret.
 #
 # Needs Settings > Pages > Source set to "GitHub Actions". That creates the github-pages environment, which by default
 # deploys only from main. A release runs this workflow on its tag, so that run only starts the same workflow on main
@@ -110,7 +112,15 @@ jobs:
           printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --quiet --import
           unset APT_SIGNING_KEY
           apps/desktop/scripts/apt-repo.sh "$RUNNER_TEMP/site/apt" "$RUNNER_TEMP"/debs/*.deb
+          # The .deb trusts only the key it ships, so a repository signed with any other key would stop updating.
+          fingerprint() { gpg --batch --with-colons --show-keys "$1" | awk -F: '$1 == "fpr" { print $10; exit }'; }
+          signing=$(fingerprint "$RUNNER_TEMP/site/apt/tost-work.gpg")
+          shipped=$(fingerprint apps/desktop/build/linux/tost-work-apt.gpg)
           rm -rf "$GNUPGHOME"
+          if [ -z "$signing" ] || [ "$signing" != "$shipped" ]; then
+            echo "::error::APT_SIGNING_KEY is key ${signing:-(none)}, but the .deb ships key $shipped (apps/desktop/build/linux/tost-work-apt.gpg)."
+            exit 1
+          fi
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: ${{ runner.temp }}/site

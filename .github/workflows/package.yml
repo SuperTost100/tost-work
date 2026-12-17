@@ -381,10 +381,20 @@ jobs:
           grep -lsE '^[[:space:]]*profile[[:space:]]+[^[:space:]]+[[:space:]]+/usr/bin/bwrap' /etc/apparmor.d/* || echo "No AppArmor profile for bubblewrap"
           bwrap --unshare-user --unshare-pid --unshare-net --die-with-parent --ro-bind / / true
           echo "bubblewrap starts a sandbox"
+          # The package adds its own source for the GitHub Pages repository, next to this test's one, with the key it ships.
+          cat /etc/apt/sources.list.d/tost-work.sources
+          cmp /etc/apt/keyrings/tost-work.gpg build/linux/tost-work-apt.gpg
+      # Remove keeps the apt source and key, as apt keeps other configuration, and purge deletes them.
       - name: Remove the .deb
         run: |
           sudo apt-get remove -y tost-work
           if [ -e /etc/apparmor.d/tost-work-bwrap ]; then echo "::error::The bubblewrap profile is still there"; exit 1; fi
+          test -f /etc/apt/sources.list.d/tost-work.sources
+          sudo apt-get purge -y tost-work
+          if [ -e /etc/apt/sources.list.d/tost-work.sources ] || [ -e /etc/apt/keyrings/tost-work.gpg ]; then
+            echo "::error::The apt source or key is still there after purge"
+            exit 1
+          fi
       - name: Keep the smoke test's screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

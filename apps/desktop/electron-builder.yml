@@ -87,13 +87,14 @@ deb:
     - bubblewrap
     - socat
   # electron-builder's own scripts (the /usr/bin link, Chromium's sandbox, the app's own AppArmor profile) followed by
-  # the bubblewrap profile's install and removal.
+  # the bubblewrap profile's install and removal, and the apt source for the repository.
   afterInstall: build/linux/after-install.tpl
   afterRemove: build/linux/after-remove.tpl
-  # The profile after-install.tpl copies into /etc/apparmor.d when the system needs it. The path is read from
-  # apps/desktop, where electron-builder runs.
+  # The profile after-install.tpl copies into /etc/apparmor.d when the system needs it, and the apt repository's public
+  # key, which it copies into /etc/apt/keyrings. The paths are read from apps/desktop, where electron-builder runs.
   fpm:
     - build/linux/bwrap.apparmor=/usr/share/tost-work/apparmor/bwrap
+    - build/linux/tost-work-apt.gpg=/usr/share/tost-work/apt/tost-work.gpg
 win:
   target: [nsis]
 nsis:

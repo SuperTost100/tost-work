@@ -104,3 +104,61 @@ if apparmor_status --enabled > /dev/null 2>&1 && [ -e /proc/sys/kernel/apparmor_
     fi
   fi
 fi
+
+# Tost Work: the apt source for the repository on GitHub Pages (#281), added the way Google Chrome's package adds its own,
+# so a .deb downloaded from a release gets new versions with the system's updates too, as Settings says. It's added only
+# when no source for the repository exists yet: apt refuses two sources for the same address with different Signed-By
+# keyrings, and a user who followed the manual steps already has one. The first line marks the file as the package's,
+# so after-remove.tpl deletes it on purge and leaves a source the user wrote alone. On every upgrade the key is copied
+# again from the package, so a new signing key can arrive with a package update.
+TOST_APT_ADDRESS='supertost100\.github\.io/tost-work/apt'
+TOST_APT_KEY_SOURCE='/usr/share/tost-work/apt/tost-work.gpg'
+TOST_APT_KEYRING='/etc/apt/keyrings/tost-work.gpg'
+TOST_APT_SOURCES='/etc/apt/sources.list.d/tost-work.sources'
+TOST_APT_MARKER='# Added by the tost-work package. "apt purge tost-work" removes this file and its key.'
+
+tost_apt_source_is_ours() {
+  [ -f "$TOST_APT_SOURCES" ] && [ "$(head -n 1 "$TOST_APT_SOURCES")" = "$TOST_APT_MARKER" ]
+}
+
+# Whether a source the package didn't write already points at the repository, in either format, outside a comment.
+tost_apt_other_source() {
+  local file
+  for file in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+    [ -f "$file" ] || continue
+    if [ "$file" = "$TOST_APT_SOURCES" ] && tost_apt_source_is_ours; then
+      continue
+    fi
+    if grep -qiE "^[^#]*$TOST_APT_ADDRESS" "$file"; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# The key in /etc/apt/keyrings and the deb822 source, written to a temporary file first so apt never reads half of it.
+tost_apt_add_source() {
+  install -d -m 0755 /etc/apt/keyrings || return 1
+  install -m 0644 "$TOST_APT_KEY_SOURCE" "$TOST_APT_KEYRING" || return 1
+  if ! printf '%s\n' "$TOST_APT_MARKER" \
+    'Types: deb' \
+    'URIs: https://supertost100.github.io/tost-work/apt' \
+    'Suites: stable' \
+    'Components: main' \
+    'Architectures: amd64' \
+    "Signed-By: $TOST_APT_KEYRING" > "$TOST_APT_SOURCES.tmp"; then
+    rm -f "$TOST_APT_SOURCES.tmp"
+    return 1
+  fi
+  chmod 0644 "$TOST_APT_SOURCES.tmp" && mv -f "$TOST_APT_SOURCES.tmp" "$TOST_APT_SOURCES"
+}
+
+if [ "$1" = configure ] && [ -f "$TOST_APT_KEY_SOURCE" ]; then
+  if tost_apt_source_is_ours; then
+    install -m 0644 "$TOST_APT_KEY_SOURCE" "$TOST_APT_KEYRING" || echo "Couldn't update $TOST_APT_KEYRING"
+  elif ! tost_apt_other_source; then
+    if ! tost_apt_add_source; then
+      echo "Couldn't add the apt source for Tost Work, so it won't get updates through apt."
+    fi
+  fi
+fi
