@@ -9,6 +9,7 @@ import { ReportDialog } from "@/components/ReportDialog";
 import { AppResetDialog, ProjectResetDialog } from "@/components/ResetDialog";
 import { SavedToast } from "@/components/SavedToast";
 import { SearchDialog } from "@/components/SearchDialog";
+import { choosable, hasOwnSkill, SkillPicker } from "@/components/SkillPicker";
 import { useClaudeGate } from "@/components/Unconfined";
 import { WelcomeCard } from "@/components/WelcomeCard";
 import { stageOf } from "@/lib/changelog";
@@ -374,6 +375,17 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           : t("project.skillsSome", { on: String(on), n: String(mine.length) });
     return only.length ? `${yours} · ${t("project.skillsOnlyHere", { n: String(only.length) })}` : yours;
   };
+  // The skill the next new task follows, chosen under the task box; null while the AI chooses. The button shows once
+  // the user has a skill of their own, at every level the Skills section is on at.
+  const [newSkill, setNewSkill] = useState<string | null>(null);
+  const ownSkills = skillsOn && hasOwnSkill(skills) ? skills : undefined;
+  // The choice counts in a project only where that skill is on: elsewhere the AI chooses.
+  const skillIn = (projectId: string | null) =>
+    newSkill && ownSkills && choosable(ownSkills, projectId).some((s) => s.id === newSkill) ? newSkill : null;
+  const skillPickerFor = (projectId: string | null) =>
+    ownSkills && (
+      <SkillPicker skills={ownSkills} projectId={projectId} value={skillIn(projectId)} onChange={setNewSkill} />
+    );
 
   const openProjectId = route.name === "project" ? route.id : null;
   useEffect(() => {
@@ -426,12 +438,14 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       // Cancel on the notice leaves the message in the box.
       const pick = pickFor(inProject);
       const spent = spendOnce(inProject);
+      const skill = skillIn(inProject);
       const task = await claudeGate({ pick }, () =>
-        api.tasks.start({ projectId: inProject, brief: text.trim(), attachments, pick }),
+        api.tasks.start({ projectId: inProject, brief: text.trim(), attachments, pick, ...(skill ? { skill } : {}) }),
       );
       if (!task) return;
-      // A one-off pick was for this task only.
+      // A one-off pick was for this task only, and so is the skill.
       spent();
+      setNewSkill(null);
       clear();
       setRoute({ name: "task", id: task.id });
     } catch (err) {
@@ -446,7 +460,16 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     starting.current = true;
     setError(null);
     try {
-      savedForLater(await api.tasks.saveForLater({ projectId: inProject, brief: text.trim(), attachments }));
+      const skill = skillIn(inProject);
+      savedForLater(
+        await api.tasks.saveForLater({
+          projectId: inProject,
+          brief: text.trim(),
+          attachments,
+          ...(skill ? { skill } : {}),
+        }),
+      );
+      setNewSkill(null);
       clear();
     } catch (err) {
       report(err);
@@ -650,6 +673,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         onStartSaved={startSaved}
         onNewProject={() => setDialogOpen(true)}
         modelPicker={pickerFor(homeProjectId)}
+        skillPicker={skillPickerFor(homeProjectId)}
       />
     );
   } else if (route.name === "projects") {
@@ -720,6 +744,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           )
         }
         modelPicker={pickerFor(project.id)}
+        skillPicker={skillPickerFor(project.id)}
         folderThere={api ? () => api.projects.folderThere(project.id) : undefined}
         onChooseFolder={() => chooseFolder(project.id)}
         skillsSummary={skillsSummary(project.id)}
@@ -762,6 +787,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           onResume={() => void claudeGate({ taskId: task.id }, () => api.tasks.resume(task.id)).catch(report)}
           onStartSaved={(projectId) => void startSaved(task.id, projectId)}
           modelPicker={pickerFor}
+          skills={ownSkills}
+          onSkill={(skill) => void api.tasks.setSkill(task.id, skill).then(addTask, report)}
           projects={projects}
           allowNoProject={quickEdit}
           onNewProject={() => setDialogOpen(true)}

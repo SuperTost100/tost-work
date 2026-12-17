@@ -103,8 +103,24 @@ export async function movedFolder(project: Project, v: unknown): Promise<string>
   return folder;
 }
 
-/** A new task's brief, project and files, checked the same way whether it starts now or is saved for later. */
-export type PlacedInput = Required<Pick<NewTaskInput, "brief" | "projectId" | "attachments">>;
+/**
+ * A new task's brief, project and files, and the skill chosen for it, checked the same way whether it starts now or is
+ * saved for later.
+ */
+export type PlacedInput = Required<Pick<NewTaskInput, "brief" | "projectId" | "attachments">> &
+  Pick<NewTaskInput, "skill">;
+
+/**
+ * The skill chosen for a task: one of the user's, by folder name, or undefined to let the AI choose. A built-in guide
+ * (an "@" name) can't be chosen. The run checks that it's still there and on in the task's project.
+ */
+export const skillInput = (v: unknown): string | undefined => {
+  if (v === undefined || v === null) return undefined;
+  const id = text(v, "skill", 200);
+  if (!id || id.startsWith(".") || id.startsWith("@") || /[\\/]/.test(id))
+    throw new Error("skill must be the folder name of one of the user's skills");
+  return id;
+};
 
 /** The AI a new task asked for, or undefined when it asked for none and the remembered one applies. */
 export const pickInput = (v: unknown): ModelPick | undefined => {
@@ -128,7 +144,8 @@ export const taskInput = (v: unknown): PlacedInput => {
   // Files alone are enough, as in a chat app: the agent is told the user sent them without a message.
   if (!brief && !attachments.length) throw new UserError("error.briefNeeded");
   const projectId = input.projectId == null ? null : text(input.projectId, "projectId", 100);
-  return { brief, projectId, attachments };
+  const skill = skillInput(input.skill);
+  return { brief, projectId, attachments, ...(skill ? { skill } : {}) };
 };
 
 /**
@@ -140,10 +157,10 @@ export const placedTask = (
   projectOf: (id: string) => Project | undefined,
   quickFolder: () => string,
 ): PlacedInput & { workdir: string } => {
-  const { brief, projectId, attachments } = taskInput(v);
+  const { brief, projectId, attachments, skill } = taskInput(v);
   const project = projectId ? projectOf(projectId) : undefined;
   if (projectId && !project) throw new UserError("error.noProject");
-  return { brief, projectId, attachments, workdir: project?.folder ?? quickFolder() };
+  return { brief, projectId, attachments, ...(skill ? { skill } : {}), workdir: project?.folder ?? quickFolder() };
 };
 
 /** Only the known settings, each with the right type. Anything else is refused rather than stored. */

@@ -6718,3 +6718,68 @@ progress.upbar::-webkit-progress-value {
 .skillsmodal .mf .t3 {
   font-size: 13px;
 }
+
+/* ===== The skill a task follows (#158). Last, so these narrower rules come after the menus and rows they adjust. ===== */
+/* The skill a task follows, beside the project: quiet while the AI chooses, in ink once the user has. */
+.skill-pick {
+  gap: 5px;
+  min-width: 0;
+  max-width: 280px;
+}
+.skill-pick .lead {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.skill-pick .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skill-pick.auto .lead {
+  color: var(--t3);
+}
+.skill-pick[data-popup-open] {
+  background: var(--sel);
+  color: var(--ink);
+}
+/* Its menu: plain rows under a first choice explained as the AI's choices are. */
+.menu.skill-menu {
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  max-height: min(var(--available-height, 80vh), 560px);
+  overflow-y: auto;
+}
+.skill-menu .menu-item > .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skill-menu .model-text {
+  flex: 1;
+}
+.skill-menu .menu-hint {
+  flex: none;
+  font-size: 12px;
+  color: var(--t3);
+}
+/* The check keeps its room on every row, so the "only here" hints line up. */
+.skill-menu .menu-check {
+  flex: none;
+  margin-left: 0;
+}
+.skill-menu .menu-check[data-unchecked] {
+  visibility: hidden;
+}
+.rp .setrow.press[data-popup-open] .act {
+  background: var(--sel);
+  color: var(--ink);
+}
+.skill-menu .menu-note {
+  margin-top: 5px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line-2);
+}

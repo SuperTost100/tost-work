@@ -68,6 +68,7 @@ import {
   placedTask,
   projectPickInput,
   settingsPatch,
+  skillInput,
   text,
 } from "./validate";
 
@@ -226,7 +227,7 @@ export function registerIpc(
   const pickIn = (projectId: string | null) =>
     (projectId ? store.getProject(projectId)?.modelPick : undefined) ?? store.getSettings().modelPick;
   handle(IPC.tasksStart, async (_e, input: unknown) => {
-    const { brief, projectId, attachments: given, workdir } = newTask(input);
+    const { brief, projectId, attachments: given, workdir, skill } = newTask(input);
     const pick = pickInput(input) ?? pickIn(projectId);
     const task = await runner.prepareStart(
       async () => {
@@ -236,7 +237,7 @@ export function registerIpc(
       },
       ({ provider, auth, model, effort, attachments }) => {
         const choice = choiceOf(pick, { provider, auth, model });
-        return runner.create({ projectId, brief, workdir, attachments, provider, auth, model, effort, choice });
+        return runner.create({ projectId, brief, workdir, attachments, provider, auth, model, effort, choice, skill });
       },
     );
     runner.launch(task.id);
@@ -370,6 +371,9 @@ export function registerIpc(
   });
   handle(IPC.tasksRename, (_e, id: unknown, title: unknown) =>
     runner.rename(text(id, "id", 100), text(title, "title", 200)),
+  );
+  handle(IPC.tasksSetSkill, (_e, id: unknown, skill: unknown) =>
+    runner.setSkill(text(id, "id", 100), skillInput(skill) ?? null),
   );
   handle(IPC.tasksReportCard, (_e, id: unknown) => reports.card(id));
   handle(IPC.tasksReportResult, (_e, id: unknown, input: unknown) => reports.report(id, input));

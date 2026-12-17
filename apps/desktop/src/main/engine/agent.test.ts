@@ -1141,6 +1141,45 @@ describe("AgentEngine with the document tools", () => {
       expect(system).not.toContain("/Docs/Skills/off-here/");
       expect(system).not.toContain("/Docs/Skills/only-elsewhere/");
       expect(system).toContain("switched off these guides in this project: /app/skills/pdf/SKILL.md.");
+      expect(system).not.toContain("the user chose the skill");
+    }
+  });
+
+  it("tells Codex and Claude alike to follow the skill the user chose, while it's on in the task's project", async () => {
+    const work = await mkdtemp(join(tmpdir(), "tw-chosen-"));
+    const skill = (id: string, place: Partial<Skill> = {}): Skill => ({
+      id,
+      name: id,
+      title: `Title of ${id}`,
+      description: `Use ${id}`,
+      steps: "",
+      files: [],
+      folder: `/Docs/Skills/${id}`,
+      updatedAt: "",
+      ...place,
+    });
+    const listed = [skill("proposals"), skill("minutes", { off: ["p1"] })];
+    const project = { id: "p1", name: "Alpi", description: "", folder: work, instructions: "", createdAt: "" };
+    const systemFor = async (provider: "codex" | "claude", chosen: string) => {
+      const { funnel, inputs } = fakeFunnel(async () => ({ text: "" }));
+      const engine = new AgentEngine(funnel, () => "en", { ...PASSES, documents, skills: async () => listed });
+      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+      const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
+      for await (const _ of engine.run({
+        task: { ...task({ workdir: work, provider, model }), skill: chosen },
+        project,
+        workdir: work,
+        followUp: null,
+        signal: new AbortController().signal,
+      }));
+      return inputs[0]?.system ?? "";
+    };
+    for (const provider of ["codex", "claude"] as const) {
+      expect(await systemFor(provider, "proposals")).toContain(
+        'For this task the user chose the skill "Title of proposals". Read /Docs/Skills/proposals/SKILL.md before you go on',
+      );
+      // A skill switched off in the project since it was chosen leaves the choice to the AI.
+      expect(await systemFor(provider, "minutes")).not.toContain("the user chose the skill");
     }
   });
 

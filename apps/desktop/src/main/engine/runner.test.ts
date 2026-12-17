@@ -1208,6 +1208,60 @@ describe("TaskRunner when the agent ends its turn to wait", () => {
   });
 });
 
+describe("the skill a task follows", () => {
+  it("runs each run on the skill chosen as it starts, and keeps every choice that ran", async () => {
+    const seen: (string | undefined)[] = [];
+    const { store, runner, task, hold, release } = turnTaking([
+      (ctx) => {
+        seen.push(ctx.task.skill);
+        return asks();
+      },
+      (ctx) => {
+        seen.push(ctx.task.skill);
+        return [];
+      },
+    ]);
+    runner.setSkill(task.id, "proposals");
+    hold();
+    const first = runner.start(task.id);
+    await waitFor(() => store.getTask(task.id)?.skillRun === "proposals");
+    // A change while the run works waits for the next run, and the run under way goes on.
+    runner.setSkill(task.id, "price-table");
+    expect(runner.isRunning(task.id)).toBe(true);
+    expect(store.getTask(task.id)).toMatchObject({ skill: "price-table", skillRun: "proposals" });
+    release();
+    expect((await first).status).toBe("needs-you");
+    runner.answer(task.id, ["B"]);
+    await waitFor(() => store.getTask(task.id)?.status === "done");
+    expect(seen).toEqual(["proposals", "price-table"]);
+    expect(store.getTask(task.id)).toMatchObject({
+      skillRun: "price-table",
+      skillsChosen: ["proposals", "price-table"],
+    });
+  });
+
+  it("lets the AI choose again, and a run on its choice keeps no skill of its own", async () => {
+    const { store, runner, task } = turnTaking([() => [], () => []]);
+    runner.setSkill(task.id, "proposals");
+    await runner.start(task.id);
+    expect(runner.setSkill(task.id, null).skill).toBeUndefined();
+    runner.followUp(task.id, "Shorter", []);
+    await runner.start(task.id, "Shorter");
+    expect(store.getTask(task.id)?.skillRun).toBeUndefined();
+    expect(store.getTask(task.id)?.skillsChosen).toEqual(["proposals"]);
+  });
+
+  it("keeps the skill of a task saved for later, which its editor can change or clear", () => {
+    const { store, runner } = turnTaking([]);
+    const saved = runner.create({ projectId: null, brief: "Write it", workdir: "/w", skill: "proposals" });
+    expect(saved.skill).toBe("proposals");
+    const input = { brief: "Write it", projectId: null, workdir: "/w", attachments: [] };
+    expect(runner.updateDraft(saved.id, { ...input, skill: "minutes" }).skill).toBe("minutes");
+    expect(runner.updateDraft(saved.id, input).skill).toBeUndefined();
+    expect(store.getTask(saved.id)?.skill).toBeUndefined();
+  });
+});
+
 describe("renaming and deleting tasks", () => {
   it("renames without moving the task in Recent, and refuses an empty name", async () => {
     const { store, runner, task } = turnTaking([]);

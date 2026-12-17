@@ -953,6 +953,10 @@ export class AgentEngine implements Engine, ToolHandler {
     const listed = await this.skills().catch((): Skill[] => []);
     const skills = listed.filter((s) => !s.builtIn && skillOn(s, task.projectId));
     const guidesOff = await this.guidesOff(task.projectId).catch(() => [...GUIDES]);
+    // The skill the user chose for the task, which this run follows. shortcut: one that went since (removed, renamed or
+    // switched off in the project) leaves the AI to choose, without a word to the user; say so in the task if people
+    // miss it.
+    const given = skills.map((s) => (s.id === task.skill ? { ...s, chosen: true } : s));
     // The CLAUDE.md and AGENTS.md of a project's folder, read again for each run so an edit shows in the next one.
     // Neither CLI loads them in a Tost Work task (agentHomes.ts and "ignore"), so they come with the instructions.
     const folderFiles = (project && (await untilStop(folderInstructions(workdir, log), signal))) || [];
@@ -995,7 +999,7 @@ export class AgentEngine implements Engine, ToolHandler {
         this.language(),
         this.documents && { skills: this.documents.skills, off: guidesOff },
         this.user(),
-        skills,
+        given,
         task.jobId ? (this.job(task.jobId) ?? null) : null,
         this.platform,
         earlier.saved,

@@ -20,6 +20,7 @@ export const PARTS = [
   "Office files",
   "Office files on Windows",
   "The user's skills",
+  "The skill the user chose",
   "A job's run",
   "The folder's instructions",
 ] as const;
@@ -186,7 +187,8 @@ function folderPart(files: FolderFile[]): string {
  * `finished` are files the task made for a request it finished in an earlier run, which are the user's now too.
  * `folderFiles` are the project folder's CLAUDE.md and AGENTS.md (folderInstructions), which come after Tost Work's own
  * parts, below its rules, and before the project's instructions. `documents.off` names the guides switched off in the
- * task's project, by folder name, which the AI is told to leave out.
+ * task's project, by folder name, which the AI is told to leave out. The skill marked `chosen` is the one the user
+ * chose for the task, which the AI is told to read first and follow.
  */
 export function instructionsFor(
   task: Task,
@@ -194,7 +196,7 @@ export function instructionsFor(
   language: "en" | "it",
   documents: { skills: string; off?: string[] } | null = null,
   user: { name: string; work: string; notes: string } = { name: "", work: "", notes: "" },
-  skills: Pick<Skill, "title" | "description" | "folder">[] = [],
+  skills: (Pick<Skill, "title" | "description" | "folder"> & { chosen?: boolean })[] = [],
   job: Pick<Job, "title" | "output"> | null = null,
   platform: string = process.platform,
   saved: string[] = [],
@@ -242,6 +244,9 @@ export function instructionsFor(
         ),
       ].join("\n"),
     );
+  const chosen = skills.find((s) => s.chosen);
+  if (chosen)
+    parts.push(fill(PART["The skill the user chose"], { title: chosen.title, file: join(chosen.folder, "SKILL.md") }));
   if (job) {
     // The computer's own date, as the user reads it, not UTC's, which is a day off around midnight.
     const now = new Date();
