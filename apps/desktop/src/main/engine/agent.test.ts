@@ -2075,11 +2075,14 @@ describe("Commands that replace a file", () => {
         // Windows drops a name's trailing dots and spaces, so these are .mcp.json and .claude there.
         await run("printf x > .mcp.json.");
         await run("printf x > '.claude /settings.json'");
+        // Moving the settings away changes them as much as writing them does.
+        await run("mv .mcp.json backup.json");
+        await run("mv .claude vecchie-impostazioni");
         await run("printf x > notes.md");
       });
       expect(asked).toEqual([]);
       const refused = { decision: "deny", says: expect.stringMatching(/Leave \.claude and \.codex folders/) };
-      expect(answers.map(verdict)).toEqual([refused, refused, refused, refused, refused, { decision: "allow" }]);
+      expect(answers.map(verdict)).toEqual([...Array(7).fill(refused), { decision: "allow" }]);
       await expect(stat(join(work, ".mcp.json"))).rejects.toThrow();
     });
 

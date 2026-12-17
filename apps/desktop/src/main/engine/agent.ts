@@ -1358,6 +1358,15 @@ export class AgentEngine implements Engine, ToolHandler {
       target.folder || (await stat(target.path).catch(() => null))?.isDirectory()
         ? join(target.path, basename(from.path))
         : target.path;
+    // A move changes its source as much as its target, so moving the AI's settings away is refused as writing them is.
+    for (const target of writes.targets)
+      if (
+        target.moves &&
+        target.from &&
+        !(await outside(live.workdir, target.from.path)) &&
+        (await agentSettings(live.workdir, target.from.path))
+      )
+        return SETTINGS_REFUSED;
     for (const target of writes.targets)
       if (
         target.moves &&
