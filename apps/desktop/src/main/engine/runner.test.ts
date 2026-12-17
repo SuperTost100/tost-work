@@ -1209,16 +1209,19 @@ describe("TaskRunner when the agent ends its turn to wait", () => {
 });
 
 describe("the skill a task follows", () => {
+  /** As the engine: a run that gets the skill chosen says so. */
+  const given = (ctx: RunContext): EngineEvent[] => (ctx.task.skill ? [{ type: "chosen", skill: ctx.task.skill }] : []);
+
   it("runs each run on the skill chosen as it starts, and keeps every choice that ran", async () => {
     const seen: (string | undefined)[] = [];
     const { store, runner, task, hold, release } = turnTaking([
       (ctx) => {
         seen.push(ctx.task.skill);
-        return asks();
+        return [...given(ctx), ...asks()];
       },
       (ctx) => {
         seen.push(ctx.task.skill);
-        return [];
+        return given(ctx);
       },
     ]);
     runner.setSkill(task.id, "proposals");
@@ -1241,7 +1244,7 @@ describe("the skill a task follows", () => {
   });
 
   it("lets the AI choose again, and a run on its choice keeps no skill of its own", async () => {
-    const { store, runner, task } = turnTaking([() => [], () => []]);
+    const { store, runner, task } = turnTaking([given, given]);
     runner.setSkill(task.id, "proposals");
     await runner.start(task.id);
     expect(runner.setSkill(task.id, null).skill).toBeUndefined();
@@ -1249,6 +1252,15 @@ describe("the skill a task follows", () => {
     await runner.start(task.id, "Shorter");
     expect(store.getTask(task.id)?.skillRun).toBeUndefined();
     expect(store.getTask(task.id)?.skillsChosen).toEqual(["proposals"]);
+  });
+
+  it("keeps a choice the run couldn't follow out of the user's choices, and on the task for the next run", async () => {
+    // The engine gives no skill, as when the one chosen was switched off in the project since.
+    const { store, runner, task } = turnTaking([() => []]);
+    runner.setSkill(task.id, "proposals");
+    await runner.start(task.id);
+    expect(store.getTask(task.id)).toMatchObject({ skill: "proposals", skillRun: "proposals" });
+    expect(store.getTask(task.id)?.skillsChosen).toBeUndefined();
   });
 
   it("keeps the skill of a task saved for later, which its editor can change or clear", () => {

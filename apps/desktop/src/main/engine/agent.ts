@@ -969,6 +969,8 @@ export class AgentEngine implements Engine, ToolHandler {
       yield* channel;
       return;
     }
+    // Only a choice the run gets goes on the task as the user's, so the task never lists one it couldn't follow.
+    if (task.skill && skills.some((s) => s.id === task.skill)) channel.push({ type: "chosen", skill: task.skill });
     // Claude Code can leave a command or a subagent running in the background and end its turn, saying it will look
     // later. Nothing would wake it to look, and the task would show as finished, so here it waits for each one.
     // CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR starts each of Claude Code's commands in the task's folder. Its shell

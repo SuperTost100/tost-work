@@ -301,10 +301,9 @@ export class TaskRunner {
       // A task is done only when its last run finished the work, not when it asked something, put up a card, was
       // stopped or failed. The files that run made are the user's from now on, so changing them asks.
       const released = task.status === "done" ? { own: [], ownSeen: {} } : {};
-      // The skill this run follows, kept so the task can tell a change made since from the one in force.
-      const chosen = task.skill
-        ? { skillRun: task.skill, skillsChosen: [...new Set([...(task.skillsChosen ?? []), task.skill])] }
-        : {};
+      // The skill chosen as this run starts, kept so the task can tell a change made since from the one in force. The
+      // engine says whether the run could follow it, and only then does it count among the user's choices.
+      const chosen = task.skill ? { skillRun: task.skill } : {};
       task = this.save({ ...rest, ...released, ...chosen, status: "running", error: null, updatedAt: this.now() });
       this.log("info", `Task ${taskId} started ${followUp === null ? "its first run" : "a run that follows up"}`, {
         provider: task.provider,

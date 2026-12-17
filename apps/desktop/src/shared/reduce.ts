@@ -8,6 +8,8 @@ export function applyEvent(task: Task, event: EngineEvent, at: string): Task {
       return { ...next, sessionId: event.sessionId };
     case "plan":
       return { ...next, steps: event.steps };
+    case "chosen":
+      return { ...next, skillsChosen: [...new Set([...(task.skillsChosen ?? []), event.skill])] };
     case "activity": {
       const used = task.skillsUsed ?? [];
       // A skill read is kept on the task for good, so the task can say which skills it followed.

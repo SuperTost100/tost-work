@@ -43,6 +43,7 @@ import {
   type SkillDraft,
   type SkillPlace,
   type SkillVersion,
+  skillOn,
   type Task,
 } from "../../../shared/model";
 import { choiceOf, limitChoices, type ModelPick, pickOn, SAMPLE_CHOICES } from "../../../shared/modelChoice";
@@ -285,9 +286,14 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       updatedAt: at,
     });
   };
-  // As the runner: a run follows the skill chosen as it starts, which the task keeps among the user's choices.
-  const withSkillRun = ({ skillRun: _last, ...t }: Task): Task =>
-    t.skill ? { ...t, skillRun: t.skill, skillsChosen: [...new Set([...(t.skillsChosen ?? []), t.skill])] } : t;
+  // As the runner and the engine: a run follows the skill chosen as it starts, which the task keeps among the user's
+  // choices only while it's there and on in the task's project.
+  const withSkillRun = ({ skillRun: _last, ...t }: Task): Task => {
+    if (!t.skill) return t;
+    const run = { ...t, skillRun: t.skill };
+    const given = skills.some((s) => s.id === t.skill && skillOn(s, t.projectId));
+    return given ? applyEvent(run, { type: "chosen", skill: t.skill }, t.updatedAt) : run;
+  };
   // The short script every task runs: two steps, then one question that `answer` finishes.
   const run = (id: string, at = now()): Task => {
     const t = tasks.get(id);
