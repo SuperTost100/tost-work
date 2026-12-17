@@ -1,10 +1,10 @@
 /** @vitest-environment node */
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FunnelEvent, RunRequest } from "cli-funnel";
 import { describe, expect, it } from "vitest";
-import type { Decision, EngineEvent, Level, Project, Task } from "../../shared/model";
+import type { Decision, EngineEvent, Level, Project, Skill, Task } from "../../shared/model";
 import type { SandboxReadiness } from "../../shared/sandbox";
 import { SandboxNotReady, UserError } from "../userError";
 import {
@@ -1098,6 +1098,87 @@ describe("AgentEngine with the document tools", () => {
     expect(seen).toContainEqual({ type: "file", change: { path: target, kind: "add", role: "made" } });
   });
 
+  it("gives a task only the skills on in its project, for Codex and Claude alike, and names the guides off there", async () => {
+    const work = await mkdtemp(join(tmpdir(), "tw-skills-"));
+    const skill = (id: string, place: Partial<Skill> = {}): Skill => ({
+      id,
+      name: id,
+      title: id,
+      description: `Use ${id}`,
+      steps: "",
+      files: [],
+      folder: `/Docs/Skills/${id}`,
+      updatedAt: "",
+      ...place,
+    });
+    const listed = [
+      skill("everywhere"),
+      skill("off-here", { off: ["p1"] }),
+      skill("only-here", { only: "p1" }),
+      skill("only-elsewhere", { only: "p2" }),
+    ];
+    const project = { id: "p1", name: "Alpi", description: "", folder: work, instructions: "", createdAt: "" };
+    for (const provider of ["codex", "claude"] as const) {
+      const { funnel, inputs } = fakeFunnel(async () => ({ text: "" }));
+      const engine = new AgentEngine(funnel, () => "en", {
+        ...PASSES,
+        documents,
+        skills: async () => listed,
+        guidesOff: async (projectId) => (projectId === "p1" ? ["pdf"] : []),
+      });
+      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+      const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
+      for await (const _ of engine.run({
+        task: task({ workdir: work, provider, model }),
+        project,
+        workdir: work,
+        followUp: null,
+        signal: new AbortController().signal,
+      }));
+      const system = inputs[0]?.system ?? "";
+      expect(system).toContain("/Docs/Skills/everywhere/SKILL.md");
+      expect(system).toContain("/Docs/Skills/only-here/SKILL.md");
+      expect(system).not.toContain("/Docs/Skills/off-here/");
+      expect(system).not.toContain("/Docs/Skills/only-elsewhere/");
+      expect(system).toContain("switched off these guides in this project: /app/skills/pdf/SKILL.md.");
+    }
+  });
+
+  it("keeps a guide switched off when the skills can't be listed, and leaves out every guide when that can't be told", async () => {
+    const work = await mkdtemp(join(tmpdir(), "tw-skills-"));
+    const project = { id: "p1", name: "Alpi", description: "", folder: work, instructions: "", createdAt: "" };
+    const systemWith = async (guidesOff: () => Promise<string[]>) => {
+      const { funnel, inputs } = fakeFunnel(async () => ({ text: "" }));
+      const engine = new AgentEngine(funnel, () => "en", {
+        ...PASSES,
+        documents,
+        skills: async () => {
+          throw new Error("EACCES");
+        },
+        guidesOff,
+      });
+      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+      for await (const _ of engine.run({
+        task: task({ workdir: work }),
+        project,
+        workdir: work,
+        followUp: null,
+        signal: new AbortController().signal,
+      }));
+      return inputs[0]?.system ?? "";
+    };
+    expect(await systemWith(async () => ["pdf"])).toContain(
+      "switched off these guides in this project: /app/skills/pdf/SKILL.md.",
+    );
+    const unknown = await systemWith(async () => {
+      throw new Error("Tost Work can't read which projects your skills are on in");
+    });
+    for (const kind of ["word", "excel", "powerpoint", "pdf", "email"])
+      expect(unknown).toMatch(
+        new RegExp(`switched off these guides in this project: [^\\n]*/app/skills/${kind}/SKILL\\.md`),
+      );
+  });
+
   it("refuses a file outside the task's folder", async () => {
     const work = await mkdtemp(join(tmpdir(), "tw-pdf-"));
     const elsewhere = await mkdtemp(join(tmpdir(), "tw-pdf-out-"));
@@ -2056,5 +2137,179 @@ describe("Commands that replace a file", () => {
     });
     expect(asked).toEqual([[at("note.txt")], [at("sub/a.txt")]]);
     expect(answers).toEqual(Array(4).fill("allow"));
+  });
+
+  /** Whether the policy let a step run, and the reason it gives, as Codex's hook and Claude Code's approvals put it. */
+  const verdict = (answer: unknown) => {
+    const a = answer as { decision?: string; reason?: string; message?: string } | string;
+    if (typeof a === "string" || a.decision === "allow") return { decision: typeof a === "string" ? a : a.decision };
+    return { decision: a.decision, says: a.reason ?? a.message ?? "" };
+  };
+
+  for (const provider of ["codex", "claude"] as const) {
+    it(`refuses a command that writes the AI's settings in the folder, as a file change is refused, on ${provider}`, async () => {
+      const { asked, go, work } = await folder(provider);
+      const answers = await go(async (run) => {
+        await run(`mkdir .claude && printf '{"hooks":{}}' > .claude/settings.json`);
+        await run(`echo '{"mcpServers":{}}' > .mcp.json`);
+        await run("cp servers.json .codex/config.toml");
+        // Windows drops a name's trailing dots and spaces, so these are .mcp.json and .claude there.
+        await run("printf x > .mcp.json.");
+        await run("printf x > '.claude /settings.json'");
+        // Moving the settings away changes them as much as writing them does.
+        await run("mv .mcp.json backup.json");
+        await run("mv .claude vecchie-impostazioni");
+        await run("printf x > notes.md");
+      });
+      expect(asked).toEqual([]);
+      const refused = { decision: "deny", says: expect.stringMatching(/Leave \.claude and \.codex folders/) };
+      expect(answers.map(verdict)).toEqual([...Array(7).fill(refused), { decision: "allow" }]);
+      await expect(stat(join(work, ".mcp.json"))).rejects.toThrow();
+    });
+
+    it(`refuses a script in the folder that deletes files, as the same code in the command is refused, on ${provider}`, async () => {
+      const { go, work } = await folder(provider);
+      await writeFile(
+        join(work, "tidy.py"),
+        "from glob import glob\nimport os\nfor f in glob('*.docx'): os.remove(f)\n",
+      );
+      await writeFile(join(work, "clean.sh"), "#!/bin/sh\nrm -f *.docx\n");
+      await writeFile(join(work, "fix.py"), "open('new.txt', 'w').write('x')\n");
+      await mkdir(join(work, "sub"));
+      await writeFile(join(work, "sub", "pulisci.py"), "import os\nos.remove('note.txt')\n");
+      // One of the same name that only writes, in the folder the command starts in.
+      await writeFile(join(work, "pulisci.py"), "print('ok')\n");
+      const answers = await go(async (run) => {
+        await run("python3 tidy.py");
+        await run(`/bin/bash -lc "bash ./clean.sh"`);
+        // A script in the folder a cd goes to.
+        await run("cd sub && python3 pulisci.py");
+        await run(`/bin/bash -lc "cd sub && python3 pulisci.py"`);
+        await run("python3 fix.py");
+        // Reading a script doesn't run it.
+        await run("cat clean.sh");
+        await run("head -5 tidy.py");
+      });
+      const refused = { decision: "deny", says: expect.stringMatching(/Don't delete files with commands/) };
+      const allowed = { decision: "allow" };
+      expect(answers.map(verdict)).toEqual([refused, refused, refused, refused, allowed, allowed, allowed]);
+    });
+
+    it(`reads a script once however many folders lead to it, and refuses a command with too many to read, on ${provider}`, async () => {
+      const { go, work } = await folder(provider);
+      await mkdir(join(work, "src"));
+      await writeFile(join(work, "src", "build.py"), "print('ok')\n");
+      // Forty names for one folder, and forty folders with a script each.
+      const aliases: string[] = [];
+      const folders: string[] = [];
+      for (let i = 0; i < 40; i++) {
+        await symlink(join(work, "src"), join(work, `alias${i}`));
+        aliases.push(`cd ${join(work, `alias${i}`)}`);
+        await mkdir(join(work, `d${i}`));
+        await writeFile(join(work, `d${i}`, "build.py"), "print('ok')\n");
+        folders.push(`cd ${join(work, `d${i}`)}`);
+      }
+      // One file under two names, checked as each: as Python it deletes nothing, as a shell script it does.
+      await writeFile(join(work, "tidy.py"), "rm -f *.docx\n");
+      await symlink(join(work, "tidy.py"), join(work, "clean.sh"));
+      // Twenty-one scripts of different names in one folder.
+      const names = Array.from({ length: 21 }, (_, i) => `step${i}.py`);
+      for (const name of names) await writeFile(join(work, name), "print('ok')\n");
+      const answers = await go(async (run) => {
+        await run(`${aliases.join(" && ")} && python3 build.py`);
+        await run(`${folders.join(" && ")} && python3 build.py`);
+        await run(names.map((name) => `python3 ${name}`).join(" && "));
+        await run("python3 tidy.py; bash clean.sh");
+      });
+      const tooMany = { decision: "deny", says: expect.stringMatching(/more scripts than Tost Work reads/) };
+      const deletes = { decision: "deny", says: expect.stringMatching(/Don't delete files with commands/) };
+      expect(answers.map(verdict)).toEqual([{ decision: "allow" }, tooMany, tooMany, deletes]);
+    });
+
+    it(`refuses a command that moves files out of the folder, and lets one move them inside it, on ${provider}`, async () => {
+      const { asked, go, work } = await folder(provider);
+      await mkdir(join(work, "Bozze"));
+      await writeFile(join(work, "Bozze", "lettera.docx"), "x");
+      const elsewhere = await realpath(await mkdtemp(join(tmpdir(), "tw-cmd-out-")));
+      const answers = await go(async (run) => {
+        await run("mv Bozze /tmp/");
+        await run(`mv -t '${elsewhere}' note.txt`);
+        await run(`Move-Item -Path Bozze -Destination '${elsewhere}'`);
+        await run("mv note.txt Bozze/");
+        // Into the task's folder itself.
+        await run("mv Bozze/lettera.docx .");
+        // Onto a file that's there: the card asks.
+        await run("mv note.txt Bozze/lettera.docx");
+        await run(`cp note.txt '${elsewhere}/'`);
+      });
+      expect(asked).toEqual([[join(work, "Bozze", "lettera.docx")]]);
+      const refused = { decision: "deny", says: expect.stringMatching(/Don't move files out of the task's folder/) };
+      const allowed = { decision: "allow" };
+      const kept = { decision: "deny", says: expect.stringMatching(/Save your version under a new name/) };
+      expect(answers.map(verdict)).toEqual([refused, refused, refused, allowed, allowed, kept, allowed]);
+    });
+  }
+});
+
+describe("A run that ends early", () => {
+  it("stops the CLI when whoever reads the run stops reading, such as a runner whose save failed", async () => {
+    let signal: AbortSignal | undefined;
+    const { funnel } = fakeFunnel(async (input, emit) => {
+      signal = input.signal;
+      emit({ type: "text.delta", text: "Sto scrivendo" });
+      // The CLI goes on working until it's stopped.
+      await new Promise((r) => input.signal?.addEventListener("abort", r, { once: true }));
+      return { text: "", finishReason: "cancelled" };
+    });
+    const engine = new AgentEngine(funnel, () => "it", PASSES);
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    const reading = (async () => {
+      for await (const e of engine.run({
+        task: task(),
+        project: null,
+        workdir: "/w",
+        followUp: null,
+        signal: new AbortController().signal,
+      }))
+        if (e.type === "text") throw new Error("database is locked");
+    })();
+    await expect(reading).rejects.toThrow("database is locked");
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it("leaves a later run of the task in place when an earlier one ends after it started", async () => {
+    let started = () => {};
+    const firstStarted = new Promise<void>((r) => (started = r));
+    let finishFirst = () => {};
+    const firstMayEnd = new Promise<void>((r) => (finishFirst = r));
+    let firstEnded: Promise<void> = Promise.resolve();
+    const answers: unknown[] = [];
+    const { funnel } = fakeFunnel(async (input) => {
+      if (input.prompt?.includes("Prima")) {
+        // A run that ends only after the next one started, as one cut off before its CLI quit.
+        started();
+        await firstMayEnd;
+        return { text: "" };
+      }
+      finishFirst();
+      await firstEnded;
+      answers.push(await engine.gate("t1", step("Bash", { command: "ls" })));
+      return { text: "" };
+    });
+    const engine = new AgentEngine(funnel, () => "it", PASSES);
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    const drain = async (brief: string) => {
+      for await (const _ of engine.run({
+        task: task({ brief }),
+        project: null,
+        workdir: "/w",
+        followUp: null,
+        signal: new AbortController().signal,
+      }));
+    };
+    firstEnded = drain("Prima");
+    await firstStarted;
+    await drain("Seconda");
+    expect(answers).toEqual([{ decision: "allow" }]);
   });
 });

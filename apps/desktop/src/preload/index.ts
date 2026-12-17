@@ -234,7 +234,9 @@ const api: TostWorkApi = {
   },
   skills: {
     list: () => ipcRenderer.invoke(IPC.skillsList),
-    create: (title) => ipcRenderer.invoke(IPC.skillsCreate, title),
+    create: (title, projectId) => ipcRenderer.invoke(IPC.skillsCreate, title, projectId),
+    setOn: (id, projectId, on) => ipcRenderer.invoke(IPC.skillsSetOn, id, projectId, on),
+    keepIn: (id, projectId) => ipcRenderer.invoke(IPC.skillsKeepIn, id, projectId),
     save: (id, draft, note) => ipcRenderer.invoke(IPC.skillsSave, id, draft, note),
     duplicate: (id) => ipcRenderer.invoke(IPC.skillsDuplicate, id),
     // Only the preload can tell where a dropped file is on disk.

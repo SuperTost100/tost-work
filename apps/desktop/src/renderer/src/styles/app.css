@@ -3699,6 +3699,83 @@ ins {
   background: none;
   padding: 0;
 }
+/* What the formatted view can't show, such as a comment or a tag: grey, as it is in the file, and not editable there. */
+.md-editor .ProseMirror span[data-type="html"] {
+  font:
+    500 12px / 1.7 "IBM Plex Mono",
+    monospace;
+  color: var(--t2);
+  background: var(--panel);
+  border-radius: 5px;
+  padding: 1px 5px;
+  white-space: pre-wrap;
+}
+.md-editor .ProseMirror p.md-raw {
+  margin: 0 0 6px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: var(--panel);
+  cursor: default;
+}
+.md-editor .ProseMirror p.md-raw span[data-type="html"] {
+  padding: 0;
+  background: none;
+}
+.md-editor .ProseMirror .md-raw + :not(.md-raw) {
+  margin-top: 10px;
+}
+/* "What to do" with the switch between the formatted text and its Markdown on the same line. */
+.doc-h.steps-h {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  margin-bottom: 8px;
+}
+/* One line over the formatted text, about the grey lines it can't show. */
+.md-note {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--t3);
+}
+.md-note-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+}
+.md-note-open {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--taupe);
+  text-underline-offset: 3px;
+}
+/* The same text as plain Markdown: a field in the app's monospaced type, growing with what it holds. */
+.md-plain {
+  display: block;
+  width: 100%;
+  min-height: 10lh;
+  field-sizing: content;
+  resize: none;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    500 13px / 1.75 "IBM Plex Mono",
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 2;
+  outline: none;
+}
+.md-plain:focus {
+  border-color: var(--ink);
+}
 .md-editor .ProseMirror hr {
   border: 0;
   border-top: 1px solid var(--line);
@@ -6572,4 +6649,72 @@ progress.upbar::-webkit-progress-value {
 }
 .resetmodal .fld .input {
   width: 100%;
+}
+/* In Skills: the button that moves the open skill between one project and all of them. */
+.smeta .where-acts {
+  margin-top: 10px;
+}
+/* A project's skills: the rows and switches of Settings, each with its "When to use it". Near the end, so these
+   narrower rules come after the general rows and dialogs they adjust. */
+.modal.skillsmodal {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  width: min(600px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+}
+.skillsmodal .sb {
+  padding: 14px 20px 6px;
+  overflow: auto;
+}
+.skillsmodal .sb > p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--t2);
+}
+.skillsmodal .sb > p.none {
+  margin-top: 10px;
+  color: var(--t3);
+}
+.skillsmodal h3 {
+  margin: 14px 0 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t3);
+}
+.skillsmodal .srow {
+  flex-wrap: nowrap;
+  padding: 8px 0;
+}
+.skillsmodal .srow:has(+ :is(h3, p.fld-error)),
+.skillsmodal .srow:last-child {
+  border-bottom: 0;
+}
+/* The first row under the lead paragraph keeps a little room from it. */
+.skillsmodal .sb > p + .srow {
+  margin-top: 6px;
+}
+.skillsmodal .srow .lbl {
+  flex: 1 1 auto;
+}
+.skillsmodal .srow .lbl b {
+  font-size: 14px;
+}
+.skillsmodal .srow .lbl span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skillsmodal .srow.plain {
+  padding: 5px 0;
+}
+.skillsmodal .srow .tbtn {
+  flex: none;
+  font-size: 13px;
+}
+.skillsmodal .tbtn.add {
+  margin: 2px 0 0 -10px;
+}
+.skillsmodal .mf .t3 {
+  font-size: 13px;
 }

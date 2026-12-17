@@ -497,6 +497,12 @@ describe("scriptsNamed", () => {
     expect(scriptsNamed("pwsh -File .\\x.ps1")).toEqual([".\\x.ps1"]);
     expect(scriptsNamed("cat notes.txt; python3 -c 'print(1)'")).toEqual([]);
   });
+
+  it("reads a shell's quoted command for the scripts it runs, as Codex hands commands over", () => {
+    expect(scriptsNamed(`/bin/bash -lc "python3 tidy.py"`)).toEqual(["tidy.py"]);
+    expect(scriptsNamed(`/bin/bash -lc "bash './my script.sh'"`)).toEqual(["./my script.sh"]);
+    expect(scriptsNamed(`pwsh -NoProfile -Command "& ./clean.ps1"`)).toEqual(["./clean.ps1"]);
+  });
 });
 
 describe("FileNames", () => {
@@ -519,6 +525,24 @@ describe("FileNames", () => {
     expect(named("type PREVENTIVO.TXT")).toEqual(["/w/Preventivo.txt"]);
     expect(named("cat 'Citta\u0300.txt'")).toEqual(["/w/Città.txt"]);
     expect(named("ls")).toEqual([]);
+  });
+
+  it("finds a name with an apostrophe, however the command escapes it", () => {
+    const files = ["/w/Relazione dell'anno.docx", "/w/L'offerta.docx"];
+    const named = (text: string) => index(files).named(text, "/w", "/w");
+    const report = "/w/Relazione dell'anno.docx";
+    const offer = "/w/L'offerta.docx";
+    // The backslash of Python, JavaScript and the shells.
+    expect(
+      named("python3 - <<'EOF'\nDocument('Relazione dell\\'anno.docx').save('Relazione dell\\'anno.docx')\nEOF"),
+    ).toEqual([report]);
+    expect(named("node -e \"fs.writeFileSync('L\\'offerta.docx', x)\"")).toEqual([offer]);
+    // A POSIX shell closes the quote, escapes the apostrophe and opens it again, in either of its two ways.
+    expect(named("python3 fill.py 'L'\\''offerta.docx'")).toEqual([offer]);
+    expect(named(`python3 fill.py 'L'"'"'offerta.docx'`)).toEqual([offer]);
+    // PowerShell doubles it inside single quotes, or escapes it with a backtick.
+    expect(named("python3 fill.py 'Relazione dell''anno.docx'")).toEqual([report]);
+    expect(named("python3 fill.py Relazione` dell`'anno.docx")).toEqual([report]);
   });
 
   it("doesn't take a name for part of a longer one", () => {

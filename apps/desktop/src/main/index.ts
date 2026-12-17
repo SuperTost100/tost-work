@@ -18,7 +18,7 @@ import {
 import { IPC, type MenuAction, type MenuState, type QuestionAnswer, type WindowQuestion } from "../shared/api";
 import { languageFrom, type MessageKey, translate } from "../shared/i18n";
 import { CLI_NAME } from "../shared/install";
-import type { AgentProvider, Settings } from "../shared/model";
+import { type AgentProvider, livePlaces, type Settings } from "../shared/model";
 import { needsUnconfinedOk } from "../shared/sandbox";
 import { Accounts } from "./accounts";
 import { giveAgentsOwnHomes } from "./agentHomes";
@@ -48,6 +48,7 @@ import { WindowQuestions } from "./questions";
 import { ResultReports } from "./reportResult";
 import { dataFolders, Reset } from "./reset";
 import { checkSandbox, systemFor } from "./sandbox";
+import { SkillPlaces } from "./skillPlaces";
 import { SkillFolder } from "./skills";
 import { SkillVersions } from "./skillVersions";
 import { setStartupTask } from "./startupTask";
@@ -228,7 +229,11 @@ app.whenReady().then(async () => {
   const skills = new SkillFolder(
     join(app.getPath("documents"), "Tost Work", "Skills"),
     (path) => shell.trashItem(path),
-    { builtIns: documents?.skills, versions: new SkillVersions(join(app.getPath("userData"), "skill-versions")) },
+    {
+      builtIns: documents?.skills,
+      versions: new SkillVersions(join(app.getPath("userData"), "skill-versions")),
+      places: new SkillPlaces(join(app.getPath("userData"), "skill-places.json")),
+    },
   );
   // Debug logs are written only while the switch in Settings is on. The flag is kept here because every event of a
   // run asks for it. The course key is masked in every line, as anything shaped like a key is, and so is the name typed
@@ -334,7 +339,9 @@ app.whenReady().then(async () => {
             () => undefined,
           ),
         ),
-      skills: () => skills.list(),
+      // The user's skills, with where each is on: the run keeps the ones on in its project.
+      skills: async () => livePlaces(await skills.list(), new Set(store.listProjects().map((p) => p.id))),
+      guidesOff: (projectId) => skills.guidesOff(projectId),
       job: (id) => store.getJob(id),
       verbose: () => debugOn,
       level: () => store.getSettings().level,

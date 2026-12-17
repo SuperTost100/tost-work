@@ -17,7 +17,7 @@ import type {
   Skill,
   Task,
 } from "../../shared/model";
-import { AI_NAME, KEY_PROVIDER, type Level, PROVIDER_OF } from "../../shared/model";
+import { AI_NAME, KEY_PROVIDER, type Level, PROVIDER_OF, skillOn } from "../../shared/model";
 import {
   type AiModels,
   DEFAULT_PICK,
@@ -40,6 +40,7 @@ import { SandboxNotReady, UserError } from "../userError";
 import { activityOf, noteText } from "./activity";
 import { gateRequest, hookCall, opensShell, pathsFor } from "./codexGate";
 import {
+  commandFolders,
   commandWrites,
   FileNames,
   heredocs,
@@ -53,10 +54,11 @@ import {
   scriptsNamed,
   UNWRAPS,
   type Word,
+  type WriteTarget,
   writtenPaths,
 } from "./commands";
 import type { Engine, RunContext } from "./engine";
-import { folderInstructions, instructionsFor } from "./instructions";
+import { folderInstructions, GUIDES, instructionsFor } from "./instructions";
 import { type Listed, listFolder, pathKey, sameStamp, stampOf, untilStop } from "./listing";
 import { OVERWRITE_NOTE, withFiles } from "./runner";
 
@@ -132,6 +134,8 @@ export const COPY_MAX = 50 * 1024 * 1024;
 const SLOW_LISTING_MS = 2_000;
 /** The biggest script file in the task's folder whose text is read for the files it names. */
 const SCRIPT_MAX = 256 * 1024;
+/** The most scripts one command may run that the policy reads first. */
+const SCRIPTS_MAX = 20;
 
 /**
  * What a run asks the AI. A task with no conversation yet was stopped, or failed, before its AI read anything, so the
@@ -314,6 +318,17 @@ export function deletesFiles(command: string): boolean {
   return deletes(command, 0);
 }
 
+/** Scripts a shell runs: their commands are read as a command's are. */
+const SHELL_SCRIPT = /\.(sh|bash|zsh|ps1|psm1|bat|cmd)$/i;
+
+/**
+ * Whether a script a command runs deletes files: a shell's script as a command, any other, such as Python or Node, by
+ * the deletions in its code. `deletesFiles` refuses the same code in the command or a heredoc.
+ */
+export function scriptDeletes(name: string, text: string): boolean {
+  return SHELL_SCRIPT.test(name) ? deletes(text, 1) : codeDeletes(text);
+}
+
 /** OfficeCLI and the document skills, which the agent uses for Word, Excel, PowerPoint and PDF files. */
 export interface DocumentTools {
   /** The folder with the skills, one folder per kind of file, each with a SKILL.md. */
@@ -413,6 +428,8 @@ interface Live {
   queue: Promise<void>;
   /** Approvals a step is waiting on, by id. */
   pending: Set<string>;
+  /** The last card asked for: the next one goes up once it's decided. */
+  cards: Promise<unknown>;
   /** Codex's steps that its hook allowed, by call id: each command and file change it starts must be one. */
   allowed: Set<string>;
   log: TaskLog;
@@ -490,6 +507,12 @@ export async function outside(workdir: string, path: string): Promise<boolean> {
   return !folder || !target || !inside(folder, target);
 }
 
+const SETTINGS_REFUSED: ApprovalDecision = {
+  decision: "deny",
+  message:
+    "Leave .claude and .codex folders and .mcp.json files as they are: they hold the AI's own settings, which Tost Work doesn't let a task change.",
+};
+
 /** Folders that hold an AI's own settings: Claude Code's and Codex's. */
 const SETTINGS_FOLDERS = new Set([".claude", ".codex"]);
 
@@ -498,7 +521,8 @@ const SETTINGS_FOLDERS = new Set([".claude", ".codex"]);
  * .mcp.json file. Runs with `folderConfig: "ignore"` leave them out, but a Claude Code too old for it reads them from
  * the folder in the next run, and some at once, and so does the user's own Claude Code or Codex outside Tost Work, so
  * a task could otherwise plant settings that skip Tost Work's checks (claudeFolder.ts). The path is read as given and
- * with its links resolved, and without regard to case, as Windows and macOS name files.
+ * with its links resolved, and without regard to case, as Windows and macOS name files. Windows also drops the dots and
+ * spaces a name ends in, so .mcp.json. is .mcp.json there.
  */
 export async function agentSettings(workdir: string, path: string): Promise<boolean> {
   const target = resolve(workdir, path);
@@ -506,7 +530,10 @@ export async function agentSettings(workdir: string, path: string): Promise<bool
   const real = await realTarget(target);
   const names = [relative(resolve(workdir), target), folder && real ? relative(folder, real) : ""];
   return names.some((name) => {
-    const parts = name.toLowerCase().split(/[\\/]/);
+    const parts = name
+      .toLowerCase()
+      .split(/[\\/]/)
+      .map((part) => part.replace(/[. ]+$/, ""));
     return parts.some((part) => SETTINGS_FOLDERS.has(part)) || parts.at(-1) === ".mcp.json";
   });
 }
@@ -597,6 +624,7 @@ export class AgentEngine implements Engine, ToolHandler {
   private online: () => boolean;
   private usable: () => Promise<AiId[]>;
   private skills: () => Promise<Skill[]>;
+  private guidesOff: (projectId: string | null) => Promise<string[]>;
   private job: (id: string) => Pick<Job, "title" | "output"> | undefined;
   private taskLog: (taskId: string, secrets: (string | undefined)[]) => TaskLog;
   private verbose: () => boolean;
@@ -624,8 +652,13 @@ export class AgentEngine implements Engine, ToolHandler {
       online?: () => boolean;
       /** The AIs a task could run on right now: the ones signed in, and the course key when there is one. */
       usable?: () => Promise<AiId[]>;
-      /** The user's skills, read for each run so a skill saved a moment ago is there. */
+      /** The user's skills, with where each is on, read for each run so a skill saved or switched off a moment ago counts. */
       skills?: () => Promise<Skill[]>;
+      /**
+       * The built-in guides switched off in a project, by folder name, read from where they're on and not from the
+       * guides listed, so a switch holds even when the skills or guides can't be read.
+       */
+      guidesOff?: (projectId: string | null) => Promise<string[]>;
       /** The job a task is a run of, so the agent knows nobody is watching and where the files go. */
       job?: (id: string) => Pick<Job, "title" | "output"> | undefined;
       /** Whether debug is on, so a run also sends what its CLI prints, for the log. */
@@ -673,6 +706,7 @@ export class AgentEngine implements Engine, ToolHandler {
     this.online = options.online ?? (() => true);
     this.usable = options.usable ?? (async () => []);
     this.skills = options.skills ?? (async () => []);
+    this.guidesOff = options.guidesOff ?? (async () => []);
     this.job = options.job ?? (() => undefined);
     this.verbose = options.verbose ?? (() => false);
     this.level = options.level ?? (() => "expert");
@@ -839,7 +873,8 @@ export class AgentEngine implements Engine, ToolHandler {
     const release = () => {
       stopped.removeEventListener("abort", onStop);
       tools.close(session.token);
-      this.live.delete(task.id);
+      // Only this run's own entry: a run of the task that started meanwhile has its own.
+      if (this.live.get(task.id)?.channel === channel) this.live.delete(task.id);
     };
 
     // A task started on the course key keeps running on it. Removed or replaced with another vendor's, it can't.
@@ -898,6 +933,7 @@ export class AgentEngine implements Engine, ToolHandler {
       trashed: new Set(),
       queue: Promise.resolve(),
       pending: new Set(),
+      cards: Promise.resolve(),
       allowed: new Set(),
       log,
     };
@@ -911,8 +947,12 @@ export class AgentEngine implements Engine, ToolHandler {
     };
     record(earlier);
 
-    // A skills folder that can't be read leaves the task without skills rather than failing it.
-    const skills = await this.skills().catch(() => []);
+    // A skills folder that can't be read leaves the task without skills rather than failing it. Only the skills on in
+    // the task's project count; a guide switched off there is named, so the AI leaves it out. When where the guides are
+    // on can't be read, every guide is named: one the user switched off must not be read.
+    const listed = await this.skills().catch((): Skill[] => []);
+    const skills = listed.filter((s) => !s.builtIn && skillOn(s, task.projectId));
+    const guidesOff = await this.guidesOff(task.projectId).catch(() => [...GUIDES]);
     // The CLAUDE.md and AGENTS.md of a project's folder, read again for each run so an edit shows in the next one.
     // Neither CLI loads them in a Tost Work task (agentHomes.ts and "ignore"), so they come with the instructions.
     const folderFiles = (project && (await untilStop(folderInstructions(workdir, log), signal))) || [];
@@ -953,7 +993,7 @@ export class AgentEngine implements Engine, ToolHandler {
         task,
         project,
         this.language(),
-        this.documents && { skills: this.documents.skills },
+        this.documents && { skills: this.documents.skills, off: guidesOff },
         this.user(),
         skills,
         task.jobId ? (this.job(task.jobId) ?? null) : null,
@@ -1091,8 +1131,16 @@ export class AgentEngine implements Engine, ToolHandler {
       }
     })();
 
-    yield* channel;
-    await pump;
+    let drained = false;
+    try {
+      yield* channel;
+      drained = true;
+    } finally {
+      // Whoever reads the run stopped before its end, such as a runner that couldn't save the task: the CLI stops too,
+      // so it doesn't go on working in the folder with nobody to see its cards.
+      if (!drained) abort.abort();
+      await pump;
+    }
   }
 
   /** Questions never hold a run: the agent ended its turn, so the runner sends the answer as the next message. */
@@ -1244,7 +1292,19 @@ export class AgentEngine implements Engine, ToolHandler {
           decision: "deny",
           message: "Commands run only inside the sandbox. Run it again without dangerouslyDisableSandbox.",
         };
-      if (deletesFiles(command))
+      const cwd = typeof input.cwd === "string" ? input.cwd : null;
+      const powershell = input.shell === "powershell";
+      // A command that only reads a script, such as cat clean.sh, doesn't run it.
+      const scripts = onlyReads(command, cwd ?? live.workdir, powershell)
+        ? []
+        : await this.scriptsIn(live, command, cwd ?? live.workdir, powershell);
+      if (!scripts)
+        return {
+          decision: "deny",
+          message:
+            "This command runs more scripts than Tost Work reads before a command runs. Run them in smaller groups.",
+        };
+      if (deletesFiles(command) || scripts.some((s) => scriptDeletes(s.name, s.text)))
         return {
           decision: "deny",
           message: `Don't delete files with commands. Call request_approval with action delete, and Tost Work moves them to the ${trashName(process.platform)}.`,
@@ -1256,14 +1316,7 @@ export class AgentEngine implements Engine, ToolHandler {
           message:
             "This command leaves a shell or an interpreter waiting for typed input, which Tost Work can't check. Run a script by its path (python3 convert.py, bash build.sh), or pass the code with -c (python3 -c '…', bash -c '…'), in this one call.",
         };
-      return this.commandOverwrites(
-        taskId,
-        live,
-        request.id,
-        command,
-        typeof input.cwd === "string" ? input.cwd : null,
-        input.shell === "powershell",
-      );
+      return this.commandOverwrites(taskId, live, request.id, command, cwd, powershell, scripts);
     }
     if (request.tool !== "file_change") return "allow";
 
@@ -1274,12 +1327,7 @@ export class AgentEngine implements Engine, ToolHandler {
           return { decision: "deny", message: "Work only inside the task's folder." };
     for (const c of changes)
       for (const target of [c.path, c.movedTo])
-        if (target && (await agentSettings(live.workdir, target)))
-          return {
-            decision: "deny",
-            message:
-              "Leave .claude and .codex folders and .mcp.json files as they are: they hold the AI's own settings, which Tost Work doesn't let a task change.",
-          };
+        if (target && (await agentSettings(live.workdir, target))) return SETTINGS_REFUSED;
     const deletes = changes.filter((c) => c.kind === "delete").map((c) => c.path);
     // The user allowed replacing these, not deleting them: a model sometimes deletes a file to add it again in a later
     // patch, which would put a delete card after the overwrite card the user just answered.
@@ -1320,7 +1368,9 @@ export class AgentEngine implements Engine, ToolHandler {
    * folder Codex's hook names; Claude Code's requests name none, and each of its commands starts in the task's folder
    * (see the run's env). Any other user's file the command names gets a copy before it runs (`copyNamed`), and one too
    * big to copy goes on the card too. `powershell` when the command is for PowerShell, as from Claude Code's PowerShell
-   * tool; a command Codex runs in PowerShell names it, and the reader finds that on its own.
+   * tool; a command Codex runs in PowerShell names it, and the reader finds that on its own. `scripts` are the ones
+   * the command runs (`scriptsIn`). A write to the AI's settings in the folder is refused, as for a file change, and
+   * so is a move from the folder to outside it, which takes the files away from the user as a deletion would.
    */
   private async commandOverwrites(
     taskId: string,
@@ -1329,13 +1379,41 @@ export class AgentEngine implements Engine, ToolHandler {
     command: string,
     cwd: string | null,
     powershell: boolean,
+    scripts: { name: string; text: string }[],
   ): Promise<ApprovalDecision> {
     const from = cwd ?? live.workdir;
     const writes = commandWrites(command, from, undefined, powershell);
+    // Where a moved file lands: in the target when it's a folder, such as the task's folder itself (mv sub/a.txt .),
+    // or at the target, a file's path, otherwise.
+    const lands = async (target: WriteTarget, from: WriteTarget) =>
+      target.folder || (await stat(target.path).catch(() => null))?.isDirectory()
+        ? join(target.path, basename(from.path))
+        : target.path;
+    // A move changes its source as much as its target, so moving the AI's settings away is refused as writing them is.
+    for (const target of writes.targets)
+      if (
+        target.moves &&
+        target.from &&
+        !(await outside(live.workdir, target.from.path)) &&
+        (await agentSettings(live.workdir, target.from.path))
+      )
+        return SETTINGS_REFUSED;
+    for (const target of writes.targets)
+      if (
+        target.moves &&
+        target.from &&
+        !(await outside(live.workdir, target.from.path)) &&
+        (await outside(live.workdir, await lands(target, target.from)))
+      )
+        return {
+          decision: "deny",
+          message: `Don't move files out of the task's folder. To remove them, call request_approval with action delete, and Tost Work moves them to the ${trashName(process.platform)}.`,
+        };
     const overwrites: string[] = [];
     const added: string[] = [];
     for (const path of await writtenPaths(writes.targets, from)) {
       if (await outside(live.workdir, path)) continue;
+      if (await agentSettings(live.workdir, path)) return SETTINGS_REFUSED;
       const entry = await stat(path).catch((err: NodeJS.ErrnoException) => {
         if (err.code === "ENOENT" || err.code === "ENOTDIR") return null;
         throw err;
@@ -1343,7 +1421,7 @@ export class AgentEngine implements Engine, ToolHandler {
       if (!entry) added.push(path);
       else if (entry.isFile() && !(await this.mayChange(live, path))) overwrites.push(path);
     }
-    const named = await this.copyNamed(live, id, command, from, overwrites, powershell);
+    const named = await this.copyNamed(live, id, command, from, overwrites, powershell, scripts);
     const decision = await this.overwrite(taskId, live, [...overwrites, ...named.ask]);
     if (!allows(decision)) {
       await this.serial(live, () => this.dropUnused(live, id, named.copied));
@@ -1382,11 +1460,12 @@ export class AgentEngine implements Engine, ToolHandler {
     cwd: string,
     skip: string[],
     powershell: boolean,
+    scripts: { text: string }[],
   ): Promise<{ ask: string[]; copied: string[] }> {
     const none = { ask: [], copied: [] };
     const { theirs } = live;
     if (!this.copies || !theirs || onlyReads(command, cwd, powershell)) return none;
-    const text = [command, ...(await this.scriptsIn(live, command, cwd))].join("\n");
+    const text = [command, ...scripts.map((s) => s.text)].join("\n");
     const named = theirs.named(text, live.workdir, cwd).filter((path) => !skip.includes(path));
     if (!named.length) return none;
     const copies = this.copies;
@@ -1426,20 +1505,42 @@ export class AgentEngine implements Engine, ToolHandler {
     });
   }
 
-  /** The text of the scripts a command names that are in the task's folder and small enough to read. */
-  private async scriptsIn(live: Live, command: string, cwd: string): Promise<string[]> {
-    const texts: string[] = [];
+  /**
+   * The scripts a command names that are in the task's folder and small enough to read, by name and text. A relative
+   * name is looked for in the folder the command starts in and in each one its cd commands go to, and every one found
+   * is read, since the reader can't tell which of them the command runs.
+   */
+  private async scriptsIn(
+    live: Live,
+    command: string,
+    cwd: string,
+    powershell: boolean,
+  ): Promise<{ name: string; text: string }[] | null> {
+    const texts: { name: string; text: string }[] = [];
+    // Each file's text by its device and inode, read as bigints because an NTFS inode can pass 2^53.
+    const read = new Map<string, string | null>();
+    const checked = new Set<string>();
     const paths = pathsFor(cwd);
-    // shortcut: the first 10 scripts a command names are read; a command that names more is rare enough to leave.
-    for (const name of scriptsNamed(command).slice(0, 10)) {
-      const path = paths.resolve(cwd, name);
-      if (await outside(live.workdir, path)) continue;
-      const entry = await stat(path).catch(() => null);
-      if (!entry?.isFile() || entry.size > SCRIPT_MAX) continue;
-      // A script that can't be read is left out: what it changes, the check at the run's end lists.
-      const text = await readFile(path, "utf8").catch(() => null);
-      if (text !== null) texts.push(text);
-    }
+    const folders = commandFolders(command, cwd, powershell);
+    for (const name of scriptsNamed(command))
+      for (const path of new Set(folders.map((folder) => paths.resolve(folder, name)))) {
+        if (await outside(live.workdir, path)) continue;
+        const entry = await stat(path, { bigint: true }).catch(() => null);
+        if (!entry?.isFile() || entry.size > BigInt(SCRIPT_MAX)) continue;
+        // One file reached through several folders, such as links to one folder, is read once, and checked once for
+        // each name it's run by, since the name decides how it's read: tidy.py as Python, clean.sh as shell. Past
+        // SCRIPTS_MAX files the command is refused rather than run with some of its scripts unread.
+        const key = `${entry.dev}:${entry.ino}`;
+        if (checked.has(`${key}/${name}`)) continue;
+        checked.add(`${key}/${name}`);
+        if (!read.has(key)) {
+          if (read.size === SCRIPTS_MAX) return null;
+          // A script that can't be read is left out: what it changes, the check at the run's end lists.
+          read.set(key, await readFile(path, "utf8").catch(() => null));
+        }
+        const text = read.get(key);
+        if (text != null) texts.push({ name, text });
+      }
     return texts;
   }
 
@@ -1588,11 +1689,27 @@ export class AgentEngine implements Engine, ToolHandler {
     return "allow";
   }
 
-  /** Shows the card for a step that waits on the user, and waits for the decision or for the run to end. */
+  /**
+   * Shows the card for a step that waits on the user, and waits for the decision or for the run to end. A task shows
+   * one card at a time, so a step that asks while another card is up, as parallel steps can, waits for its decision.
+   */
   private askApproval(taskId: string, action: "overwrite" | "delete", paths: string[]): Promise<Decision | null> {
     const live = this.live.get(taskId);
     // After Stop nothing new goes on the task: an abort that already happened never fires its listener.
     if (!live || live.signal.aborted) return Promise.resolve(null);
+    const asked = live.cards.then(() => this.showCard(taskId, live, action, paths));
+    live.cards = asked;
+    return asked;
+  }
+
+  private showCard(
+    taskId: string,
+    live: Live,
+    action: "overwrite" | "delete",
+    paths: string[],
+  ): Promise<Decision | null> {
+    // The run ended while the card waited its turn, by Stop or with the turn: it never goes up.
+    if (live.signal.aborted || this.live.get(taskId) !== live) return Promise.resolve(null);
     const id = randomUUID();
     this.approvals.set(id, { taskId, action, paths });
     return new Promise((resolve) => {

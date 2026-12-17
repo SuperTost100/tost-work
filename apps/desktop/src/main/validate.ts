@@ -25,6 +25,8 @@ import {
   SECTION_LEVEL,
   type SectionKey,
   type Settings,
+  SKILL_VIEWS,
+  type SkillView,
   TEXT_SIZES,
   type TextSize,
   THEMES,
@@ -211,6 +213,9 @@ export const settingsPatch = (v: unknown): Partial<Settings> => {
     } else if (key === "boardGroup") {
       if (!BOARD_GROUPS.includes(value as BoardGroup)) throw new Error("boardGroup must be status or project");
       patch.boardGroup = value as BoardGroup;
+    } else if (key === "skillView") {
+      if (!SKILL_VIEWS.includes(value as SkillView)) throw new Error("skillView must be formatted or markdown");
+      patch.skillView = value as SkillView;
     } else if (key === "welcomed") {
       patch.welcomed = value === null ? null : text(value, "welcomed", 40);
     } else if (key === "setupDone") {

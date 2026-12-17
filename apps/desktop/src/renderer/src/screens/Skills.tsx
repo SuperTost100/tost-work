@@ -1,3 +1,4 @@
+import { Menu } from "@base-ui/react/menu";
 import {
   type DragEvent,
   type MouseEvent,
@@ -15,13 +16,26 @@ import { Icon } from "@/lib/Icon";
 import { useConfirm } from "@/lib/useConfirm";
 import { LanguageContext, useT } from "@/lib/useT";
 import type { TostWorkApi } from "../../../shared/api";
-import type { Skill, SkillDraft, SkillVersion, Task } from "../../../shared/model";
+import {
+  DEFAULT_SETTINGS,
+  LEVELS,
+  type Project,
+  type Settings,
+  SKILL_VIEWS,
+  type Skill,
+  type SkillDraft,
+  type SkillPlace,
+  type SkillVersion,
+  type SkillView,
+  type Task,
+  trimSteps,
+} from "../../../shared/model";
 
 const draftOf = (s: Skill): SkillDraft => ({ title: s.title, description: s.description, steps: s.steps });
 const same = (a: SkillDraft, b: SkillDraft) =>
   a.title.trim() === b.title.trim() &&
   a.description.trim() === b.description.trim() &&
-  a.steps.trim() === b.steps.trim();
+  trimSteps(a.steps) === trimSteps(b.steps);
 const byTitle = (a: Skill, b: Skill) => a.title.localeCompare(b.title);
 
 /** The name a task records when it reads a skill: its id, the folder's name, or @ and the folder's for a guide. */
@@ -30,9 +44,29 @@ export const usedName = (s: Skill) => s.id;
 /**
  * Skills, as in the mockup: the list, the open skill's editor and a side column. A skill is a SKILL.md folder in
  * Documents/Tost Work/Skills; "When to use it" is its description, which the agent reads to pick it. The guides Tost
- * Work comes with are listed under them, read-only, and Duplicate makes an editable copy.
+ * Work comes with are listed under them, read-only, and Duplicate makes an editable copy. The skills of one project
+ * have a group of their own, under the project's name.
  */
-export function Skills({ api, tasks = [] }: { api: TostWorkApi; tasks?: Task[] }) {
+export function Skills({
+  api,
+  tasks = [],
+  projects = [],
+  settings = DEFAULT_SETTINGS,
+  onSettings,
+  openFirst = null,
+  onOpenedFirst,
+}: {
+  api: TostWorkApi;
+  tasks?: Task[];
+  projects?: Project[];
+  /** The level, for the Markdown view and, from Intermediate, keeping a skill in one project only. */
+  settings?: Pick<Settings, "level" | "skillView">;
+  onSettings?: (settings: Settings) => void;
+  /** The skill to open first, such as one just made from a project's skills card. */
+  openFirst?: string | null;
+  /** Called once that skill is open, so a later visit opens on the user's first skill again. */
+  onOpenedFirst?: () => void;
+}) {
   const t = useT();
   const confirm = useConfirm();
   const lang = useContext(LanguageContext);
@@ -43,9 +77,27 @@ export function Skills({ api, tasks = [] }: { api: TostWorkApi; tasks?: Task[] }
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const mine = (skills ?? []).filter((s) => !s.builtIn);
+  const everywhere = mine.filter((s) => !s.only);
   const guides = (skills ?? []).filter((s) => s.builtIn);
+  // The projects that have skills of their own, in the order the projects are listed.
+  const ownGroups = projects
+    .map((p) => ({ project: p, skills: mine.filter((s) => s.only === p.id) }))
+    .filter((g) => g.skills.length > 0);
   const open = skills?.find((s) => s.id === openId) ?? null;
   const dirty = open !== null && !open.builtIn && draft !== null && !same(draft, draftOf(open));
+  // "What to do" formatted or as its Markdown, the same draft either way. Beginner has the formatted view only. The
+  // choice changes at once and is saved behind it, so the next skill opens in it too.
+  const switchable = settings.level !== "beginner";
+  const [chosenView, setChosenView] = useState<SkillView>(settings.skillView);
+  const view = switchable ? chosenView : "formatted";
+  const pickView = (next: SkillView) => {
+    if (next === view) return;
+    setChosenView(next);
+    void api.settings.update({ skillView: next }).then(onSettings, (err: unknown) => setError(errorText(err)));
+  };
+  // How many lines the formatted view shows grey, as the open skill's editor counts them.
+  const [raw, setRaw] = useState({ id: "", lines: 0 });
+  const rawLines = raw.id === openId ? raw.lines : 0;
 
   const show = useCallback((skill: Skill | null) => {
     setOpenId(skill?.id ?? null);
@@ -54,6 +106,9 @@ export function Skills({ api, tasks = [] }: { api: TostWorkApi; tasks?: Task[] }
 
   // Each list asked for takes the next number, so one that comes back after a newer one is dropped.
   const listing = useRef(0);
+  // Read when the first list arrives: the skill asked for then, which the effect below doesn't wait on.
+  const first = useRef({ id: openFirst, done: onOpenedFirst });
+  first.current = { id: openFirst, done: onOpenedFirst };
   useEffect(() => {
     let alive = true;
     const mine = ++listing.current;
@@ -61,8 +116,10 @@ export function Skills({ api, tasks = [] }: { api: TostWorkApi; tasks?: Task[] }
       (list) => {
         if (!alive || mine !== listing.current) return;
         setSkills(list);
-        // The user's own first; with none yet, the page invites them to make one.
-        show(list.find((s) => !s.builtIn) ?? null);
+        // The skill asked for, else the user's own first; with none yet, the page invites them to make one.
+        const asked = first.current.id ? list.find((s) => s.id === first.current.id) : undefined;
+        show(asked ?? list.find((s) => !s.builtIn) ?? null);
+        if (first.current.id) first.current.done?.();
       },
       (err: unknown) => alive && setError(errorText(err)),
     );
@@ -297,6 +354,39 @@ export function Skills({ api, tasks = [] }: { api: TostWorkApi; tasks?: Task[] }
   const used = (s: Skill) => tasks.filter((task) => task.skillsUsed?.includes(usedName(s))).length;
   const usedText = (n: number) =>
     n === 0 ? null : n === 1 ? t("skills.usedOnce") : t("skills.used", { n: String(n) });
+
+  // Where a skill is on: a short line under its name, and the sentence in the side column.
+  const nameOf = (id: string) => projects.find((p) => p.id === id)?.name ?? "";
+  const where = (skill: Skill): { line: string; body: string } => {
+    if (skill.only) {
+      const name = nameOf(skill.only);
+      return skill.off?.includes(skill.only)
+        ? { line: t("skills.onlyInProjectOff", { name }), body: t("skills.whereOnlyOff", { name }) }
+        : { line: t("skills.onlyInProject", { name }), body: t("skills.whereOnly", { name }) };
+    }
+    const offIn = projects.filter((p) => skill.off?.includes(p.id));
+    if (offIn.length === 0) return { line: t("skills.everywhere"), body: t("skills.whereOnBody") };
+    const on = projects.length - offIn.length;
+    const line =
+      on === 1
+        ? t("skills.oneProject", { n: String(projects.length) })
+        : t("skills.someProjects", { on: String(on), n: String(projects.length) });
+    if (on === 0) return { line, body: t("skills.whereNowhere") };
+    const names = new Intl.ListFormat(lang, { type: "conjunction" }).format(offIn.map((p) => p.name));
+    return { line, body: t("skills.whereExcept", { names }) };
+  };
+  const canKeepInOne = LEVELS.indexOf(settings.level) >= LEVELS.indexOf("intermediate") && projects.length > 0;
+  // A new place, on the skill in the list, without touching what's typed in the editor.
+  const placed = (id: string, place: SkillPlace) =>
+    setSkills((list) =>
+      (list ?? []).map((s) => {
+        if (s.id !== id) return s;
+        const { only: _only, off: _off, ...rest } = s;
+        return { ...rest, ...place };
+      }),
+    );
+  const keepIn = (skill: Skill, projectId: string | null) =>
+    void run(async () => placed(skill.id, await api.skills.keepIn(skill.id, projectId)));
   const date = (at: string) => new Date(at).toLocaleDateString(lang, { day: "numeric", month: "short" });
 
   const row = (s: Skill) => (
@@ -379,7 +469,13 @@ export function Skills({ api, tasks = [] }: { api: TostWorkApi; tasks?: Task[] }
       ) : (
         <div className="skills">
           <nav className="slist" aria-label={t("nav.skills")}>
-            {mine.map(row)}
+            {everywhere.map(row)}
+            {ownGroups.map((g) => (
+              <section key={g.project.id} aria-label={t("skills.onlyIn", { name: g.project.name })}>
+                <h4 className="sgroup">{t("skills.onlyIn", { name: g.project.name })}</h4>
+                {g.skills.map(row)}
+              </section>
+            ))}
             {guides.length > 0 && (
               <>
                 <h4 className="sgroup">{t("skills.builtIn")}</h4>
@@ -426,11 +522,7 @@ export function Skills({ api, tasks = [] }: { api: TostWorkApi; tasks?: Task[] }
               <p className="t3" style={{ marginTop: 4 }}>
                 {open.builtIn
                   ? t("skills.builtInNote")
-                  : [
-                      version > 0 && t("skills.version", { n: String(version) }),
-                      usedText(used(open)),
-                      t("skills.everywhere"),
-                    ]
+                  : [version > 0 && t("skills.version", { n: String(version) }), usedText(used(open)), where(open).line]
                       .filter(Boolean)
                       .join(" · ")}
               </p>
@@ -447,19 +539,78 @@ export function Skills({ api, tasks = [] }: { api: TostWorkApi; tasks?: Task[] }
                 value={draft.description}
                 onChange={(e) => setDraft({ ...draft, description: e.target.value })}
               />
-              <div className="doc-h" aria-hidden="true">
-                {t("skills.steps")}
+              <div className="doc-h steps-h">
+                <span aria-hidden="true">{t("skills.steps")}</span>
+                {switchable && (
+                  <div className="seg" role="radiogroup" aria-label={t("skills.view")}>
+                    {SKILL_VIEWS.map((v) => (
+                      <label key={v}>
+                        <input
+                          type="radio"
+                          className="sr"
+                          name="skill-view"
+                          checked={view === v}
+                          onChange={() => pickView(v)}
+                        />
+                        <span className={view === v ? "on" : undefined}>
+                          {t(v === "formatted" ? "skills.formatted" : "skills.markdown")}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                )}
               </div>
-              {/* A new editor per skill, so undo never reaches into another skill's text. */}
-              <MarkdownEditor
-                key={open.id}
-                id="skill-steps"
-                label={t("skills.steps")}
-                readOnly={open.builtIn}
-                placeholder={t("skills.stepsHint")}
-                value={draft.steps}
-                onChange={(steps) => setDraft((d) => (d ? { ...d, steps } : d))}
-              />
+              {view === "markdown" ? (
+                <textarea
+                  id="skill-steps"
+                  className="md-plain"
+                  aria-label={t("skills.stepsMarkdown")}
+                  spellCheck={false}
+                  translate="no"
+                  readOnly={open.builtIn}
+                  placeholder={t("skills.stepsHint")}
+                  value={draft.steps}
+                  onChange={(e) => setDraft({ ...draft, steps: e.target.value })}
+                />
+              ) : (
+                <>
+                  {rawLines > 0 && (
+                    <p className="md-note">
+                      <Icon name="information" className="md-note-icon" />
+                      <span>
+                        {switchable
+                          ? rawLines === 1
+                            ? t("skills.rawOne")
+                            : t("skills.raw", { n: String(rawLines) })
+                          : rawLines === 1
+                            ? t("skills.rawOneBeginner")
+                            : t("skills.rawBeginner", { n: String(rawLines) })}
+                        {switchable && (
+                          <>
+                            {" "}
+                            <button type="button" className="md-note-open" onClick={() => pickView("markdown")}>
+                              {t("skills.rawOpen")}
+                            </button>
+                          </>
+                        )}
+                      </span>
+                    </p>
+                  )}
+                  {/* A new editor per skill, so undo never reaches into another skill's text. Switching to the
+                      Markdown and back starts it again from the draft, which it doesn't change until it's edited. */}
+                  <MarkdownEditor
+                    key={open.id}
+                    id="skill-steps"
+                    label={t("skills.steps")}
+                    readOnly={open.builtIn}
+                    placeholder={t("skills.stepsHint")}
+                    value={draft.steps}
+                    onChange={(steps) => setDraft((d) => (d ? { ...d, steps } : d))}
+                    onRawLines={(lines) => setRaw({ id: open.id, lines })}
+                    keepRaw
+                  />
+                </>
+              )}
               {!open.builtIn && (
                 <>
                   <div className="doc-h">{t("skills.files")}</div>
@@ -483,7 +634,32 @@ export function Skills({ api, tasks = [] }: { api: TostWorkApi; tasks?: Task[] }
           )}
           <aside className="smeta">
             <h3>{t("skills.whereOn")}</h3>
-            <p>{t("skills.whereOnBody")}</p>
+            <p>{open ? where(open).body : t("skills.whereOnBody")}</p>
+            {open && !open.builtIn && open.only && (
+              <div className="where-acts">
+                <button type="button" className="btn" onClick={() => keepIn(open, null)}>
+                  {t("skills.useEverywhere")}
+                </button>
+              </div>
+            )}
+            {open && !open.builtIn && !open.only && canKeepInOne && (
+              <div className="where-acts">
+                <Menu.Root>
+                  <Menu.Trigger className="btn">{t("skills.keepInOne")}</Menu.Trigger>
+                  <Menu.Portal>
+                    <Menu.Positioner sideOffset={6} align="start">
+                      <Menu.Popup className="menu">
+                        {projects.map((p) => (
+                          <Menu.Item key={p.id} className="menu-item" onClick={() => keepIn(open, p.id)}>
+                            {p.name}
+                          </Menu.Item>
+                        ))}
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.Root>
+              </div>
+            )}
             {open && !open.builtIn && versions.length > 0 && (
               <>
                 <h3>{t("skills.versions")}</h3>

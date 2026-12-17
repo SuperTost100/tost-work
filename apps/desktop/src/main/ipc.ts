@@ -20,6 +20,7 @@ import {
   DECISIONS,
   DESCRIPTION_MAX,
   type Decision,
+  livePlaces,
   MAX_QUESTIONS,
   mergeSettings,
   type Project,
@@ -42,6 +43,7 @@ import {
   describe,
   readablePath,
   removeCopies,
+  runsWhenOpened,
   savablePaths,
   saveCopies,
   takeDropped,
@@ -543,12 +545,25 @@ export function registerIpc(
   handle(IPC.jobsRemove, (_e, id: unknown) => jobs.remove(text(id, "id", 100)));
   handle(IPC.jobsRunNow, (_e, id: unknown) => jobs.runNow(text(id, "id", 100)));
 
-  handle(IPC.skillsList, async () => [...(await skills.list()), ...(await skills.builtIns(guideInLanguage))]);
-  handle(IPC.skillsCreate, (_e, title: unknown) => {
+  handle(IPC.skillsList, async () =>
+    livePlaces(
+      [...(await skills.list()), ...(await skills.builtIns(guideInLanguage))],
+      new Set(store.listProjects().map((p) => p.id)),
+    ),
+  );
+  handle(IPC.skillsCreate, (_e, title: unknown, projectId: unknown) => {
     const name = text(title, "title", 200).trim();
     if (!name) throw new UserError("error.skillName");
-    return skills.create(name);
+    return skills.create(name, "", "", projectId == null ? undefined : projectOf(projectId).id);
   });
+  handle(IPC.skillsSetOn, (_e, id: unknown, projectId: unknown, on: unknown) => {
+    if (typeof on !== "boolean") throw new Error("on must be true or false");
+    const projects = new Set(store.listProjects().map((p) => p.id));
+    return skills.setOn(skillId(id), projectOf(projectId).id, on, projects);
+  });
+  handle(IPC.skillsKeepIn, (_e, id: unknown, projectId: unknown) =>
+    skills.keepIn(skillId(id), projectId == null ? null : projectOf(projectId).id),
+  );
   handle(IPC.skillsSave, (_e, id: unknown, value: unknown, note: unknown) =>
     skills.save(skillId(id), draft(value), note == null ? "" : text(note, "note", 200)),
   );
@@ -664,8 +679,11 @@ export function registerIpc(
       throw err;
     }
   });
+  // A file that would run when opened, such as a script the AI wrote, is shown in its folder instead.
   handle(IPC.filesOpen, async (_e, taskId: unknown, path: unknown) => {
-    const error = await shell.openPath(await fileOf(taskId, path, false));
+    const file = await fileOf(taskId, path, false);
+    if (await runsWhenOpened(file)) return shell.showItemInFolder(file);
+    const error = await shell.openPath(file);
     if (error) throw new Error(error);
   });
   handle(IPC.filesReveal, async (_e, taskId: unknown, path: unknown) =>
