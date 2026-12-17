@@ -122,6 +122,31 @@ describe("the skill a task follows", () => {
     expect((await api.tasks.get(task?.id ?? ""))?.skillRun).toBe(proposals.id);
   });
 
+  it("keeps a skill chosen while the task was still being sent, for the next task", async () => {
+    const { api } = await setup("intermediate");
+    for (const send of ["start", "saveForLater"] as const) {
+      const real = api.tasks[send].bind(api.tasks);
+      let go = () => {};
+      const held = new Promise<void>((resolve) => (go = resolve));
+      vi.spyOn(api.tasks, send).mockImplementationOnce(async (input) => {
+        await held;
+        return real(input);
+      });
+      await click(picker());
+      await click(choice("Sales proposals"));
+      fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Write the proposal" } });
+      await click(button(send === "start" ? "Start task" : "Save for later"));
+      await click(picker());
+      await click(choice(/^Alpi terms/));
+      await act(async () => go());
+      if (send === "start") await click(button("New task"));
+      expect((await picker()).textContent).toContain("Alpi terms");
+      // Back to Automatic for the next round.
+      await click(picker());
+      await click(choice(/^Automatic/));
+    }
+  });
+
   it("saves the skill with a task saved for later, and its editor can change it", async () => {
     const { api, proposals } = await setup("intermediate");
     await click(picker());

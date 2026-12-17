@@ -439,13 +439,14 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       const pick = pickFor(inProject);
       const spent = spendOnce(inProject);
       const skill = skillIn(inProject);
+      const picked = newSkill;
       const task = await claudeGate({ pick }, () =>
         api.tasks.start({ projectId: inProject, brief: text.trim(), attachments, pick, ...(skill ? { skill } : {}) }),
       );
       if (!task) return;
-      // A one-off pick was for this task only, and so is the skill.
+      // A one-off pick was for this task only, and so is the skill, unless the user chose another meanwhile.
       spent();
-      setNewSkill(null);
+      setNewSkill((now) => (now === picked ? null : now));
       clear();
       setRoute({ name: "task", id: task.id });
     } catch (err) {
@@ -461,6 +462,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     setError(null);
     try {
       const skill = skillIn(inProject);
+      const picked = newSkill;
       savedForLater(
         await api.tasks.saveForLater({
           projectId: inProject,
@@ -469,7 +471,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           ...(skill ? { skill } : {}),
         }),
       );
-      setNewSkill(null);
+      setNewSkill((now) => (now === picked ? null : now));
       clear();
     } catch (err) {
       report(err);
