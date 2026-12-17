@@ -2091,13 +2091,22 @@ describe("Commands that replace a file", () => {
       );
       await writeFile(join(work, "clean.sh"), "#!/bin/sh\nrm -f *.docx\n");
       await writeFile(join(work, "fix.py"), "open('new.txt', 'w').write('x')\n");
+      await mkdir(join(work, "sub"));
+      await writeFile(join(work, "sub", "pulisci.py"), "import os\nos.remove('note.txt')\n");
       const answers = await go(async (run) => {
         await run("python3 tidy.py");
         await run(`/bin/bash -lc "bash ./clean.sh"`);
+        // A script in the folder a cd goes to.
+        await run("cd sub && python3 pulisci.py");
+        await run(`/bin/bash -lc "cd sub && python3 pulisci.py"`);
         await run("python3 fix.py");
+        // Reading a script doesn't run it.
+        await run("cat clean.sh");
+        await run("head -5 tidy.py");
       });
       const refused = { decision: "deny", says: expect.stringMatching(/Don't delete files with commands/) };
-      expect(answers.map(verdict)).toEqual([refused, refused, { decision: "allow" }]);
+      const allowed = { decision: "allow" };
+      expect(answers.map(verdict)).toEqual([refused, refused, refused, refused, allowed, allowed, allowed]);
     });
 
     it(`refuses a command that moves files out of the folder, and lets one move them inside it, on ${provider}`, async () => {
@@ -2110,11 +2119,14 @@ describe("Commands that replace a file", () => {
         await run(`mv -t '${elsewhere}' note.txt`);
         await run(`Move-Item -Path Bozze -Destination '${elsewhere}'`);
         await run("mv note.txt Bozze/");
+        // Into the task's folder itself.
+        await run("mv Bozze/lettera.docx .");
         await run(`cp note.txt '${elsewhere}/'`);
       });
       expect(asked).toEqual([]);
       const refused = { decision: "deny", says: expect.stringMatching(/Don't move files out of the task's folder/) };
-      expect(answers.map(verdict)).toEqual([refused, refused, refused, { decision: "allow" }, { decision: "allow" }]);
+      const allowed = { decision: "allow" };
+      expect(answers.map(verdict)).toEqual([refused, refused, refused, allowed, allowed, allowed]);
     });
   }
 });

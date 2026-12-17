@@ -671,6 +671,8 @@ class Writes {
   targets: WriteTarget[] = [];
   /** Whether the script writes a file the reader can't place, such as `> "$out"` with $out set by a command. */
   unplaced = false;
+  /** The folders its cd commands go to, in order. */
+  folders: string[] = [];
   /** Variables the script set to a literal value, by name; PowerShell's in lowercase, since it ignores case. */
   private vars = new Map<string, string | null>();
   private psVars = new Map<string, string | null>();
@@ -781,7 +783,9 @@ class Writes {
     if (CHANGES_FOLDER.has(program)) {
       // cd /d D:\x in cmd, Set-Location -Path x in PowerShell.
       const dest = words.slice(first + 1).find((w) => !/^(\/d|-[a-z]+)$/i.test(w.text));
-      return dest ? this.resolve(dest.text, cwd) : null;
+      const to = dest ? this.resolve(dest.text, cwd) : null;
+      if (to) this.folders.push(to);
+      return to;
     }
     let unwrapped = false;
     for (const n of [...programs].sort((a, b) => a - b)) {
@@ -826,6 +830,13 @@ export function commandWrites(
   const writes = new Writes(pathsFor(cwd), home);
   writes.script(command, 0, cwd, powershell);
   return { targets: writes.targets };
+}
+
+/** The folders a command runs its programs in: the one it starts in, then each one its cd commands go to. */
+export function commandFolders(command: string, cwd: string, powershell = false): string[] {
+  const writes = new Writes(pathsFor(cwd), homedir());
+  writes.script(command, 0, cwd, powershell);
+  return [...new Set([cwd, ...writes.folders])];
 }
 
 /** A glob's last part as a pattern for names in one folder: *, ? and [ ] as the shell reads them. */

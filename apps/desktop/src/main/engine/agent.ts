@@ -40,6 +40,7 @@ import { SandboxNotReady, UserError } from "../userError";
 import { activityOf, noteText } from "./activity";
 import { gateRequest, hookCall, opensShell, pathsFor } from "./codexGate";
 import {
+  commandFolders,
   commandWrites,
   FileNames,
   heredocs,
@@ -1266,7 +1267,11 @@ export class AgentEngine implements Engine, ToolHandler {
           message: "Commands run only inside the sandbox. Run it again without dangerouslyDisableSandbox.",
         };
       const cwd = typeof input.cwd === "string" ? input.cwd : null;
-      const scripts = await this.scriptsIn(live, command, cwd ?? live.workdir);
+      const powershell = input.shell === "powershell";
+      // A command that only reads a script, such as cat clean.sh, doesn't run it.
+      const scripts = onlyReads(command, cwd ?? live.workdir, powershell)
+        ? []
+        : await this.scriptsIn(live, command, cwd ?? live.workdir, powershell);
       if (deletesFiles(command) || scripts.some((s) => scriptDeletes(s.name, s.text)))
         return {
           decision: "deny",
@@ -1279,7 +1284,7 @@ export class AgentEngine implements Engine, ToolHandler {
           message:
             "This command leaves a shell or an interpreter waiting for typed input, which Tost Work can't check. Run a script by its path (python3 convert.py, bash build.sh), or pass the code with -c (python3 -c '…', bash -c '…'), in this one call.",
         };
-      return this.commandOverwrites(taskId, live, request.id, command, cwd, input.shell === "powershell", scripts);
+      return this.commandOverwrites(taskId, live, request.id, command, cwd, powershell, scripts);
     }
     if (request.tool !== "file_change") return "allow";
 
@@ -1346,12 +1351,14 @@ export class AgentEngine implements Engine, ToolHandler {
   ): Promise<ApprovalDecision> {
     const from = cwd ?? live.workdir;
     const writes = commandWrites(command, from, undefined, powershell);
+    // Where a moved file lands: in the target when it's a folder, such as the task's folder itself (mv sub/a.txt .),
+    // or at the target when it's a file's path. Either way the name under the target is outside only when it is.
     for (const target of writes.targets)
       if (
         target.moves &&
         target.from &&
         !(await outside(live.workdir, target.from.path)) &&
-        (await outside(live.workdir, target.path))
+        (await outside(live.workdir, join(target.path, basename(target.from.path))))
       )
         return {
           decision: "deny",
@@ -1453,16 +1460,32 @@ export class AgentEngine implements Engine, ToolHandler {
     });
   }
 
-  /** The scripts a command names that are in the task's folder and small enough to read, by name and text. */
-  private async scriptsIn(live: Live, command: string, cwd: string): Promise<{ name: string; text: string }[]> {
+  /**
+   * The scripts a command names that are in the task's folder and small enough to read, by name and text. A relative
+   * name is looked for in the folder the command starts in and in each one its cd commands go to.
+   */
+  private async scriptsIn(
+    live: Live,
+    command: string,
+    cwd: string,
+    powershell: boolean,
+  ): Promise<{ name: string; text: string }[]> {
     const texts: { name: string; text: string }[] = [];
     const paths = pathsFor(cwd);
+    const folders = commandFolders(command, cwd, powershell);
     // shortcut: the first 10 scripts a command names are read; a command that names more is rare enough to leave.
     for (const name of scriptsNamed(command).slice(0, 10)) {
-      const path = paths.resolve(cwd, name);
-      if (await outside(live.workdir, path)) continue;
-      const entry = await stat(path).catch(() => null);
-      if (!entry?.isFile() || entry.size > SCRIPT_MAX) continue;
+      let path: string | null = null;
+      for (const folder of folders) {
+        const there = paths.resolve(folder, name);
+        if (await outside(live.workdir, there)) continue;
+        const entry = await stat(there).catch(() => null);
+        if (entry?.isFile() && entry.size <= SCRIPT_MAX) {
+          path = there;
+          break;
+        }
+      }
+      if (!path) continue;
       // A script that can't be read is left out: what it changes, the check at the run's end lists.
       const text = await readFile(path, "utf8").catch(() => null);
       if (text !== null) texts.push({ name, text });
