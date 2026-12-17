@@ -30,6 +30,16 @@ describe("taskInput", () => {
     expect(taskInput({ brief: "Sum up" })).toEqual({ brief: "Sum up", projectId: null, attachments: [] });
   });
 
+  it("takes the skill chosen for the task, one of the user's by folder name", () => {
+    expect(taskInput({ brief: "Sum up", skill: "proposals" }).skill).toBe("proposals");
+    expect(taskInput({ brief: "Sum up", skill: null })).not.toHaveProperty("skill");
+    for (const skill of ["@word", "../proposals", "a/b", ".hidden", "", 3])
+      expect(() => taskInput({ brief: "Sum up", skill })).toThrow();
+    // Any name a folder can have, up to 255 characters.
+    expect(taskInput({ brief: "Sum up", skill: "p".repeat(255) }).skill).toHaveLength(255);
+    expect(() => taskInput({ brief: "Sum up", skill: "p".repeat(256) })).toThrow();
+  });
+
   it("keeps the line breaks and blank lines inside a brief", () => {
     expect(taskInput({ brief: "\nDear Anna,\n\nPlease sum up:\n- the offer\n- the price\n" }).brief).toBe(
       "Dear Anna,\n\nPlease sum up:\n- the offer\n- the price",

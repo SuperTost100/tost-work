@@ -8,6 +8,7 @@ import { Preview } from "@/components/Preview";
 import { ProjectPicker } from "@/components/ProjectPicker";
 import { ResultReportDialog, ResultReportRow } from "@/components/ResultReportDialog";
 import { TaskSandboxNotice } from "@/components/SandboxNotice";
+import { choosable, SkillPicker } from "@/components/SkillPicker";
 import { TaskTag } from "@/components/TaskTag";
 import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
@@ -34,6 +35,7 @@ import {
   type Question,
   questionItems,
   type ReviewItem,
+  type Skill,
   type Task as TaskT,
   toReview,
 } from "../../../shared/model";
@@ -101,19 +103,35 @@ function MadeFile({
   );
 }
 
-/** The skills a task read, by title; nothing when it read none. */
-function SkillsFollowed({ names = [], titles }: { names?: string[]; titles: Map<string, string> }) {
+/**
+ * The skills a task followed, by title: the ones the user chose first, marked as theirs, then the ones the AI read by
+ * itself. Nothing when there are none.
+ */
+function SkillsFollowed({ task, titles }: { task: TaskT; titles: Map<string, string> }) {
   const t = useT();
+  const chosen = task.skillsChosen ?? [];
+  const names = [...chosen, ...(task.skillsUsed ?? []).filter((name) => !chosen.includes(name))];
   if (names.length === 0) return null;
+  const title = (name: string) => titles.get(name) ?? name.replace(/^@/, "");
   return (
     <>
       <h3>{t("task.skills")}</h3>
-      {names.map((name) => (
-        <div className="setrow" key={name}>
-          <Icon name="magic-2" />
-          <span className="grow truncate">{titles.get(name) ?? name.replace(/^@/, "")}</span>
-        </div>
-      ))}
+      {names.map((name) =>
+        chosen.includes(name) ? (
+          <div className="setrow" key={name}>
+            <Icon name="magic-2" />
+            <span className="grow">
+              <span className="k">{title(name)}</span>
+              <span className="v">{t("task.skillChosen")}</span>
+            </span>
+          </div>
+        ) : (
+          <div className="setrow" key={name}>
+            <Icon name="magic-2" />
+            <span className="grow truncate">{title(name)}</span>
+          </div>
+        ),
+      )}
     </>
   );
 }
@@ -186,7 +204,7 @@ function WhatChanged({
         )}
         {group(t("quick.edited"), edited)}
         {group(t("quick.new"), added)}
-        <SkillsFollowed names={task.skillsUsed} titles={skillTitles} />
+        <SkillsFollowed task={task} titles={skillTitles} />
       </div>
       <div className="foot2">
         <span className="t3 note" role="status" title={saved?.folder}>
@@ -973,6 +991,8 @@ export function Task({
   onNewProject,
   onSaveDraft,
   modelPicker,
+  skills,
+  onSkill,
 }: {
   api: TostWorkApi;
   task: TaskT;
@@ -1014,6 +1034,13 @@ export function Task({
   onSaveDraft: (edit: NewTaskInput) => Promise<boolean>;
   /** For a task saved for later, the AI and model it starts on, for the project picked in its editor. */
   modelPicker?: (projectId: string | null) => React.ReactNode;
+  /**
+   * Every skill, while the Skills section is on and the user has one of their own: the task's panel then has the
+   * "Skill" row, and a task saved for later the skill button.
+   */
+  skills?: Skill[];
+  /** Chooses the skill the task follows from its next run, or none (null). */
+  onSkill?: (skill: string | null) => void;
 }) {
   const t = useT();
   // What is typed and attached stays with the task when the user opens another one and comes back.
@@ -1102,10 +1129,10 @@ export function Task({
       .map((f) => ({ path: f.path, attached: false })),
   ];
   const [picked, setPicked] = useState<string | null>(null);
-  // The skills the task read, by folder name, shown by their titles.
+  // The skills the task read or was given, by folder name, shown by their titles.
   // A Map, so a folder named like an object property ("constructor") isn't taken for a title.
   const [skillTitles, setSkillTitles] = useState(() => new Map<string, string>());
-  const usedCount = task.skillsUsed?.length ?? 0;
+  const usedCount = (task.skillsUsed?.length ?? 0) + (task.skillsChosen?.length ?? 0);
   useEffect(() => {
     if (usedCount === 0) return;
     let alive = true;
@@ -1356,6 +1383,7 @@ export function Task({
           onSave={onSaveDraft}
           onStart={onStartSaved}
           modelPicker={modelPicker}
+          skills={skills}
         />
       ) : (
         <div className={quick ? "qe" : "task"}>
@@ -1590,7 +1618,7 @@ export function Task({
                   {used.map(({ path, attached }) => (
                     <FileLine key={path} path={path} sub={attached ? t("task.attachedFile") : undefined} />
                   ))}
-                  <SkillsFollowed names={task.skillsUsed} titles={skillTitles} />
+                  <SkillsFollowed task={task} titles={skillTitles} />
                   <h3>{t("task.settings")}</h3>
                   <div className="setrow">
                     <Icon name="chip" />
@@ -1598,6 +1626,16 @@ export function Task({
                       <ModelUsed task={task} />
                     </span>
                   </div>
+                  {skills && onSkill && (
+                    <SkillPicker
+                      row
+                      skills={skills}
+                      projectId={task.projectId}
+                      value={task.skill ?? null}
+                      onChange={onSkill}
+                      pending={(task.skill ?? null) !== (task.skillRun ?? null)}
+                    />
+                  )}
                   <div className="setrow">
                     <Icon name="folder" />
                     <span className="grow">
@@ -1637,6 +1675,7 @@ function DraftEditor({
   onSave,
   onStart,
   modelPicker,
+  skills,
 }: {
   task: TaskT;
   projects: Project[];
@@ -1648,14 +1687,20 @@ function DraftEditor({
   onStart: (projectId: string | null) => void;
   /** The AI and model it starts on, to the right of the project picker, for the project picked there. */
   modelPicker?: (projectId: string | null) => React.ReactNode;
+  /** Every skill, for the skill button beside the project picker; missing where the button doesn't show. */
+  skills?: Skill[];
 }) {
   const t = useT();
   const [brief, setBrief] = useState(task.brief);
   const [files, setFiles] = useState(task.attachments);
   const [projectId, setProjectId] = useState(task.projectId);
+  const [skill, setSkill] = useState(task.skill ?? null);
+  // A skill that isn't on in the project picked now goes back to the AI's choice.
+  const given = skill !== null && skills && choosable(skills, projectId).some((s) => s.id === skill) ? skill : null;
   const changed =
     brief.trim() !== task.brief ||
     projectId !== task.projectId ||
+    (skills !== undefined && given !== (task.skill ?? null)) ||
     files.length !== task.attachments.length ||
     files.some((f, i) => f !== task.attachments[i]);
   // One save at a time: a second click before the first returns would save, or start, twice.
@@ -1664,7 +1709,9 @@ function DraftEditor({
     if (busy.current) return false;
     busy.current = true;
     try {
-      return await onSave({ brief: brief.trim(), projectId, attachments: files });
+      // Without the button, the skill saved on the task stays as it is.
+      const kept = skills ? given : (task.skill ?? null);
+      return await onSave({ brief: brief.trim(), projectId, attachments: files, ...(kept ? { skill: kept } : {}) });
     } finally {
       busy.current = false;
     }
@@ -1697,6 +1744,7 @@ function DraftEditor({
             onNewProject={onNewProject}
             allowNone={allowNoProject}
           />
+          {skills && <SkillPicker skills={skills} projectId={projectId} value={given} onChange={setSkill} />}
           {modelPicker?.(projectId)}
         </div>
       </div>

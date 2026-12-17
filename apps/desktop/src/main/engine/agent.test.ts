@@ -1141,6 +1141,52 @@ describe("AgentEngine with the document tools", () => {
       expect(system).not.toContain("/Docs/Skills/off-here/");
       expect(system).not.toContain("/Docs/Skills/only-elsewhere/");
       expect(system).toContain("switched off these guides in this project: /app/skills/pdf/SKILL.md.");
+      expect(system).not.toContain("the user chose the skill");
+    }
+  });
+
+  it("tells Codex and Claude alike to follow the skill the user chose, while it's on in the task's project", async () => {
+    const work = await mkdtemp(join(tmpdir(), "tw-chosen-"));
+    const skill = (id: string, place: Partial<Skill> = {}): Skill => ({
+      id,
+      name: id,
+      title: `Title of ${id}`,
+      description: `Use ${id}`,
+      steps: "",
+      files: [],
+      folder: `/Docs/Skills/${id}`,
+      updatedAt: "",
+      ...place,
+    });
+    const listed = [skill("proposals"), skill("minutes", { off: ["p1"] })];
+    const project = { id: "p1", name: "Alpi", description: "", folder: work, instructions: "", createdAt: "" };
+    const runOn = async (provider: "codex" | "claude", chosen: string) => {
+      const { funnel, inputs } = fakeFunnel(async () => ({ text: "" }));
+      const engine = new AgentEngine(funnel, () => "en", { ...PASSES, documents, skills: async () => listed });
+      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+      const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
+      const events: EngineEvent[] = [];
+      for await (const e of engine.run({
+        task: { ...task({ workdir: work, provider, model }), skill: chosen },
+        project,
+        workdir: work,
+        followUp: null,
+        signal: new AbortController().signal,
+      }))
+        events.push(e);
+      return { system: inputs[0]?.system ?? "", chosen: events.filter((e) => e.type === "chosen") };
+    };
+    for (const provider of ["codex", "claude"] as const) {
+      const on = await runOn(provider, "proposals");
+      expect(on.system).toContain(
+        'For this task the user chose the skill "Title of proposals". Read /Docs/Skills/proposals/SKILL.md before you go on',
+      );
+      // The run says it got the choice, so the task can list it as the user's.
+      expect(on.chosen).toEqual([{ type: "chosen", skill: "proposals" }]);
+      // A skill switched off in the project since it was chosen leaves the choice to the AI, and isn't the user's.
+      const off = await runOn(provider, "minutes");
+      expect(off.system).not.toContain("the user chose the skill");
+      expect(off.chosen).toEqual([]);
     }
   });
 

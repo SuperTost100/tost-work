@@ -43,6 +43,7 @@ import {
   type SkillDraft,
   type SkillPlace,
   type SkillVersion,
+  skillOn,
   type Task,
 } from "../../../shared/model";
 import { choiceOf, limitChoices, type ModelPick, pickOn, SAMPLE_CHOICES } from "../../../shared/modelChoice";
@@ -265,6 +266,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       attachments: input.attachments ?? [],
       workdir: "/tmp/quick",
       ...running(input.pick ?? pickIn(input.projectId)),
+      ...(input.skill ? { skill: input.skill } : {}),
       status: "draft",
       steps: [],
       files: [],
@@ -284,12 +286,20 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       updatedAt: at,
     });
   };
+  // As the runner and the engine: a run follows the skill chosen as it starts, which the task keeps among the user's
+  // choices only while it's there and on in the task's project.
+  const withSkillRun = ({ skillRun: _last, ...t }: Task): Task => {
+    if (!t.skill) return t;
+    const run = { ...t, skillRun: t.skill };
+    const given = skills.some((s) => s.id === t.skill && skillOn(s, t.projectId));
+    return given ? applyEvent(run, { type: "chosen", skill: t.skill }, t.updatedAt) : run;
+  };
   // The short script every task runs: two steps, then one question that `answer` finishes.
   const run = (id: string, at = now()): Task => {
     const t = tasks.get(id);
     if (!t) throw new Error("That task doesn't exist");
     save({
-      ...t,
+      ...withSkillRun(t),
       status: "running",
       steps: [
         { text: "Read the notes", status: "in_progress" },
@@ -643,8 +653,10 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
           throw new Error("That project doesn't exist");
         const title = (text: string) => text.split("\n")[0] ?? "";
         const attachments = input.attachments ?? [];
+        const { skill: _skill, ...kept } = t;
         return save({
-          ...t,
+          ...kept,
+          ...(input.skill ? { skill: input.skill } : {}),
           title: t.title === title(t.brief) ? title(brief) : t.title,
           brief,
           projectId: input.projectId,
@@ -678,7 +690,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         if (text.length > BRIEF_MAX) throw new Error("These answers are too long to send together");
         const answered = answeredOf(t.question, fit);
         save({
-          ...resume(t, now()),
+          ...resume(withSkillRun(t), now()),
           attachments: [...new Set([...t.attachments, ...files])],
           messages: [
             ...t.messages,
@@ -699,7 +711,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         const path = t.approval.paths[0] ?? "";
         const allow = decision === "allow";
         const kept = allow ? [{ path, copy: `/kept/${id}`, at: now(), reason: "overwrite" as const }] : [];
-        save({ ...resume(t, now()), kept: [...(t.kept ?? []), ...kept] });
+        save({ ...resume(withSkillRun(t), now()), kept: [...(t.kept ?? []), ...kept] });
         // Turned down altogether, the task saves nothing in its place.
         if (decision !== "discard") emit(id, { type: "file", change: { path, kind: "update", role: "made" } });
         emit(id, { type: "done" });
@@ -709,7 +721,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         const t = tasks.get(id);
         if (!t || t.status === "running" || t.status === "draft" || t.question)
           throw new Error("This task can't take a follow-up now");
-        const { reviewedAt: _reviewed, ...rest } = t;
+        const { reviewedAt: _reviewed, ...rest } = withSkillRun(t);
         save({
           ...rest,
           status: "running",
@@ -750,6 +762,12 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         const t = tasks.get(id);
         if (!t) throw new Error("That task doesn't exist");
         return save({ ...t, title: title.trim() });
+      },
+      setSkill: async (id, skill) => {
+        const found = tasks.get(id);
+        if (!found) throw new Error("That task doesn't exist");
+        const { skill: _old, ...t } = found;
+        return save({ ...t, ...(skill ? { skill } : {}) });
       },
       reveal: async () => {},
       remove: async (id) => {

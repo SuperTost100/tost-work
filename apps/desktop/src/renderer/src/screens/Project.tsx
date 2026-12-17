@@ -27,6 +27,7 @@ export function Project({
   onDescribed,
   onEditInstructions,
   modelPicker,
+  skillPicker,
   projectAi,
   folderThere,
   onChooseFolder,
@@ -61,6 +62,8 @@ export function Project({
   onEditInstructions: () => void;
   /** The AI and model for the task about to start, under the task box. */
   modelPicker?: React.ReactNode;
+  /** The skill the task about to start follows, at the left of the row under the task box. */
+  skillPicker?: React.ReactNode;
   /** The row with the AI the project's new tasks start on. */
   projectAi?: React.ReactNode;
   /** Whether the project's folder is there. Missing in a window without the app behind it. */
@@ -139,7 +142,12 @@ export function Project({
               minHeight={56}
               onSaveLater={onSaveLater}
             />
-            {modelPicker && <div className="under">{modelPicker}</div>}
+            {(skillPicker || modelPicker) && (
+              <div className="under">
+                {skillPicker}
+                {modelPicker}
+              </div>
+            )}
             <div className="sec">
               <span>{t("project.tasks")}</span>
             </div>

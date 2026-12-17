@@ -279,6 +279,18 @@ export interface Task {
   interrupted?: boolean;
   /** The skills the agent read, by folder name, in any run. Built-in guides count too. */
   skillsUsed?: string[];
+  /**
+   * The skill the user chose for the task, by folder name, which every run from the next one follows. Missing while the
+   * AI chooses.
+   */
+  skill?: string;
+  /** The skill the latest run started with, by folder name. Missing when the AI chose, and on tasks from before. */
+  skillRun?: string;
+  /**
+   * Every skill the user chose that a run was given, by folder name, so the task can say which were their choice. A
+   * choice the run couldn't follow, such as a skill switched off in the project since, isn't one.
+   */
+  skillsChosen?: string[];
   /** What the agent did, a line per tool call, across every run. Missing on tasks from before. */
   activity?: Activity[];
   /** Set on a run of a job. */
@@ -319,6 +331,8 @@ export interface Task {
 export type EngineEvent =
   | { type: "session"; sessionId: string }
   | { type: "plan"; steps: Step[] }
+  /** The run follows the skill the user chose for the task: it's there and on in the task's project. */
+  | { type: "chosen"; skill: string }
   /** `id` is the tool call's, for the debug view. */
   | { type: "activity"; kind: ActivityKind; target?: string; id?: string }
   | { type: "message"; text: string }

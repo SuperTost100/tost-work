@@ -22,6 +22,7 @@ export function Home({
   onStartSaved,
   onNewProject,
   modelPicker,
+  skillPicker,
   allowNoProject = true,
   now = new Date(),
   line,
@@ -43,6 +44,8 @@ export function Home({
   onNewProject: () => void;
   /** The AI and model for the task about to start, shown to the right of the project picker. */
   modelPicker?: React.ReactNode;
+  /** The skill the task about to start follows, beside the project picker, since what it offers depends on the project. */
+  skillPicker?: React.ReactNode;
   /** Whether "No project" (a quick edit) is on offer. */
   allowNoProject?: boolean;
   now?: Date;
@@ -86,6 +89,7 @@ export function Home({
               onNewProject={onNewProject}
               allowNone={allowNoProject}
             />
+            {skillPicker}
             {modelPicker}
           </div>
           {waiting.map((task) => (

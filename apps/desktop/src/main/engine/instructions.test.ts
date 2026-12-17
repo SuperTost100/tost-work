@@ -175,6 +175,22 @@ describe("instructionsFor", () => {
     expect(instructionsFor(task, project, "it")).not.toContain("The user's skills:");
   });
 
+  it("tells the agent to follow the skill the user chose, and can still read others", () => {
+    const skills = [
+      { title: "Proposal writer", description: "A client asks.", folder: "/Docs/Skills/proposal-writer" },
+      { title: "Price table", description: "Prices.", folder: "/Docs/Skills/price-table", chosen: true },
+    ];
+    const text = instructionsFor(task, project, "it", null, undefined, skills);
+    expect(text).toContain(
+      'For this task the user chose the skill "Price table". Read /Docs/Skills/price-table/SKILL.md before you go on and follow it',
+    );
+    expect(text).toContain("You can still read the guides above and the user's other skills");
+    const auto = instructionsFor(task, project, "it", null, undefined, [
+      { ...skills[1], chosen: false },
+    ] as typeof skills);
+    expect(auto).not.toContain("the user chose the skill");
+  });
+
   it("tells a job's run that nobody is watching, to date its files, and where they go", () => {
     const run = { workdir: "/Users/giulia/Proposte", attachments: [], jobId: "j1" } as unknown as Task;
     const text = instructionsFor(run, project, "it", null, undefined, [], {

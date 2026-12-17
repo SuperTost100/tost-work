@@ -42,6 +42,8 @@ export interface NewTaskInput {
   attachments?: string[];
   /** What the task runs on. Missing means the project's AI, or else the last pick, as Settings remembers it. */
   pick?: ModelPick;
+  /** The skill the user chose for it, by folder name. Missing leaves the choice to the AI. */
+  skill?: string;
 }
 
 export interface FileContent {
@@ -352,6 +354,8 @@ export interface TostWorkApi {
     /** Shows the task's menu where the pointer is, and resolves with what the user picked, or null. */
     menu(id: string): Promise<TaskMenuAction | null>;
     rename(id: string, title: string): Promise<Task>;
+    /** Chooses the skill the task follows, by folder name, or null to let the AI choose. It counts from the next run. */
+    setSkill(id: string, skill: string | null): Promise<Task>;
     /** Opens the folder the task works in. */
     reveal(id: string): Promise<void>;
     /** Removes the task. The files stay. The window asks the user first. */
@@ -584,6 +588,7 @@ export const IPC = {
   tasksSaveCopy: "tasks:save-copy",
   tasksMenu: "tasks:menu",
   tasksRename: "tasks:rename",
+  tasksSetSkill: "tasks:set-skill",
   tasksReveal: "tasks:reveal",
   tasksRemove: "tasks:remove",
   tasksReportCard: "tasks:report-card",

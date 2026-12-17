@@ -153,6 +153,7 @@ const api: TostWorkApi = {
     saveCopy: (id) => ipcRenderer.invoke(IPC.tasksSaveCopy, id),
     menu: (id) => ipcRenderer.invoke(IPC.tasksMenu, id),
     rename: (id, title) => ipcRenderer.invoke(IPC.tasksRename, id, title),
+    setSkill: (id, skill) => ipcRenderer.invoke(IPC.tasksSetSkill, id, skill),
     reveal: (id) => ipcRenderer.invoke(IPC.tasksReveal, id),
     remove: (id) => ipcRenderer.invoke(IPC.tasksRemove, id),
     reportCard: (id) => ipcRenderer.invoke(IPC.tasksReportCard, id),

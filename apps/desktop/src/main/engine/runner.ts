@@ -54,6 +54,8 @@ export interface NewTask {
   model?: string;
   effort?: string;
   choice?: Choice;
+  /** The skill the user chose for it, by folder name. */
+  skill?: string;
   /** For a run of a job: the job, and the title its tasks carry. */
   jobId?: string;
   title?: string;
@@ -242,6 +244,7 @@ export class TaskRunner {
       model: input.model ?? PRESET_MODELS[DEFAULT_PICK.preset].codex.model,
       effort: input.effort ?? PRESET_MODELS[DEFAULT_PICK.preset].codex.effort,
       ...(input.choice ? { choice: input.choice } : {}),
+      ...(input.skill ? { skill: input.skill } : {}),
       status: "draft",
       steps: [],
       files: [],
@@ -287,11 +290,21 @@ export class TaskRunner {
       // An interrupted task stays resumable until its run really starts: a resume that fails at once, for example
       // offline, leaves Resume on the task to try again.
       // A sandbox that couldn't start last time may have been fixed since: this run checks again. So may a sign-in.
-      const { sandboxNotReady: _fixed, sandboxRun: _replayed, signIn: _signedIn, updateCli: _updated, ...rest } = task;
+      const {
+        sandboxNotReady: _fixed,
+        sandboxRun: _replayed,
+        signIn: _signedIn,
+        updateCli: _updated,
+        skillRun: _lastSkill,
+        ...rest
+      } = task;
       // A task is done only when its last run finished the work, not when it asked something, put up a card, was
       // stopped or failed. The files that run made are the user's from now on, so changing them asks.
       const released = task.status === "done" ? { own: [], ownSeen: {} } : {};
-      task = this.save({ ...rest, ...released, status: "running", error: null, updatedAt: this.now() });
+      // The skill chosen as this run starts, kept so the task can tell a change made since from the one in force. The
+      // engine says whether the run could follow it, and only then does it count among the user's choices.
+      const chosen = task.skill ? { skillRun: task.skill } : {};
+      task = this.save({ ...rest, ...released, ...chosen, status: "running", error: null, updatedAt: this.now() });
       this.log("info", `Task ${taskId} started ${followUp === null ? "its first run" : "a run that follows up"}`, {
         provider: task.provider,
         model: task.model,
@@ -458,7 +471,7 @@ export class TaskRunner {
    */
   updateDraft(
     taskId: string,
-    input: { brief: string; projectId: string | null; workdir: string; attachments: string[] },
+    input: { brief: string; projectId: string | null; workdir: string; attachments: string[]; skill?: string },
   ): Task {
     const task = this.mustGet(taskId);
     if (task.status !== "draft") throw new UserError("error.alreadyStarted");
@@ -473,8 +486,10 @@ export class TaskRunner {
     const at = this.now();
     const [first, ...rest] = task.messages;
     const { attachments: _old, ...message } = first ?? { from: "user" as const, text: "", at };
+    const { skill: _skill, ...kept } = task;
     return this.save({
-      ...task,
+      ...kept,
+      ...(input.skill ? { skill: input.skill } : {}),
       title,
       brief,
       projectId: input.projectId,
@@ -497,7 +512,7 @@ export class TaskRunner {
     for (const task of this.store.listProjectTasks(projectId)) {
       if (task.status !== "draft" || this.starting.has(task.id)) continue;
       const attachments = task.attachments.map((path) => (inside(from, path) ? join(to, relative(from, path)) : path));
-      this.updateDraft(task.id, { brief: task.brief, projectId, workdir: to, attachments });
+      this.updateDraft(task.id, { brief: task.brief, projectId, workdir: to, attachments, skill: task.skill });
     }
   }
 
@@ -771,6 +786,15 @@ export class TaskRunner {
     const name = title.trim();
     if (!name) throw new UserError("error.taskName");
     return this.save({ ...this.mustGet(taskId), title: name });
+  }
+
+  /**
+   * Chooses the skill the task follows, or none (null) to let the AI choose. A run under way keeps the one it started
+   * with: the change counts from the next run.
+   */
+  setSkill(taskId: string, skill: string | null): Task {
+    const { skill: _old, ...task } = this.mustGet(taskId);
+    return this.save({ ...task, ...(skill ? { skill } : {}) });
   }
 
   /** Removes the task from Tost Work. The files it made or used stay where they are. */
