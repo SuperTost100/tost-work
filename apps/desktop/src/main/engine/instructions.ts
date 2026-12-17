@@ -63,6 +63,9 @@ export function fill(text: string, values: Record<string, string>): string {
 const PART = readParts(source);
 
 /** The instruction files a project's folder can have for AI tools, in the order they're passed on. */
+/** The built-in guides the Office part names, by folder name. */
+export const GUIDES = ["word", "excel", "powerpoint", "pdf", "email"] as const;
+
 export const FOLDER_FILES = ["CLAUDE.md", "AGENTS.md"] as const;
 /** The most of each file that's passed on: 32 KiB, Codex's own default for its project file. */
 export const FOLDER_FILE_MAX = 32 * 1024;
@@ -182,13 +185,14 @@ function folderPart(files: FolderFile[]): string {
  * files the task made that the user has saved since its last run: they're the user's again, so changing one asks.
  * `finished` are files the task made for a request it finished in an earlier run, which are the user's now too.
  * `folderFiles` are the project folder's CLAUDE.md and AGENTS.md (folderInstructions), which come after Tost Work's own
- * parts, below its rules, and before the project's instructions.
+ * parts, below its rules, and before the project's instructions. `documents.off` names the guides switched off in the
+ * task's project, by folder name, which the AI is told to leave out.
  */
 export function instructionsFor(
   task: Task,
   project: Project | null,
   language: "en" | "it",
-  documents: { skills: string } | null = null,
+  documents: { skills: string; off?: string[] } | null = null,
   user: { name: string; work: string; notes: string } = { name: "", work: "", notes: "" },
   skills: Pick<Skill, "title" | "description" | "folder">[] = [],
   job: Pick<Job, "title" | "output"> | null = null,
@@ -217,6 +221,7 @@ export function instructionsFor(
         powerpoint: guide("powerpoint"),
         pdf: guide("pdf"),
         email: guide("email"),
+        off: (documents.off ?? []).map((kind) => guide(kind)).join(", "),
         author: user.name.trim(),
       }),
     );

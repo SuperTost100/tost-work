@@ -112,6 +112,15 @@ describe("instructionsFor", () => {
     expect(instructionsFor(task, project, "it")).not.toContain("officecli");
   });
 
+  it("names the guides switched off in the project, and says nothing about them while all are on", () => {
+    const on = instructionsFor(task, project, "en", { skills: "/app/skills" });
+    expect(on).not.toContain("switched off these guides");
+    const off = instructionsFor(task, project, "en", { skills: "/app/skills", off: ["word", "email"] });
+    expect(off).toContain(
+      "The user switched off these guides in this project: /app/skills/word/SKILL.md, /app/skills/email/SKILL.md.",
+    );
+  });
+
   it("asks to read every Office file back, and teaches PowerShell's way to pass text only on Windows", () => {
     const docs = { skills: "/app/skills" };
     const user = { name: "", work: "", notes: "" };

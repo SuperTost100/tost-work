@@ -30,6 +30,8 @@ export function Project({
   projectAi,
   folderThere,
   onChooseFolder,
+  skillsSummary,
+  onManageSkills,
 }: {
   project: ProjectT;
   tasks: Task[];
@@ -65,6 +67,10 @@ export function Project({
   folderThere?: () => Promise<boolean>;
   /** Lets the user choose the folder again, while it's gone. */
   onChooseFolder: () => void;
+  /** Which skills are on here, in a few words, for the Skills row. */
+  skillsSummary?: string;
+  /** Opens the card that switches the project's skills; missing while Skills is turned off. */
+  onManageSkills?: () => void;
 }) {
   const t = useT();
   const mine = tasks.filter((x) => x.projectId === project.id);
@@ -192,6 +198,16 @@ export function Project({
               </span>
               <span className="act">{t("project.edit")}</span>
             </button>
+            {onManageSkills && (
+              <button type="button" className="setrow press" aria-haspopup="dialog" onClick={onManageSkills}>
+                <Icon name="magic-2" />
+                <span className="grow">
+                  <span className="k">{t("project.skills")}</span>
+                  {skillsSummary && <span className="v">{skillsSummary}</span>}
+                </span>
+                <span className="act">{t("project.skillsManage")}</span>
+              </button>
+            )}
             {projectAi}
             {onAddJob && (
               <div className="setrow">

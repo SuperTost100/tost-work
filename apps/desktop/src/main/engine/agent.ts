@@ -17,7 +17,7 @@ import type {
   Skill,
   Task,
 } from "../../shared/model";
-import { AI_NAME, KEY_PROVIDER, type Level, PROVIDER_OF } from "../../shared/model";
+import { AI_NAME, KEY_PROVIDER, type Level, PROVIDER_OF, skillOn } from "../../shared/model";
 import {
   type AiModels,
   DEFAULT_PICK,
@@ -58,7 +58,7 @@ import {
   writtenPaths,
 } from "./commands";
 import type { Engine, RunContext } from "./engine";
-import { folderInstructions, instructionsFor } from "./instructions";
+import { folderInstructions, GUIDES, instructionsFor } from "./instructions";
 import { type Listed, listFolder, pathKey, sameStamp, stampOf, untilStop } from "./listing";
 import { OVERWRITE_NOTE, withFiles } from "./runner";
 
@@ -624,6 +624,7 @@ export class AgentEngine implements Engine, ToolHandler {
   private online: () => boolean;
   private usable: () => Promise<AiId[]>;
   private skills: () => Promise<Skill[]>;
+  private guidesOff: (projectId: string | null) => Promise<string[]>;
   private job: (id: string) => Pick<Job, "title" | "output"> | undefined;
   private taskLog: (taskId: string, secrets: (string | undefined)[]) => TaskLog;
   private verbose: () => boolean;
@@ -651,8 +652,13 @@ export class AgentEngine implements Engine, ToolHandler {
       online?: () => boolean;
       /** The AIs a task could run on right now: the ones signed in, and the course key when there is one. */
       usable?: () => Promise<AiId[]>;
-      /** The user's skills, read for each run so a skill saved a moment ago is there. */
+      /** The user's skills, with where each is on, read for each run so a skill saved or switched off a moment ago counts. */
       skills?: () => Promise<Skill[]>;
+      /**
+       * The built-in guides switched off in a project, by folder name, read from where they're on and not from the
+       * guides listed, so a switch holds even when the skills or guides can't be read.
+       */
+      guidesOff?: (projectId: string | null) => Promise<string[]>;
       /** The job a task is a run of, so the agent knows nobody is watching and where the files go. */
       job?: (id: string) => Pick<Job, "title" | "output"> | undefined;
       /** Whether debug is on, so a run also sends what its CLI prints, for the log. */
@@ -700,6 +706,7 @@ export class AgentEngine implements Engine, ToolHandler {
     this.online = options.online ?? (() => true);
     this.usable = options.usable ?? (async () => []);
     this.skills = options.skills ?? (async () => []);
+    this.guidesOff = options.guidesOff ?? (async () => []);
     this.job = options.job ?? (() => undefined);
     this.verbose = options.verbose ?? (() => false);
     this.level = options.level ?? (() => "expert");
@@ -940,8 +947,12 @@ export class AgentEngine implements Engine, ToolHandler {
     };
     record(earlier);
 
-    // A skills folder that can't be read leaves the task without skills rather than failing it.
-    const skills = await this.skills().catch(() => []);
+    // A skills folder that can't be read leaves the task without skills rather than failing it. Only the skills on in
+    // the task's project count; a guide switched off there is named, so the AI leaves it out. When where the guides are
+    // on can't be read, every guide is named: one the user switched off must not be read.
+    const listed = await this.skills().catch((): Skill[] => []);
+    const skills = listed.filter((s) => !s.builtIn && skillOn(s, task.projectId));
+    const guidesOff = await this.guidesOff(task.projectId).catch(() => [...GUIDES]);
     // The CLAUDE.md and AGENTS.md of a project's folder, read again for each run so an edit shows in the next one.
     // Neither CLI loads them in a Tost Work task (agentHomes.ts and "ignore"), so they come with the instructions.
     const folderFiles = (project && (await untilStop(folderInstructions(workdir, log), signal))) || [];
@@ -982,7 +993,7 @@ export class AgentEngine implements Engine, ToolHandler {
         task,
         project,
         this.language(),
-        this.documents && { skills: this.documents.skills },
+        this.documents && { skills: this.documents.skills, off: guidesOff },
         this.user(),
         skills,
         task.jobId ? (this.job(task.jobId) ?? null) : null,
