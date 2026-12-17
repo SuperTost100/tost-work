@@ -1,0 +1,106 @@
+#!/bin/bash
+
+if type update-alternatives >/dev/null 2>&1; then
+    # Remove previous link if it doesn't use update-alternatives
+    if [ -L '/usr/bin/${executable}' -a -e '/usr/bin/${executable}' -a "`readlink '/usr/bin/${executable}'`" != '/etc/alternatives/${executable}' ]; then
+        rm -f '/usr/bin/${executable}'
+    fi
+    update-alternatives --install '/usr/bin/${executable}' '${executable}' '/opt/${sanitizedProductName}/${executable}' 100 || ln -sf '/opt/${sanitizedProductName}/${executable}' '/usr/bin/${executable}'
+else
+    ln -sf '/opt/${sanitizedProductName}/${executable}' '/usr/bin/${executable}'
+fi
+
+# Check if user namespaces are supported by the kernel and working with a quick test:
+if ! { [[ -L /proc/self/ns/user ]] && unshare --user true; }; then
+    # Use SUID chrome-sandbox only on systems without user namespaces:
+    chmod 4755 '/opt/${sanitizedProductName}/chrome-sandbox' || true
+else
+    chmod 0755 '/opt/${sanitizedProductName}/chrome-sandbox' || true
+fi
+
+if hash update-mime-database 2>/dev/null; then
+    update-mime-database /usr/share/mime || true
+fi
+
+if hash update-desktop-database 2>/dev/null; then
+    update-desktop-database /usr/share/applications || true
+fi
+
+# Install apparmor profile. (Ubuntu 24+)
+# First check if the version of AppArmor running on the device supports our profile.
+# This is in order to keep backwards compatibility with Ubuntu 22.04 which does not support abi/4.0.
+# In that case, we just skip installing the profile since the app runs fine without it on 22.04.
+#
+# Those apparmor_parser flags are akin to performing a dry run of loading a profile.
+# https://wiki.debian.org/AppArmor/HowToUse#Dumping_profiles
+#
+# Unfortunately, at the moment AppArmor doesn't have a good story for backwards compatibility.
+# https://askubuntu.com/questions/1517272/writing-a-backwards-compatible-apparmor-profile
+if apparmor_status --enabled > /dev/null 2>&1; then
+  APPARMOR_PROFILE_SOURCE='/opt/${sanitizedProductName}/resources/apparmor-profile'
+  APPARMOR_PROFILE_TARGET='/etc/apparmor.d/${executable}'
+  if apparmor_parser --skip-kernel-load --debug "$APPARMOR_PROFILE_SOURCE" > /dev/null 2>&1; then
+    cp -f "$APPARMOR_PROFILE_SOURCE" "$APPARMOR_PROFILE_TARGET"
+
+    # Updating the current AppArmor profile is not possible and probably not meaningful in a chroot'ed environment.
+    # Use cases are for example environments where images for clients are maintained.
+    # There, AppArmor might correctly be installed, but live updating makes no sense.
+    if ! { [ -x '/usr/bin/ischroot' ] && /usr/bin/ischroot; } && hash apparmor_parser 2>/dev/null; then
+      # Extra flags taken from dh_apparmor:
+      # > By using '-W -T' we ensure that any abstraction updates are also pulled in.
+      # https://wiki.debian.org/AppArmor/Contribute/FirstTimeProfileImport
+      apparmor_parser --replace --write-cache --skip-read-cache "$APPARMOR_PROFILE_TARGET"
+    fi
+  else
+    echo "Skipping the installation of the AppArmor profile as this version of AppArmor does not seem to support the bundled profile"
+  fi
+fi
+
+
+# Tost Work: the AppArmor profile that lets bubblewrap create user namespaces, which the AIs' sandboxes need (#281).
+# Ubuntu 24.04 blocks them for any program without such a profile and ships none for /usr/bin/bwrap. Ubuntu 25.10 and
+# later ship their own (/etc/apparmor.d/bwrap-userns-restrict), and a user who followed the app's notice has written
+# /etc/apparmor.d/bwrap. The kernel refuses to start a program two different profiles claim, so this profile goes in
+# only when no other file claims /usr/bin/bwrap, and goes away when one appears, as after an upgrade to Ubuntu 26.04.
+# All of them name the profile "bwrap", so even while two files exist one replaces the other instead of clashing.
+BWRAP_PROFILE_SOURCE='/usr/share/tost-work/apparmor/bwrap'
+BWRAP_PROFILE_TARGET='/etc/apparmor.d/tost-work-bwrap'
+
+# The first other profile file in /etc/apparmor.d that attaches to /usr/bin/bwrap and isn't disabled.
+other_bwrap_profile() {
+  local file
+  for file in /etc/apparmor.d/*; do
+    [ -f "$file" ] && [ "$file" != "$BWRAP_PROFILE_TARGET" ] || continue
+    [ -e "/etc/apparmor.d/disable/$(basename "$file")" ] && continue
+    if grep -qE '^[[:space:]]*(profile[[:space:]]+[^[:space:]]+[[:space:]]+)?"?/usr/bin/bwrap"?([[:space:]]|[{]|$)' "$file"; then
+      echo "$file"
+      return
+    fi
+  done
+}
+
+# Only on a kernel that restricts user namespaces through AppArmor: Ubuntu's, from 23.10 on.
+if apparmor_status --enabled > /dev/null 2>&1 && [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+  BWRAP_OTHER_PROFILE=$(other_bwrap_profile)
+  BWRAP_LIVE=yes
+  if { [ -x '/usr/bin/ischroot' ] && /usr/bin/ischroot; } || ! hash apparmor_parser 2>/dev/null; then
+    BWRAP_LIVE=no
+  fi
+  if [ -z "$BWRAP_OTHER_PROFILE" ]; then
+    # Ubuntu 22.04's AppArmor can't read abi/4.0, and it doesn't restrict user namespaces anyway.
+    if apparmor_parser --skip-kernel-load --debug "$BWRAP_PROFILE_SOURCE" > /dev/null 2>&1; then
+      cp -f "$BWRAP_PROFILE_SOURCE" "$BWRAP_PROFILE_TARGET"
+      if [ "$BWRAP_LIVE" = yes ] && ! apparmor_parser --replace --write-cache --skip-read-cache "$BWRAP_PROFILE_TARGET"; then
+        echo "Couldn't load the AppArmor profile for bubblewrap, so it wasn't installed. Tost Work shows what to do when a task needs it."
+        rm -f "$BWRAP_PROFILE_TARGET"
+      fi
+    else
+      echo "Skipping the AppArmor profile for bubblewrap, as this version of AppArmor can't read it"
+    fi
+  elif [ -f "$BWRAP_PROFILE_TARGET" ]; then
+    rm -f "$BWRAP_PROFILE_TARGET"
+    if [ "$BWRAP_LIVE" = yes ]; then
+      apparmor_parser --replace --write-cache --skip-read-cache "$BWRAP_OTHER_PROFILE" || echo "Couldn't reload $BWRAP_OTHER_PROFILE"
+    fi
+  fi
+fi

@@ -59,10 +59,41 @@ linux:
   # dock shows the window under the app's own icon.
   syncDesktopName: true
   category: Office
-  target: [AppImage]
+  target: [AppImage, deb]
 appImage:
   # shortcut: no arch in the name, since only x64 is built; add ${arch} if an arm64 AppImage comes.
   artifactName: Tost.Work-${version}.${ext}
+# The .deb for Debian and Ubuntu, which the apt repository on GitHub Pages serves (#281, scripts/apt-repo.sh). apt
+# updates it, so the app doesn't update itself there (updater.ts). It installs what the AIs' sandboxes need: bubblewrap
+# and socat, and on Ubuntu 24.04 the AppArmor profile that lets bubblewrap create user namespaces.
+deb:
+  # The address the legal texts give.
+  maintainer: Tommaso Barbera <tommaso.barbera@tost.one>
+  # The first line of the package's description, which apt and the software centre show as its summary.
+  synopsis: Everyday work with AI on your own ChatGPT or Claude subscription
+  artifactName: tost-work_${version}_${arch}.${ext}
+  # electron-builder's own list, with the names Ubuntu 24.04 gave some libraries (the t64 ones) first, then the two the
+  # sandboxes need.
+  depends:
+    - libgtk-3-0t64 | libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0t64 | libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0
+    - bubblewrap
+    - socat
+  # electron-builder's own scripts (the /usr/bin link, Chromium's sandbox, the app's own AppArmor profile) followed by
+  # the bubblewrap profile's install and removal.
+  afterInstall: build/linux/after-install.tpl
+  afterRemove: build/linux/after-remove.tpl
+  # The profile after-install.tpl copies into /etc/apparmor.d when the system needs it. The path is read from
+  # apps/desktop, where electron-builder runs.
+  fpm:
+    - build/linux/bwrap.apparmor=/usr/share/tost-work/apparmor/bwrap
 win:
   target: [nsis]
 nsis:

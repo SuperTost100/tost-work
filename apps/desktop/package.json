@@ -4,6 +4,8 @@
   "desktopName": "tost-work.desktop",
   "description": "Everyday work with AI: projects, skills and scheduled jobs, on your own ChatGPT or Claude subscription.",
   "author": "Tommaso Barbera",
+  "homepage": "https://github.com/SuperTost100/tost-work",
+  "license": "MIT",
   "version": "0.1.1-dev",
   "private": true,
   "type": "module",
