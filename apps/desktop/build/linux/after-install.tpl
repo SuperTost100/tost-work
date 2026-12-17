@@ -66,11 +66,16 @@ fi
 BWRAP_PROFILE_SOURCE='/usr/share/tost-work/apparmor/bwrap'
 BWRAP_PROFILE_TARGET='/etc/apparmor.d/tost-work-bwrap'
 
-# The first other profile file in /etc/apparmor.d that attaches to /usr/bin/bwrap and isn't disabled.
+# The first other profile file in /etc/apparmor.d that attaches to /usr/bin/bwrap and isn't disabled. Files AppArmor
+# itself skips when it loads the folder don't count: the names below, from libapparmor's list, and dot files, which the
+# glob leaves out.
 other_bwrap_profile() {
   local file
   for file in /etc/apparmor.d/*; do
     [ -f "$file" ] && [ "$file" != "$BWRAP_PROFILE_TARGET" ] || continue
+    case "$file" in
+      */README|*.dpkg-new|*.dpkg-old|*.dpkg-dist|*.dpkg-bak|*.dpkg-remove|*.pacsave|*.pacnew|*.rpmnew|*.rpmsave|*.orig|*.rej|*~) continue ;;
+    esac
     [ -e "/etc/apparmor.d/disable/$(basename "$file")" ] && continue
     if grep -qE '^[[:space:]]*(profile[[:space:]]+[^[:space:]]+[[:space:]]+)?"?/usr/bin/bwrap"?([[:space:]]|[{]|$)' "$file"; then
       echo "$file"

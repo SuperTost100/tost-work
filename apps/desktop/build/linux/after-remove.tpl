@@ -38,6 +38,10 @@ case "$1" in
       BWRAP_OTHER_PROFILE=
       for file in /etc/apparmor.d/*; do
         [ -f "$file" ] && [ "$file" != "$BWRAP_PROFILE_TARGET" ] || continue
+        # The files AppArmor skips when it loads the folder, as in after-install.tpl.
+        case "$file" in
+          */README|*.dpkg-new|*.dpkg-old|*.dpkg-dist|*.dpkg-bak|*.dpkg-remove|*.pacsave|*.pacnew|*.rpmnew|*.rpmsave|*.orig|*.rej|*~) continue ;;
+        esac
         [ -e "/etc/apparmor.d/disable/$(basename "$file")" ] && continue
         if grep -qE '^[[:space:]]*(profile[[:space:]]+[^[:space:]]+[[:space:]]+)?"?/usr/bin/bwrap"?([[:space:]]|[{]|$)' "$file"; then
           BWRAP_OTHER_PROFILE=$file
