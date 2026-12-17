@@ -54,7 +54,16 @@ import { SkillVersions } from "./skillVersions";
 import { setStartupTask } from "./startupTask";
 import { Store } from "./store/store";
 import { onSecondLaunch, opensWindow, panelBounds, type SecondLaunch, staysInMenuBar, trayMenu } from "./tray";
-import { GITHUB, loadEngine, restartQuestion, testFeed, Updater, unavailableReason } from "./updater";
+import {
+  aptSourceIn,
+  GITHUB,
+  loadEngine,
+  packageTypeIn,
+  restartQuestion,
+  testFeed,
+  Updater,
+  unavailableReason,
+} from "./updater";
 import { UserError } from "./userError";
 import { buttonsPosition } from "./windowButtons";
 
@@ -461,6 +470,7 @@ app.whenReady().then(async () => {
   // The app's own updater (#149): GitHub's releases at start and every few hours, downloaded in the background and
   // installed only when the user restarts for it. Made before the tasks and jobs, which wait while it restarts; it
   // starts checking further down.
+  const packageType = process.platform === "linux" && app.isPackaged ? packageTypeIn(process.resourcesPath) : null;
   const updater = new Updater({
     version: app.getVersion(),
     unavailable: unavailableReason({
@@ -468,6 +478,8 @@ app.whenReady().then(async () => {
       windowsStore: process.windowsStore === true,
       platform: process.platform,
       appImage: process.env.APPIMAGE,
+      packageType,
+      aptSource: packageType === "deb" && aptSourceIn(),
     }),
     load: () => loadEngine(process.platform),
     fetch: (url, init) => net.fetch(url, init),

@@ -1,0 +1,171 @@
+name: Apt repository
+
+# Publishes the apt repository at https://supertost100.github.io/tost-work/apt (#281), from which Debian and Ubuntu users
+# install Tost Work and get new versions with the system's updates. It runs when a full release is published, or by
+# hand for a given tag (Actions > Apt repository > Run workflow, or `gh workflow run apt-repository.yml --ref main -f
+# tag=v0.2.0-alpha`), which also puts back an older release after a bad one. A release's own run publishes it only when
+# GitHub counts it as the latest release, so publishing a fix for an older line, or turning an old pre-release into a
+# full one, doesn't replace a newer version in the repository.
+#
+# The repository carries only full releases, the ones alpha, beta and stable installs update to (updater.ts), and only
+# the newest of them: each run rebuilds it from scratch with the .deb attached to that release, which the Package
+# workflow built. One ~120 MB package keeps the site far under GitHub Pages' 1 GB limit. A release run stops when the
+# release has no .deb yet, and attaching it later doesn't start the workflow again: after attaching it, run the workflow
+# by hand for that tag, or the repository keeps serving the previous release.
+#
+# Signing: the private key is the APT_SIGNING_KEY secret, an ASCII-armored OpenPGP key without a passphrase that signs
+# nothing else. Its public half is in apps/desktop/build/linux/tost-work-apt.gpg, the keyring the .deb ships and copies
+# to /etc/apt/keyrings with the apt source, and each run also exports it as apt/tost-work.gpg for the manual steps. A run
+# stops unless the secret's key is one of the keys in the keyring inside the release's .deb.
+#
+# To replace the key, in three releases:
+# 1. Make the keyring hold the old and the new public key (`cat old.gpg new.gpg > tost-work-apt.gpg`, both binary) and
+#    ship a release with it, still signed with the old key. Installing or upgrading the .deb copies both keys into
+#    /etc/apt/keyrings, so installed copies trust either.
+# 2. Change the secret to the new key, once the copies that should follow have had time to update, and publish the next
+#    release, signed with the new key.
+# 3. Drop the old key from the keyring in a later release.
+# Copies set up with the manual steps keep the key file they downloaded: after step 2 their owners must download
+# apt/tost-work.gpg again. A copy that missed the release from step 1 needs a newer .deb installed by hand.
+#
+# Needs Settings > Pages > Source set to "GitHub Actions". That creates the github-pages environment, which by default
+# deploys only from main. A release runs this workflow on its tag, so that run only starts the same workflow on main
+# with the release's tag, and the main run builds and deploys.
+on:
+  release:
+    # A release published as a full release, or a pre-release turned into one. Pre-releases don't trigger it.
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release to publish, such as v0.2.0-alpha. It must be a full release with a .deb attached.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# One deployment at a time, and a newer one waits instead of cancelling the one in progress. GitHub keeps only one waiting
+# run per group, so a release's run, which only starts the one on main, gets a group of its own: in the shared group it
+# could replace another release's waiting run.
+concurrency:
+  group: ${{ github.event_name == 'release' && format('apt-repository-start-{0}', github.run_id) || 'apt-repository' }}
+  cancel-in-progress: false
+
+jobs:
+  start-on-main:
+    name: Start the publish on main
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      # GitHub lets the workflow's own token start a workflow_dispatch run, unlike most events it causes.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [ "$latest" != "$TAG" ]; then
+            echo "::notice::$TAG isn't the latest release ($latest is), so the apt repository keeps $latest. To publish $TAG anyway, run the workflow by hand for it."
+            exit 0
+          fi
+          gh workflow run apt-repository.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"
+
+  build:
+    name: Build the repository
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check the run
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Run this on main, which the github-pages environment deploys from."
+            exit 1
+          fi
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::\"$TAG\" isn't a version tag such as v0.2.0-alpha."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the release's .deb
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          release=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease --jq '"\(.isDraft) \(.isPrerelease)"')
+          if [ "$release" != "false false" ]; then
+            echo "::error::$TAG is a draft or a pre-release. The apt repository carries only full releases."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/debs"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'tost-work_*_amd64.deb' --dir "$RUNNER_TEMP/debs"
+          debs=("$RUNNER_TEMP"/debs/*.deb)
+          if [ "${#debs[@]}" -ne 1 ]; then
+            echo "::error::Expected one tost-work_*_amd64.deb on $TAG, found ${#debs[@]}."
+            exit 1
+          fi
+          # dpkg writes the version's stage after a tilde (0.2.0~alpha), so it sorts before 0.2.0, as semver does.
+          want=$(printf '%s' "${TAG#v}" | tr '-' '~')
+          got=$(dpkg-deb --field "${debs[0]}" Version)
+          if [ "$got" != "$want" ]; then
+            echo "::error::The .deb on $TAG is version $got, not $want."
+            exit 1
+          fi
+      - name: Build and sign the repository
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          TAG: ${{ inputs.tag }}
+        # gpg's keyring lives in the runner's temp folder, which is wiped after the job, and is removed as soon as the
+        # repository is signed. Nothing here prints the key.
+        run: |
+          if [ -z "$APT_SIGNING_KEY" ]; then
+            echo "::error::The APT_SIGNING_KEY secret isn't set."
+            exit 1
+          fi
+          command -v apt-ftparchive > /dev/null || sudo apt-get install -y apt-utils
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          install -d -m 0700 "$GNUPGHOME"
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --quiet --import
+          unset APT_SIGNING_KEY
+          apps/desktop/scripts/apt-repo.sh "$RUNNER_TEMP/site/apt" "$RUNNER_TEMP"/debs/*.deb
+          # The .deb trusts only the keys it ships, so a repository signed with any other key would stop updating. Its
+          # keyring holds one key, or two while the key is being replaced.
+          primary_keys() { gpg --batch --with-colons --show-keys "$1" | awk -F: '$1 == "pub" { want = 1; next } $1 == "fpr" && want { print $10; want = 0 }'; }
+          signing=$(primary_keys "$RUNNER_TEMP/site/apt/tost-work.gpg")
+          dpkg-deb -x "$RUNNER_TEMP"/debs/*.deb "$RUNNER_TEMP/unpacked"
+          keyring="$RUNNER_TEMP/unpacked/usr/share/tost-work/apt/tost-work.gpg"
+          shipped=""
+          [ -s "$keyring" ] && shipped=$(primary_keys "$keyring")
+          rm -rf "$GNUPGHOME"
+          if [ -z "$shipped" ]; then
+            echo "::error::The .deb on $TAG has no apt key at /usr/share/tost-work/apt/tost-work.gpg."
+            exit 1
+          fi
+          if [ -z "$signing" ] || ! printf '%s\n' "$shipped" | grep -qxF "$signing"; then
+            echo "::error::APT_SIGNING_KEY is key ${signing:-(none)}, but the .deb on $TAG ships only $(printf '%s' "$shipped" | tr '\n' ' ')."
+            exit 1
+          fi
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    name: Publish on GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}apt/
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

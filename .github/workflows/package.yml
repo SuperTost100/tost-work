@@ -7,7 +7,8 @@ name: Package
 # opens them day to day. The Microsoft Store package is built unsigned for upload, since the Store signs it, and a
 # test-signed copy runs the smoke test inside its package. It publishes nothing: the installers are workflow artifacts,
 # with the update files the app's updater reads (latest-mac.yml and the Mac zips, latest.yml and the installer's
-# blockmap, latest-linux.yml), which a release attaches next to the installers.
+# blockmap, latest-linux.yml), which a release attaches next to the installers. The Linux .deb goes on the release too,
+# where the Apt repository workflow takes it from.
 #
 # shortcut: the signing secrets are repository secrets, so a workflow changed on a branch could reach them. Only Tost and
 # his agents push here. Move them to a "release" environment limited to main once anyone else gets write access.
@@ -21,6 +22,7 @@ on:
       - apps/desktop/scripts/fetch-officecli.mjs
       - apps/desktop/scripts/smoke.mjs
       - apps/desktop/scripts/store-version.mjs
+      - apps/desktop/scripts/apt-repo.sh
       - apps/desktop/build/**
       # Starting at login inside the Store package, which only the Store job tests.
       - apps/desktop/src/main/startupTask.ts
@@ -358,6 +360,42 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: xvfb-run -a node scripts/smoke.mjs release/*.AppImage "$RUNNER_TEMP/smoke"
+      # The .deb installed as users install it: from an apt repository built by scripts/apt-repo.sh, here signed with a
+      # throwaway key and read from disk. Ubuntu 24.04 blocks user namespaces through AppArmor and has no profile for
+      # bubblewrap, so there the AIs' sandboxes start only if the package's profile went in; Ubuntu 25.10 and later
+      # bring their own. The check runs the same bubblewrap command as the app's own (sandbox.ts), as an ordinary user.
+      - name: Install the .deb from an apt repository
+        working-directory: apps/desktop
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/throwaway-gnupg"
+          install -d -m 0700 "$GNUPGHOME"
+          gpg --batch --passphrase '' --quick-gen-key "Tost Work CI <ci@example.invalid>" ed25519 sign never
+          command -v apt-ftparchive > /dev/null || sudo apt-get install -y apt-utils
+          scripts/apt-repo.sh "$RUNNER_TEMP/apt" release/tost-work_*_amd64.deb
+          sudo install -m 0644 "$RUNNER_TEMP/apt/tost-work.gpg" /usr/share/keyrings/tost-work-ci.gpg
+          echo "deb [signed-by=/usr/share/keyrings/tost-work-ci.gpg] file:$RUNNER_TEMP/apt stable main" | sudo tee /etc/apt/sources.list.d/tost-work-ci.list
+          sudo apt-get update
+          sudo apt-get install -y tost-work
+          dpkg -s bubblewrap socat > /dev/null
+          test "$(cat "/opt/Tost Work/resources/package-type")" = deb
+          echo "restrict_unprivileged_userns=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)"
+          grep -lsE '^[[:space:]]*profile[[:space:]]+[^[:space:]]+[[:space:]]+/usr/bin/bwrap' /etc/apparmor.d/* || echo "No AppArmor profile for bubblewrap"
+          bwrap --unshare-user --unshare-pid --unshare-net --die-with-parent --ro-bind / / true
+          echo "bubblewrap starts a sandbox"
+          # The package adds its own source for the GitHub Pages repository, next to this test's one, with the key it ships.
+          cat /etc/apt/sources.list.d/tost-work.sources
+          cmp /etc/apt/keyrings/tost-work.gpg build/linux/tost-work-apt.gpg
+      # Remove keeps the apt source and key, as apt keeps other configuration, and purge deletes them.
+      - name: Remove the .deb
+        run: |
+          sudo apt-get remove -y tost-work
+          if [ -e /etc/apparmor.d/tost-work-bwrap ]; then echo "::error::The bubblewrap profile is still there"; exit 1; fi
+          test -f /etc/apt/sources.list.d/tost-work.sources
+          sudo apt-get purge -y tost-work
+          if [ -e /etc/apt/sources.list.d/tost-work.sources ] || [ -e /etc/apt/keyrings/tost-work.gpg ]; then
+            echo "::error::The apt source or key is still there after purge"
+            exit 1
+          fi
       - name: Keep the smoke test's screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -381,6 +419,7 @@ jobs:
           name: ${{ steps.name.outputs.name }}
           path: |
             apps/desktop/release/*.AppImage
+            apps/desktop/release/*.deb
             apps/desktop/release/latest-linux.yml
           if-no-files-found: error
           retention-days: 14

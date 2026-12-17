@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { UpdateFailure, UpdateState, WindowQuestion } from "../shared/api";
 import { type Language, translate } from "../shared/i18n";
 import type { AppLog } from "./engine/runner";
@@ -164,19 +166,115 @@ export async function findRelease(
 export type Unavailable = Extract<UpdateState, { status: "unavailable" }>["reason"];
 
 /**
+ * How a Linux package installed this copy: the `package-type` file electron-builder writes into the resources of a
+ * .deb ("deb"), and of an .rpm or a pacman package, which aren't built. Null when there's no such file, as in the
+ * AppImage and on the other platforms.
+ */
+export function packageTypeIn(resourcesPath: string): string | null {
+  try {
+    return readFileSync(join(resourcesPath, "package-type"), "utf8").trim() || null;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw err;
+  }
+}
+
+const TOST_APT = /supertost100\.github\.io\/tost-work\/apt/i;
+/** The values apt reads as false in a deb822 field such as Enabled. */
+const APT_FALSE = new Set(["no", "false", "off", "without", "disable", "0"]);
+
+/** Whether a file in the one-line format (sources.list, *.list) has a `deb` line for the repository, outside a comment. */
+function listHasSource(text: string): boolean {
+  return text.split("\n").some((line) => {
+    const entry = line.replace(/#.*/, "").trim();
+    return /^deb\s/.test(entry) && TOST_APT.test(entry);
+  });
+}
+
+/**
+ * Whether a deb822 file (*.sources) has a stanza for the repository that apt uses: one whose Types include deb and
+ * that isn't switched off with Enabled: no. Field names are case-insensitive and a line starting with a space continues
+ * the field above it.
+ */
+function sourcesHasSource(text: string): boolean {
+  const stanzas: Map<string, string>[] = [];
+  let fields: Map<string, string> | null = null;
+  let field = "";
+  for (const line of text.split(/\r?\n/)) {
+    // apt skips comment lines.
+    if (line.startsWith("#")) continue;
+    if (line.trim() === "") {
+      fields = null;
+    } else if (/^[ \t]/.test(line)) {
+      if (fields && field) fields.set(field, `${fields.get(field) ?? ""} ${line.trim()}`);
+    } else {
+      const colon = line.indexOf(":");
+      if (colon < 0) continue;
+      if (!fields) {
+        fields = new Map();
+        stanzas.push(fields);
+      }
+      field = line.slice(0, colon).trim().toLowerCase();
+      fields.set(field, line.slice(colon + 1).trim());
+    }
+  }
+  return stanzas.some(
+    (f) =>
+      (f.get("types") ?? "").split(/\s+/).includes("deb") &&
+      !APT_FALSE.has((f.get("enabled") ?? "").toLowerCase()) &&
+      TOST_APT.test(f.get("uris") ?? ""),
+  );
+}
+
+/**
+ * Whether apt has a source for the Tost Work apt repository that brings its packages: a `deb` line in sources.list or a
+ * .list file, or an enabled deb822 stanza of type deb in a .sources file. `etc` is apt's folder, /etc/apt. The .deb's
+ * install script adds a source, but it leaves an existing file alone and only logs a failure, so without one apt brings
+ * no new versions.
+ */
+export function aptSourceIn(etc = "/etc/apt"): boolean {
+  // This runs as the app starts, so a folder or file that can't be read, for any reason, counts as no source: the
+  // worst that follows is Settings offering the download from GitHub.
+  const read = (path: string): string => {
+    try {
+      return readFileSync(path, "utf8");
+    } catch {
+      return "";
+    }
+  };
+  if (listHasSource(read(join(etc, "sources.list")))) return true;
+  let files: string[];
+  try {
+    files = readdirSync(join(etc, "sources.list.d"));
+  } catch {
+    return false;
+  }
+  return files.some((f) => {
+    if (f.endsWith(".list")) return listHasSource(read(join(etc, "sources.list.d", f)));
+    if (f.endsWith(".sources")) return sourcesHasSource(read(join(etc, "sources.list.d", f)));
+    return false;
+  });
+}
+
+/**
  * Why this copy doesn't update itself, or null when it does. The Microsoft Store updates its own build. A development
- * run (`pnpm dev`) has nothing to replace. On Linux only the AppImage can replace itself.
+ * run (`pnpm dev`) has nothing to replace. On Linux only the AppImage can replace itself, and a copy installed from the
+ * .deb gets new versions from the apt repository with the system's other updates (#281), when its apt source is in
+ * place; without it, it's sent to GitHub like any other Linux copy that isn't the AppImage. The AppImage is checked first
+ * because electron-builder packs it from the same folder as the .deb, so a build could leave `package-type` in it.
  */
 export function unavailableReason(app: {
   packaged: boolean;
   windowsStore: boolean;
   platform: NodeJS.Platform;
   appImage: string | undefined;
+  packageType: string | null;
+  aptSource: boolean;
 }): Unavailable | null {
   if (app.windowsStore) return "store";
   if (!app.packaged) return "notPackaged";
-  if (app.platform === "linux" && !app.appImage) return "notAppImage";
-  return null;
+  if (app.platform !== "linux" || app.appImage) return null;
+  return app.packageType === "deb" && app.aptSource ? "apt" : "notAppImage";
 }
 
 /** What electron-updater says when a release lacks the file it looks for, or the file doesn't parse. */

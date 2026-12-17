@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Distro, SandboxMissing, SandboxReadiness } from "./sandbox";
 import { APPARMOR_COMMAND, distroLabel, packageManagerFor, sandboxSteps } from "./sandboxSteps";
@@ -80,6 +82,14 @@ describe("sandboxSteps", () => {
     ]);
     expect(APPARMOR_COMMAND).toContain("/etc/apparmor.d/bwrap");
     expect(APPARMOR_COMMAND.endsWith("sudo systemctl reload apparmor")).toBe(true);
+  });
+
+  it("gives the same profile the .deb installs on Ubuntu 24.04", () => {
+    // The .deb's profile (build/linux/bwrap.apparmor) is the one the notice has users write, so a user who did it by
+    // hand and one who installed the .deb end up with the same rule.
+    const shipped = readFileSync(join(import.meta.dirname, "../../build/linux/bwrap.apparmor"), "utf8");
+    const written = /<<'EOF'\n([\s\S]*?\n)EOF\n/.exec(APPARMOR_COMMAND)?.[1];
+    expect(written).toBe(shipped);
   });
 
   it("puts the install before the AppArmor profile when both are needed", () => {

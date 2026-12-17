@@ -1,7 +1,11 @@
 import { EventEmitter } from "node:events";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UpdateState } from "../shared/api";
 import {
+  aptSourceIn,
   CHECK_EVERY_MS,
   CHECK_TIMEOUT_MS,
   type Fetch,
@@ -9,6 +13,7 @@ import {
   findRelease,
   GITHUB,
   loadEngine,
+  packageTypeIn,
   pickRelease,
   type Release,
   restartQuestion,
@@ -133,7 +138,14 @@ describe("looking for the release on GitHub", () => {
 });
 
 describe("which copies update themselves", () => {
-  const app = { packaged: true, windowsStore: false, platform: "darwin" as NodeJS.Platform, appImage: undefined };
+  const app = {
+    packaged: true,
+    windowsStore: false,
+    platform: "darwin" as NodeJS.Platform,
+    appImage: undefined,
+    packageType: null,
+    aptSource: false,
+  };
 
   it("leaves the Microsoft Store build to the Store", () => {
     expect(unavailableReason({ ...app, platform: "win32", windowsStore: true })).toBe("store");
@@ -148,6 +160,106 @@ describe("which copies update themselves", () => {
     expect(unavailableReason({ ...app, platform: "linux", appImage: "/home/a/Tost.Work-0.1.0-alpha.AppImage" })).toBe(
       null,
     );
+  });
+
+  it("leaves a copy installed from the .deb to apt", () => {
+    expect(unavailableReason({ ...app, platform: "linux", packageType: "deb", aptSource: true })).toBe("apt");
+    // Without the apt source, which the package's install script may have failed to add, apt brings nothing new, so
+    // Settings sends the user to GitHub as before.
+    expect(unavailableReason({ ...app, platform: "linux", packageType: "deb" })).toBe("notAppImage");
+    // An .rpm or a pacman package would update through its own system, but none is built, so it keeps the old reason.
+    expect(unavailableReason({ ...app, platform: "linux", packageType: "rpm" })).toBe("notAppImage");
+    // The AppImage updates itself even if the files it runs from say "deb".
+    expect(
+      unavailableReason({ ...app, platform: "linux", appImage: "/home/a/Tost.Work.AppImage", packageType: "deb" }),
+    ).toBeNull();
+    expect(unavailableReason({ ...app, packaged: false, platform: "linux", packageType: "deb" })).toBe("notPackaged");
+  });
+
+  it("reads how a Linux package installed this copy", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tost-package-type-"));
+    try {
+      expect(packageTypeIn(dir)).toBeNull();
+      writeFileSync(join(dir, "package-type"), "deb\n");
+      expect(packageTypeIn(dir)).toBe("deb");
+      writeFileSync(join(dir, "package-type"), "");
+      expect(packageTypeIn(dir)).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  describe("whether apt has a source for the Tost Work repository", () => {
+    const URL = "https://supertost100.github.io/tost-work/apt";
+    let root = "";
+    const sourcesIn = (files: Record<string, string>): boolean => {
+      root = mkdtempSync(join(tmpdir(), "tost-apt-"));
+      mkdirSync(join(root, "sources.list.d"));
+      for (const [name, text] of Object.entries(files)) writeFileSync(join(root, name), text);
+      return aptSourceIn(root);
+    };
+    afterEach(() => {
+      if (root) rmSync(root, { recursive: true, force: true });
+      root = "";
+    });
+
+    it("finds the package's own deb822 source", () => {
+      expect(
+        sourcesIn({
+          "sources.list.d/tost-work.sources": `# Added by the package.\nTypes: deb\nURIs: ${URL}\nSuites: stable\nComponents: main\n`,
+        }),
+      ).toBe(true);
+    });
+
+    it("finds a deb line in sources.list or a .list file", () => {
+      expect(
+        sourcesIn({ "sources.list": `deb [signed-by=/etc/apt/keyrings/tost-work.gpg] ${URL} stable main\n` }),
+      ).toBe(true);
+      expect(sourcesIn({ "sources.list.d/tost-work.list": `deb ${URL} stable main\n` })).toBe(true);
+    });
+
+    it("ignores comments, deb-src lines and files apt doesn't read", () => {
+      expect(
+        sourcesIn({
+          "sources.list": `# deb ${URL} stable main\n`,
+          "sources.list.d/other.list": "deb https://example.invalid/apt stable main\n",
+          "sources.list.d/src.list": `deb-src ${URL} stable main\n`,
+          "sources.list.d/tost-work.sources.save": `Types: deb\nURIs: ${URL}\n`,
+        }),
+      ).toBe(false);
+    });
+
+    it("needs an enabled deb822 stanza of type deb", () => {
+      const stanza = (extra: string): string => `${extra}URIs: ${URL}\nSuites: stable\nComponents: main\n`;
+      expect(sourcesIn({ "sources.list.d/a.sources": stanza("Types: deb\nEnabled: no\n") })).toBe(false);
+      expect(sourcesIn({ "sources.list.d/a.sources": stanza("Types: deb-src\n") })).toBe(false);
+      expect(sourcesIn({ "sources.list.d/a.sources": stanza("") })).toBe(false);
+      expect(sourcesIn({ "sources.list.d/a.sources": stanza("Types: deb-src deb\nenabled: yes\n") })).toBe(true);
+      // Fields belong to their own stanza: another repository's stanza doesn't lend its type to this one.
+      expect(
+        sourcesIn({
+          "sources.list.d/a.sources": `Types: deb\nURIs: https://example.invalid/apt\n\n${stanza("Enabled: no\nTypes: deb\n")}\nTypes: deb-src\nURIs:\n ${URL}\n`,
+        }),
+      ).toBe(false);
+      expect(
+        sourcesIn({
+          "sources.list.d/a.sources": `Types: deb\nURIs: https://example.invalid/apt\n\nTypes: deb\nURIs:\n https://example.invalid/b\n ${URL}\n`,
+        }),
+      ).toBe(true);
+    });
+
+    it("counts what can't be read as no source", () => {
+      expect(aptSourceIn(join(tmpdir(), "tost-apt-missing"))).toBe(false);
+      root = mkdtempSync(join(tmpdir(), "tost-apt-"));
+      mkdirSync(join(root, "sources.list.d", "folder.list"), { recursive: true });
+      mkdirSync(join(root, "sources.list"));
+      expect(aptSourceIn(root)).toBe(false);
+      // A sources.list that reads still counts when the folder doesn't.
+      rmSync(join(root, "sources.list"), { recursive: true });
+      rmSync(join(root, "sources.list.d"), { recursive: true });
+      writeFileSync(join(root, "sources.list"), `deb ${URL} stable main\n`);
+      expect(aptSourceIn(root)).toBe(true);
+    });
   });
 
   it("updates the Mac app and the Windows installer's copy", () => {

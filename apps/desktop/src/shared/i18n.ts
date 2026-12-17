@@ -525,6 +525,8 @@ const en = {
   "updates.unavailable.store": "This copy comes from the Microsoft Store, which keeps it up to date.",
   "updates.unavailable.notPackaged": "This copy runs from the source code, so it doesn't update itself.",
   "updates.unavailable.notAppImage": "Only the AppImage updates itself. Download new versions from GitHub.",
+  "updates.unavailable.apt":
+    "This copy comes from the Tost Work apt repository, so new versions arrive with your system's software updates.",
   "settings.updates": "Updates and reset",
   "reset.title": "Reset",
   "reset.app": "Reset Tost Work",
@@ -1504,6 +1506,8 @@ const it: Record<MessageKey, string> = {
   "updates.unavailable.store": "Questa copia viene dal Microsoft Store, che la tiene aggiornata.",
   "updates.unavailable.notPackaged": "Questa copia gira dal codice sorgente, quindi non si aggiorna da sola.",
   "updates.unavailable.notAppImage": "Si aggiorna da sola solo l'AppImage. Scarica le nuove versioni da GitHub.",
+  "updates.unavailable.apt":
+    "Questa copia viene dal repository apt di Tost Work, quindi le nuove versioni arrivano con gli aggiornamenti software del sistema.",
   "settings.updates": "Aggiornamenti e reset",
   "reset.title": "Reset",
   "reset.app": "Azzera Tost Work",
