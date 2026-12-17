@@ -367,6 +367,21 @@ describe("SkillFolder", () => {
     expect((await readdir(root)).some((n) => n.startsWith(".import-"))).toBe(false);
   });
 
+  it("imports a zip whose names start with ./, as Windows' tar makes them, and refuses one that names a root", async () => {
+    const { base, skills } = await folder();
+    const zip = new JSZip();
+    zip.file("./SKILL.md", "---\nname: tidy\ndescription: x\n---\n# Tidy\n\nx");
+    zip.file("./examples//good.md", "x");
+    await writeFile(join(base, "tidy.zip"), await zip.generateAsync({ type: "nodebuffer" }));
+    expect(await skills.import(join(base, "tidy.zip"))).toMatchObject({ title: "Tidy" });
+
+    const rooted = new JSZip();
+    rooted.file("SKILL.md", "---\nname: bad\ndescription: x\n---\nx");
+    rooted.file("/escape.txt", "x");
+    await writeFile(join(base, "rooted.zip"), await rooted.generateAsync({ type: "nodebuffer" }));
+    await expect(skills.import(join(base, "rooted.zip"))).rejects.toThrow(/outside its folder/);
+  });
+
   it("exports a skill as a zip with its folder on top, and imports it back as the same skill", async () => {
     const { base, root, skills } = await folder();
     const source = join(base, "downloads", "Meeting Notes");

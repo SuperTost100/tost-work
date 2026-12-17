@@ -176,6 +176,24 @@ describe("saving and copying files", () => {
     expect(await readFile(join(dest, "a.txt"), "utf8")).toBe("new");
   });
 
+  it("saves two files of one name under free names, without asking about the copy it just saved", async () => {
+    const [site, docs, dest] = await Promise.all([folder(), folder(), folder()]);
+    await writeFile(join(site, "index.html"), "site");
+    await writeFile(join(docs, "index.html"), "docs");
+    const result = await saveCopies(
+      [join(site, "index.html"), join(docs, "index.html")],
+      dest,
+      async () => {
+        throw new Error("nothing should be asked");
+      },
+      async () => {
+        throw new Error("nothing should be trashed");
+      },
+    );
+    expect(result).toEqual({ saved: [join(dest, "index.html"), join(dest, "index (2).html")], cancelled: false });
+    expect(await readFile(join(dest, "index (2).html"), "utf8")).toBe("docs");
+  });
+
   it("keeps both under a free name, and stops on cancel", async () => {
     const [src, dest] = await Promise.all([folder(), folder()]);
     for (const n of ["a.txt", "b.txt", "c.txt"]) await writeFile(join(src, n), n);
