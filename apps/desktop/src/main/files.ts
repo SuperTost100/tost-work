@@ -32,6 +32,26 @@ export async function readablePath(task: Task, requested: string, limitSize = tr
   return real;
 }
 
+/**
+ * Types the system runs, rather than shows, when a file is opened: Windows' programs, scripts and shortcuts (a .js or
+ * .vbs runs in Windows Script Host, a .py in Python's launcher), a Mac's .command and .tool in Terminal, and Linux's
+ * .desktop launchers.
+ */
+const RUNS = new Set([
+  ...["exe", "com", "scr", "pif", "msi", "msp", "cpl", "bat", "cmd", "ps1", "psm1", "vbs", "vbe", "js", "jse", "wsf"],
+  ...["wsh", "hta", "lnk", "url", "reg", "jar", "appref-ms", "py", "pyw", "command", "tool", "terminal", "workflow"],
+  ...["app", "pkg", "sh", "desktop", "appimage", "run"],
+]);
+
+/**
+ * Whether opening a file would run it outside the sandbox the AI worked in: its type is one the system runs, or, on a
+ * Mac or Linux, it's marked as a program, which a Mac opens in Terminal and runs. Open shows such a file in its folder.
+ */
+export async function runsWhenOpened(path: string): Promise<boolean> {
+  if (RUNS.has(extname(path).slice(1).toLowerCase())) return true;
+  return process.platform !== "win32" && ((await stat(path)).mode & 0o111) !== 0;
+}
+
 /** The files a task made that still exist, resolved through symlinks, each checked to sit inside the task's folder. */
 export async function savablePaths(task: Task): Promise<string[]> {
   const folder = await realpath(task.workdir);
