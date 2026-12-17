@@ -370,6 +370,7 @@ jobs:
           export GNUPGHOME="$RUNNER_TEMP/throwaway-gnupg"
           install -d -m 0700 "$GNUPGHOME"
           gpg --batch --passphrase '' --quick-gen-key "Tost Work CI <ci@example.invalid>" ed25519 sign never
+          command -v apt-ftparchive > /dev/null || sudo apt-get install -y apt-utils
           scripts/apt-repo.sh "$RUNNER_TEMP/apt" release/tost-work_*_amd64.deb
           sudo install -m 0644 "$RUNNER_TEMP/apt/tost-work.gpg" /usr/share/keyrings/tost-work-ci.gpg
           echo "deb [signed-by=/usr/share/keyrings/tost-work-ci.gpg] file:$RUNNER_TEMP/apt stable main" | sudo tee /etc/apt/sources.list.d/tost-work-ci.list
