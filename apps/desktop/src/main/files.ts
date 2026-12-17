@@ -185,6 +185,10 @@ export async function saveCopies(
   trash: (path: string) => Promise<void>,
 ): Promise<{ saved: string[]; cancelled: boolean }> {
   const saved: string[] = [];
+  // The files this save wrote, by device and inode, so a name that's taken by one of them is found however the disk
+  // compares names: Report.docx and report.docx are one file on a Mac's or Windows' disk.
+  const written = new Set<string>();
+  const fileKey = (info: { dev: number; ino: number }) => `${info.dev}:${info.ino}`;
   const destination = await realpath(folder);
   for (const source of sources) {
     let target = join(destination, basename(source));
@@ -195,14 +199,19 @@ export async function saveCopies(
     }
     // Two of the task's files share a name, such as site/index.html and docs/index.html: the second gets a free name
     // rather than a question about the copy saved a moment ago.
-    if (saved.includes(target)) target = await freeName(destination, basename(source));
-    else if (await exists(target)) {
+    const there = await stat(target).catch((err: NodeJS.ErrnoException) => {
+      if (err.code === "ENOENT") return null;
+      throw err;
+    });
+    if (there && written.has(fileKey(there))) target = await freeName(destination, basename(source));
+    else if (there) {
       const choice = await ask(basename(source));
       if (choice === "cancel") return { saved, cancelled: true };
       if (choice === "replace") await trash(target);
       else target = await freeName(destination, basename(source));
     }
     await copyFile(source, target, constants.COPYFILE_EXCL);
+    written.add(fileKey(await stat(target)));
     saved.push(target);
   }
   return { saved, cancelled: false };
