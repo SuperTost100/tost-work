@@ -330,6 +330,26 @@ for (const provider of ["codex", "claude"] as const) {
       expect(ctx.get().kept?.map((k) => k.path)).toEqual([ctx.note]);
     });
 
+    it("shows one card at a time when two steps wait on the user together, and answers both", async () => {
+      const ctx = await setup(provider);
+      const listino = join(ctx.work, "Listino.txt");
+      const ran: boolean[] = [];
+      const cards = await ctx.go(
+        async ({ run }) => {
+          ran.push(
+            ...(await Promise.all([
+              run("printf v2 > note.txt", () => writeFile(ctx.note, "v2")),
+              run("printf nuovi > Listino.txt", () => writeFile(listino, "nuovi")),
+            ])),
+          );
+        },
+        ["allow", "allow"],
+      );
+      expect(cards.sort()).toEqual([[listino], [ctx.note]].sort());
+      expect(ran).toEqual([true, true]);
+      expect(ctx.get().status).toBe("done");
+    });
+
     it("keeps a copy before a command writes to a path the policy can't resolve, such as one in a variable", async () => {
       const ctx = await setup(provider);
       const answers: boolean[] = [];
