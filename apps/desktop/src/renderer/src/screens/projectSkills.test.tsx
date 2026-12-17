@@ -86,6 +86,64 @@ describe("a project's skills", () => {
   });
 });
 
+describe("a project's skills card, when saving goes wrong or late", () => {
+  /** Projects in the sidebar: the project's page has a second way back to them. */
+  const toProjects = () =>
+    within(screen.getAllByRole("navigation", { name: "Sections" })[0] as HTMLElement).getByRole("button", {
+      name: /^Projects$/,
+    });
+
+  it("puts a switch back to what was saved when two quick saves both fail", async () => {
+    const { api } = await setup();
+    const fails: (() => void)[] = [];
+    api.skills.setOn = () => new Promise((_, reject) => fails.push(() => reject(new Error("Disk full"))));
+    await click(row());
+    const minutes = within(await card()).getByRole("switch", { name: "Meeting minutes: use in this project" });
+    await click(minutes);
+    await click(minutes);
+    await act(async () => {
+      for (const fail of fails) fail();
+    });
+    expect(fails).toHaveLength(2);
+    expect(minutes.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("shows a skill named like an object's own field as switched off", async () => {
+    const { api, alpi } = await setup();
+    const odd = await api.skills.create("constructor");
+    await api.skills.setOn(odd.id, alpi.id, false);
+    await click(toProjects());
+    await click(button(/^Alpi/));
+    await click(row());
+    const dialog = await card();
+    const toggle = await within(dialog).findByRole("switch", { name: "constructor: use in this project" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("keeps a switch saved while an older list of the skills was on its way", async () => {
+    const { api } = await setup();
+    await click(toProjects());
+    const list = api.skills.list;
+    let release = () => {};
+    // The list read on the way into the project is what the skills were then, and arrives after the switch.
+    api.skills.list = () => {
+      const then = list();
+      return new Promise((resolve) => {
+        release = () => resolve(then);
+      });
+    };
+    await click(button(/^Alpi/));
+    await click(row());
+    const dialog = await card();
+    const minutes = within(dialog).getByRole("switch", { name: "Meeting minutes: use in this project" });
+    await click(minutes);
+    await waitFor(() => expect(minutes.getAttribute("aria-checked")).toBe("false"));
+    await act(async () => release());
+    await click(within(dialog).getByRole("button", { name: "Done" }));
+    await waitFor(async () => expect(await rowValue()).toBe("1 of your 2"));
+  });
+});
+
 describe("where a skill is on, in Skills", () => {
   it("keeps a skill in one project, then uses it in every project again", async () => {
     const { api, ferraris } = await setup();

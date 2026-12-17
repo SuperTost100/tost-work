@@ -845,7 +845,9 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       setOn: async (id, projectId, on) => {
         if (id !== WORD_GUIDE.id) mustSkill(id);
         if (!projects.some((p) => p.id === projectId)) throw new Error("That project isn't there any more");
-        const place = id === WORD_GUIDE.id ? placeOf(id) : (({ only, off }) => ({ only, off }))(mustSkill(id));
+        const saved = id === WORD_GUIDE.id ? placeOf(id) : (({ only, off }) => ({ only, off }))(mustSkill(id));
+        // As the app: a skill of a removed project is on everywhere, so any project can switch it off.
+        const [place = {}] = livePlaces([saved], new Set(projects.map((p) => p.id)));
         if (place.only && place.only !== projectId) throw new Error("That isn't a skill");
         const rest = (place.off ?? []).filter((p) => p !== projectId);
         const off = on ? rest : [...rest, projectId];

@@ -1,5 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Switch } from "@/components/Switch";
 import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
@@ -48,17 +48,28 @@ export function ProjectSkillsDialog({
 }) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
-  // Switches answer at once, so a quick second click can't wait on the first; a failed save puts the switch back.
-  const [shown, setShown] = useState<Record<string, boolean>>({});
+  // Switches answer at once, so a quick second click can't wait on the first. Once a skill has no save left on its way,
+  // its switch shows `skills` again, which has every save that went through, so failed ones leave it as it was saved.
+  const [shown, setShown] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const saving = useRef(new Map<string, number>());
   const { mine, only, guides } = projectSkills(skills, project.id);
-  const isOn = (s: Skill) => shown[s.id] ?? skillOn(s, project.id);
+  const isOn = (s: Skill) => shown.get(s.id) ?? skillOn(s, project.id);
   const flip = (s: Skill, on: boolean) => {
     setError(null);
-    setShown((m) => ({ ...m, [s.id]: on }));
-    onSetOn(s, on).catch((err: unknown) => {
-      setShown((m) => ({ ...m, [s.id]: !on }));
-      setError(errorText(err));
-    });
+    saving.current.set(s.id, (saving.current.get(s.id) ?? 0) + 1);
+    setShown((m) => new Map(m).set(s.id, on));
+    onSetOn(s, on)
+      .catch((err: unknown) => setError(errorText(err)))
+      .finally(() => {
+        const left = (saving.current.get(s.id) ?? 1) - 1;
+        saving.current.set(s.id, left);
+        if (left > 0) return;
+        setShown((m) => {
+          const next = new Map(m);
+          next.delete(s.id);
+          return next;
+        });
+      });
   };
   const showOnly = atLeast(level, "intermediate") || only.length > 0;
   const showGuides = guides.length > 0 && (atLeast(level, "advanced") || guides.some((g) => !skillOn(g, project.id)));
