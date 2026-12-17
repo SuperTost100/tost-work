@@ -189,23 +189,77 @@ describe("which copies update themselves", () => {
     }
   });
 
-  it("finds a source for the Tost Work apt repository", () => {
-    const dir = mkdtempSync(join(tmpdir(), "tost-apt-sources-"));
-    try {
-      expect(aptSourceIn(join(dir, "missing"))).toBe(false);
-      writeFileSync(join(dir, "other.list"), "deb https://example.invalid/apt stable main\n");
-      writeFileSync(join(dir, "commented.list"), "# deb https://supertost100.github.io/tost-work/apt stable main\n");
-      writeFileSync(join(dir, "tost-work.sources.save"), "URIs: https://supertost100.github.io/tost-work/apt\n");
-      mkdirSync(join(dir, "folder.list"));
-      expect(aptSourceIn(dir)).toBe(false);
-      writeFileSync(
-        join(dir, "tost-work.sources"),
-        "# Added by the package.\nURIs: https://supertost100.github.io/tost-work/apt\n",
-      );
-      expect(aptSourceIn(dir)).toBe(true);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+  describe("whether apt has a source for the Tost Work repository", () => {
+    const URL = "https://supertost100.github.io/tost-work/apt";
+    let root = "";
+    const sourcesIn = (files: Record<string, string>): boolean => {
+      root = mkdtempSync(join(tmpdir(), "tost-apt-"));
+      mkdirSync(join(root, "sources.list.d"));
+      for (const [name, text] of Object.entries(files)) writeFileSync(join(root, name), text);
+      return aptSourceIn(root);
+    };
+    afterEach(() => {
+      if (root) rmSync(root, { recursive: true, force: true });
+      root = "";
+    });
+
+    it("finds the package's own deb822 source", () => {
+      expect(
+        sourcesIn({
+          "sources.list.d/tost-work.sources": `# Added by the package.\nTypes: deb\nURIs: ${URL}\nSuites: stable\nComponents: main\n`,
+        }),
+      ).toBe(true);
+    });
+
+    it("finds a deb line in sources.list or a .list file", () => {
+      expect(
+        sourcesIn({ "sources.list": `deb [signed-by=/etc/apt/keyrings/tost-work.gpg] ${URL} stable main\n` }),
+      ).toBe(true);
+      expect(sourcesIn({ "sources.list.d/tost-work.list": `deb ${URL} stable main\n` })).toBe(true);
+    });
+
+    it("ignores comments, deb-src lines and files apt doesn't read", () => {
+      expect(
+        sourcesIn({
+          "sources.list": `# deb ${URL} stable main\n`,
+          "sources.list.d/other.list": "deb https://example.invalid/apt stable main\n",
+          "sources.list.d/src.list": `deb-src ${URL} stable main\n`,
+          "sources.list.d/tost-work.sources.save": `Types: deb\nURIs: ${URL}\n`,
+        }),
+      ).toBe(false);
+    });
+
+    it("needs an enabled deb822 stanza of type deb", () => {
+      const stanza = (extra: string): string => `${extra}URIs: ${URL}\nSuites: stable\nComponents: main\n`;
+      expect(sourcesIn({ "sources.list.d/a.sources": stanza("Types: deb\nEnabled: no\n") })).toBe(false);
+      expect(sourcesIn({ "sources.list.d/a.sources": stanza("Types: deb-src\n") })).toBe(false);
+      expect(sourcesIn({ "sources.list.d/a.sources": stanza("") })).toBe(false);
+      expect(sourcesIn({ "sources.list.d/a.sources": stanza("Types: deb-src deb\nenabled: yes\n") })).toBe(true);
+      // Fields belong to their own stanza: another repository's stanza doesn't lend its type to this one.
+      expect(
+        sourcesIn({
+          "sources.list.d/a.sources": `Types: deb\nURIs: https://example.invalid/apt\n\n${stanza("Enabled: no\nTypes: deb\n")}\nTypes: deb-src\nURIs:\n ${URL}\n`,
+        }),
+      ).toBe(false);
+      expect(
+        sourcesIn({
+          "sources.list.d/a.sources": `Types: deb\nURIs: https://example.invalid/apt\n\nTypes: deb\nURIs:\n https://example.invalid/b\n ${URL}\n`,
+        }),
+      ).toBe(true);
+    });
+
+    it("counts what can't be read as no source", () => {
+      expect(aptSourceIn(join(tmpdir(), "tost-apt-missing"))).toBe(false);
+      root = mkdtempSync(join(tmpdir(), "tost-apt-"));
+      mkdirSync(join(root, "sources.list.d", "folder.list"), { recursive: true });
+      mkdirSync(join(root, "sources.list"));
+      expect(aptSourceIn(root)).toBe(false);
+      // A sources.list that reads still counts when the folder doesn't.
+      rmSync(join(root, "sources.list"), { recursive: true });
+      rmSync(join(root, "sources.list.d"), { recursive: true });
+      writeFileSync(join(root, "sources.list"), `deb ${URL} stable main\n`);
+      expect(aptSourceIn(root)).toBe(true);
+    });
   });
 
   it("updates the Mac app and the Windows installer's copy", () => {

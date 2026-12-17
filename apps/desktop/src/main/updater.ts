@@ -179,12 +179,60 @@ export function packageTypeIn(resourcesPath: string): string | null {
   }
 }
 
+const TOST_APT = /supertost100\.github\.io\/tost-work\/apt/i;
+/** The values apt reads as false in a deb822 field such as Enabled. */
+const APT_FALSE = new Set(["no", "false", "off", "without", "disable", "0"]);
+
+/** Whether a file in the one-line format (sources.list, *.list) has a `deb` line for the repository, outside a comment. */
+function listHasSource(text: string): boolean {
+  return text.split("\n").some((line) => {
+    const entry = line.replace(/#.*/, "").trim();
+    return /^deb\s/.test(entry) && TOST_APT.test(entry);
+  });
+}
+
 /**
- * Whether a source in apt's sources folder points at the Tost Work apt repository outside a comment, in either format
- * apt reads there (.list and .sources). The .deb's install script adds one, but it leaves an existing file alone and
- * only logs a failure, so without one apt brings no new versions.
+ * Whether a deb822 file (*.sources) has a stanza for the repository that apt uses: one whose Types include deb and
+ * that isn't switched off with Enabled: no. Field names are case-insensitive and a line starting with a space continues
+ * the field above it.
  */
-export function aptSourceIn(dir = "/etc/apt/sources.list.d"): boolean {
+function sourcesHasSource(text: string): boolean {
+  const stanzas: Map<string, string>[] = [];
+  let fields: Map<string, string> | null = null;
+  let field = "";
+  for (const line of text.split(/\r?\n/)) {
+    // apt skips comment lines.
+    if (line.startsWith("#")) continue;
+    if (line.trim() === "") {
+      fields = null;
+    } else if (/^[ \t]/.test(line)) {
+      if (fields && field) fields.set(field, `${fields.get(field) ?? ""} ${line.trim()}`);
+    } else {
+      const colon = line.indexOf(":");
+      if (colon < 0) continue;
+      if (!fields) {
+        fields = new Map();
+        stanzas.push(fields);
+      }
+      field = line.slice(0, colon).trim().toLowerCase();
+      fields.set(field, line.slice(colon + 1).trim());
+    }
+  }
+  return stanzas.some(
+    (f) =>
+      (f.get("types") ?? "").split(/\s+/).includes("deb") &&
+      !APT_FALSE.has((f.get("enabled") ?? "").toLowerCase()) &&
+      TOST_APT.test(f.get("uris") ?? ""),
+  );
+}
+
+/**
+ * Whether apt has a source for the Tost Work apt repository that brings its packages: a `deb` line in sources.list or a
+ * .list file, or an enabled deb822 stanza of type deb in a .sources file. `etc` is apt's folder, /etc/apt. The .deb's
+ * install script adds a source, but it leaves an existing file alone and only logs a failure, so without one apt brings
+ * no new versions.
+ */
+export function aptSourceIn(etc = "/etc/apt"): boolean {
   // This runs as the app starts, so a folder or file that can't be read, for any reason, counts as no source: the
   // worst that follows is Settings offering the download from GitHub.
   const read = (path: string): string => {
@@ -194,17 +242,18 @@ export function aptSourceIn(dir = "/etc/apt/sources.list.d"): boolean {
       return "";
     }
   };
+  if (listHasSource(read(join(etc, "sources.list")))) return true;
   let files: string[];
   try {
-    files = readdirSync(dir).filter((f) => f.endsWith(".list") || f.endsWith(".sources"));
+    files = readdirSync(join(etc, "sources.list.d"));
   } catch {
     return false;
   }
-  return files.some((f) =>
-    read(join(dir, f))
-      .split("\n")
-      .some((line) => /^[^#]*supertost100\.github\.io\/tost-work\/apt/i.test(line)),
-  );
+  return files.some((f) => {
+    if (f.endsWith(".list")) return listHasSource(read(join(etc, "sources.list.d", f)));
+    if (f.endsWith(".sources")) return sourcesHasSource(read(join(etc, "sources.list.d", f)));
+    return false;
+  });
 }
 
 /**
