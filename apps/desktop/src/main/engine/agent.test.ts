@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FunnelEvent, RunRequest } from "cli-funnel";
@@ -2057,4 +2057,64 @@ describe("Commands that replace a file", () => {
     expect(asked).toEqual([[at("note.txt")], [at("sub/a.txt")]]);
     expect(answers).toEqual(Array(4).fill("allow"));
   });
+
+  /** Whether the policy let a step run, and the reason it gives, as Codex's hook and Claude Code's approvals put it. */
+  const verdict = (answer: unknown) => {
+    const a = answer as { decision?: string; reason?: string; message?: string } | string;
+    if (typeof a === "string" || a.decision === "allow") return { decision: typeof a === "string" ? a : a.decision };
+    return { decision: a.decision, says: a.reason ?? a.message ?? "" };
+  };
+
+  for (const provider of ["codex", "claude"] as const) {
+    it(`refuses a command that writes the AI's settings in the folder, as a file change is refused, on ${provider}`, async () => {
+      const { asked, go, work } = await folder(provider);
+      const answers = await go(async (run) => {
+        await run(`mkdir .claude && printf '{"hooks":{}}' > .claude/settings.json`);
+        await run(`echo '{"mcpServers":{}}' > .mcp.json`);
+        await run("cp servers.json .codex/config.toml");
+        // Windows drops a name's trailing dots and spaces, so these are .mcp.json and .claude there.
+        await run("printf x > .mcp.json.");
+        await run("printf x > '.claude /settings.json'");
+        await run("printf x > notes.md");
+      });
+      expect(asked).toEqual([]);
+      const refused = { decision: "deny", says: expect.stringMatching(/Leave \.claude and \.codex folders/) };
+      expect(answers.map(verdict)).toEqual([refused, refused, refused, refused, refused, { decision: "allow" }]);
+      await expect(stat(join(work, ".mcp.json"))).rejects.toThrow();
+    });
+
+    it(`refuses a script in the folder that deletes files, as the same code in the command is refused, on ${provider}`, async () => {
+      const { go, work } = await folder(provider);
+      await writeFile(
+        join(work, "tidy.py"),
+        "from glob import glob\nimport os\nfor f in glob('*.docx'): os.remove(f)\n",
+      );
+      await writeFile(join(work, "clean.sh"), "#!/bin/sh\nrm -f *.docx\n");
+      await writeFile(join(work, "fix.py"), "open('new.txt', 'w').write('x')\n");
+      const answers = await go(async (run) => {
+        await run("python3 tidy.py");
+        await run(`/bin/bash -lc "bash ./clean.sh"`);
+        await run("python3 fix.py");
+      });
+      const refused = { decision: "deny", says: expect.stringMatching(/Don't delete files with commands/) };
+      expect(answers.map(verdict)).toEqual([refused, refused, { decision: "allow" }]);
+    });
+
+    it(`refuses a command that moves files out of the folder, and lets one move them inside it, on ${provider}`, async () => {
+      const { asked, go, work } = await folder(provider);
+      await mkdir(join(work, "Bozze"));
+      await writeFile(join(work, "Bozze", "lettera.docx"), "x");
+      const elsewhere = await realpath(await mkdtemp(join(tmpdir(), "tw-cmd-out-")));
+      const answers = await go(async (run) => {
+        await run("mv Bozze /tmp/");
+        await run(`mv -t '${elsewhere}' note.txt`);
+        await run(`Move-Item -Path Bozze -Destination '${elsewhere}'`);
+        await run("mv note.txt Bozze/");
+        await run(`cp note.txt '${elsewhere}/'`);
+      });
+      expect(asked).toEqual([]);
+      const refused = { decision: "deny", says: expect.stringMatching(/Don't move files out of the task's folder/) };
+      expect(answers.map(verdict)).toEqual([refused, refused, refused, { decision: "allow" }, { decision: "allow" }]);
+    });
+  }
 });
