@@ -17,7 +17,7 @@ import type {
   Skill,
   Task,
 } from "../../shared/model";
-import { AI_NAME, KEY_PROVIDER, type Level, PROVIDER_OF } from "../../shared/model";
+import { AI_NAME, KEY_PROVIDER, type Level, PROVIDER_OF, skillOn } from "../../shared/model";
 import {
   type AiModels,
   DEFAULT_PICK,
@@ -624,7 +624,10 @@ export class AgentEngine implements Engine, ToolHandler {
       online?: () => boolean;
       /** The AIs a task could run on right now: the ones signed in, and the course key when there is one. */
       usable?: () => Promise<AiId[]>;
-      /** The user's skills, read for each run so a skill saved a moment ago is there. */
+      /**
+       * The user's skills and the built-in guides (`builtIn`), with where each is on, read for each run so a skill
+       * saved or switched off a moment ago counts.
+       */
       skills?: () => Promise<Skill[]>;
       /** The job a task is a run of, so the agent knows nobody is watching and where the files go. */
       job?: (id: string) => Pick<Job, "title" | "output"> | undefined;
@@ -911,8 +914,11 @@ export class AgentEngine implements Engine, ToolHandler {
     };
     record(earlier);
 
-    // A skills folder that can't be read leaves the task without skills rather than failing it.
-    const skills = await this.skills().catch(() => []);
+    // A skills folder that can't be read leaves the task without skills rather than failing it. Only the skills on in
+    // the task's project count; a guide switched off there is named, so the AI leaves it out.
+    const listed = await this.skills().catch((): Skill[] => []);
+    const skills = listed.filter((s) => !s.builtIn && skillOn(s, task.projectId));
+    const guidesOff = listed.filter((s) => s.builtIn && !skillOn(s, task.projectId)).map((s) => s.id.replace(/^@/, ""));
     // The CLAUDE.md and AGENTS.md of a project's folder, read again for each run so an edit shows in the next one.
     // Neither CLI loads them in a Tost Work task (agentHomes.ts and "ignore"), so they come with the instructions.
     const folderFiles = (project && (await untilStop(folderInstructions(workdir, log), signal))) || [];
@@ -953,7 +959,7 @@ export class AgentEngine implements Engine, ToolHandler {
         task,
         project,
         this.language(),
-        this.documents && { skills: this.documents.skills },
+        this.documents && { skills: this.documents.skills, off: guidesOff },
         this.user(),
         skills,
         task.jobId ? (this.job(task.jobId) ?? null) : null,

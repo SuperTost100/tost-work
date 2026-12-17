@@ -20,6 +20,7 @@ import {
   DECISIONS,
   DESCRIPTION_MAX,
   type Decision,
+  livePlaces,
   MAX_QUESTIONS,
   mergeSettings,
   type Project,
@@ -543,12 +544,24 @@ export function registerIpc(
   handle(IPC.jobsRemove, (_e, id: unknown) => jobs.remove(text(id, "id", 100)));
   handle(IPC.jobsRunNow, (_e, id: unknown) => jobs.runNow(text(id, "id", 100)));
 
-  handle(IPC.skillsList, async () => [...(await skills.list()), ...(await skills.builtIns(guideInLanguage))]);
-  handle(IPC.skillsCreate, (_e, title: unknown) => {
+  handle(IPC.skillsList, async () =>
+    livePlaces(
+      [...(await skills.list()), ...(await skills.builtIns(guideInLanguage))],
+      new Set(store.listProjects().map((p) => p.id)),
+    ),
+  );
+  handle(IPC.skillsCreate, (_e, title: unknown, projectId: unknown) => {
     const name = text(title, "title", 200).trim();
     if (!name) throw new UserError("error.skillName");
-    return skills.create(name);
+    return skills.create(name, "", "", projectId == null ? undefined : projectOf(projectId).id);
   });
+  handle(IPC.skillsSetOn, (_e, id: unknown, projectId: unknown, on: unknown) => {
+    if (typeof on !== "boolean") throw new Error("on must be true or false");
+    return skills.setOn(skillId(id), projectOf(projectId).id, on);
+  });
+  handle(IPC.skillsKeepIn, (_e, id: unknown, projectId: unknown) =>
+    skills.keepIn(skillId(id), projectId == null ? null : projectOf(projectId).id),
+  );
   handle(IPC.skillsSave, (_e, id: unknown, value: unknown, note: unknown) =>
     skills.save(skillId(id), draft(value), note == null ? "" : text(note, "note", 200)),
   );

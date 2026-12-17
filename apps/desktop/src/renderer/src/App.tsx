@@ -4,6 +4,7 @@ import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { ModelPicker, ProjectAi } from "@/components/ModelPicker";
 import { NewProjectDialog } from "@/components/NewProjectDialog";
 import { ProjectInstructionsDialog } from "@/components/ProjectInstructionsDialog";
+import { ProjectSkillsDialog, projectSkills } from "@/components/ProjectSkillsDialog";
 import { ReportDialog } from "@/components/ReportDialog";
 import { AppResetDialog, ProjectResetDialog } from "@/components/ResetDialog";
 import { SavedToast } from "@/components/SavedToast";
@@ -36,6 +37,7 @@ import {
   DEFAULT_SETTINGS,
   type ProjectOverview,
   type Settings,
+  type Skill,
   sectionOn,
   type Task as TaskT,
 } from "../../shared/model";
@@ -336,6 +338,39 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     setSavedId(task.id);
   };
 
+  // The user's skills and the guides, for the project's Skills row and card. Read again on every screen change, so
+  // what changed in Skills counts as soon as the user is elsewhere.
+  const skillsOn = sectionOn(current, "skills");
+  const [skills, setSkills] = useState<Skill[]>([]);
+  const routeKey = JSON.stringify(route);
+  useEffect(() => {
+    if (!api || !skillsOn || !routeKey) return;
+    let alive = true;
+    api.skills.list().then((list) => alive && setSkills(list), report);
+    return () => {
+      alive = false;
+    };
+  }, [api, skillsOn, routeKey, report]);
+  // The project whose skills card is open, and the skill Skills opens on when it was reached from that card.
+  const [skillsFor, setSkillsFor] = useState<string | null>(null);
+  const [skillToOpen, setSkillToOpen] = useState<string | null>(null);
+  const clearSkillToOpen = useCallback(() => setSkillToOpen(null), []);
+  const openSkill = (id: string) => {
+    setSkillsFor(null);
+    setSkillToOpen(id);
+    setRoute({ name: "soon", section: "skills" });
+  };
+  const skillsSummary = (projectId: string) => {
+    const { mine, only, on } = projectSkills(skills, projectId);
+    const yours =
+      mine.length === 0
+        ? t("project.skillsNone")
+        : on === mine.length
+          ? t("project.skillsAll")
+          : t("project.skillsSome", { on: String(on), n: String(mine.length) });
+    return only.length ? `${yours} · ${t("project.skillsOnlyHere", { n: String(only.length) })}` : yours;
+  };
+
   const openProjectId = route.name === "project" ? route.id : null;
   useEffect(() => {
     if (openProjectId) loadProject(openProjectId).catch(report);
@@ -574,6 +609,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   };
 
   const instructionsProject = projects.find((p) => p.id === instructionsFor);
+  const skillsProject = route.name === "project" ? projects.find((p) => p.id === skillsFor) : undefined;
   let screen: React.ReactNode;
   if (route.name === "home") {
     screen = (
@@ -682,6 +718,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         modelPicker={pickerFor(project.id)}
         folderThere={api ? () => api.projects.folderThere(project.id) : undefined}
         onChooseFolder={() => chooseFolder(project.id)}
+        skillsSummary={skillsSummary(project.id)}
+        onManageSkills={skillsOn && api ? () => setSkillsFor(project.id) : undefined}
       />
     ) : null;
   } else if (route.name === "task") {
@@ -777,7 +815,16 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       />
     ) : null;
   } else if (route.section === "skills" && api) {
-    screen = <Skills api={api} tasks={tasks} />;
+    screen = (
+      <Skills
+        api={api}
+        tasks={tasks}
+        projects={projects}
+        level={current.level}
+        openFirst={skillToOpen}
+        onOpenedFirst={clearSkillToOpen}
+      />
+    );
   } else if (route.section === "jobs" && api && sectionStillOn) {
     screen = (
       <Jobs
@@ -894,6 +941,30 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
             updateProject(await api.projects.update(instructionsProject.id, { instructions }))
           }
           onClose={() => setInstructionsFor(null)}
+        />
+      )}
+      {api && skillsProject && (
+        <ProjectSkillsDialog
+          key={skillsProject.id}
+          project={skillsProject}
+          skills={skills}
+          level={current.level}
+          onSetOn={async (skill, on) => {
+            const place = await api.skills.setOn(skill.id, skillsProject.id, on);
+            setSkills((list) =>
+              list.map((s) => {
+                if (s.id !== skill.id) return s;
+                const { only: _only, off: _off, ...rest } = s;
+                return { ...rest, ...place };
+              }),
+            );
+            return place;
+          }}
+          onNew={() =>
+            void api.skills.create(t("skills.untitled"), skillsProject.id).then((skill) => openSkill(skill.id), report)
+          }
+          onEdit={(skill) => openSkill(skill.id)}
+          onClose={() => setSkillsFor(null)}
         />
       )}
       {api && (

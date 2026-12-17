@@ -13,6 +13,7 @@ import type {
   Settings,
   Skill,
   SkillDraft,
+  SkillPlace,
   SkillVersion,
   Task,
 } from "./model";
@@ -422,10 +423,16 @@ export interface TostWorkApi {
   };
   /** The user's skills, SKILL.md folders in Documents/Tost Work/Skills. */
   skills: {
-    /** The user's skills, then the guides Tost Work comes with (`builtIn`). */
+    /** The user's skills, then the guides Tost Work comes with (`builtIn`), each with where it's on. */
     list(): Promise<Skill[]>;
-    /** Makes a skill with this title and an empty text, ready to edit. */
-    create(title: string): Promise<Skill>;
+    /** Makes a skill with this title and an empty text, ready to edit; with a project, a skill of that project only. */
+    create(title: string, projectId?: string): Promise<Skill>;
+    /**
+     * Switches one of the user's skills, or a built-in guide, on or off in a project. Resolves with where it's on now.
+     */
+    setOn(id: string, projectId: string, on: boolean): Promise<SkillPlace>;
+    /** Keeps one of the user's skills in one project only, or with null makes it a skill of every project again. */
+    keepIn(id: string, projectId: string | null): Promise<SkillPlace>;
     /** Saves the editor's fields. A new title renames the skill's folder too. */
     save(id: string, draft: SkillDraft, note?: string): Promise<Skill>;
     /** Copies a built-in guide among the user's skills, to change. */
@@ -530,6 +537,8 @@ export const IPC = {
   jobChanged: "jobs:changed",
   skillsList: "skills:list",
   skillsCreate: "skills:create",
+  skillsSetOn: "skills:set-on",
+  skillsKeepIn: "skills:keep-in",
   skillsSave: "skills:save",
   skillsAddFiles: "skills:add-files",
   skillsReveal: "skills:reveal",

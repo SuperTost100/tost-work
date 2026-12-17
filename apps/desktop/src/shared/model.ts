@@ -552,6 +552,36 @@ export interface Skill {
   builtIn?: boolean;
   /** The latest version Tost Work kept, 0 for a skill never saved here. */
   version?: number;
+  /** The project it belongs to, for a skill that exists only there. Missing for a skill of every project. */
+  only?: string;
+  /** The projects it's switched off in. Missing or empty while it's on everywhere it can be. */
+  off?: string[];
+}
+
+/** Where a skill is on: the project it belongs to, if any, and the projects it's switched off in. */
+export type SkillPlace = Pick<Skill, "only" | "off">;
+
+/**
+ * Whether a task in this project reads the skill. A skill of one project is on only there; any skill can be switched
+ * off in a project. A task without a project reads the skills of every project, and every guide.
+ */
+export const skillOn = (skill: SkillPlace, projectId: string | null): boolean =>
+  projectId === null ? !skill.only : (!skill.only || skill.only === projectId) && !skill.off?.includes(projectId);
+
+/**
+ * The skills as a window or a run sees them: a place that names a project no longer there is dropped, so a skill of a
+ * removed project becomes a skill of every project again rather than one no task can read.
+ */
+export function livePlaces<T extends SkillPlace>(skills: T[], projectIds: Set<string>): T[] {
+  return skills.map((skill) => {
+    const { only, off, ...rest } = skill;
+    const keptOff = (off ?? []).filter((id) => projectIds.has(id));
+    return {
+      ...rest,
+      ...(only && projectIds.has(only) ? { only } : {}),
+      ...(keptOff.length ? { off: keptOff } : {}),
+    } as T;
+  });
 }
 
 /** A version of a skill Tost Work kept when it was saved. */

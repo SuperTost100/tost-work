@@ -5,7 +5,8 @@ import { basename, dirname, join, normalize, sep } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import JSZip from "jszip";
-import type { Skill, SkillDraft, SkillVersion } from "../shared/model";
+import type { Skill, SkillDraft, SkillPlace, SkillVersion } from "../shared/model";
+import type { SkillPlaces } from "./skillPlaces";
 import type { SkillVersions } from "./skillVersions";
 import { UserError } from "./userError";
 
@@ -109,6 +110,7 @@ export class SkillFolder {
   private queue: Promise<unknown> = Promise.resolve();
   private builtInRoot: string | null;
   private versions: SkillVersions | null;
+  private places: SkillPlaces | null;
   private now: () => string;
 
   constructor(
@@ -118,11 +120,14 @@ export class SkillFolder {
       /** The guides Tost Work comes with, one SKILL.md folder each. */
       builtIns?: string | null;
       versions?: SkillVersions | null;
+      /** Where each skill is on: the project a skill of one project belongs to, and the projects it's off in. */
+      places?: SkillPlaces | null;
       now?: () => string;
     } = {},
   ) {
     this.builtInRoot = options.builtIns ?? null;
     this.versions = options.versions ?? null;
+    this.places = options.places ?? null;
     this.now = options.now ?? (() => new Date().toISOString());
   }
 
@@ -140,6 +145,7 @@ export class SkillFolder {
     const root = this.builtInRoot;
     if (!root) return [];
     const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
+    const places = await this.allPlaces();
     const guides = await Promise.all(
       entries
         .filter((e) => e.isDirectory())
@@ -158,6 +164,7 @@ export class SkillFolder {
             folder: join(root, e.name),
             updatedAt: "",
             builtIn: true,
+            ...placeIn(places, `@${e.name}`),
           };
           return skill;
         }),
@@ -189,6 +196,7 @@ export class SkillFolder {
     const { description, extra } = parseSkill(await readFile(join(this.root, copy, "SKILL.md"), "utf8"));
     await this.writeText(copy, formatSkill(copy, description, `# ${title}\n\n${guide.steps}`, extra));
     await this.versions?.setAside(copy, this.now());
+    await this.places?.set(copy, {});
     await this.keep(copy);
     return (await this.read(copy)) as Skill;
   }
@@ -220,6 +228,7 @@ export class SkillFolder {
         await this.rewriteName(id);
         await this.versions?.setAside(id, this.now());
         setAside = true;
+        await this.places?.set(id, {});
         await this.keep(id);
         const skill = await this.read(id);
         if (!skill) throw new UserError("error.skillReadBack");
@@ -258,8 +267,9 @@ export class SkillFolder {
   async list(): Promise<Skill[]> {
     await mkdir(this.root, { recursive: true });
     const entries = await readdir(this.root, { withFileTypes: true });
+    const places = await this.allPlaces();
     const skills = await Promise.all(
-      entries.filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => this.read(e.name)),
+      entries.filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => this.read(e.name, places)),
     );
     return skills.filter((s): s is Skill => s !== null).sort((a, b) => a.title.localeCompare(b.title));
   }
@@ -270,17 +280,22 @@ export class SkillFolder {
     return exists ? this.read(await this.checked(id)) : null;
   }
 
-  /** Makes a skill with a starting text, in a folder named after the title (with a number if it's taken). */
-  create(title: string, description = "", steps = ""): Promise<Skill> {
-    return this.serial(() => this.createNow(title, description, steps));
+  /**
+   * Makes a skill with a starting text, in a folder named after the title (with a number if it's taken). `only` makes
+   * it a skill of that project alone; its folder is still here, with the others, never in the project's folder.
+   */
+  create(title: string, description = "", steps = "", only?: string): Promise<Skill> {
+    return this.serial(() => this.createNow(title, description, steps, only));
   }
 
-  private async createNow(title: string, description: string, steps: string): Promise<Skill> {
+  private async createNow(title: string, description: string, steps: string, only?: string): Promise<Skill> {
     await mkdir(this.root, { recursive: true });
     const id = await this.freeName(skillName(title));
     await mkdir(join(this.root, id));
     await this.write(id, { title, description, steps });
     await this.versions?.setAside(id, this.now());
+    // A skill deleted earlier under this name may have left its place: a new skill starts on everywhere it can be.
+    await this.places?.set(id, only ? { only } : {});
     // An empty skill is a blank page, not a version: the first save of what the user writes is version 1.
     if (description.trim() || steps.trim()) await this.keep(id);
     return (await this.read(id)) as Skill;
@@ -319,6 +334,7 @@ export class SkillFolder {
         const { description, body, extra } = parseSkill(text);
         return formatSkill(target, description, body, extra);
       });
+      await this.places?.rename(current, target);
     }
     await this.keep(target, { note });
     return (await this.read(target)) as Skill;
@@ -377,7 +393,7 @@ export class SkillFolder {
     return join(this.root, await this.checked(id));
   }
 
-  private async read(id: string): Promise<Skill | null> {
+  private async read(id: string, places?: Record<string, SkillPlace>): Promise<Skill | null> {
     const folder = join(this.root, id);
     // A SKILL.md that is a link isn't read: saving would replace the link and leave the file it points to unchanged.
     const info = await lstat(join(folder, "SKILL.md")).catch(() => null);
@@ -400,7 +416,48 @@ export class SkillFolder {
       folder,
       updatedAt: mtime.toISOString(),
       version: (await this.versions?.current(id, text)) ?? 0,
+      ...placeIn(places ?? (await this.allPlaces()), id),
     };
+  }
+
+  private async allPlaces(): Promise<Record<string, SkillPlace>> {
+    return (await this.places?.all()) ?? {};
+  }
+
+  /**
+   * Switches a skill on or off in one project: one of the user's, or a built-in guide by its @ id. A skill of another
+   * project can't be switched on here. Resolves with where it's on now.
+   */
+  setOn(id: string, projectId: string, on: boolean): Promise<SkillPlace> {
+    return this.serial(() => this.setOnNow(id, projectId, on));
+  }
+
+  private async setOnNow(id: string, projectId: string, on: boolean): Promise<SkillPlace> {
+    const places = this.places;
+    if (!places) throw new Error("Skills can't be switched off here");
+    const guide = id.startsWith("@");
+    // A guide is checked against the guides there are; anything else is a folder here, which `checked` makes sure of.
+    if (guide && !(await this.builtIns()).some((s) => s.id === id)) throw new UserError("error.notSkill");
+    const key = guide ? id : await this.checked(id);
+    const place = await places.get(key);
+    if (place.only && place.only !== projectId) throw new UserError("error.notSkill");
+    const off = (place.off ?? []).filter((p) => p !== projectId);
+    await places.set(key, { ...place, off: on ? off : [...off, projectId] });
+    return places.get(key);
+  }
+
+  /**
+   * Ties one of the user's skills to one project, or with null makes it a skill of every project again. Either way it's
+   * on everywhere it can be afterwards: the projects it was off in no longer apply. Resolves with where it's on now.
+   */
+  keepIn(id: string, projectId: string | null): Promise<SkillPlace> {
+    return this.serial(async () => {
+      const key = await this.checked(id);
+      const places = this.places;
+      if (!places) throw new Error("Skills can't be kept in one project here");
+      await places.set(key, projectId ? { only: projectId } : {});
+      return places.get(key);
+    });
   }
 
   /** Keeps the SKILL.md as it is now as the skill's next version. */
@@ -471,6 +528,15 @@ export class SkillFolder {
     if (!info?.isDirectory()) throw new UserError("error.notSkill");
     return id;
   }
+}
+
+/** A skill's place, as its fields: none for a skill on everywhere. */
+function placeIn(places: Record<string, SkillPlace>, id: string): SkillPlace {
+  const place = Object.hasOwn(places, id) ? places[id] : undefined;
+  return {
+    ...(place?.only ? { only: place.only } : {}),
+    ...(place?.off?.length ? { off: [...place.off] } : {}),
+  };
 }
 
 /** A folder name and nothing more: no path separators, not hidden, "." or "..", and not a built-in guide's @ id. */

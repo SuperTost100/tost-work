@@ -33,6 +33,7 @@ import {
   type Job,
   keyVendor,
   lastMade,
+  livePlaces,
   mergeSettings,
   type Project,
   type ProjectOverview,
@@ -40,6 +41,7 @@ import {
   type Settings,
   type Skill,
   type SkillDraft,
+  type SkillPlace,
   type SkillVersion,
   type Task,
 } from "../../../shared/model";
@@ -162,6 +164,10 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     versions.set(skill.id, list);
     return { ...skill, version: n };
   };
+  // Where the Word guide is on, as the app keeps it for each guide.
+  let guidePlace: SkillPlace = {};
+  const placeOf = (id: string): SkillPlace => (id === WORD_GUIDE.id ? guidePlace : {});
+  const withoutPlace = ({ only: _only, off: _off, ...rest }: Skill): Skill => rest;
   const mustSkill = (id: string) => {
     const s = skills.find((x) => x.id === id);
     if (!s) throw new Error("That skill isn't there any more");
@@ -827,8 +833,36 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       },
     },
     skills: {
-      list: async () => [...[...skills].sort((a, b) => a.title.localeCompare(b.title)), wordGuide()],
-      create: async (title) => {
+      // As the app: a place in a project that's gone no longer counts.
+      list: async () =>
+        livePlaces(
+          [
+            ...[...skills].sort((a, b) => a.title.localeCompare(b.title)),
+            { ...wordGuide(), ...placeOf(WORD_GUIDE.id) },
+          ],
+          new Set(projects.map((p) => p.id)),
+        ),
+      setOn: async (id, projectId, on) => {
+        if (id !== WORD_GUIDE.id) mustSkill(id);
+        if (!projects.some((p) => p.id === projectId)) throw new Error("That project isn't there any more");
+        const place = id === WORD_GUIDE.id ? placeOf(id) : (({ only, off }) => ({ only, off }))(mustSkill(id));
+        if (place.only && place.only !== projectId) throw new Error("That isn't a skill");
+        const rest = (place.off ?? []).filter((p) => p !== projectId);
+        const off = on ? rest : [...rest, projectId];
+        const next: SkillPlace = { ...(place.only ? { only: place.only } : {}), ...(off.length ? { off } : {}) };
+        if (id === WORD_GUIDE.id) guidePlace = next;
+        else skills = skills.map((s) => (s.id === id ? { ...withoutPlace(s), ...next } : s));
+        return next;
+      },
+      keepIn: async (id, projectId) => {
+        mustSkill(id);
+        if (projectId && !projects.some((p) => p.id === projectId))
+          throw new Error("That project isn't there any more");
+        const next: SkillPlace = projectId ? { only: projectId } : {};
+        skills = skills.map((s) => (s.id === id ? { ...withoutPlace(s), ...next } : s));
+        return next;
+      },
+      create: async (title, projectId) => {
         let id = skillId(title);
         for (let n = 2; skills.some((s) => s.id === id); n++) id = `${skillId(title)}-${n}`;
         const skill: Skill = {
@@ -840,6 +874,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
           files: [],
           folder: `/Users/giulia/Documents/Tost Work/Skills/${id}`,
           updatedAt: now(),
+          ...(projectId ? { only: projectId } : {}),
         };
         // As the app: a blank skill isn't a version yet, so its first save is version 1.
         skills = [...skills, skill];

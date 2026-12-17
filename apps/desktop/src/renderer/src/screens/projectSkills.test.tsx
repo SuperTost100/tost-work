@@ -1,0 +1,124 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { createMemoryApi } from "@/lib/memoryApi";
+import { Root } from "@/Root";
+import type { Level } from "../../../shared/model";
+
+// Find first, then act: waiting inside act holds back the updates the wait is for.
+const click = async (target: HTMLElement | Promise<HTMLElement>) => {
+  const el = await target;
+  await act(async () => {
+    fireEvent.click(el);
+  });
+};
+const button = (name: string | RegExp) => screen.findByRole("button", { name });
+
+/** The project's row "Skills", which is one button. */
+const row = () => button(/^Skills.*Manage$/);
+const rowValue = async () => (await row()).querySelector(".v")?.textContent;
+
+/** The page of a project named Alpi, with two skills of the user's and a second project, at `level`. */
+const setup = async (level: Level = "intermediate") => {
+  const api = createMemoryApi({ name: "Giulia", setupDone: true, welcomed: __APP_VERSION__, level });
+  const alpi = await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
+  const ferraris = await api.projects.create({ name: "Ferraris", folder: "/home/giulia/Ferraris" });
+  const proposals = await api.skills.create("Sales proposals");
+  await api.skills.save(proposals.id, { title: "Sales proposals", description: "When a client asks", steps: "" });
+  await api.skills.create("Meeting minutes");
+  render(<Root api={api} />);
+  await click(button(/^Projects$/));
+  await click(button(/^Alpi/));
+  return { api, alpi, ferraris };
+};
+
+const card = () => screen.findByRole("dialog", { name: "Skills in Alpi" });
+
+describe("a project's skills", () => {
+  it("switches a skill off in the project, and the row and the next task follow", async () => {
+    const { api, alpi, ferraris } = await setup();
+    await waitFor(async () => expect(await rowValue()).toBe("All yours"));
+    await click(row());
+    const dialog = await card();
+    expect(within(dialog).getByText("When a client asks")).toBeTruthy();
+    const minutes = within(dialog).getByRole("switch", { name: "Meeting minutes: use in this project" });
+    expect(minutes.getAttribute("aria-checked")).toBe("true");
+    await click(minutes);
+    await waitFor(() => expect(minutes.getAttribute("aria-checked")).toBe("false"));
+    const listed = (await api.skills.list()).find((s) => s.title === "Meeting minutes");
+    expect(listed?.off).toEqual([alpi.id]);
+    expect(listed?.off).not.toContain(ferraris.id);
+    await click(within(dialog).getByRole("button", { name: "Done" }));
+    await waitFor(async () => expect(await rowValue()).toBe("1 of your 2"));
+  });
+
+  it("shows only the user's own skills at Beginner, with no headings and no project-only skills to make", async () => {
+    await setup("beginner");
+    await click(row());
+    const dialog = await card();
+    expect(within(dialog).queryByRole("heading")).toBeNull();
+    expect(within(dialog).queryByText("New skill for this project only")).toBeNull();
+    expect(within(dialog).getAllByRole("switch")).toHaveLength(2);
+  });
+
+  it("lets Advanced switch off a built-in guide in the project", async () => {
+    const { api, alpi } = await setup("advanced");
+    await click(row());
+    const dialog = await card();
+    expect(within(dialog).getByText("Included in Tost Work")).toBeTruthy();
+    await click(within(dialog).getByRole("switch", { name: "Word documents: use in this project" }));
+    await waitFor(async () => expect((await api.skills.list()).find((s) => s.id === "@word")?.off).toEqual([alpi.id]));
+  });
+
+  it("makes a skill for this project only and opens it in Skills, in the project's own group", async () => {
+    const { api, alpi } = await setup();
+    await click(row());
+    await click(within(await card()).getByRole("button", { name: "New skill for this project only" }));
+    const group = await screen.findByRole("region", { name: "Only in Alpi" });
+    expect(within(group).getByRole("button", { name: "New skill" }).getAttribute("aria-current")).toBe("true");
+    expect(
+      await screen.findByText('Only in the project Alpi. A task reads it when the work matches "When to use it".'),
+    ).toBeTruthy();
+    expect((await api.skills.list()).find((s) => s.title === "New skill")?.only).toBe(alpi.id);
+    // The page's row counts it.
+    await click(button(/^Projects$/));
+    await click(button(/^Alpi/));
+    await waitFor(async () => expect(await rowValue()).toBe("All yours · 1 only here"));
+  });
+});
+
+describe("where a skill is on, in Skills", () => {
+  it("keeps a skill in one project, then uses it in every project again", async () => {
+    const { api, ferraris } = await setup();
+    await click(button(/^Skills$/));
+    await click(button(/^Meeting minutes/));
+    expect(await screen.findByText(/Available in every project/)).toBeTruthy();
+    await click(button("Keep in one project only…"));
+    await click(screen.findByRole("menuitem", { name: "Ferraris" }));
+    const group = await screen.findByRole("region", { name: "Only in Ferraris" });
+    expect(within(group).getByRole("button", { name: /^Meeting minutes/ })).toBeTruthy();
+    expect((await api.skills.list()).find((s) => s.title === "Meeting minutes")?.only).toBe(ferraris.id);
+    await click(button("Use in every project"));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Only in Ferraris" })).toBeNull());
+    expect((await api.skills.list()).find((s) => s.title === "Meeting minutes")?.only).toBeUndefined();
+  });
+
+  it("names the projects a skill is off in", async () => {
+    const { api, alpi } = await setup();
+    const minutes = (await api.skills.list()).find((s) => s.title === "Meeting minutes");
+    await api.skills.setOn(minutes?.id ?? "", alpi.id, false);
+    await click(button(/^Skills$/));
+    await click(button(/^Meeting minutes/));
+    expect(await screen.findByText(/Available in 1 of 2 projects/)).toBeTruthy();
+    expect(
+      screen.getByText("Every project except Alpi. It's switched on and off from each project's page."),
+    ).toBeTruthy();
+  });
+
+  it("offers no move to one project at Beginner", async () => {
+    await setup("beginner");
+    await click(button(/^Skills$/));
+    await click(button(/^Meeting minutes/));
+    expect(await screen.findByText(/Available in every project/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Keep in one project only…" })).toBeNull();
+  });
+});
