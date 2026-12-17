@@ -499,8 +499,10 @@ async function unzipSkill(source: string, to: string): Promise<void> {
     // Unix permissions say when an entry is a link, which would point outside the folder.
     if (f.unixPermissions != null && (Number(f.unixPermissions) & 0o170000) === 0o120000) continue;
     const rel = normalize(f.name.slice(prefix.length));
-    // JSZip cleans a name that climbs out (../), keeping the original: a zip made that way is refused, not repaired.
-    const climbed = f.unsafeOriginalName !== undefined && f.unsafeOriginalName !== f.name;
+    // JSZip cleans a name that climbs out (../) or starts at a root, keeping the original: a zip made that way is
+    // refused, not repaired. It also drops ./ and empty parts, as in ./SKILL.md from Windows' tar, which are fine.
+    const original = f.unsafeOriginalName ?? f.name;
+    const climbed = original.split(/[\\/]/).includes("..") || /^([\\/]|[a-zA-Z]:)/.test(original);
     if (climbed || rel.startsWith("..") || rel.startsWith(sep) || /^[a-zA-Z]:/.test(rel))
       throw new UserError("error.zipOutside");
     await mkdir(dirname(join(to, rel)), { recursive: true });

@@ -193,7 +193,10 @@ export async function saveCopies(
       saved.push(target);
       continue;
     }
-    if (await exists(target)) {
+    // Two of the task's files share a name, such as site/index.html and docs/index.html: the second gets a free name
+    // rather than a question about the copy saved a moment ago.
+    if (saved.includes(target)) target = await freeName(destination, basename(source));
+    else if (await exists(target)) {
       const choice = await ask(basename(source));
       if (choice === "cancel") return { saved, cancelled: true };
       if (choice === "replace") await trash(target);
