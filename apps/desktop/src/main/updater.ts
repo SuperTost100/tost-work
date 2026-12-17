@@ -185,24 +185,26 @@ export function packageTypeIn(resourcesPath: string): string | null {
  * only logs a failure, so without one apt brings no new versions.
  */
 export function aptSourceIn(dir = "/etc/apt/sources.list.d"): boolean {
+  // This runs as the app starts, so a folder or file that can't be read, for any reason, counts as no source: the
+  // worst that follows is Settings offering the download from GitHub.
+  const read = (path: string): string => {
+    try {
+      return readFileSync(path, "utf8");
+    } catch {
+      return "";
+    }
+  };
   let files: string[];
   try {
     files = readdirSync(dir).filter((f) => f.endsWith(".list") || f.endsWith(".sources"));
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return false;
-    throw err;
+  } catch {
+    return false;
   }
-  return files.some((f) => {
-    let text: string;
-    try {
-      text = readFileSync(join(dir, f), "utf8");
-    } catch (err) {
-      // A file apt can't use either, such as one only root reads or a folder named like a source, says nothing.
-      if (["ENOENT", "EACCES", "EISDIR"].includes((err as NodeJS.ErrnoException).code ?? "")) return false;
-      throw err;
-    }
-    return text.split("\n").some((line) => /^[^#]*supertost100\.github\.io\/tost-work\/apt/i.test(line));
-  });
+  return files.some((f) =>
+    read(join(dir, f))
+      .split("\n")
+      .some((line) => /^[^#]*supertost100\.github\.io\/tost-work\/apt/i.test(line)),
+  );
 }
 
 /**
