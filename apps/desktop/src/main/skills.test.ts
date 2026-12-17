@@ -168,6 +168,13 @@ describe("SkillFolder", () => {
     expect(await readFile(join(root, "proposals", "SKILL.md"), "utf8")).toBe(text);
   });
 
+  it("keeps the spaces that start a code block at the top of the steps", async () => {
+    const { skills } = await folder();
+    const made = await skills.create("Echo", "", "\n\n    echo hello\n\nThen check.\n\n");
+    expect(made.steps).toBe("    echo hello\n\nThen check.");
+    expect((await skills.get(made.id))?.steps).toBe("    echo hello\n\nThen check.");
+  });
+
   it("puts the folder back when a renamed skill can't be written", async () => {
     const { root, skills } = await folder();
     const made = await skills.create("Old name");

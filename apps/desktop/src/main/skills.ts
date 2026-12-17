@@ -5,7 +5,7 @@ import { basename, dirname, join, normalize, sep } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import JSZip from "jszip";
-import type { Skill, SkillDraft, SkillVersion } from "../shared/model";
+import { type Skill, type SkillDraft, type SkillVersion, trimSteps } from "../shared/model";
 import type { SkillVersions } from "./skillVersions";
 import { UserError } from "./userError";
 
@@ -97,7 +97,7 @@ function titleOf(name: string, body: string): string {
 
 /** The body without its first heading, which the editor shows as the title. */
 function stepsOf(body: string): string {
-  return body.replace(/^#\s+.+\r?\n?/m, "").trim();
+  return trimSteps(body.replace(/^#\s+.+\r?\n?/m, ""));
 }
 
 /**
@@ -438,7 +438,7 @@ export class SkillFolder {
   }
 
   private async write(id: string, draft: SkillDraft): Promise<void> {
-    const body = `# ${draft.title.trim()}\n\n${draft.steps.trim()}`;
+    const body = `# ${draft.title.trim()}\n\n${trimSteps(draft.steps)}`;
     // Fields the editor doesn't show, such as a license, stay in the file.
     const { extra } = parseSkill(await readFile(join(this.root, id, "SKILL.md"), "utf8").catch(() => ""));
     await this.writeText(id, formatSkill(id, draft.description, body, extra));

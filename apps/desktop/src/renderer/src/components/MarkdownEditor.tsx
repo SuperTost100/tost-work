@@ -68,17 +68,22 @@ interface MdNode {
  */
 const keepDefinitions = $remark("keepDefinitions", () => () => (tree: unknown, file: { value?: unknown }) => {
   const text = String(file.value ?? "");
-  const walk = (node: MdNode) => {
+  const walk = (node: MdNode, quotes: number) => {
     if (!node.children) return;
     node.children = node.children.flatMap((child) => {
-      walk(child);
+      walk(child, quotes + (child.type === "blockquote" ? 1 : 0));
       const start = child.position?.start.offset;
       const end = child.position?.end.offset;
       if (child.type !== "definition" || start === undefined || end === undefined) return [child];
-      return [{ type: "html", value: text.slice(start, end) }, child];
+      // A definition that goes on to a second line inside a quote has the quote's ">" there too. The editor writes
+      // the quote's ">" before each line itself, so the copy goes in without it.
+      const outer = new RegExp(String.raw`^(?:[ \t]*>[ \t]?){0,${quotes}}`);
+      const lines = text.slice(start, end).split("\n");
+      const value = [lines[0], ...lines.slice(1).map((line) => line.replace(outer, ""))].join("\n");
+      return [{ type: "html", value }, child];
     });
   };
-  walk(tree as MdNode);
+  walk(tree as MdNode, 0);
 });
 
 /**
@@ -384,6 +389,7 @@ export function MarkdownEditor({
   placeholder,
   editorRef,
   onRawLines,
+  keepRaw = false,
 }: {
   id?: string;
   value: string;
@@ -395,6 +401,11 @@ export function MarkdownEditor({
   editorRef?: RefObject<Editor | null>;
   /** How many lines hold what the formatted view can't show, once the editor has the text and after each change. */
   onRawLines?: (n: number) => void;
+  /**
+   * Refuses an edit that would take out or change a grey line. Only where the text has another way to change them,
+   * such as a skill's Markdown view or its file: elsewhere, the grey lines can be deleted like any other text.
+   */
+  keepRaw?: boolean;
 }) {
   const t = useT();
   const menuId = useId();
@@ -402,8 +413,8 @@ export function MarkdownEditor({
   const editor = useRef<Editor | null>(null);
   // The Markdown the editor holds, so a value the editor itself sent isn't put back, which would move the caret.
   const last = useRef(value);
-  const latest = useRef({ onChange, onRawLines, readOnly, label, id, editorRef, value, t, menuId });
-  latest.current = { onChange, onRawLines, readOnly, label, id, editorRef, value, t, menuId };
+  const latest = useRef({ onChange, onRawLines, keepRaw, readOnly, label, id, editorRef, value, t, menuId });
+  latest.current = { onChange, onRawLines, keepRaw, readOnly, label, id, editorRef, value, t, menuId };
   // Set while the editor puts in a new value itself: its own tidying of that text, such as "*" bullets becoming "-",
   // isn't an edit, so the draft keeps the text as it came.
   const replacing = useRef(false);
@@ -459,8 +470,8 @@ export function MarkdownEditor({
           },
         }),
     );
-    // What the formatted view can't show is drawn as grey lines that stay as they are: an edit that would take one out
-    // or change it doesn't happen. A new value, such as another skill's or a restored version, brings its own.
+    // What the formatted view can't show is drawn as grey lines. With keepRaw they stay as they are: an edit that would
+    // take one out or change it doesn't happen. A new value, such as another skill's or a restored version, brings its own.
     const raw = $prose(
       () =>
         new Plugin<string[]>({
@@ -470,7 +481,10 @@ export function MarkdownEditor({
             apply: (tr, kept, _old, state) => (replacing.current && tr.docChanged ? rawPieces(state.doc) : kept),
           },
           filterTransaction: (tr, state) =>
-            !tr.docChanged || replacing.current || keepsAll(rawKey.getState(state) ?? [], rawPieces(tr.doc)),
+            !latest.current.keepRaw ||
+            !tr.docChanged ||
+            replacing.current ||
+            keepsAll(rawKey.getState(state) ?? [], rawPieces(tr.doc)),
           props: {
             decorations: (state) => {
               const lines: Decoration[] = [];

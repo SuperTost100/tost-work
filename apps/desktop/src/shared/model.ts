@@ -571,6 +571,12 @@ export interface SkillVersion {
 }
 
 /** What the editor saves. */
+/**
+ * A skill's steps without the blank lines around them. Only those go: four spaces at the start of the first line make
+ * a code block in Markdown, so they stay.
+ */
+export const trimSteps = (steps: string): string => steps.replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd();
+
 export interface SkillDraft {
   title: string;
   description: string;

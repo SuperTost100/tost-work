@@ -24,13 +24,14 @@ import {
   type SkillVersion,
   type SkillView,
   type Task,
+  trimSteps,
 } from "../../../shared/model";
 
 const draftOf = (s: Skill): SkillDraft => ({ title: s.title, description: s.description, steps: s.steps });
 const same = (a: SkillDraft, b: SkillDraft) =>
   a.title.trim() === b.title.trim() &&
   a.description.trim() === b.description.trim() &&
-  a.steps.trim() === b.steps.trim();
+  trimSteps(a.steps) === trimSteps(b.steps);
 const byTitle = (a: Skill, b: Skill) => a.title.localeCompare(b.title);
 
 /** The name a task records when it reads a skill: its id, the folder's name, or @ and the folder's for a guide. */
@@ -547,6 +548,7 @@ export function Skills({
                     value={draft.steps}
                     onChange={(steps) => setDraft((d) => (d ? { ...d, steps } : d))}
                     onRawLines={(lines) => setRaw({ id: open.id, lines })}
+                    keepRaw
                   />
                 </>
               )}

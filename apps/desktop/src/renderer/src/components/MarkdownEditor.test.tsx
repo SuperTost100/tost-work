@@ -493,7 +493,7 @@ describe("MarkdownEditor", () => {
     it("doesn't take a grey line out, even with all the text selected and deleted", async () => {
       const seen: string[] = [];
       const editor = createRef<Editor>();
-      render(<MarkdownEditor value={RAW} label="Steps" editorRef={editor} onChange={(m) => seen.push(m)} />);
+      render(<MarkdownEditor value={RAW} label="Steps" editorRef={editor} onChange={(m) => seen.push(m)} keepRaw />);
       const box = await started("Steps");
       await change(editor.current, (view) => view.dispatch(view.state.tr.delete(0, view.state.doc.content.size)));
       await change(editor.current, (view) => {
@@ -507,10 +507,21 @@ describe("MarkdownEditor", () => {
       expect(seen).toEqual([]);
     });
 
-    it("doesn't let typing join a grey line, which would change it", async () => {
+    it("lets a grey line be deleted where nothing else could change it, as in a project's instructions", async () => {
       const seen: string[] = [];
       const editor = createRef<Editor>();
       render(<MarkdownEditor value={RAW} label="Steps" editorRef={editor} onChange={(m) => seen.push(m)} />);
+      const box = await started("Steps");
+      expect(box.querySelectorAll(".md-raw")).toHaveLength(3);
+      await change(editor.current, (view) => view.dispatch(view.state.tr.delete(0, view.state.doc.content.size)));
+      expect(box.querySelectorAll(".md-raw")).toHaveLength(0);
+      expect(seen.at(-1)).toBe("");
+    });
+
+    it("doesn't let typing join a grey line, which would change it", async () => {
+      const seen: string[] = [];
+      const editor = createRef<Editor>();
+      render(<MarkdownEditor value={RAW} label="Steps" editorRef={editor} onChange={(m) => seen.push(m)} keepRaw />);
       const box = await started("Steps");
       await change(editor.current, (view) => {
         let after = -1;
@@ -542,6 +553,22 @@ describe("MarkdownEditor", () => {
       await paste(box, "Please ");
       expect(seen.at(-1)).toBe(
         "Please See [the price list](https://example.com/prices).\n\n[prices]: https://example.com/prices\n\n[old]: https://example.com/old",
+      );
+    });
+
+    it("keeps a definition that goes on to a second line inside a quote, with its title on that line", async () => {
+      const seen: string[] = [];
+      render(
+        <MarkdownEditor
+          value={'> See [the list][x].\n>\n> [x]: https://example.com\n>   "The list"'}
+          label="Steps"
+          onChange={(m) => seen.push(m)}
+        />,
+      );
+      const box = await started("Steps");
+      await paste(box, "Please ");
+      expect(seen.at(-1)).toBe(
+        '> Please See [the list](https://example.com "The list").\n>\n> [x]: https://example.com\n>   "The list"',
       );
     });
 
