@@ -172,7 +172,7 @@ export type UpdateState =
   | { status: "downloading"; version: string; percent: number }
   | { status: "ready"; version: string }
   | { status: "failed"; reason: UpdateFailure }
-  | { status: "unavailable"; reason: "store" | "notPackaged" | "notAppImage" };
+  | { status: "unavailable"; reason: "store" | "notPackaged" | "notAppImage" | "apt" };
 
 /**
  * Why a check, a download or the restart didn't work: no internet, GitHub couldn't be reached or answered with an error,

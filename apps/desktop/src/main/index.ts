@@ -53,7 +53,7 @@ import { SkillVersions } from "./skillVersions";
 import { setStartupTask } from "./startupTask";
 import { Store } from "./store/store";
 import { onSecondLaunch, opensWindow, panelBounds, type SecondLaunch, staysInMenuBar, trayMenu } from "./tray";
-import { GITHUB, loadEngine, restartQuestion, testFeed, Updater, unavailableReason } from "./updater";
+import { GITHUB, loadEngine, packageTypeIn, restartQuestion, testFeed, Updater, unavailableReason } from "./updater";
 import { UserError } from "./userError";
 import { buttonsPosition } from "./windowButtons";
 
@@ -461,6 +461,7 @@ app.whenReady().then(async () => {
       windowsStore: process.windowsStore === true,
       platform: process.platform,
       appImage: process.env.APPIMAGE,
+      packageType: process.platform === "linux" && app.isPackaged ? packageTypeIn(process.resourcesPath) : null,
     }),
     load: () => loadEngine(process.platform),
     fetch: (url, init) => net.fetch(url, init),

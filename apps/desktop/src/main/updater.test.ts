@@ -1,4 +1,7 @@
 import { EventEmitter } from "node:events";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UpdateState } from "../shared/api";
 import {
@@ -9,6 +12,7 @@ import {
   findRelease,
   GITHUB,
   loadEngine,
+  packageTypeIn,
   pickRelease,
   type Release,
   restartQuestion,
@@ -133,7 +137,13 @@ describe("looking for the release on GitHub", () => {
 });
 
 describe("which copies update themselves", () => {
-  const app = { packaged: true, windowsStore: false, platform: "darwin" as NodeJS.Platform, appImage: undefined };
+  const app = {
+    packaged: true,
+    windowsStore: false,
+    platform: "darwin" as NodeJS.Platform,
+    appImage: undefined,
+    packageType: null,
+  };
 
   it("leaves the Microsoft Store build to the Store", () => {
     expect(unavailableReason({ ...app, platform: "win32", windowsStore: true })).toBe("store");
@@ -148,6 +158,30 @@ describe("which copies update themselves", () => {
     expect(unavailableReason({ ...app, platform: "linux", appImage: "/home/a/Tost.Work-0.1.0-alpha.AppImage" })).toBe(
       null,
     );
+  });
+
+  it("leaves a copy installed from the .deb to apt", () => {
+    expect(unavailableReason({ ...app, platform: "linux", packageType: "deb" })).toBe("apt");
+    // An .rpm or a pacman package would update through its own system, but none is built, so it keeps the old reason.
+    expect(unavailableReason({ ...app, platform: "linux", packageType: "rpm" })).toBe("notAppImage");
+    // The AppImage updates itself even if the files it runs from say "deb".
+    expect(
+      unavailableReason({ ...app, platform: "linux", appImage: "/home/a/Tost.Work.AppImage", packageType: "deb" }),
+    ).toBeNull();
+    expect(unavailableReason({ ...app, packaged: false, platform: "linux", packageType: "deb" })).toBe("notPackaged");
+  });
+
+  it("reads how a Linux package installed this copy", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tost-package-type-"));
+    try {
+      expect(packageTypeIn(dir)).toBeNull();
+      writeFileSync(join(dir, "package-type"), "deb\n");
+      expect(packageTypeIn(dir)).toBe("deb");
+      writeFileSync(join(dir, "package-type"), "");
+      expect(packageTypeIn(dir)).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("updates the Mac app and the Windows installer's copy", () => {

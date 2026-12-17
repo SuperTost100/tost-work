@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { UpdateFailure, UpdateState, WindowQuestion } from "../shared/api";
 import { type Language, translate } from "../shared/i18n";
 import type { AppLog } from "./engine/runner";
@@ -164,19 +166,36 @@ export async function findRelease(
 export type Unavailable = Extract<UpdateState, { status: "unavailable" }>["reason"];
 
 /**
+ * How a Linux package installed this copy: the `package-type` file electron-builder writes into the resources of a
+ * .deb ("deb"), and of an .rpm or a pacman package, which aren't built. Null when there's no such file, as in the
+ * AppImage and on the other platforms.
+ */
+export function packageTypeIn(resourcesPath: string): string | null {
+  try {
+    return readFileSync(join(resourcesPath, "package-type"), "utf8").trim() || null;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw err;
+  }
+}
+
+/**
  * Why this copy doesn't update itself, or null when it does. The Microsoft Store updates its own build. A development
- * run (`pnpm dev`) has nothing to replace. On Linux only the AppImage can replace itself.
+ * run (`pnpm dev`) has nothing to replace. On Linux only the AppImage can replace itself, and a copy installed from the
+ * .deb gets new versions from the apt repository with the system's other updates (#281). The AppImage is checked first
+ * because electron-builder packs it from the same folder as the .deb, so a build could leave `package-type` in it.
  */
 export function unavailableReason(app: {
   packaged: boolean;
   windowsStore: boolean;
   platform: NodeJS.Platform;
   appImage: string | undefined;
+  packageType: string | null;
 }): Unavailable | null {
   if (app.windowsStore) return "store";
   if (!app.packaged) return "notPackaged";
-  if (app.platform === "linux" && !app.appImage) return "notAppImage";
-  return null;
+  if (app.platform !== "linux" || app.appImage) return null;
+  return app.packageType === "deb" ? "apt" : "notAppImage";
 }
 
 /** What electron-updater says when a release lacks the file it looks for, or the file doesn't parse. */
