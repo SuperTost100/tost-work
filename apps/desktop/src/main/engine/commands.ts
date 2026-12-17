@@ -368,6 +368,8 @@ export interface WriteTarget {
   folder: boolean;
   /** For a copy or a move, the source: a file copied into a folder keeps its name there. */
   from?: WriteTarget;
+  /** Whether the source goes away: a move rather than a copy. */
+  moves?: boolean;
 }
 
 /** A word a program writes to, as one of the programs below names it. */
@@ -375,6 +377,8 @@ interface Spec {
   word: Word;
   /** A copy's or a move's source. */
   from?: Word;
+  /** Whether the source goes away: a move rather than a copy. */
+  moves?: boolean;
   /** Whether the target is certainly a folder. */
   folder?: boolean;
   /** For a rename, the file renamed: the new name sits in its folder. */
@@ -528,10 +532,13 @@ const COPY_TAKES = /^(-[tS]|--target-directory|--suffix)$/;
 /** Whether a short option such as -i, -pi or -i.bak turns on editing in place, for sed and perl. */
 const IN_PLACE = /^-(?![MmIx])[\w.]*i/;
 
+/** The same files, written by moving their sources there. */
+const moved = (specs: Spec[]): Spec[] => specs.map((spec) => ({ ...spec, moves: true }));
+
 /** Programs and cmdlets by name, in lowercase, with the files their arguments say they write. */
 const WRITERS: Record<string, (args: Word[]) => Spec[]> = {
   cp: (args) => (psStyle(args) ? psCopy(args) : copies(args, COPY_TAKES)),
-  mv: (args) => (psStyle(args) ? psCopy(args) : copies(args, COPY_TAKES)),
+  mv: (args) => moved(psStyle(args) ? psCopy(args) : copies(args, COPY_TAKES)),
   install: (args) =>
     args.some((a) => /^(-[a-zA-Z]*d[a-zA-Z]*|--directory)$/.test(a.text))
       ? []
@@ -595,12 +602,12 @@ const WRITERS: Record<string, (args: Word[]) => Spec[]> = {
   "tee-object": psOutFile,
   "copy-item": psCopy,
   cpi: psCopy,
-  "move-item": psCopy,
-  mi: psCopy,
+  "move-item": (args) => moved(psCopy(args)),
+  mi: (args) => moved(psCopy(args)),
   "rename-item": psRename,
   rni: psRename,
   copy: (args) => (psStyle(args) ? psCopy(args) : cmdCopy(args)),
-  move: (args) => (psStyle(args) ? psCopy(args) : cmdCopy(args)),
+  move: (args) => moved(psStyle(args) ? psCopy(args) : cmdCopy(args)),
   xcopy: cmdCopy,
   ren: (args) => (psStyle(args) ? psRename(args) : cmdRename(args)),
   rename: (args) => (psStyle(args) ? psRename(args) : cmdRename(args)),
@@ -719,7 +726,7 @@ class Writes {
       if (expanded && !NO_FILE.test(expanded)) this.unplaced = true;
       return;
     }
-    this.targets.push(from ? { ...target, from } : target);
+    this.targets.push(from ? { ...target, from, ...(spec.moves ? { moves: true } : {}) } : target);
   }
 
   /**
@@ -952,12 +959,17 @@ const QUOTED_SCRIPT = new RegExp(String.raw`(['"])([^'"\n]*?${SCRIPT_EXT})\1`, "
 /** A script's name as a bare word, in the command or inside a quoted command, such as bash -lc "python3 fix.py". */
 const BARE_SCRIPT = new RegExp(String.raw`(^|[\s=(;&|<>])([^\s'"\x60;&|<>()]+?${SCRIPT_EXT})(?=$|[\s;&|<>)'"])`, "gi");
 
+/** A shell's flag for running the quoted text after it as a command: bash -c, bash -lc, pwsh -Command. */
+const PAYLOAD_BEFORE = /(?:^|\s)-(?:[a-z]*c|command)\s+$/i;
+
 /** The script files a command names, as written, which it may run. */
 export function scriptsNamed(command: string): string[] {
   const found = new Set<string>();
-  // A quoted name is taken whole and then left out, so the end of "my script.sh" isn't found again as script.sh.
-  const rest = command.replace(QUOTED_SCRIPT, (whole: string, _quote: string, name: string) => {
-    found.add(name);
+  // A quoted name is taken whole and then left out, so the end of "my script.sh" isn't found again as script.sh. The
+  // quoted command of a shell, such as Codex's /bin/bash -lc "python3 fix.py", is read as a command instead.
+  const rest = command.replace(QUOTED_SCRIPT, (whole: string, _quote: string, name: string, at: number) => {
+    if (PAYLOAD_BEFORE.test(command.slice(0, at))) for (const inner of scriptsNamed(name)) found.add(inner);
+    else found.add(name);
     return " ".repeat(whole.length);
   });
   for (const m of rest.matchAll(BARE_SCRIPT)) if (m[2]) found.add(m[2]);

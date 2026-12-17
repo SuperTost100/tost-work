@@ -497,6 +497,12 @@ describe("scriptsNamed", () => {
     expect(scriptsNamed("pwsh -File .\\x.ps1")).toEqual([".\\x.ps1"]);
     expect(scriptsNamed("cat notes.txt; python3 -c 'print(1)'")).toEqual([]);
   });
+
+  it("reads a shell's quoted command for the scripts it runs, as Codex hands commands over", () => {
+    expect(scriptsNamed(`/bin/bash -lc "python3 tidy.py"`)).toEqual(["tidy.py"]);
+    expect(scriptsNamed(`/bin/bash -lc "bash './my script.sh'"`)).toEqual(["./my script.sh"]);
+    expect(scriptsNamed(`pwsh -NoProfile -Command "& ./clean.ps1"`)).toEqual(["./clean.ps1"]);
+  });
 });
 
 describe("FileNames", () => {
