@@ -643,6 +643,107 @@ export function isSignInError(message: string, code?: string): boolean {
 }
 
 /**
+ * The words Codex (0.166.0) and Claude Code (2.1.339) use when the plan behind the sign-in has used up its limit. Codex
+ * says "You’ve hit your usage limit", with a curly apostrophe, then how to get more and when to try again. Claude Code
+ * says "You've hit your limit · resets 5pm", "Usage limit reached" or, in older versions, "Claude AI usage limit
+ * reached|<time>". cli-funnel's `limit` event is the main sign; these words are for a run whose CLI gave none.
+ */
+const LIMIT_ERROR = /You[’']ve hit your (usage )?limit\b|\busage limit reached\b/i;
+
+/** Whether a run failed because the plan behind the AI's sign-in reached its usage limit. */
+export function isLimitError(message: string): boolean {
+  return LIMIT_ERROR.test(message);
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * When Codex says its usage limit resets, from its message: "or try again at 5:55 PM" for later today, "or try again at
+ * Dec 22nd, 2026 9:05 AM" for another day. Codex writes it in the computer's time zone, which is the app's too.
+ */
+export function codexResetAt(message: string, now = new Date()): Date | undefined {
+  const found = /try again at (?:([A-Z][a-z]{2}) (\d{1,2})(?:st|nd|rd|th)?, (\d{4}) )?(\d{1,2}):(\d{2}) ([AP]M)\b/.exec(
+    message,
+  );
+  if (!found) return undefined;
+  const [, month, day, year, hour, minute, half] = found;
+  const h = Number(hour);
+  const m = Number(minute);
+  if (h < 1 || h > 12 || m > 59) return undefined;
+  const hours = (h % 12) + (half === "PM" ? 12 : 0);
+  if (!month) return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, m);
+  const monthIndex = MONTHS.indexOf(month);
+  if (monthIndex < 0) return undefined;
+  return new Date(Number(year), monthIndex, Number(day), hours, m);
+}
+
+/**
+ * What Claude Code says when the chosen model needs usage credits the plan doesn't have: "Fable 5.1 requires usage
+ * credits. Switch to another model, or manage usage credits at …", or "Usage credits required for 1M context". Waiting
+ * doesn't clear it, so it isn't a usage limit to wait out.
+ */
+const CREDITS_ERROR = /\brequires usage credits\b|\busage credits required\b/i;
+
+/** Whether a run failed because its model needs usage credits on the plan. */
+export function isCreditsError(message: string): boolean {
+  return CREDITS_ERROR.test(message);
+}
+
+/** The minute `date` falls in, as the clock in `zone` shows it. */
+function wallClock(zone: Intl.DateTimeFormat, date: Date) {
+  const parts = zone.formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value);
+  return { year: part("year"), month: part("month") - 1, day: part("day"), hour: part("hour"), minute: part("minute") };
+}
+
+/**
+ * When Claude Code says its limit resets, from its message: "resets 5pm (Europe/Rome)" or "resets 5:30pm", the next time
+ * the clock shows that hour, in the zone it names or else the computer's; or "Claude AI usage limit reached|<seconds>",
+ * which older versions wrote.
+ */
+export function claudeResetAt(message: string, now = new Date()): Date | undefined {
+  const unix = /usage limit reached\|(\d{9,})/i.exec(message);
+  if (unix) return new Date(Number(unix[1]) * 1000);
+  const found = /\bresets (\d{1,2})(?::(\d{2}))?\s?([ap]m)(?: \(([^)]+)\))?/i.exec(message);
+  if (!found) return undefined;
+  const [, hour, minute = "0", half, zoneName] = found;
+  const h = Number(hour);
+  const m = Number(minute);
+  if (h < 1 || h > 12 || m > 59) return undefined;
+  const hours = (h % 12) + (half?.toLowerCase() === "pm" ? 12 : 0);
+  let zone: Intl.DateTimeFormat;
+  try {
+    zone = new Intl.DateTimeFormat("en-US", {
+      ...(zoneName ? { timeZone: zoneName } : {}),
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      hourCycle: "h23",
+    });
+  } catch (err) {
+    // A zone name the system doesn't know: the time can't be placed.
+    if (err instanceof RangeError) return undefined;
+    throw err;
+  }
+  // The zone's offset from UTC at `at`, a whole minute, in milliseconds.
+  const offset = (at: number) => {
+    const c = wallClock(zone, new Date(at));
+    return Date.UTC(c.year, c.month, c.day, c.hour, c.minute) - at;
+  };
+  const today = wallClock(zone, now);
+  // Claude Code rounds the time it shows, so one up to an hour ago is still today's, and one earlier is tomorrow's.
+  for (const days of [0, 1]) {
+    const wall = Date.UTC(today.year, today.month, today.day + days, hours, m);
+    // Twice, so a change of summer time between the guess and the answer moves the answer too.
+    const at = wall - offset(wall - offset(wall));
+    if (at >= now.getTime() - 3_600_000) return new Date(at);
+  }
+  return undefined;
+}
+
+/**
  * Runs tasks through cli-funnel on Codex (the ChatGPT sign-in) or Claude Code (the Claude sign-in), and Tost Work's
  * tools carry questions, approvals, files and the review. Shell commands run in each CLI's own sandbox, so they can
  * write only inside the task's folder and temp folders.
@@ -783,6 +884,26 @@ export class AgentEngine implements Engine, ToolHandler {
   /** That the AI's sign-in has expired, in the user's language. */
   private signInExpired(provider: AgentProvider): string {
     return translate(this.language(), "task.signInExpired", { ai: AI_NAME[provider] });
+  }
+
+  /**
+   * That the AI's plan reached its usage limit, in the user's language, with when it frees up if that's still ahead:
+   * the time alone for later today, the day and time for another day.
+   */
+  private limitReached(provider: AgentProvider, resetAt: Date | undefined): string {
+    const lang = this.language();
+    const ai = AI_NAME[provider];
+    const now = new Date();
+    if (!resetAt || Number.isNaN(resetAt.getTime()) || resetAt <= now)
+      return translate(lang, "task.limitReached", { ai });
+    const locale = lang === "it" ? "it-IT" : "en-GB";
+    const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
+      resetAt,
+    );
+    const today = resetAt.toDateString() === now.toDateString();
+    const day = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(resetAt);
+    const when = today ? translate(lang, "task.limitTime", { time }) : translate(lang, "task.limitDay", { day, time });
+    return translate(lang, "task.limitUntil", { ai, when });
   }
 
   /** The tool server takes this engine as its handler, so it's attached after both exist. */
@@ -1115,6 +1236,10 @@ export class AgentEngine implements Engine, ToolHandler {
     // What the agent wrote since its last tool call. Words followed by a tool call were a note between steps, such as
     // "the table is nearly done", not the answer: they go into the activity, and only the last words are the answer.
     let said = "";
+    // The words of each limit cli-funnel reported during the run, and the latest reset time any of them gave. A limit
+    // can come before a retry that then fails for another reason, so it counts only when it's the run's last error.
+    const limits = new Set<string>();
+    let resetAt: string | undefined;
     // Set when Codex started a step its hook never allowed: the hook isn't running, so the task stops.
     let unchecked: string | null = null;
     // However the run ends: the copies kept before commands are settled, the user's files that changed unseen are
@@ -1160,6 +1285,12 @@ export class AgentEngine implements Engine, ToolHandler {
             } else made.add(path);
             channel.push({ type: "file", change: { path, kind: event.kind, role: "made" } });
           } else if (event.type === "tool.end") await this.serial(live, () => this.settle(live, event.id));
+          else if (event.type === "limit") {
+            limits.add(event.detail.trim());
+            if (event.resetAt) resetAt = event.resetAt;
+            else if (event.retryAfterMs !== undefined)
+              resetAt = new Date(Date.now() + event.retryAfterMs).toISOString();
+          }
         }
         const result = await stream.result;
         log.write({ type: "run.end", finishReason: result.finishReason, deniedActions: result.deniedActions });
@@ -1185,13 +1316,26 @@ export class AgentEngine implements Engine, ToolHandler {
           if (onAccount && isSignInError(message, typeof code === "string" ? code : undefined)) {
             this.signIn(provider, false);
             channel.push({ type: "failed", error: this.signInExpired(provider), signIn: provider });
-          } else
+          } else if (isNetworkError(message)) channel.push({ type: "failed", error: this.offline(provider) });
+          // A model the plan has no usage credits for: waiting won't help, another model or credits will.
+          else if (onAccount && isCreditsError(message))
             channel.push({
               type: "failed",
-              // Only an error that is about the network gets the plain explanation; any other keeps the CLI's words,
-              // even when the connection dropped meanwhile.
-              error: isNetworkError(message) ? this.offline(provider) : message,
+              error: translate(this.language(), "task.needsCredits", { ai: AI_NAME[provider] }),
             });
+          // A plan at its usage limit gets its own sentence, with when it frees up, and none of the CLI's words. The
+          // error is the limit when its words say so, when a limit event carried the same words, or when it is Claude
+          // Code's 429, which cli-funnel reports as a limit. On the course key a limit is the key's, so the words stay
+          // as the CLI wrote them.
+          else if (
+            onAccount &&
+            (isLimitError(message) || limits.has(message.trim()) || (limits.size > 0 && code === "429"))
+          ) {
+            const until = resetAt ? new Date(resetAt) : (codexResetAt(message) ?? claudeResetAt(message));
+            channel.push({ type: "failed", error: this.limitReached(provider, until) });
+          }
+          // Any other error keeps the CLI's words.
+          else channel.push({ type: "failed", error: message });
         }
       } finally {
         // A step still waiting on a card ends with the turn. Its card stays, and the decision starts the next run.

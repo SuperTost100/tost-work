@@ -288,6 +288,18 @@ describe("the reason of a failure", () => {
     expect(failureOf(Object.assign(new Error(), { statusCode: 502 }), "check", true)).toBe("network");
     expect(failureOf(Object.assign(new Error(), { code: "ERR_CHECKSUM_MISMATCH" }), "download", true)).toBe("download");
   });
+
+  it("reads a 429 on a check as a rate limit, and a 403 only when the API said it was one", () => {
+    expect(failureOf(Object.assign(new Error(), { statusCode: 429 }), "check", true)).toBe("rateLimited");
+    expect(failureOf(Object.assign(new Error(), { statusCode: 403, rateLimited: true }), "check", true)).toBe(
+      "rateLimited",
+    );
+    // electron-updater's own 403, from GitHub's downloads or a proxy, is a failure to reach the release.
+    expect(failureOf(Object.assign(new Error(), { statusCode: 403 }), "check", true)).toBe("network");
+    // Offline still comes first, and a download that GitHub refuses is still a download failure.
+    expect(failureOf(Object.assign(new Error(), { statusCode: 429 }), "check", false)).toBe("offline");
+    expect(failureOf(Object.assign(new Error(), { statusCode: 403 }), "download", true)).toBe("download");
+  });
 });
 
 /** Stands in for electron-updater: each check answers with the version and download the test gives it. */
@@ -481,6 +493,41 @@ describe("the updater", () => {
       },
     });
     expect(await updater.check()).toEqual({ status: "failed", reason: "offline" });
+  });
+
+  it("says to try later when the API's rate limit refuses a dev build's check, and logs the status", async () => {
+    const api = "https://api.github.com/repos/SuperTost100/tost-work/releases?per_page=30";
+    for (const [status, body, headers] of [
+      [403, '{"message":"API rate limit exceeded for 203.0.113.7."}', {}],
+      [403, "{}", { "x-ratelimit-remaining": "0" }],
+      [403, "{}", { "retry-after": "60" }],
+      [429, "", {}],
+    ] as const) {
+      const errors: unknown[] = [];
+      const { updater, states } = setup({
+        version: "0.1.3-dev",
+        fetch: fetchFrom({ [api]: new Response(body, { status, headers }) }).fetch,
+        events: { app: () => {}, error: (_where, err) => errors.push(err) },
+      });
+      const label = `${status} ${body} ${JSON.stringify(headers)}`;
+      expect(await updater.check(), label).toEqual({ status: "failed", reason: "rateLimited" });
+      expect(states.at(-1)).toEqual({ status: "failed", reason: "rateLimited" });
+      expect(errors).toEqual([expect.objectContaining({ name: "HttpStatusError", statusCode: status })]);
+    }
+  });
+
+  it("reads a 403 that doesn't say it's GitHub's rate limit as a network failure", async () => {
+    // A proxy that refuses the API, and a stable build's check, which doesn't use the API.
+    for (const [version, url] of [
+      ["0.1.3-dev", "https://api.github.com/repos/SuperTost100/tost-work/releases?per_page=30"],
+      ["0.1.0-alpha", "https://github.com/SuperTost100/tost-work/releases/latest"],
+    ] as const) {
+      const { updater } = setup({
+        version,
+        fetch: fetchFrom({ [url]: new Response("Access denied by the network administrator", { status: 403 }) }).fetch,
+      });
+      expect(await updater.check(), version).toEqual({ status: "failed", reason: "network" });
+    }
   });
 
   it("fails as a download when the download breaks off", async () => {

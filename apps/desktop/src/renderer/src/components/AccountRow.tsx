@@ -140,7 +140,7 @@ export function AccountRow({
     installing,
     installFailed,
     link,
-    codePrompt,
+    askingCode,
     error,
     check,
     signIn,
@@ -247,12 +247,12 @@ export function AccountRow({
         {setup && ok && <Icon name="check" />}
         {detail}
       </span>
-      {codePrompt && (
+      {askingCode && (
         <span className="keybox">
           <input
             className="input grow"
             aria-label={t("ai.code")}
-            placeholder={codePrompt}
+            placeholder={t("ai.codeHint")}
             value={code}
             onChange={(e) => setCode(e.target.value)}
           />

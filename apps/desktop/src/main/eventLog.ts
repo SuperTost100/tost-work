@@ -81,11 +81,13 @@ export class EventLog {
 
   /** An error's kind, never its message, which can quote a file or what the user wrote. */
   error(where: string, err: unknown): void {
-    const e = err as { name?: unknown; code?: unknown } | null;
+    const e = err as { name?: unknown; code?: unknown; statusCode?: unknown } | null;
     this.write("error", {
       where,
       name: typeof e?.name === "string" ? e.name : typeof err,
       code: typeof e?.code === "string" || typeof e?.code === "number" ? e.code : undefined,
+      // An HTTP error's status, as electron-updater's errors and the updater's own carry it.
+      status: typeof e?.statusCode === "number" ? e.statusCode : undefined,
     });
   }
 

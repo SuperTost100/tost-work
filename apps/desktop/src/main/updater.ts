@@ -94,12 +94,29 @@ export type Fetch = (
   init?: { headers?: Record<string, string>; signal?: AbortSignal },
 ) => Promise<Response>;
 
-/** An HTTP error with its status, which `failureOf` reads as electron-updater's own. */
+/**
+ * An HTTP error with its status, which `failureOf` reads as electron-updater's own. `rateLimited` is set when GitHub's
+ * API said the request was over its rate limit.
+ */
 class HttpStatusError extends Error {
-  constructor(readonly statusCode: number) {
+  constructor(
+    readonly statusCode: number,
+    readonly rateLimited = false,
+  ) {
     super(`HTTP ${statusCode}`);
     this.name = "HttpStatusError";
   }
+}
+
+/**
+ * Whether GitHub's API refused a request for its rate limit: a 429, or a 403 with no requests left, a time to wait, or
+ * words about the rate limit. Any other 403, such as a proxy's, is not.
+ */
+async function overRateLimit(res: Response): Promise<boolean> {
+  if (res.status === 429) return true;
+  if (res.status !== 403) return false;
+  if (res.headers.get("x-ratelimit-remaining") === "0" || res.headers.has("retry-after")) return true;
+  return /rate limit/i.test(await res.text());
 }
 
 /** `work`, or the signal's reason once it aborts, whichever comes first. */
@@ -112,11 +129,12 @@ function until<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-async function getJson(fetch: Fetch, url: string, signal: AbortSignal): Promise<unknown> {
+/** `url`'s JSON. `api` says the address is GitHub's API, whose refusals are read for its rate limit. */
+async function getJson(fetch: Fetch, url: string, signal: AbortSignal, api = false): Promise<unknown> {
   // The deadline also covers reading the body, which can stall after the headers, and not every fetch stops that.
   return until(
-    fetch(url, { headers: { Accept: "application/json" }, signal }).then((res) => {
-      if (!res.ok) throw new HttpStatusError(res.status);
+    fetch(url, { headers: { Accept: "application/json" }, signal }).then(async (res) => {
+      if (!res.ok) throw new HttpStatusError(res.status, api && (await overRateLimit(res)));
       return res.json();
     }),
     signal,
@@ -144,7 +162,7 @@ export async function findRelease(
 ): Promise<string | null> {
   let releases: Release[];
   if (stageOf(current) === "dev") {
-    const list = await getJson(fetch, `${feed.api}/releases?per_page=30`, signal);
+    const list = await getJson(fetch, `${feed.api}/releases?per_page=30`, signal, true);
     releases = (Array.isArray(list) ? list : [])
       .map(releaseOf)
       .filter((r): r is Release & { draft: boolean } => r !== null && !r.draft);
@@ -290,9 +308,13 @@ const MISSING_FILES = new Set([
 export function failureOf(err: unknown, phase: "check" | "download" | "install", online: boolean): UpdateFailure {
   if (phase === "install") return "install";
   if (!online) return "offline";
-  const e = err as { code?: unknown; statusCode?: unknown } | null;
+  const e = err as { code?: unknown; statusCode?: unknown; rateLimited?: unknown } | null;
   if (typeof e?.code === "string" && MISSING_FILES.has(e.code)) return "missingFiles";
   if (e?.statusCode === 404) return "missingFiles";
+  // GitHub's API allows 60 requests an hour from one address without a token, and answers 403 or 429 past that. A 429
+  // is always a rate limit. A 403 is one only when the API said so, because a proxy can answer 403 too.
+  if (phase === "check" && (e?.statusCode === 429 || (e?.statusCode === 403 && e.rateLimited === true)))
+    return "rateLimited";
   return phase === "download" ? "download" : "network";
 }
 

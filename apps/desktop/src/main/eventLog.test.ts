@@ -79,6 +79,12 @@ describe("the events log of a test build", () => {
     expect(await log.tail(10_000)).toBe("2026-11-07 20:00:00 error where=job name=Error code=ENOENT");
   });
 
+  it("keeps an HTTP error's status code, so a rate limit reads apart from a network failure", async () => {
+    const log = new EventLog(file(), true, () => at);
+    log.error("update", Object.assign(new Error("HTTP 403"), { name: "HttpStatusError", statusCode: 403 }));
+    expect(await log.tail(10_000)).toBe("2026-11-07 20:00:00 error where=update name=HttpStatusError status=403");
+  });
+
   it("gives a report the newest lines that fit", async () => {
     const log = new EventLog(file(), true, () => at);
     for (let i = 0; i < 50; i++) log.app("started", { n: i });
