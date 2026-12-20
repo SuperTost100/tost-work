@@ -21,13 +21,13 @@
 
 - **Usage limits in your language:** when your ChatGPT or Claude plan reaches its usage limit, the task now says so in the app's language, with the time the limit resets when the AI gives one. A model that needs usage credits tells you to pick another model or add credits. Before, the task showed the AI's own message in English.
 - **A skill switched off while a task runs:** when you switch off a skill in a project, a task that already read it stops following it from your next message. If you had chosen that skill for the task, the Skill row goes back to Automatic.
-- **Smaller fixes:** the Claude sign-in code field now has a short hint instead of the AI's own prompt. An update check that GitHub turns away for too many requests says to try again in an hour, instead of blaming your connection. An empty bullet in a skill no longer saves as `- <br />`. Tab stays inside a dialog. In a window 1024 px wide, Save stays beside the skill's name and the skill's buttons stay in their column.
+- **Smaller fixes:** the Claude sign-in code field now has a short hint instead of the AI's own prompt. An update check that GitHub turns away for too many requests says to try again in an hour, instead of blaming your connection. An empty bullet in a skill now stays an empty bullet when you save. Tab stays inside a dialog. In a window 1024 px wide, Save stays beside the skill's name and the skill's buttons stay in their column.
 
 ### it
 
 - **Limiti di utilizzo nella tua lingua:** quando il tuo piano ChatGPT o Claude raggiunge il limite di utilizzo, ora l'attività lo dice nella lingua dell'app, con l'ora in cui il limite si azzera se l'AI la indica. Un modello che richiede crediti di utilizzo ti dice di sceglierne un altro o di aggiungere crediti. Prima l'attività mostrava il messaggio dell'AI, in inglese.
 - **Una skill spenta mentre un'attività lavora:** quando spegni una skill in un progetto, un'attività che l'aveva già letta smette di seguirla dal tuo prossimo messaggio. Se l'avevi scelta tu per l'attività, la riga Skill torna su Automatica.
-- **Correzioni più piccole:** il campo del codice di accesso a Claude ora ha un breve suggerimento al posto del messaggio dell'AI. Se GitHub rifiuta una ricerca di aggiornamenti perché ne ha ricevute troppe, l'app dice di riprovare tra un'ora invece di dare la colpa alla connessione. Un punto elenco vuoto in una skill non viene più salvato come `- <br />`. Il tasto Tab resta dentro le finestre di dialogo. In una finestra larga 1024 px, Salva resta accanto al nome della skill e i pulsanti della skill restano nella loro colonna.
+- **Correzioni più piccole:** il campo del codice di accesso a Claude ora ha un breve suggerimento al posto del messaggio dell'AI. Se GitHub rifiuta una ricerca di aggiornamenti perché ne ha ricevute troppe, l'app dice di riprovare tra un'ora invece di dare la colpa alla connessione. Un punto elenco vuoto in una skill ora resta vuoto quando salvi. Il tasto Tab resta dentro le finestre di dialogo. In una finestra larga 1024 px, Salva resta accanto al nome della skill e i pulsanti della skill restano nella loro colonna.
 
 ## 0.1.3-dev
 
