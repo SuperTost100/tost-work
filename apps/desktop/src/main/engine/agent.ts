@@ -154,6 +154,50 @@ function promptOf(task: Task, followUp: string | null): string {
   return [brief, ...sent, followUp].join("\n\n");
 }
 
+/** A skill or guide the AI read or was told to follow, which is switched off in the task's project now. */
+interface SkillOff {
+  /** How the note names it: 'the skill "Title"' or "the pdf guide". */
+  name: string;
+  file: string;
+  /** The user chose it for the task. */
+  chosen: boolean;
+}
+
+/**
+ * The skills the task read or was given that are switched off in its project now, the ones the user chose first. A
+ * user's skill counts only when the skills could be read (`listed`), and a guide only when where the guides are on
+ * could (`guidesOff`), so the AI is never told something the app couldn't check. A skill that's gone isn't named:
+ * there's nothing left to read, and its switch can't be told.
+ */
+export function skillsOff(
+  task: Task,
+  listed: Skill[] | null,
+  guidesOff: string[],
+  guides: string | undefined,
+): SkillOff[] {
+  const chosen = task.skillsChosen ?? [];
+  return [...new Set([...chosen, ...(task.skillsUsed ?? [])])].flatMap((id): SkillOff[] => {
+    if (id.startsWith("@")) {
+      const kind = id.slice(1);
+      return guides && guidesOff.includes(kind)
+        ? [{ name: `the ${kind} guide`, file: join(guides, kind, "SKILL.md"), chosen: false }]
+        : [];
+    }
+    const skill = listed?.find((s) => !s.builtIn && s.id === id);
+    return skill && !skillOn(skill, task.projectId)
+      ? [{ name: `the skill "${skill.title}"`, file: join(skill.folder, "SKILL.md"), chosen: chosen.includes(id) }]
+      : [];
+  });
+}
+
+/** What a follow-up adds when skills the conversation read are off now, in English like the app's other notes. */
+export function skillsOffNote(off: SkillOff[]): string {
+  return [
+    "Note from Tost Work: since you read them, the user switched off these skills in this project. Don't follow them from this message on, and don't read them again:",
+    ...off.map((s) => `- ${s.name} (${s.file})${s.chosen ? ", which the user had chosen for this task" : ""}`),
+  ].join("\n");
+}
+
 /** Whether a listing is still going after SLOW_LISTING_MS. */
 async function takesLong(listing: Promise<unknown>): Promise<boolean> {
   let timer: NodeJS.Timeout | undefined;
@@ -950,13 +994,19 @@ export class AgentEngine implements Engine, ToolHandler {
     // A skills folder that can't be read leaves the task without skills rather than failing it. Only the skills on in
     // the task's project count; a guide switched off there is named, so the AI leaves it out. When where the guides are
     // on can't be read, every guide is named: one the user switched off must not be read.
-    const listed = await this.skills().catch((): Skill[] => []);
-    const skills = listed.filter((s) => !s.builtIn && skillOn(s, task.projectId));
-    const guidesOff = await this.guidesOff(task.projectId).catch(() => [...GUIDES]);
-    // The skill the user chose for the task, which this run follows. shortcut: one that went since (removed, renamed or
-    // switched off in the project) leaves the AI to choose, without a word to the user; say so in the task if people
-    // miss it.
+    const listed = await this.skills().catch(() => null);
+    const skills = (listed ?? []).filter((s) => !s.builtIn && skillOn(s, task.projectId));
+    const knownGuidesOff = await this.guidesOff(task.projectId).catch(() => null);
+    const guidesOff = knownGuidesOff ?? [...GUIDES];
+    // The skill the user chose for the task, which this run follows. One that went since (switched off in the project,
+    // removed or renamed) goes back to the AI's choice below.
     const given = skills.map((s) => (s.id === task.skill ? { ...s, chosen: true } : s));
+    // A follow-up resumes the conversation, which still has the skills it read or was told to follow. The ones off in
+    // the project now come with the message, so the AI stops following them. Without a conversation to resume, the run
+    // starts afresh with only the skills on. shortcut: the note comes with every follow-up while the skill stays off;
+    // keep which ones the AI was told about on the task if the repeats get in its way.
+    const off =
+      followUp !== null && task.sessionId ? skillsOff(task, listed, knownGuidesOff ?? [], this.documents?.skills) : [];
     // The CLAUDE.md and AGENTS.md of a project's folder, read again for each run so an edit shows in the next one.
     // Neither CLI loads them in a Tost Work task (agentHomes.ts and "ignore"), so they come with the instructions.
     const folderFiles = (project && (await untilStop(folderInstructions(workdir, log), signal))) || [];
@@ -969,8 +1019,11 @@ export class AgentEngine implements Engine, ToolHandler {
       yield* channel;
       return;
     }
-    // Only a choice the run gets goes on the task as the user's, so the task never lists one it couldn't follow.
+    // Only a choice the run gets goes on the task as the user's, so the task never lists one it couldn't follow. One the
+    // run can't follow, because it's off in the project or gone, goes back to the AI's choice, so the task shows what
+    // the run does. When the skills can't be read, the choice stays for a run that can read them.
     if (task.skill && skills.some((s) => s.id === task.skill)) channel.push({ type: "chosen", skill: task.skill });
+    else if (task.skill && listed) channel.push({ type: "skillOff", skill: task.skill });
     // Claude Code can leave a command or a subagent running in the background and end its turn, saying it will look
     // later. Nothing would wake it to look, and the task would show as finished, so here it waits for each one.
     // CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR starts each of Claude Code's commands in the task's folder. Its shell
@@ -994,7 +1047,7 @@ export class AgentEngine implements Engine, ToolHandler {
         };
     const stream = this.funnel.stream({
       selection: { provider, model: task.model, effort, cwd: workdir, access },
-      prompt: promptOf(task, followUp),
+      prompt: off.length ? `${promptOf(task, followUp)}\n\n${skillsOffNote(off)}` : promptOf(task, followUp),
       system: instructionsFor(
         task,
         project,

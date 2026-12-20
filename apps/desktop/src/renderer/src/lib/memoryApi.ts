@@ -287,12 +287,12 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     });
   };
   // As the runner and the engine: a run follows the skill chosen as it starts, which the task keeps among the user's
-  // choices only while it's there and on in the task's project.
+  // choices only while it's there and on in the task's project. One that isn't goes back to the AI's choice.
   const withSkillRun = ({ skillRun: _last, ...t }: Task): Task => {
     if (!t.skill) return t;
     const run = { ...t, skillRun: t.skill };
     const given = skills.some((s) => s.id === t.skill && skillOn(s, t.projectId));
-    return given ? applyEvent(run, { type: "chosen", skill: t.skill }, t.updatedAt) : run;
+    return applyEvent(run, { type: given ? "chosen" : "skillOff", skill: t.skill }, t.updatedAt);
   };
   // The short script every task runs: two steps, then one question that `answer` finishes.
   const run = (id: string, at = now()): Task => {

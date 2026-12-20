@@ -1190,6 +1190,107 @@ describe("AgentEngine with the document tools", () => {
     }
   });
 
+  it("tells Codex and Claude alike in a follow-up which skills they read are off now, and gives the choice back", async () => {
+    const work = await mkdtemp(join(tmpdir(), "tw-off-"));
+    const skill = (id: string, place: Partial<Skill> = {}): Skill => ({
+      id,
+      name: id,
+      title: `Title of ${id}`,
+      description: `Use ${id}`,
+      steps: "",
+      files: [],
+      folder: `/Docs/Skills/${id}`,
+      updatedAt: "",
+      ...place,
+    });
+    const project = { id: "p1", name: "Alpi", description: "", folder: work, instructions: "", createdAt: "" };
+    const runOn = async (
+      provider: "codex" | "claude",
+      listed: Skill[],
+      over: Partial<Task>,
+      followUp: string | null,
+    ) => {
+      const { funnel, inputs } = fakeFunnel(async () => ({ text: "" }));
+      const engine = new AgentEngine(funnel, () => "en", {
+        ...PASSES,
+        documents,
+        skills: async () => listed,
+        guidesOff: async () => ["pdf"],
+      });
+      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+      const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
+      const events: EngineEvent[] = [];
+      for await (const e of engine.run({
+        task: { ...task({ workdir: work, provider, model, sessionId: "s1" }), ...over },
+        project,
+        workdir: work,
+        followUp,
+        signal: new AbortController().signal,
+      }))
+        events.push(e);
+      return {
+        prompt: inputs[0]?.prompt ?? "",
+        skillEvents: events.filter((e) => e.type === "chosen" || e.type === "skillOff"),
+      };
+    };
+    // The task followed "proposals", which the user chose, and read "minutes", "brand" and the PDF guide by itself.
+    const history = {
+      skill: "proposals",
+      skillsChosen: ["proposals"],
+      skillsUsed: ["proposals", "minutes", "brand", "@pdf"],
+    };
+    const switchedOff = [skill("proposals", { off: ["p1"] }), skill("minutes", { off: ["p1"] }), skill("brand")];
+    for (const provider of ["codex", "claude"] as const) {
+      const off = await runOn(provider, switchedOff, history, "Make it shorter");
+      expect(off.prompt).toBe(
+        [
+          "Make it shorter\n",
+          "Note from Tost Work: since you read them, the user switched off these skills in this project. Don't follow them from this message on, and don't read them again:",
+          '- the skill "Title of proposals" (/Docs/Skills/proposals/SKILL.md), which the user had chosen for this task',
+          '- the skill "Title of minutes" (/Docs/Skills/minutes/SKILL.md)',
+          "- the pdf guide (/app/skills/pdf/SKILL.md)",
+        ].join("\n"),
+      );
+      expect(off.skillEvents).toEqual([{ type: "skillOff", skill: "proposals" }]);
+      // With every skill still on, the follow-up goes as the user wrote it.
+      const on = await runOn(
+        provider,
+        [skill("proposals"), skill("minutes"), skill("brand")],
+        {
+          ...history,
+          skillsUsed: ["proposals", "minutes", "brand"],
+        },
+        "Make it shorter",
+      );
+      expect(on.prompt).toBe("Make it shorter");
+      expect(on.skillEvents).toEqual([{ type: "chosen", skill: "proposals" }]);
+    }
+  });
+
+  it("keeps the choice and adds no note when the skills can't be listed", async () => {
+    const work = await mkdtemp(join(tmpdir(), "tw-off-"));
+    const { funnel, inputs } = fakeFunnel(async () => ({ text: "" }));
+    const engine = new AgentEngine(funnel, () => "en", {
+      ...PASSES,
+      documents,
+      skills: async () => {
+        throw new Error("EACCES");
+      },
+    });
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    const events: EngineEvent[] = [];
+    for await (const e of engine.run({
+      task: task({ workdir: work, sessionId: "s1", skill: "proposals", skillsChosen: ["proposals"] }),
+      project: { id: "p1", name: "Alpi", description: "", folder: work, instructions: "", createdAt: "" },
+      workdir: work,
+      followUp: "Make it shorter",
+      signal: new AbortController().signal,
+    }))
+      events.push(e);
+    expect(inputs[0]?.prompt).toBe("Make it shorter");
+    expect(events.filter((e) => e.type === "skillOff")).toEqual([]);
+  });
+
   it("keeps a guide switched off when the skills can't be listed, and leaves out every guide when that can't be told", async () => {
     const work = await mkdtemp(join(tmpdir(), "tw-skills-"));
     const project = { id: "p1", name: "Alpi", description: "", folder: work, instructions: "", createdAt: "" };

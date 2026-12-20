@@ -1263,6 +1263,19 @@ describe("the skill a task follows", () => {
     expect(store.getTask(task.id)?.skillsChosen).toBeUndefined();
   });
 
+  it("goes back to the AI's choice when the skill chosen is off in the project, keeping the skills followed", async () => {
+    // The engine says the skill is off, as when the user switched it off in the project after the first run.
+    const { store, runner, task } = turnTaking([given, (ctx) => [{ type: "skillOff", skill: ctx.task.skill ?? "" }]]);
+    runner.setSkill(task.id, "proposals");
+    await runner.start(task.id);
+    runner.followUp(task.id, "Shorter", []);
+    await runner.start(task.id, "Shorter");
+    const after = store.getTask(task.id);
+    expect(after?.skill).toBeUndefined();
+    expect(after?.skillRun).toBeUndefined();
+    expect(after?.skillsChosen).toEqual(["proposals"]);
+  });
+
   it("keeps the skill of a task saved for later, which its editor can change or clear", () => {
     const { store, runner } = turnTaking([]);
     const saved = runner.create({ projectId: null, brief: "Write it", workdir: "/w", skill: "proposals" });
