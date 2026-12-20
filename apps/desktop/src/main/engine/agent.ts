@@ -37,7 +37,7 @@ import type { TaskLog } from "../debugLog";
 import { freeName, inside } from "../files";
 import type { HookAnswer, ToolHandler } from "../mcp/server";
 import { SandboxNotReady, UserError } from "../userError";
-import { activityOf, noteText } from "./activity";
+import { activitiesOf, noteText } from "./activity";
 import { gateRequest, hookCall, opensShell, pathsFor } from "./codexGate";
 import {
   commandFolders,
@@ -669,6 +669,7 @@ export class AgentEngine implements Engine, ToolHandler {
   private usable: () => Promise<AiId[]>;
   private skills: () => Promise<Skill[]>;
   private guidesOff: (projectId: string | null) => Promise<string[]>;
+  private skillGone: (id: string) => Promise<boolean>;
   private job: (id: string) => Pick<Job, "title" | "output"> | undefined;
   private taskLog: (taskId: string, secrets: (string | undefined)[]) => TaskLog;
   private verbose: () => boolean;
@@ -703,6 +704,11 @@ export class AgentEngine implements Engine, ToolHandler {
        * guides listed, so a switch holds even when the skills or guides can't be read.
        */
       guidesOff?: (projectId: string | null) => Promise<string[]>;
+      /**
+       * Whether a user's skill is known to be gone, its folder deleted or renamed. A skill missing from `skills` may
+       * only have a SKILL.md that can't be read for now, so its choice stays unless this says it's gone.
+       */
+      skillGone?: (id: string) => Promise<boolean>;
       /** The job a task is a run of, so the agent knows nobody is watching and where the files go. */
       job?: (id: string) => Pick<Job, "title" | "output"> | undefined;
       /** Whether debug is on, so a run also sends what its CLI prints, for the log. */
@@ -751,6 +757,7 @@ export class AgentEngine implements Engine, ToolHandler {
     this.usable = options.usable ?? (async () => []);
     this.skills = options.skills ?? (async () => []);
     this.guidesOff = options.guidesOff ?? (async () => []);
+    this.skillGone = options.skillGone ?? (async () => false);
     this.job = options.job ?? (() => undefined);
     this.verbose = options.verbose ?? (() => false);
     this.level = options.level ?? (() => "expert");
@@ -1007,6 +1014,13 @@ export class AgentEngine implements Engine, ToolHandler {
     // keep which ones the AI was told about on the task if the repeats get in its way.
     const off =
       followUp !== null && task.sessionId ? skillsOff(task, listed, knownGuidesOff ?? [], this.documents?.skills) : [];
+    // The chosen skill the run can't follow: off in the project, or gone. One left out of the list only because its
+    // SKILL.md can't be read for now isn't known to be gone, so its choice stays.
+    const choiceLost =
+      !!task.skill &&
+      !!listed &&
+      !skills.some((s) => s.id === task.skill) &&
+      (listed.some((s) => !s.builtIn && s.id === task.skill) || (await this.skillGone(task.skill).catch(() => false)));
     // The CLAUDE.md and AGENTS.md of a project's folder, read again for each run so an edit shows in the next one.
     // Neither CLI loads them in a Tost Work task (agentHomes.ts and "ignore"), so they come with the instructions.
     const folderFiles = (project && (await untilStop(folderInstructions(workdir, log), signal))) || [];
@@ -1023,7 +1037,7 @@ export class AgentEngine implements Engine, ToolHandler {
     // run can't follow, because it's off in the project or gone, goes back to the AI's choice, so the task shows what
     // the run does. When the skills can't be read, the choice stays for a run that can read them.
     if (task.skill && skills.some((s) => s.id === task.skill)) channel.push({ type: "chosen", skill: task.skill });
-    else if (task.skill && listed) channel.push({ type: "skillOff", skill: task.skill });
+    else if (task.skill && choiceLost) channel.push({ type: "skillOff", skill: task.skill });
     // Claude Code can leave a command or a subagent running in the background and end its turn, saying it will look
     // later. Nothing would wake it to look, and the task would show as finished, so here it waits for each one.
     // CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR starts each of Claude Code's commands in the task's folder. Its shell
@@ -1133,8 +1147,8 @@ export class AgentEngine implements Engine, ToolHandler {
             const note = noteText(said);
             said = "";
             if (note) channel.push({ type: "activity", kind: "note", target: note });
-            const line = activityOf(event.name, event.input, this.documents?.skills);
-            if (line) channel.push({ type: "activity", ...line, id: event.id });
+            for (const line of activitiesOf(event.name, event.input, this.documents?.skills))
+              channel.push({ type: "activity", ...line, id: event.id });
           } else if (event.type === "subagent.text") {
             const note = noteText(event.text);
             if (note) channel.push({ type: "activity", kind: "note", target: note });

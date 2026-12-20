@@ -1,6 +1,6 @@
 /** @vitest-environment node */
 import { describe, expect, it } from "vitest";
-import { activityOf, commandActivity, NOTE_MAX, noteText } from "./activity";
+import { activitiesOf, activityOf, commandActivity, NOTE_MAX, noteText } from "./activity";
 
 describe("activity", () => {
   it("words Claude Code's tools, from what a real run sent", () => {
@@ -88,6 +88,28 @@ describe("activity", () => {
       kind: "skill",
       target: "@excel",
     });
+  });
+
+  it("records every skill one command reads, each once", () => {
+    const guides = "/Applications/Tost Work.app/Contents/Resources/skills";
+    expect(
+      activitiesOf(
+        "command",
+        {
+          command: `/bin/bash -lc "cat /Users/g/Skills/minutes/SKILL.md '${guides}/pdf/SKILL.md' /Users/g/Skills/minutes/SKILL.md"`,
+        },
+        guides,
+      ),
+    ).toEqual([
+      { kind: "skill", target: "minutes" },
+      { kind: "skill", target: "@pdf" },
+    ]);
+    expect(activitiesOf("Bash", { command: "head -40 /w/a/SKILL.md && head -40 /w/b/SKILL.md" })).toEqual([
+      { kind: "skill", target: "a" },
+      { kind: "skill", target: "b" },
+    ]);
+    expect(activitiesOf("Read", { file_path: "/w/note.txt" })).toEqual([{ kind: "read", target: "note.txt" }]);
+    expect(activitiesOf("TodoWrite", {})).toEqual([]);
   });
 
   it("says which skill a command reads, and what a command does to a document", () => {

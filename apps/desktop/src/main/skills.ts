@@ -410,6 +410,17 @@ export class SkillFolder {
     return { name, data: await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }) };
   }
 
+  /**
+   * Whether a skill is known to be gone: no folder has its name, as after a delete or a rename. A folder that's there
+   * but can't be read, or can't be checked, isn't gone.
+   */
+  async gone(id: string): Promise<boolean> {
+    return lstat(join(this.root, valid(id))).then(
+      (info) => !info.isDirectory(),
+      (err: NodeJS.ErrnoException) => err.code === "ENOENT",
+    );
+  }
+
   async folderOf(id: string): Promise<string> {
     return join(this.root, await this.checked(id));
   }

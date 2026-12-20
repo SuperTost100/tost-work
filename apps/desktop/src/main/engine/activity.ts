@@ -22,19 +22,21 @@ function documentIn(command: string): string | undefined {
   return quoted && (!bare || quoted.index <= bare.index) ? (quoted[1] ?? quoted[2]) : bare?.[0].replace(/\\(.)/g, "$1");
 }
 /** A skill or guide being read: its folder names it. */
-const SKILL_FILE = /([^\s"'`/\\]+)[/\\]SKILL\.md\b/;
+const SKILL_FILE = /([^\s"'`/\\]+)[/\\]SKILL\.md\b/g;
 
 /**
- * The name a skill read is recorded under: its folder's, or @ and the folder's for a guide in Tost Work's own
- * `builtIns` folder, as those guides' ids are, so a user's skill named "word" isn't taken for the Word guide.
+ * The names the skills read in `text` are recorded under, each once and in order: the folder's, or @ and the folder's
+ * for a guide in Tost Work's own `builtIns` folder, as those guides' ids are, so a user's skill named "word" isn't
+ * taken for the Word guide. A command can read several, as `cat a/SKILL.md b/SKILL.md` does.
  */
-function skillRead(text: string, builtIns?: string): string | undefined {
-  const match = SKILL_FILE.exec(text);
-  if (!match?.[1]) return undefined;
-  const at = match.index;
+function skillsRead(text: string, builtIns?: string): string[] {
   const dir = builtIns?.replace(/[/\\]+$/, "");
-  const guide = dir && text.slice(Math.max(0, at - dir.length - 1), at - 1) === dir;
-  return guide ? `@${match[1]}` : match[1];
+  const names = [...text.matchAll(SKILL_FILE)].map((match) => {
+    const at = match.index;
+    const guide = dir && text.slice(Math.max(0, at - dir.length - 1), at - 1) === dir;
+    return guide ? `@${match[1]}` : (match[1] as string);
+  });
+  return [...new Set(names)];
 }
 /**
  * Where Claude Code saves a command's output when it's too long to read at once, under the home Tost Work gives it
@@ -88,7 +90,7 @@ function innerCommand(command: string): string {
 /** What a shell command is doing, in a word and a file: reading, writing a document, listing the folder, or running. */
 export function commandActivity(command: string, builtIns?: string): ActivityLine {
   const inner = innerCommand(command);
-  const skill = skillRead(inner, builtIns);
+  const [skill] = skillsRead(inner, builtIns);
   if (skill) return { kind: "skill", target: skill };
   const reads = (part: string) => OFFICE_READS.test(part) || READS.test(` ${part}`);
   const read = reads(inner);
@@ -139,7 +141,7 @@ export function activityOf(name: string, input: unknown, builtIns?: string): Act
     // Claude Code
     case "Read": {
       const path = text(i.file_path);
-      const skill = path && skillRead(path, builtIns);
+      const [skill] = path ? skillsRead(path, builtIns) : [];
       if (skill) return { kind: "skill", target: skill };
       if (path && SAVED_OUTPUT.test(path)) return { kind: "output" };
       return path ? { kind: "read", target: fileName(path) } : { kind: "read" };
@@ -184,4 +186,16 @@ export function activityOf(name: string, input: unknown, builtIns?: string): Act
   }
   if (/make_pdf$/.test(name)) return { kind: "pdf" };
   return null;
+}
+
+/**
+ * The lines for a tool call: the one activityOf gives, or one line for each skill a command reads, so a command that
+ * reads two skills puts both on the task and a later switch-off of either one can be told to the AI.
+ */
+export function activitiesOf(name: string, input: unknown, builtIns?: string): ActivityLine[] {
+  const line = activityOf(name, input, builtIns);
+  if (!line) return [];
+  if (line.kind !== "skill" || (name !== "Bash" && name !== "command")) return [line];
+  const command = String((input as { command?: unknown }).command ?? "");
+  return skillsRead(innerCommand(command), builtIns).map((target) => ({ kind: "skill", target }));
 }

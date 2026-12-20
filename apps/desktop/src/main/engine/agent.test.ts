@@ -1,11 +1,13 @@
 /** @vitest-environment node */
-import { mkdir, mkdtemp, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FunnelEvent, RunRequest } from "cli-funnel";
 import { describe, expect, it } from "vitest";
 import type { Decision, EngineEvent, Level, Project, Skill, Task } from "../../shared/model";
+import { applyEvent } from "../../shared/reduce";
 import type { SandboxReadiness } from "../../shared/sandbox";
+import { SkillFolder } from "../skills";
 import { SandboxNotReady, UserError } from "../userError";
 import {
   AgentEngine,
@@ -1265,6 +1267,99 @@ describe("AgentEngine with the document tools", () => {
       expect(on.prompt).toBe("Make it shorter");
       expect(on.skillEvents).toEqual([{ type: "chosen", skill: "proposals" }]);
     }
+  });
+
+  it("names in a follow-up each skill one command read, when one of them is off now", async () => {
+    const work = await mkdtemp(join(tmpdir(), "tw-off-"));
+    const skill = (id: string, place: Partial<Skill> = {}): Skill => ({
+      id,
+      name: id,
+      title: `Title of ${id}`,
+      description: `Use ${id}`,
+      steps: "",
+      files: [],
+      folder: `/Docs/Skills/${id}`,
+      updatedAt: "",
+      ...place,
+    });
+    const project = { id: "p1", name: "Alpi", description: "", folder: work, instructions: "", createdAt: "" };
+    const run = async (
+      listed: Skill[],
+      from: Task,
+      followUp: string | null,
+      script: Parameters<typeof fakeFunnel>[0],
+    ) => {
+      const { funnel, inputs } = fakeFunnel(script);
+      const engine = new AgentEngine(funnel, () => "en", { ...PASSES, documents, skills: async () => listed });
+      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+      let after = from;
+      for await (const e of engine.run({
+        task: from,
+        project,
+        workdir: work,
+        followUp,
+        signal: new AbortController().signal,
+      }))
+        after = applyEvent(after, e, "2026-12-20T10:00:00Z");
+      return { after, prompt: inputs[0]?.prompt ?? "" };
+    };
+    const first = await run(
+      [skill("minutes"), skill("brand")],
+      task({ workdir: work, provider: "claude", model: "claude-sonnet-5-5", sessionId: "s1" }),
+      null,
+      async (_input, emit) => {
+        emit({
+          type: "tool.start",
+          id: "b1",
+          name: "Bash",
+          input: { command: "cat /Docs/Skills/minutes/SKILL.md /Docs/Skills/brand/SKILL.md" },
+        });
+        return { text: "" };
+      },
+    );
+    expect(first.after.skillsUsed).toEqual(["minutes", "brand"]);
+    const next = await run([skill("minutes"), skill("brand", { off: ["p1"] })], first.after, "Shorter", async () => ({
+      text: "",
+    }));
+    expect(next.prompt).toContain('- the skill "Title of brand" (/Docs/Skills/brand/SKILL.md)');
+  });
+
+  it("keeps a chosen skill whose SKILL.md can't be read, and gives the choice back once its folder is gone", async () => {
+    const work = await mkdtemp(join(tmpdir(), "tw-off-"));
+    const root = join(work, "Skills");
+    const folder = new SkillFolder(root, async () => {});
+    const made = await folder.create("Proposals");
+    const file = join(root, made.id, "SKILL.md");
+    const project = { id: "p1", name: "Alpi", description: "", folder: work, instructions: "", createdAt: "" };
+    const skillEvents = async () => {
+      const { funnel, inputs } = fakeFunnel(async () => ({ text: "" }));
+      const engine = new AgentEngine(funnel, () => "en", {
+        ...PASSES,
+        documents,
+        skills: () => folder.list(),
+        skillGone: (id) => folder.gone(id),
+      });
+      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+      const events: EngineEvent[] = [];
+      for await (const e of engine.run({
+        task: task({ workdir: work, sessionId: "s1", skill: made.id, skillsChosen: [made.id], skillsUsed: [made.id] }),
+        project,
+        workdir: work,
+        followUp: "Shorter",
+        signal: new AbortController().signal,
+      }))
+        events.push(e);
+      return { prompt: inputs[0]?.prompt, events: events.filter((e) => e.type === "chosen" || e.type === "skillOff") };
+    };
+    // A SKILL.md the app can't read for now, as one a sync client holds: the list leaves it out, but it isn't gone.
+    await chmod(file, 0o000);
+    try {
+      expect(await skillEvents()).toEqual({ prompt: "Shorter", events: [] });
+    } finally {
+      await chmod(file, 0o644);
+    }
+    await rm(join(root, made.id), { recursive: true });
+    expect((await skillEvents()).events).toEqual([{ type: "skillOff", skill: made.id }]);
   });
 
   it("keeps the choice and adds no note when the skills can't be listed", async () => {
