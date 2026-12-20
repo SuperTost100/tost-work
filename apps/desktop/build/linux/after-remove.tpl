@@ -30,7 +30,8 @@ fi
 # upgrade, whose new after-install decides again. When another file defines a profile named "bwrap", as Ubuntu's and the
 # one the app's notice has users write do, loading it replaces the package's in the kernel and nothing is unloaded: if
 # the load fails, the package's profile stays live until the next boot loads the other. Otherwise the package's profile
-# is unloaded, and the other file's, under whatever name, is loaded after it.
+# is unloaded, and the other file's, under whatever name, is loaded after it. When the other file doesn't parse or
+# compile, nothing is unloaded or loaded, so the package's profile stays live until the next boot.
 BWRAP_PROFILE_TARGET='/etc/apparmor.d/tost-work-bwrap'
 case "$1" in
   remove|purge)
@@ -49,11 +50,16 @@ case "$1" in
         fi
       done
       if apparmor_status --enabled > /dev/null 2>&1 && ! { [ -x '/usr/bin/ischroot' ] && /usr/bin/ischroot; } && hash apparmor_parser 2>/dev/null; then
-        if [ -z "$BWRAP_OTHER_PROFILE" ] || ! apparmor_parser -N "$BWRAP_OTHER_PROFILE" 2>/dev/null | grep -qxF bwrap; then
+        if [ -z "$BWRAP_OTHER_PROFILE" ]; then
           apparmor_parser --remove "$BWRAP_PROFILE_TARGET" || true
-        fi
-        if [ -n "$BWRAP_OTHER_PROFILE" ]; then
+        elif BWRAP_OTHER_NAMES=$(apparmor_parser -N "$BWRAP_OTHER_PROFILE" 2>/dev/null) &&
+          apparmor_parser --skip-kernel-load --skip-cache "$BWRAP_OTHER_PROFILE" > /dev/null 2>&1; then
+          if ! printf '%s\n' "$BWRAP_OTHER_NAMES" | grep -qxF bwrap; then
+            apparmor_parser --remove "$BWRAP_PROFILE_TARGET" || true
+          fi
           apparmor_parser --replace --write-cache --skip-read-cache "$BWRAP_OTHER_PROFILE" || echo "Couldn't reload $BWRAP_OTHER_PROFILE"
+        else
+          echo "Couldn't read $BWRAP_OTHER_PROFILE, so the AppArmor profile for bubblewrap stays loaded until the next boot"
         fi
       fi
       rm -f "$BWRAP_PROFILE_TARGET"

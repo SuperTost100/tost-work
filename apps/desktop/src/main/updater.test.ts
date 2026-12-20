@@ -255,6 +255,13 @@ describe("which copies update themselves", () => {
       expect(sourcesIn({ "sources.list.d/a.sources": `Types: deb\nURIs: ${URL}/\n` })).toBe(true);
     });
 
+    it("reads a quoted address in a one-line source, as apt does, but not in a deb822 one, which apt refuses", () => {
+      expect(sourcesIn({ "sources.list.d/a.list": `deb "${URL}" stable main\n` })).toBe(true);
+      expect(sourcesIn({ "sources.list.d/a.list": `deb [arch=amd64] "${URL}/" stable main\n` })).toBe(true);
+      expect(sourcesIn({ "sources.list.d/a.list": `deb "${URL}-dev" stable main\n` })).toBe(false);
+      expect(sourcesIn({ "sources.list.d/a.sources": `Types: deb\nURIs: "${URL}"\n` })).toBe(false);
+    });
+
     it("skips the files in sources.list.d whose names apt ignores", () => {
       // apt reads only names made of letters, digits, _, - and . (sources.list(5)).
       expect(sourcesIn({ "sources.list.d/tost work.sources": `Types: deb\nURIs: ${URL}\n` })).toBe(false);

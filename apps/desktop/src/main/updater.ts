@@ -189,7 +189,8 @@ const APT_FALSE = new Set(["no", "false", "off", "without", "disable", "0"]);
 /** Whether a file in the one-line format (sources.list, *.list) has a `deb` line for the repository, outside a comment. */
 function listHasSource(text: string): boolean {
   return text.split("\n").some((line) => {
-    const entry = line.replace(/#.*/, "").trim();
+    // apt drops the double quotes in a word of this format, so "https://…/apt" is the same address (deb822 refuses them).
+    const entry = line.replace(/#.*/, "").replaceAll('"', "").trim();
     return /^deb\s/.test(entry) && TOST_APT.test(entry);
   });
 }
