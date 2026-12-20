@@ -18,8 +18,8 @@
     "dist": "electron-vite build && electron-builder"
   },
   "dependencies": {
-    "@milkdown/kit": "7.23.1",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@milkdown/kit": "7.25.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "cli-funnel": "1.0.0",
     "electron-updater": "6.8.12",
     "jszip": "3.10.2",
