@@ -1,0 +1,1826 @@
+<!doctype html>
+<html lang="it" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tost Work 0.2 · mockup, round 5</title>
+<!--
+  Built on mockups/v02-round-4: the same page around the window, the same way of choosing a state.
+  The screens are the app's own markup, captured from the built app (0.1.3-dev, commit a278890) and drawn by the
+  app's own stylesheet: styles/app.css is a copy of apps/desktop/src/renderer/src/styles/app.css, with the fonts and
+  icons it uses in assets/. Only the parts marked "new" below are the proposal.
+  English text sits in data-en attributes beside the Italian, or in the script for the parts it draws.
+-->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles/app.css">
+<style>
+  /* ===== 1. The page around the mockup ===== */
+  html, body { height: auto; }
+  body { overflow: auto; background: var(--side); }
+  [hidden] { display: none !important; }
+  .mk-bar { position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 10px 24px; background: var(--paper); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--t2); }
+  .mk-bar .grow { flex: 1; }
+  .mk-bar .grp { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+  .mk-bar button, .mk-chips button { height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line); white-space: nowrap; }
+  .mk-bar button:hover, .mk-chips button:hover { border-color: var(--t3); }
+  .mk-bar button.on, .mk-chips button.on { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+  /* On a phone the tabs stay on one row that scrolls sideways, so the bar that stays on top is two rows tall. */
+  @media (max-width: 720px) {
+    .mk-bar { padding: 8px 14px; }
+    .mk-bar #tabs { flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .mk-bar .grow { display: none; }
+  }
+  .mk-wrap { max-width: 1328px; margin: 0 auto; padding: 28px 24px 80px; }
+  /* The board's wide windows need the page's whole width. */
+  body.wide .mk-wrap { max-width: none; }
+  .mk-wrap > h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
+  .mk-lead { color: var(--t2); font-size: 15px; max-width: 860px; margin: 8px 0 18px; }
+  .mk-q { max-width: 860px; margin: 0 0 26px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .mk-q summary { padding: 10px 0; font-weight: 600; font-size: 15px; cursor: pointer; }
+  .mk-q ol { margin: 0 0 14px; padding-left: 26px; display: grid; gap: 8px; color: var(--t2); font-size: 14px; }
+  .mk-q li b { color: var(--ink); font-weight: 600; }
+  .mk-q li em { font-style: normal; color: var(--ink); }
+  .mk-feature h2 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .mk-feature p { color: var(--t2); font-size: 14px; max-width: 860px; margin: 4px 0 12px; }
+  .mk-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; font-size: 13px; color: var(--t2); }
+  .mk-chips > span { min-width: 124px; color: var(--t3); }
+  .mk-scroll { overflow-x: auto; margin-top: 14px; padding-bottom: 8px; }
+  .mk-stage { position: relative; }
+
+  /* ===== 2. The window: 1280×800 as on a Mac, or the size a board state names ===== */
+  /* Fixed parts of the app (dialogs, toasts) stay inside the window, since `contain` makes it their containing block. */
+  .mk-win { position: relative; width: var(--w, 1280px); height: var(--h, 800px); contain: layout paint; border-radius: 10px; overflow: hidden; background: var(--canvas); box-shadow: 0 0 0 1px var(--line), 0 10px 40px rgba(0, 0, 0, 0.12); }
+  .mk-win .app { height: var(--h, 800px); }
+  .mk-say { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: 560px; padding: 9px 14px; border-radius: 10px; background: var(--bubble); color: #f4f1ea; font-size: 14px; text-align: center; z-index: 90; pointer-events: none; }
+  body.bare { background: var(--canvas); }
+  body.bare .mk-bar, body.bare .mk-wrap > :not(.mk-scroll) { display: none; }
+  body.bare .mk-wrap { max-width: none; margin: 0; padding: 0; }
+  body.bare .mk-scroll { margin: 0; padding: 0; overflow: hidden; }
+  body.bare .mk-win { border-radius: 0; box-shadow: none; }
+
+  /* ===== 3. Drawn by macOS, not by the app: the window buttons ===== */
+  .mk-lights { position: absolute; left: 11px; top: 16px; display: flex; gap: 8px; z-index: 5; }
+  .mk-lights i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.16); }
+  .mk-lights i:nth-child(1) { background: #ff5f57; }
+  .mk-lights i:nth-child(2) { background: #febc2e; }
+  .mk-lights i:nth-child(3) { background: #28c840; }
+
+  /* ===== 4. New in 0.2: what the app's stylesheet would gain ===== */
+  .mk-win .dlg-backdrop { z-index: 70; }
+  .mk-win .dlg { z-index: 71; }
+  .mk-win .menu.float { position: absolute; z-index: 60; }
+  .btn[aria-pressed="true"] { background: var(--sel); border-color: var(--t3); }
+  .btn .pulse { margin-right: 2px; }
+
+  /* 1 · A skill written by the AI (A): the task box's frame at the top of a new skill, with a button that says what it does. */
+  .ai-make { margin-top: 22px; }
+  .ai-make > .doc-h { margin-top: 0; }
+  .ai-box textarea { display: block; min-height: calc(3lh + 20px); resize: none; }
+  .ai-box textarea[readonly] { color: var(--t2); }
+  .ai-box .in { gap: 8px; padding: 6px 10px 10px 12px; }
+  .ai-box .in .grow { flex: 1; min-width: 0; }
+  .ai-box .working { margin: 0; font-size: 14px; }
+  .ai-hint { margin: 10px 2px 0; font-size: 13px; line-height: 1.5; color: var(--t3); }
+  .ai-ex { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 2px 0; font-size: 13px; color: var(--t3); }
+  .ai-ex button { height: 26px; padding: 0 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); color: var(--t2); font-size: 13px; }
+  .ai-ex button:hover { border-color: var(--t3); color: var(--ink); }
+  .ai-error { display: flex; gap: 8px; margin: 10px 2px 0; }
+  .ai-error .ic { flex: none; width: 15px; height: 15px; margin-top: 2px; }
+  .smeta p.ai-error { color: var(--need); }
+  /* 1 · The fields while the AI writes them: lines the shape of the text to come. */
+  .skel { display: grid; gap: 11px; padding: 10px 0 4px; }
+  .skel i { height: 11px; border-radius: 6px; background: var(--sel); }
+  @media (prefers-reduced-motion: no-preference) {
+    .skel i { animation: skel 1.4s ease-in-out infinite alternate; }
+    @keyframes skel { from { opacity: 0.55; } to { opacity: 1; } }
+  }
+  .title-input.pending { color: var(--t3); }
+  /* 1 · The draft: who wrote it, what it decided by itself, and the two ways back. */
+  .md-note.ai-note { gap: 10px; margin: 18px 0 0; font-size: 14px; color: var(--t2); }
+  .ai-note > .ic { flex: none; width: 16px; height: 16px; margin-top: 3px; color: var(--taupe); }
+  .ai-note b { color: var(--ink); font-weight: 600; }
+  .ai-note ul { margin: 6px 0 0; padding-left: 18px; }
+  .ai-note .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .ai-note .acts .btn { height: 28px; padding: 0 11px; font-size: 13px; }
+  /* 1 · B: the same description typed in a card, opened from New skill's menu. */
+  .dlg.ai-dlg { width: min(580px, calc(100% - 48px)); }
+  .ai-dlg .composer { box-shadow: none; }
+  .dlg .dlg-sub { margin: -6px 0 0; font-size: 14px; line-height: 1.5; color: var(--t2); }
+  .ai-dlg .ai-hint, .ai-dlg .ai-ex, .ai-dlg .ai-error { margin-left: 0; margin-top: 0; }
+  .menu.float .menu-item { width: 100%; text-align: left; }
+  .menu.float .menu-item:is(:hover, :focus-visible) { background: var(--hover); outline: none; }
+  .menu.float .model-text { flex: 1; }
+  .invite-or { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; color: var(--t3); }
+
+  /* 2 · A trial of the draft (A): the side column, a little wider, holds the file, the request and then the result. */
+  .skills.trying { grid-template-columns: 198px minmax(0, 1fr) 304px; }
+  .smeta #sk-meta h3:first-child, .smeta.trial div > h3:first-child { margin-top: 18px; }
+  .trial-h { display: flex; align-items: center; gap: 8px; margin: -4px -6px 2px 0; }
+  .trial-h b { flex: 1; font-size: 15px; font-weight: 600; }
+  .smeta.trial .lead { font-size: 13px; line-height: 1.5; color: var(--t2); }
+  .trial-pick { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 46px; border: 1px dashed var(--field-line); border-radius: 10px; font-size: 14px; color: var(--t2); }
+  .trial-pick:hover { border-color: var(--t3); color: var(--ink); background: var(--hover); }
+  .smeta.trial .fileline .x { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: var(--t3); }
+  .smeta.trial .fileline .x:hover { background: var(--hover); color: var(--ink); }
+  .smeta.trial .fileline .x .ic { width: 14px; height: 14px; }
+  .smeta.trial textarea.input.area { display: block; width: 100%; min-height: calc(3lh + 20px); font-size: 14px; resize: none; background: var(--paper); }
+  .smeta.trial .asked { font-size: 14px; line-height: 1.5; color: var(--ink); }
+  .smeta.trial .go { display: flex; gap: 8px; margin-top: 14px; }
+  .smeta.trial .go .btn { flex: 1; justify-content: center; }
+  .smeta.trial .fine { margin-top: 12px; font-size: 12.5px; line-height: 1.5; color: var(--t3); }
+  .trial-doing { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; font-size: 14px; color: var(--t2); }
+  .trial-doing li { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .trial-doing li .ic { flex: none; width: 15px; height: 15px; }
+  .trial-doing li:last-child { color: var(--ink); }
+  .trial-answer { font-size: 14px; line-height: 1.55; color: var(--ink); }
+  .trial-answer + .trial-answer { margin-top: 8px; color: var(--t2); }
+  .trial-meta { margin-top: 12px; font-size: 12.5px; line-height: 1.5; color: var(--t3); }
+  .trial-stale { display: flex; gap: 8px; margin: 10px 0 2px; font-size: 13px; line-height: 1.45; color: var(--ink); }
+  .trial-stale .ic { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--need); }
+  .trial-was { opacity: 0.6; }
+  /* 2 · B: the trial as a task of its own, marked as one under the top bar. */
+  .trial-bar { display: flex; align-items: center; gap: 10px; margin: 2px 24px 0; padding: 8px 8px 8px 14px; border-radius: 12px; background: var(--panel); font-size: 14px; color: var(--t2); }
+  .trial-bar .grow { flex: 1; min-width: 0; }
+  .trial-bar b { color: var(--ink); font-weight: 600; }
+  .trial-bar .btn { height: 28px; padding: 0 11px; font-size: 13px; }
+  .dlg.trial-dlg { width: min(480px, calc(100% - 48px)); }
+  .trial-dlg .fld textarea { min-height: calc(3lh + 20px); resize: none; }
+  .trial-dlg .fileline { margin: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+  .rec .tag { flex: none; margin-left: 6px; }
+  /* The Word page the app draws for a file, with invented text in place of the document's own. */
+  .pv-docx section.docx.mk-doc { padding: 36px 56px 26px; font: 13px / 1.6 "Helvetica Neue", Arial, sans-serif; }
+  .mk-doc h4 { margin: 0 0 14px; font-size: 20px; font-weight: 700; }
+  .mk-doc h5 { margin: 16px 0 4px; font-size: 14px; font-weight: 700; }
+  .mk-doc p { margin: 0 0 8px; }
+
+  /* 3 · Formatting in the task box: the same box, with text that can hold bold, italic and lists. */
+  .composer { position: relative; }
+  .composer .rich { padding: 14px 16px 6px; min-height: 82px; max-height: 40vh; overflow: auto; font: 400 15px / 1.55 "Schibsted Grotesk", sans-serif; color: var(--ink); outline: none; overflow-wrap: anywhere; }
+  .composer .rich.is-empty::before { content: attr(data-placeholder); position: absolute; color: var(--t3); pointer-events: none; }
+  :is(.rich, .you.fmt) :is(ul, ol) { margin: 4px 0; padding-left: 24px; }
+  :is(.rich, .you.fmt) li { margin: 2px 0; }
+  /* The app's tabular digits space "1." out like a table column. */
+  :is(.rich, .you.fmt) li::marker { font-variant-numeric: normal; color: var(--t2); }
+  :is(.rich, .you.fmt) :is(strong, b) { font-weight: 700; }
+  :is(.rich, .you.fmt) p { margin: 0; }
+  .you.fmt { white-space: normal; }
+  .composer .md-bubble { z-index: 4; }
+  /* 3 · B: a button beside Attach that opens the four tools in the box's own row. */
+  .fmt-tools { display: inline-flex; align-items: center; gap: 2px; padding-left: 6px; margin-left: 2px; border-left: 1px solid var(--line); }
+  .composer .iconbtn[aria-pressed="true"] { background: var(--sel); color: var(--ink); }
+
+  /* 4 · The board's list in a wide window (A): the list takes the width and gains columns as it grows. */
+  .board-a .board-wrap, .board-b.docked .board-wrap { max-width: none; }
+  .brow .bfiles, .brow .bwith, .thead .bfiles, .thead .bwith, .brow .s-says { display: none; }
+  .brow .bfiles, .brow .bwith { font-size: 13px; line-height: 1.5; }
+  .bfiles .bf { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .bfiles .bf .ic { flex: none; width: 13px; height: 13px; color: var(--t3); }
+  .bfiles .more-n, .bwith .ai { color: var(--t3); }
+  .bwith > span { display: block; }
+  @container (min-width: 1180px) {
+    .board-a .board-list :is(.thead, .brow) { grid-template-columns: 46px minmax(0, 2.3fr) minmax(0, 1.3fr) minmax(0, 0.9fr) 96px 24px; }
+    .board-a :is(.thead, .brow) .bfiles { display: block; }
+    /* With the files in a column of their own, the line under the name says what the AI answered. */
+    .board-a .brow .s-says { display: block; }
+    .board-a .brow .s-says + .s-files { display: none; }
+  }
+  @container (min-width: 1480px) {
+    .board-a .board-list :is(.thead, .brow) { grid-template-columns: 46px minmax(0, 2.2fr) minmax(0, 1.25fr) minmax(0, 0.8fr) minmax(0, 1fr) 96px 24px; }
+    .board-a :is(.thead, .brow) .bwith { display: block; }
+  }
+  /* 4 · B: the list keeps its columns and the selected task's panel stays open beside it, wide enough for a preview. */
+  .board-b.docked .bpanel { width: clamp(400px, 34%, 560px); }
+  .board-b.docked .bpanel .head b { font-size: 16px; }
+  .bprev { margin: 4px 0 6px; padding: 14px 14px 0; height: 300px; border-radius: 12px; background: var(--panel); overflow: hidden; }
+  .bprev .sheet { height: 100%; padding: 22px 26px 0; border-radius: 4px 4px 0 0; background: var(--paper); box-shadow: var(--page-shadow); font-size: 11.5px; line-height: 1.55; color: var(--ink); overflow: hidden; -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
+  /* A Word page is white in both themes, as in the app's own preview. */
+  .bprev .sheet.word { background: #fff; color: #000; }
+  .bprev .sheet.word p { color: #333; }
+  .bprev .sheet h4 { margin: 0 0 8px; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+  .bprev .sheet h5 { margin: 12px 0 3px; font-size: 12px; font-weight: 700; }
+  .bprev .sheet p { margin: 0 0 6px; color: var(--t2); }
+  .bprev .sheet table { width: 100%; border-collapse: collapse; }
+  .bprev .sheet td { padding: 5px 6px; border-bottom: 1px solid var(--line-2); }
+  .bprev .sheet tr:first-child td { font-weight: 600; }
+  .bprev .sheet td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+  .bpanel .bsays { margin: 0; font-size: 14px; line-height: 1.55; color: var(--t2); }
+</style>
+</head>
+<body>
+<header class="mk-bar">
+  <span class="grp" id="tabs">
+    <button type="button" data-tab="make" data-en="1 · A skill written by the AI">1 · Skill scritta dall'AI</button>
+    <button type="button" data-tab="try" data-en="2 · Trying a draft">2 · Provare una bozza</button>
+    <button type="button" data-tab="format" data-en="3 · Formatting in the task box">3 · Formattazione nella casella</button>
+    <button type="button" data-tab="board" data-en="4 · The board in a wide window">4 · Bacheca in una finestra larga</button>
+  </span>
+  <span class="grow"></span>
+  <span class="grp">
+    <button type="button" data-lang="it">Italiano</button>
+    <button type="button" data-lang="en">English</button>
+  </span>
+  <span class="grp">
+    <button type="button" data-theme-set="light" data-en="Light">Chiaro</button>
+    <button type="button" data-theme-set="dark" data-en="Dark">Scuro</button>
+  </span>
+</header>
+
+<div class="mk-wrap">
+  <h1 data-en="The last four features of 0.2, to look at before they're built">Le ultime quattro novità della 0.2, da vedere prima di costruirle</h1>
+  <p class="mk-lead" data-en="As in the earlier rounds, the screens are today's app, drawn by its own styles in the Mac layout, with invented data. The new parts are clickable: choose a feature at the top, then a state below, or use the screen itself.">Come nei round precedenti, le schermate sono quelle dell'app di oggi, disegnate dai suoi stili nella versione per Mac, con dati inventati. Le parti nuove si cliccano: scegli una novità in alto, poi uno stato qui sotto, oppure usa direttamente lo schermo.</p>
+
+  <details class="mk-q" open>
+    <summary data-en="Open questions (20), each with my recommendation">Domande aperte (20), ognuna con il mio consiglio</summary>
+    <ol>
+      <li><b data-en="A skill written by the AI.">Skill scritta dall'AI.</b> <span data-en="Where you describe it: A, in a box at the top of the new, empty skill, above the fields the AI fills in, or B, in a card opened from a menu under &quot;New skill&quot;?">Dove la descrivi: A, in una casella in cima alla skill nuova e vuota, sopra i campi che l'AI compila, o B, in una scheda aperta da un menu sotto «Nuova skill»?</span> <em data-en="Recommended: A, because the AI fills in the same fields you then check, and writing by hand stays one click away.">Consiglio: A, perché l'AI compila gli stessi campi che poi controlli, e scriverla a mano resta a un clic.</em></li>
+      <li><b data-en="A skill written by the AI.">Skill scritta dall'AI.</b> <span data-en="The AI writes the name, &quot;When to use it&quot; and &quot;What to do&quot; in one go, and each field fills in as it arrives. Nothing is saved until you press Save.">L'AI scrive in una volta il nome, «Quando usarla» e «Cosa fare», e ogni campo si riempie man mano che arriva. Niente viene salvato finché non premi Salva.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="A skill written by the AI.">Skill scritta dall'AI.</b> <span data-en="It's written by the AI and the choice your new tasks start on (here ChatGPT, Balanced), on your subscription, and it isn't listed among the tasks. Beginner and Intermediate don't choose. From Advanced the box names the AI and opens the task box's menu, with the full model list at Expert.">La scrive l'AI con la scelta su cui partono le tue nuove attività (qui ChatGPT, Equilibrato), sul tuo abbonamento, e non compare tra le attività. Principiante e Intermedio non scelgono. Da Avanzato la casella dice quale AI è e apre il menu della casella delle attività, con l'elenco completo dei modelli a Esperto.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="A skill written by the AI.">Skill scritta dall'AI.</b> <span data-en="Over the draft a note says which AI wrote it and lists what it decided by itself. &quot;Rewrite&quot; brings the description back to change it and replaces the draft, and &quot;Discard the draft&quot; empties the fields. There's no back-and-forth with the AI about the draft.">Sopra la bozza una nota dice quale AI l'ha scritta ed elenca cosa ha deciso da sé. «Riscrivi» riporta la descrizione per cambiarla e sostituisce la bozza, «Scarta la bozza» svuota i campi. Non c'è un botta e risposta con l'AI sulla bozza.</span> <em data-en="Recommended: yes for 0.2.">Consiglio: sì per la 0.2.</em></li>
+      <li><b data-en="A skill written by the AI.">Skill scritta dall'AI.</b> <span data-en="The box takes text only, and shows only in a skill that is still empty. No file as an example, and no rewriting of a skill that already has text.">La casella prende solo testo, e si vede solo in una skill ancora vuota. Niente file come esempio, e niente riscrittura di una skill che ha già un testo.</span> <em data-en="Recommended: yes. The 0.3 brings a skill made from a finished task, which covers the example.">Consiglio: sì. La 0.3 porta la skill creata da un'attività finita, che copre il caso dell'esempio.</em></li>
+      <li><b data-en="A skill written by the AI.">Skill scritta dall'AI.</b> <span data-en="Under the box there are three examples that fill it in when clicked, the same three for everyone.">Sotto la casella ci sono tre esempi che la riempiono con un clic, gli stessi tre per tutti.</span> <em data-en="Recommended: yes, because an empty box doesn't say what a good description looks like.">Consiglio: sì, perché una casella vuota non dice com'è fatta una buona descrizione.</em></li>
+      <li><b data-en="Trying a draft.">Provare una bozza.</b> <span data-en="Where the trial runs: A, &quot;Try it&quot; beside Save opens it in the side column, next to the skill, or B, it opens as a task of its own, marked &quot;trial&quot;?">Dove gira la prova: A, «Prova» accanto a Salva la apre nella colonna di destra, di fianco alla skill, o B, si apre come un'attività a sé, segnata «prova»?</span> <em data-en="Recommended: A, because you read the result, fix the skill and try again without leaving it.">Consiglio: A, perché leggi il risultato, correggi la skill e riprovi senza uscirne.</em></li>
+      <li><b data-en="Trying a draft.">Provare una bozza.</b> <span data-en="A trial isn't a task: it's not in Recent tasks, on the board or in a project, and it doesn't count in &quot;used n times&quot;. Its result stays in the column until you try again or leave the skill, and &quot;Save a copy…&quot; keeps a file.">Una prova non è un'attività: non compare nelle attività recenti, in bacheca o in un progetto, e non conta in «usata n volte». Il risultato resta nella colonna finché non riprovi o non esci dalla skill, e «Salva una copia…» tiene un file.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="Trying a draft.">Provare una bozza.</b> <span data-en="You choose at least one file, and more if you want, as you attach them to a task. The trial works on copies in a temporary folder, so your files are never changed.">Scegli almeno un file, e più di uno se vuoi, come li alleghi a un'attività. La prova lavora su copie in una cartella temporanea, quindi i tuoi file non vengono mai modificati.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="Trying a draft.">Provare una bozza.</b> <span data-en="&quot;What to ask&quot; starts with a plain sentence, &quot;Use this skill on this file.&quot;, which you can change. The skill being tried is always followed, as one you chose for a task is.">«Cosa chiedere» parte con una frase semplice, «Usa questa skill su questo file.», che puoi cambiare. La skill in prova viene seguita di sicuro, come quella che scegli per un'attività.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="Trying a draft.">Provare una bozza.</b> <span data-en="During a trial the AI doesn't stop to ask you anything: it decides and says what it decided. It works on copies, so there's nothing to allow either.">In una prova l'AI non si ferma a chiederti niente: decide e dice cosa ha deciso. Lavora su copie, quindi non c'è nemmeno niente da autorizzare.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="Trying a draft.">Provare una bozza.</b> <span data-en="The trial uses the skill as it is on screen, unsaved changes and attachments included, and the AI of question 3. &quot;Try it&quot; shows at every level, and from Advanced the column lets you choose the AI.">La prova usa la skill com'è sullo schermo, comprese le modifiche non salvate e gli allegati, e l'AI della domanda 3. «Prova» si vede a ogni livello, e da Avanzato la colonna lascia scegliere l'AI.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="Formatting.">Formattazione.</b> <span data-en="The task box gets bold, italic, bulleted lists and numbered lists. No headings, code, strikethrough, links or tables.">La casella delle attività ha grassetto, corsivo, elenchi puntati ed elenchi numerati. Niente titoli, codice, barrato, link o tabelle.</span> <em data-en="Recommended: yes, because a request is a few lines and not a document.">Consiglio: sì, perché una richiesta è qualche riga e non un documento.</em></li>
+      <li><b data-en="Formatting.">Formattazione.</b> <span data-en="How you reach it: A, nothing new in the box, and the Skills bubble comes up over the text you select, or B, an &quot;Aa&quot; button beside Attach that opens the four tools in the box's own row?">Come ci si arriva: A, niente di nuovo nella casella, e sopra il testo selezionato compare la barretta della sezione Skill, o B, un pulsante «Aa» accanto ad Allega che apre i quattro strumenti nella riga della casella?</span> <em data-en="Recommended: A, because the box stays as it is until you need it. In both, &quot;- &quot; or &quot;1. &quot; typed at the start of a line begins a list, and text pasted from Word or a web page keeps its bold and lists.">Consiglio: A, perché la casella resta com'è finché non ti serve. In tutti e due, «- » o «1. » a inizio riga cominciano un elenco, e il testo incollato da Word o da una pagina web tiene grassetti ed elenchi.</em></li>
+      <li><b data-en="Formatting.">Formattazione.</b> <span data-en="The task box has no &quot;/&quot; menu, unlike the Skills editor.">La casella delle attività non ha il menu «/», a differenza dell'editor delle skill.</span> <em data-en="Recommended: yes. A request has no headings, and &quot;/&quot; stays free for choosing a skill or a command later.">Consiglio: sì. Una richiesta non ha titoli, e «/» resta libero per scegliere più avanti una skill o un comando.</em></li>
+      <li><b data-en="Formatting.">Formattazione.</b> <span data-en="Enter still sends, inside a list too, and Shift+Enter starts a new line or the next item. While you type in the box ⌘B is bold and ⌘I italic, and ⌘B hides the sidebar from anywhere else. Today ⌘B hides the sidebar from the box too.">Invio continua a inviare, anche dentro un elenco, e Maiusc+Invio va a capo o apre la voce successiva. Mentre scrivi nella casella ⌘B è il grassetto e ⌘I il corsivo, e ⌘B nasconde la barra laterale da qualunque altro punto. Oggi ⌘B nasconde la barra laterale anche dalla casella.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="Formatting.">Formattazione.</b> <span data-en="It works in every task box (Home, a project's page, the reply in a task) and at every level. Your message shows formatted in the conversation. The title, Recent tasks and the board stay plain text, and so do the board's &quot;New&quot; card and a job's request.">Vale in ogni casella delle attività (Home, la pagina di un progetto, la risposta in un'attività) e a ogni livello. Il tuo messaggio si vede formattato nella conversazione. Il titolo, le attività recenti e la bacheca restano testo semplice, e così la scheda «Nuova» della bacheca e la richiesta di un lavoro pianificato.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The board.">Bacheca.</b> <span data-en="What a wide window does with the list: A, the list takes the whole width and gains columns as it grows, or B, the list keeps today's columns and the selected task's panel stays open beside it, wider and with a preview of the file?">Cosa fa una finestra larga con l'elenco: A, l'elenco prende tutta la larghezza e guadagna colonne man mano che cresce, o B, l'elenco tiene le colonne di oggi e il pannello dell'attività selezionata resta aperto di fianco, più largo e con l'anteprima del file?</span> <em data-en="Recommended: A. More of each task shows without opening it, and the panel still opens on a click as today. B changes how the board works, because a task is always selected.">Consiglio: A. Di ogni attività si vede di più senza aprirla, e il pannello si apre ancora con un clic come oggi. B cambia il modo in cui la bacheca funziona, perché c'è sempre un'attività selezionata.</em></li>
+      <li><b data-en="The board.">Bacheca.</b> <span data-en="The columns in A: &quot;Files&quot; from about 1500 px of window (two names, then &quot;+ n&quot;), and &quot;Made with&quot; from about 1800 px (the skill it followed, then the AI). Once the files have their column, the line under the name says what the AI answered.">Le colonne di A: «File» da circa 1500 px di finestra (due nomi, poi «+ n»), e «Fatta con» da circa 1800 px (la skill seguita, poi l'AI). Quando i file hanno la loro colonna, la riga sotto il nome dice cosa ha risposto l'AI.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The board.">Bacheca.</b> <span data-en="The list has no largest width, and it's the same at every level that has the board, from Intermediate up. The Columns view, Projects and Jobs stay as they are.">L'elenco non ha una larghezza massima, ed è uguale a ogni livello che ha la bacheca, da Intermedio in su. La vista a colonne, Progetti e Lavori pianificati restano come sono.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+    </ol>
+  </details>
+
+  <section class="mk-feature" data-show="make">
+    <h2 data-en="1 · A skill written by the AI (#161)">1 · Una skill scritta dall'AI (#161)</h2>
+    <p data-en="Today &quot;New skill&quot; opens an empty skill that you write by hand. With this feature you describe what it should do, as you would to a colleague, and the AI writes its name, &quot;When to use it&quot; and &quot;What to do&quot;. The draft arrives in the editor you already know, where you check it, change it and save it. Try it: click an example or type a description, then &quot;Write the skill&quot;.">Oggi «Nuova skill» apre una skill vuota, da scrivere a mano. Con questa novità descrivi cosa deve saper fare, come lo diresti a un collega, e l'AI scrive il nome, «Quando usarla» e «Cosa fare». La bozza arriva nell'editor che conosci già, dove la controlli, la cambi e la salvi. Prova: clicca un esempio o scrivi una descrizione, poi «Scrivi la skill».</p>
+    <div class="mk-chips">
+      <span data-en="A new skill">Una skill nuova</span>
+      <button type="button" data-go="make:new" data-en="Empty">Vuota</button>
+      <button type="button" data-go="make:typed" data-en="Described">Descritta</button>
+      <button type="button" data-go="make:writing" data-en="The AI is writing">L'AI scrive</button>
+      <button type="button" data-go="make:draft" data-en="The draft">La bozza</button>
+      <button type="button" data-go="make:failed" data-en="It didn't work">Non riuscita</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="Where">Dove</span>
+      <button type="button" data-variant="a" data-en="A · in the new skill">A · nella skill nuova</button>
+      <button type="button" data-variant="b" data-en="B · a menu and a card">B · menu e scheda</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="By level">Per livello</span>
+      <button type="button" data-go="make:first" data-en="Beginner, no skills yet">Principiante, ancora nessuna skill</button>
+      <button type="button" data-go="make:advanced" data-en="Advanced: which AI writes it">Avanzato: quale AI scrive</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="try">
+    <h2 data-en="2 · Trying a skill's draft on a file (#162)">2 · Provare la bozza di una skill su un file (#162)</h2>
+    <p data-en="Today you find out whether a skill works only after saving it and starting a task. With this feature &quot;Try it&quot;, beside Save, runs the skill as it is on screen, unsaved changes included, on a file you choose. The AI works on a copy, the result shows next to the skill, and nothing lands among your tasks. Try it: choose the file, start the trial, then change a line of the skill.">Oggi scopri se una skill funziona solo dopo averla salvata e aver avviato un'attività. Con questa novità «Prova», accanto a Salva, fa lavorare la skill com'è sullo schermo, comprese le modifiche non salvate, su un file che scegli tu. L'AI lavora su una copia, il risultato si vede di fianco alla skill e niente finisce tra le tue attività. Prova: scegli il file, avvia la prova, poi cambia una riga della skill.</p>
+    <div class="mk-chips">
+      <span data-en="The trial">La prova</span>
+      <button type="button" data-go="try:ready" data-en="The button">Il pulsante</button>
+      <button type="button" data-go="try:setup" data-en="Choose the file">Scegli il file</button>
+      <button type="button" data-go="try:file" data-en="Ready to start">Pronta</button>
+      <button type="button" data-go="try:running" data-en="Working">Al lavoro</button>
+      <button type="button" data-go="try:result" data-en="The result">Il risultato</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="Where">Dove</span>
+      <button type="button" data-variant="a" data-en="A · beside the skill">A · di fianco alla skill</button>
+      <button type="button" data-variant="b" data-en="B · as a task">B · come attività</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="Afterwards">Dopo</span>
+      <button type="button" data-go="try:changed" data-en="The skill changed since">Skill cambiata dopo la prova</button>
+      <button type="button" data-go="try:failed" data-en="It didn't work">Non riuscita</button>
+      <button type="button" data-go="try:advanced" data-en="Advanced: which AI">Avanzato: quale AI</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="format">
+    <h2 data-en="3 · Bold and lists in the task box (#178)">3 · Grassetto ed elenchi nella casella delle attività (#178)</h2>
+    <p data-en="Today the task box takes plain text only. With this feature it holds bold, italic, bulleted lists and numbered lists, and the box looks the same until you use them. Select some words and a small bar comes up over them, as in the Skills editor. A line that starts with &quot;- &quot; or &quot;1. &quot; becomes a list. Your message then shows formatted in the task. Try it: select text in the box, or type &quot;- &quot; on a new line (Shift+Enter).">Oggi la casella delle attività prende solo testo semplice. Con questa novità tiene grassetto, corsivo, elenchi puntati ed elenchi numerati, e la casella resta uguale finché non li usi. Selezioni qualche parola e sopra compare una barretta, come nell'editor delle skill. Una riga che comincia con «- » o «1. » diventa un elenco. Il tuo messaggio si vede poi formattato nell'attività. Prova: seleziona del testo nella casella, o scrivi «- » su una riga nuova (Maiusc+Invio).</p>
+    <div class="mk-chips">
+      <span data-en="In the box">Nella casella</span>
+      <button type="button" data-go="format:plain" data-en="At rest">A riposo</button>
+      <button type="button" data-go="format:select" data-en="Text selected">Testo selezionato</button>
+      <button type="button" data-go="format:list" data-en="Bold and a list">Grassetto ed elenco</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="How">Come</span>
+      <button type="button" data-variant="a" data-en="A · bar over the selection">A · barretta sul testo</button>
+      <button type="button" data-variant="b" data-en="B · an Aa button">B · pulsante Aa</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="In the task">Nell'attività</span>
+      <button type="button" data-go="format:sent" data-en="The message sent">Il messaggio inviato</button>
+      <button type="button" data-go="format:reply" data-en="The reply box">La casella di risposta</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="board">
+    <h2 data-en="4 · The board's list in a wide window (#272)">4 · L'elenco della bacheca in una finestra larga (#272)</h2>
+    <p data-en="Today the board's list stops at 1040 px and stays on the left, so a wide window is half empty. In A the list takes the whole width, and from about 1500 px each task also shows the files it made, then from about 1800 px the skill and the AI it was made with. In B the list keeps today's columns and the task's panel stays open beside it, with a preview of the file. The window here is drawn at its real size, so on a small screen it shrinks to fit. Try it: change the width, click a row.">Oggi l'elenco della bacheca si ferma a 1040 px e resta a sinistra, quindi una finestra larga è mezza vuota. In A l'elenco prende tutta la larghezza, e da circa 1500 px ogni attività mostra anche i file che ha creato, poi da circa 1800 px la skill e l'AI con cui è stata fatta. In B l'elenco tiene le colonne di oggi e il pannello dell'attività resta aperto di fianco, con l'anteprima del file. La finestra qui è disegnata alla sua misura vera, quindi su uno schermo piccolo si rimpicciolisce per starci. Prova: cambia larghezza, clicca una riga.</p>
+    <div class="mk-chips">
+      <span data-en="Window width">Larghezza della finestra</span>
+      <button type="button" data-go="board:w1280">1280</button>
+      <button type="button" data-go="board:w1600">1600</button>
+      <button type="button" data-go="board:w1920">1920</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="The list">L'elenco</span>
+      <button type="button" data-variant="today" data-en="As it is today">Com'è oggi</button>
+      <button type="button" data-variant="a" data-en="A · more columns">A · più colonne</button>
+      <button type="button" data-variant="b" data-en="B · the panel stays open">B · pannello sempre aperto</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="At 1920">A 1920</span>
+      <button type="button" data-go="board:panel" data-en="A task selected">Un'attività selezionata</button>
+      <button type="button" data-go="board:mixed" data-en="Tasks in every state">Attività in ogni stato</button>
+    </div>
+  </section>
+
+  <div class="mk-scroll">
+    <div class="mk-stage">
+      <div class="mk-win">
+        <div class="mk-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="app mac">
+          <aside class="side">
+            <div class="chrome">
+              <span class="lights-space"></span>
+              <span class="grow"></span>
+              <button type="button" class="iconbtn" title="Comprimi la barra laterale (⌘B)" aria-label="Comprimi la barra laterale" data-en-title="Collapse sidebar (⌘B)" data-en-aria-label="Collapse sidebar" data-say="same"><span aria-hidden="true" class="ic" data-i="layout-leftbar-close"></span></button>
+            </div>
+            <div class="brand">
+              <svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true"><rect width="64" height="64" rx="14" fill="var(--ink)"></rect><path d="M14 17h36v6H35v26h-6V23H14z" fill="var(--canvas)"></path></svg>
+              <b>Tost Work</b>
+            </div>
+            <div class="search">
+              <span aria-hidden="true" class="ic" data-i="search"></span>
+              <input data-nav="search" role="combobox" aria-label="Cerca attività e progetti" aria-expanded="false" aria-autocomplete="list" placeholder="Cerca" maxlength="200" value="" data-en-aria-label="Search tasks and projects" data-en-placeholder="Search">
+            </div>
+            <nav aria-label="Sections">
+              <button type="button" data-nav="home" class="nav" data-go="format:plain" title="Nuova attività (⌘N)" data-en="New task" data-en-title="New task (⌘N)"><span aria-hidden="true" class="ic" data-i="edit"></span>Nuova attività</button>
+              <button type="button" data-nav="projects" class="nav" data-say="same" data-en="Projects"><span aria-hidden="true" class="ic" data-i="folder"></span>Progetti</button>
+              <button type="button" data-nav="skills" class="nav" data-go="try:ready" data-en="Skills"><span aria-hidden="true" class="ic" data-i="magic-2"></span>Skill</button>
+              <button type="button" data-nav="jobs" class="nav" data-hide="lvl-beginner" data-say="same" data-en="Jobs"><span aria-hidden="true" class="ic" data-i="calendar"></span>Lavori pianificati</button>
+              <button type="button" data-nav="board" class="nav" data-hide="lvl-beginner" data-go="board:w1280" data-en="Board"><span aria-hidden="true" class="ic" data-i="task"></span>Bacheca</button>
+            </nav>
+            <h4 data-en="Recent tasks">Attività recenti</h4>
+            <!-- Drawn by the script: the tasks of the board, and the one this mockup starts or tries. -->
+            <div id="recents" style="display: contents"></div>
+            <span class="spacer"></span>
+            <div class="me">
+              <button type="button" data-nav="profile" class="who-btn" data-say="same" title="Su di te" aria-label="Tost, Su di te" data-en-title="About you" data-en-aria-label="Tost, About you"><span class="avatar">T</span><span class="who grow truncate">Tost</span></button>
+              <button type="button" data-nav="settings" class="iconbtn" data-say="same" title="Impostazioni (⌘,)" aria-label="Impostazioni" data-en-title="Settings (⌘,)" data-en-aria-label="Settings"><span aria-hidden="true" class="ic" data-i="settings-3"></span></button>
+            </div>
+          </aside>
+
+          <!-- ===== Home ===== -->
+          <main class="main" data-screen="home">
+            <div class="top"></div>
+            <div class="scroll">
+              <div class="col home-col">
+                <div class="hello">
+                  <h1 data-en="Good evening, Tost.">Buonasera, Tost.<br><span data-en="What comes off the list?">Cosa togliamo dalla lista?</span></h1>
+                </div>
+                <div class="composer" id="home-box">
+                  <!-- new · 3 · The box's text can hold bold, italic and lists. The app's box is a plain text area today. -->
+                  <div class="rich" id="brief" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Cosa c'è da fare?" data-placeholder="Cosa c'è da fare?" data-en-aria-label="What should get done?" data-en-data-placeholder="What should get done?" spellcheck="false"></div>
+                  <div class="in">
+                    <button type="button" class="iconbtn" data-say="same" title="Allega file" aria-label="Allega file" data-en-title="Attach files" data-en-aria-label="Attach files"><span aria-hidden="true" class="ic" data-i="add"></span></button>
+                    <!-- new · 3 · B: the button that opens the four tools, and the tools beside it -->
+                    <span data-fmt-slot data-show="fmt-b" style="display: contents"></span>
+                    <span class="atts"></span>
+                    <button type="button" class="tbtn later" data-say="same" data-en="Save for later">Salva per dopo</button>
+                    <button type="button" class="send" id="start" title="Avvia l'attività (⌘↩)" aria-label="Avvia l'attività" data-en-title="Start task (⌘↩)" data-en-aria-label="Start task"><span aria-hidden="true" class="ic" data-i="arrow-up"></span></button>
+                  </div>
+                </div>
+                <div class="under">
+                  <button type="button" aria-haspopup="menu" aria-expanded="false" class="pick" data-say="same"><b>Alpi Logistica</b><span aria-hidden="true" class="ic" data-i="down"></span></button>
+                  <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Skill per questa attività: Automatica" class="pick skill-pick auto" data-say="same" data-en-aria-label="Skill for this task: Automatic"><span aria-hidden="true" class="ic lead" data-i="magic-2"></span><span class="name" data-en="Automatic skill">Skill automatica</span><span aria-hidden="true" class="ic" data-i="down"></span></button>
+                  <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="AI per questa attività: Equilibrato" class="pick model-pick" data-say="same" data-en-aria-label="AI for this task: Balanced"><b data-en="Balanced">Equilibrato</b><span aria-hidden="true" class="ic" data-i="down"></span></button>
+                </div>
+              </div>
+            </div>
+          </main>
+
+          <!-- ===== A task: the one started from the box (3), or a trial opened as a task (2 · B) ===== -->
+          <main class="main" data-screen="task">
+            <div class="top">
+              <span class="crumb" id="task-crumb"></span>
+              <span class="grow"></span>
+              <span id="task-top"></span>
+            </div>
+            <!-- new · 2 · B: what this task is, and the way back to the skill -->
+            <div class="trial-bar" id="trial-bar" hidden></div>
+            <div class="task">
+              <div class="mid">
+                <div class="scroll">
+                  <div class="col" id="task-col"></div>
+                  <div class="foot">
+                    <div class="col">
+                      <div class="working" role="status" id="task-working"><span class="pulse" aria-hidden="true"><i></i><i></i><i></i></span><span class="truncate" data-en="Working on it">Ci sto lavorando</span></div>
+                      <div class="composer" id="reply-box">
+                        <div class="rich" id="reply" contenteditable="true" role="textbox" aria-multiline="true" style="min-height: 44px;" spellcheck="false"></div>
+                        <div class="in">
+                          <button type="button" class="iconbtn" data-say="same" title="Allega file" aria-label="Allega file" data-en-title="Attach files" data-en-aria-label="Attach files"><span aria-hidden="true" class="ic" data-i="add"></span></button>
+                          <span data-fmt-slot data-show="fmt-b" style="display: contents"></span>
+                          <span class="atts"></span>
+                          <button type="button" class="send" id="reply-send" title="Invia (⌘↩)" aria-label="Invia" data-en-title="Send (⌘↩)" data-en-aria-label="Send" data-say="same"><span aria-hidden="true" class="ic" data-i="arrow-up"></span></button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="side-col">
+                <aside class="rp"><div class="body" id="task-panel"></div></aside>
+                <button type="button" class="result-row" data-say="same" id="task-report"><span aria-hidden="true" class="ic" data-i="flag"></span><span class="grow" data-en="Report this result">Segnala questo risultato</span></button>
+              </div>
+            </div>
+          </main>
+
+          <!-- ===== Skills, with a skill open ===== -->
+          <main class="main" data-screen="skills">
+            <div class="top">
+              <span class="crumb"><b data-en="Skills">Skill</b></span>
+              <span class="grow"></span>
+              <!-- Today this makes an empty skill. new · 1 · B: it opens a menu with the two ways to make one. -->
+              <button type="button" class="btn" style="height: 30px;" id="new-skill" data-hide="none-yet"><span aria-hidden="true" class="ic" data-i="add"></span><span data-en="New skill">Nuova skill</span></button>
+            </div>
+            <div class="skills" id="skills-grid">
+              <nav class="slist" aria-label="Skill" data-en-aria-label="Skills">
+                <div id="sl" style="display: contents"></div>
+                <div class="sep"></div>
+                <button type="button" class="sitem action" data-say="same" data-en="Import a skill"><span aria-hidden="true" class="ic" data-i="upload-2"></span>Importa una skill</button>
+              </nav>
+              <!-- With no skill of their own yet: the page's invitation. new · 1: it offers the AI too. -->
+              <div class="editor" id="invite" hidden>
+                <div class="col" style="padding-top: 96px;">
+                  <div class="hello"><h1 data-en="No skills yet.">Ancora nessuna skill.</h1></div>
+                  <p class="t2" style="font-size: 15px;" data-en="A skill is how you do a kind of work you do often, such as a proposal from call notes, written once. Every task follows it when the work matches.">Una skill è il modo in cui fai un lavoro che ripeti spesso, come una proposta dagli appunti di una chiamata, scritto una volta sola. Ogni attività la segue quando il lavoro corrisponde.</p>
+                  <div id="ai-slot-invite"></div>
+                </div>
+              </div>
+              <div class="editor" id="editor">
+                <div class="row">
+                  <input class="title-input grow" id="sk-title" aria-label="Nome della skill" maxlength="200" value="" data-en-aria-label="Skill name">
+                  <!-- new · 2 · Runs the skill as it is on screen on a file, before it's saved -->
+                  <button type="button" class="btn" id="try-btn" aria-pressed="false" data-show="try"><span aria-hidden="true" class="ic" data-i="play"></span><span data-en="Try it">Prova</span></button>
+                  <button type="button" class="btn dark" id="sk-save" disabled data-en="Save">Salva</button>
+                </div>
+                <p class="t3" style="margin-top: 4px;" id="sk-sub"></p>
+                <!-- new · 1 · A: the description for the AI, while the skill is empty, then the note over its draft -->
+                <div id="ai-slot-editor"></div>
+                <label class="doc-h" for="skill-when" data-en="When to use it">Quando usarla</label>
+                <textarea id="skill-when" class="editable area" rows="2" maxlength="1024" placeholder="Per esempio: quando l'utente chiede una proposta o un preventivo per un cliente." data-en-placeholder="For example: when the user asks for a proposal or a quote for a client."></textarea>
+                <div class="skel" id="when-skel" aria-hidden="true" hidden><i style="width: 88%"></i><i style="width: 46%"></i></div>
+                <div class="doc-h steps-h">
+                  <span aria-hidden="true" data-en="What to do">Cosa fare</span>
+                  <div class="seg" role="radiogroup" aria-label="Come modificare il testo" data-en-aria-label="How to edit the text" data-hide="lvl-beginner">
+                    <label><input class="sr" type="radio" name="skill-view" checked><span class="on" data-en="Formatted">Formattato</span></label>
+                    <label><input class="sr" type="radio" name="skill-view" data-say="same"><span>Markdown</span></label>
+                  </div>
+                </div>
+                <div class="md-editor" id="steps-box">
+                  <div class="md-body">
+                    <span class="md-placeholder" aria-hidden="true" id="steps-hint"><span data-en="The steps, one per line, as you'd explain them to a new colleague.">I passaggi, uno per riga, come li spiegheresti a un nuovo collega.</span><span class="md-placeholder-hint" data-en="Type / for headings and lists">Digita / per titoli ed elenchi</span></span>
+                    <div><div class="milkdown">
+                      <div contenteditable="true" role="textbox" aria-multiline="true" aria-label="Cosa fare" id="skill-steps" translate="no" class="ProseMirror editor" data-en-aria-label="What to do" spellcheck="false"></div>
+                    </div></div>
+                  </div>
+                </div>
+                <div class="skel" id="steps-skel" aria-hidden="true" hidden><i style="width: 34%"></i><i style="width: 92%"></i><i style="width: 81%"></i><i style="width: 28%"></i><i style="width: 86%"></i><i style="width: 64%"></i></div>
+                <div class="doc-h" data-en="Skill attachments">Allegati della skill</div>
+                <div class="outs" id="sk-files" style="margin-top: 0px; flex-wrap: wrap;"></div>
+              </div>
+              <!-- The side column as it is today -->
+              <aside class="smeta" id="smeta">
+                <h3 data-en="Where it's on">Dove è attiva</h3>
+                <p data-en="Every project. A task reads it when the work matches &quot;When to use it&quot;.">In tutti i progetti. Un'attività la legge quando il lavoro corrisponde a "Quando usarla".</p>
+                <div class="where-acts" data-hide="lvl-beginner none-yet"><button type="button" class="btn" data-say="same" data-en="Keep in one project only…">Tieni solo in un progetto…</button></div>
+                <div id="sk-meta" data-hide="none-yet" style="display: contents"></div>
+              </aside>
+              <!-- new · 2 · A: the trial takes the side column's place while it's open -->
+              <aside class="smeta trial" id="trial" aria-label="Prova" data-en-aria-label="Trial" hidden></aside>
+            </div>
+          </main>
+
+          <!-- ===== The board, as a list ===== -->
+          <main class="main board" data-screen="board" id="board">
+            <div class="board-page">
+              <div class="top">
+                <span class="grow"></span>
+                <button type="button" class="tbtn" data-say="same"><span aria-hidden="true" class="ic" data-i="add"></span><span data-en="New">Nuova</span></button>
+                <button type="button" class="iconbtn on" aria-label="Elenco" title="Elenco" aria-pressed="true" data-en-title="List" data-en-aria-label="List"><span aria-hidden="true" class="ic" data-i="list-check"></span></button>
+                <button type="button" class="iconbtn" aria-label="Colonne" title="Colonne" aria-pressed="false" data-say="columns" data-en-title="Columns" data-en-aria-label="Columns"><span aria-hidden="true" class="ic" data-i="layout"></span></button>
+                <button type="button" class="iconbtn" aria-haspopup="menu" aria-expanded="false" aria-label="Opzioni di visualizzazione" title="Opzioni di visualizzazione" data-say="same" data-en-title="Display options" data-en-aria-label="Display options"><span aria-hidden="true" class="ic" data-i="settings-6"></span></button>
+              </div>
+              <div class="scroll">
+                <div class="board-wrap">
+                  <div class="bhead">
+                    <h1 data-en="Board">Bacheca</h1>
+                    <div class="seg" role="radiogroup" aria-label="Mostra" data-en-aria-label="Show" id="board-filters"></div>
+                  </div>
+                  <!-- Drawn by the script. new · 4 · A: the Files and Made with columns, shown when the list is wide enough. -->
+                  <div class="board-list" id="board-list"></div>
+                </div>
+              </div>
+            </div>
+            <aside class="bpanel" id="board-panel" hidden></aside>
+          </main>
+        </div>
+
+        <!-- new · 1 · B: the two ways to make a skill, under New skill -->
+        <div class="menu model-menu float" id="new-menu" role="menu" tabindex="-1" hidden>
+          <button type="button" role="menuitem" class="menu-item model-item" data-new="hand"><span aria-hidden="true" class="ic model-icon" data-i="pencil"></span><span class="model-text"><b data-en="Write it yourself">Scrivila tu</b><span class="model-d" data-en="You start from an empty skill.">Parti da una skill vuota.</span></span></button>
+          <button type="button" role="menuitem" class="menu-item model-item" data-new="ai"><span aria-hidden="true" class="ic model-icon" data-i="sparkles"></span><span class="model-text"><b data-en="Describe it to the AI">Descrivila all'AI</b><span class="model-d" data-en="The AI writes the first draft, and you check it and save it.">L'AI scrive la prima bozza, tu la controlli e la salvi.</span></span></button>
+        </div>
+
+        <!-- The app's card: new · 1 · B, the description for the AI; new · 2 · B, the file and the request of a trial. -->
+        <div class="dlg-backdrop" id="backdrop" aria-hidden="true" hidden></div>
+        <div class="dlg ai-dlg" id="ai-dlg" role="dialog" aria-modal="true" aria-labelledby="ai-dlg-title" tabindex="-1" hidden>
+          <h2 class="dlg-title" id="ai-dlg-title" data-en="New skill with the AI">Nuova skill con l'AI</h2>
+          <div id="ai-slot-card" style="display: contents"></div>
+        </div>
+        <div class="dlg trial-dlg" id="trial-dlg" role="dialog" aria-modal="true" aria-labelledby="trial-dlg-title" tabindex="-1" hidden></div>
+
+        <div class="mk-say" id="say" role="status" hidden></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+  // Each state: the screen behind it, the level it's shown at (Intermediate unless it says), the window's size
+  // (1280×800 unless it says) and where a narrow page scrolls to (x, from 0 = left to 1 = right).
+  const SKILLS = { screen: "skills", x: 0.6 };
+  const FEATURES = {
+    make: {
+      new: SKILLS,
+      typed: SKILLS,
+      writing: SKILLS,
+      draft: SKILLS,
+      failed: SKILLS,
+      first: { ...SKILLS, level: "beginner" },
+      advanced: { ...SKILLS, level: "advanced" },
+    },
+    try: {
+      ready: { ...SKILLS, x: 1 },
+      setup: { ...SKILLS, x: 1 },
+      file: { ...SKILLS, x: 1 },
+      running: { ...SKILLS, x: 1 },
+      result: { ...SKILLS, x: 1 },
+      changed: { ...SKILLS, x: 1 },
+      failed: { ...SKILLS, x: 1 },
+      advanced: { ...SKILLS, x: 1, level: "advanced" },
+    },
+    format: {
+      plain: { screen: "home", x: 0.6 },
+      select: { screen: "home", x: 0.6 },
+      list: { screen: "home", x: 0.6 },
+      sent: { screen: "task", x: 0.5 },
+      reply: { screen: "task", x: 0.5 },
+    },
+    board: {
+      w1280: { screen: "board", w: 1280, h: 800, x: 0 },
+      w1600: { screen: "board", w: 1600, h: 900, x: 0 },
+      w1920: { screen: "board", w: 1920, h: 1080, x: 0 },
+      panel: { screen: "board", w: 1920, h: 1080, x: 0 },
+      mixed: { screen: "board", w: 1920, h: 1080, x: 0 },
+    },
+  };
+  const first = (feature) => Object.keys(FEATURES[feature])[0];
+  const S = { feature: "make", state: "new", lang: "it", theme: "light", bare: false, screen: "skills", variant: "a" };
+
+  // ----- Language: the Italian is in the page, the English in data-en (text) and data-en-<attribute>.
+  const ATTRS = ["title", "aria-label", "placeholder", "data-placeholder"];
+  const textNodes = (el) => [...el.childNodes].filter((n) => n.nodeType === 3 && n.nodeValue.trim());
+  for (const el of $$("[data-en]")) el.dataset.it = textNodes(el).map((n) => n.nodeValue).join("¦");
+  for (const at of ATTRS)
+    for (const el of $$(`[data-en-${at}]`)) el.setAttribute(`data-it-${at}`, el.getAttribute(at) ?? "");
+  const paint = (el) => {
+    if (el.dataset.en !== undefined) {
+      const parts = (S.lang === "en" ? el.dataset.en : el.dataset.it).split("¦");
+      const nodes = textNodes(el);
+      if (nodes.length) nodes.forEach((n, i) => (n.nodeValue = parts[i] ?? ""));
+      else el.append(parts[0]);
+    }
+    for (const at of ATTRS) {
+      const v = el.getAttribute(`data-${S.lang}-${at}`);
+      if (v !== null) el.setAttribute(at, v);
+    }
+  };
+  const tr = (it, en) => (S.lang === "en" ? en : it);
+  const two = (pair) => (Array.isArray(pair) ? pair[S.lang === "en" ? 1 : 0] : pair);
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+  // ----- Icons: MingCute files drawn as masks, as the app's Icon component does.
+  const icons = (root = document) => {
+    for (const el of $$(".ic[data-i]", root)) el.style.maskImage = el.style.webkitMaskImage = `url("assets/icons/${el.dataset.i}.svg")`;
+  };
+  const ic = (name, cls = "") => `<span aria-hidden="true" class="ic${cls ? ` ${cls}` : ""}" data-i="${name}"></span>`;
+  const PULSE = '<span class="pulse" aria-hidden="true"><i></i><i></i><i></i></span>';
+  const thumb = (kind) => `<span class="thumb${kind === "doc" ? "" : ` ${kind}`}">${"<i></i>".repeat(kind === "sheet" ? 9 : kind === "brief" ? 3 : 5)}</span>`;
+  const thumbOf = (name) => thumb(/\.xlsx$/.test(name) ? "sheet" : "doc");
+
+  // ===== The invented data. Every text is [Italian, English]. =====
+  const PROJECT = "Alpi Logistica";
+  const AI = "ChatGPT";
+  const PICK = ["Equilibrato", "Balanced"];
+  const SKILL = {
+    proposte: {
+      folder: "proposte-commerciali",
+      title: ["Proposte commerciali", "Sales proposals"],
+      when: ["Quando l'utente chiede una proposta o un preventivo per un cliente.", "When the user asks for a proposal or a quote for a client."],
+      steps: [
+        "## Prima di scrivere\n\n1. Leggi gli appunti della chiamata e **elenca le richieste** del cliente.\n2. Apri `modello-proposta.docx` e compila una sezione alla volta.\n\n## Prezzi\n\n- Sempre **senza IVA**, arrotondati a 50 €.\n- Lo sconto massimo è il *10%*.",
+        "## Before you write\n\n1. Read the notes of the call and **list what the client asked for**.\n2. Open `modello-proposta.docx` and fill in one section at a time.\n\n## Prices\n\n- Always **without VAT**, rounded to €50.\n- The largest discount is *10%*.",
+      ],
+      files: ["modello-proposta.docx"],
+      used: 6,
+      versions: [
+        [3, ["Sconto al 10%", "10% discount"]],
+        [2, ["Aggiunti i prezzi", "Prices added"]],
+        [1, null],
+      ],
+    },
+    prezzi: { folder: "tabella-prezzi", title: ["Tabella prezzi", "Price table"], versions: [[1, null]] },
+    tono: { folder: "tono-di-voce", title: ["Tono di voce", "Tone of voice"], versions: [[1, null]] },
+    verbale: { folder: "verbale-di-riunione", title: ["Verbale di riunione", "Meeting minutes"], versions: [[2, null]] },
+    // The skill "New skill" makes: empty, and never saved.
+    nuova: { folder: ["nuova-skill", "new-skill"], title: ["Nuova skill", "New skill"], when: ["", ""], steps: ["", ""], files: [], used: 0, versions: [] },
+  };
+  const OWN = ["proposte", "prezzi", "tono", "verbale"];
+  const GUIDE = {
+    email: ["Email", "Emails"],
+    excel: ["Fogli Excel", "Excel workbooks"],
+    pdf: ["File PDF", "PDF files"],
+    powerpoint: ["Presentazioni PowerPoint", "PowerPoint presentations"],
+    word: ["Documenti Word", "Word documents"],
+  };
+  const titleOf = (id) => two(SKILL[id]?.title ?? GUIDE[id]);
+
+  // 1 · What the user describes, and what the AI writes from it. The three examples under the box fill it in.
+  const EXAMPLES = [
+    {
+      label: ["Solleciti di pagamento", "Payment reminders"],
+      text: [
+        "Scrivo spesso ai clienti che non hanno pagato una fattura. Voglio un'email cortese ma ferma, con il numero della fattura, l'importo e una nuova scadenza. Dal secondo sollecito il tono è più deciso.",
+        "I often write to clients who haven't paid an invoice. I want an email that is polite but firm, with the invoice number, the amount and a new due date. From the second reminder on the tone is firmer.",
+      ],
+    },
+    {
+      label: ["Verbali di riunione", "Meeting minutes"],
+      text: [
+        "Dopo ogni riunione ho la trascrizione e mi serve un verbale di una pagina: chi c'era, le decisioni prese e chi fa cosa entro quando.",
+        "After every meeting I have the transcript and I need one page of minutes: who was there, the decisions made and who does what by when.",
+      ],
+    },
+    {
+      label: ["Risposte ai clienti", "Replies to clients"],
+      text: [
+        "Quando un cliente chiede informazioni su un corso, rispondo con le date, il prezzo senza IVA e come iscriversi, in poche righe e dando del Lei.",
+        "When a client asks about a course, I reply with the dates, the price without VAT and how to sign up, in a few lines and in a formal tone.",
+      ],
+    },
+  ];
+  const DRAFTED = {
+    title: ["Solleciti di pagamento", "Payment reminders"],
+    when: ["Quando l'utente chiede di sollecitare un cliente per una fattura non pagata.", "When the user asks to remind a client about an unpaid invoice."],
+    steps: [
+      "## Prima di scrivere\n\n1. Trova il **numero della fattura**, l'importo e la data di scadenza.\n2. Controlla se è il primo sollecito o uno successivo.\n\n## L'email\n\n- Apri ricordando la fattura, con importo e scadenza.\n- Proponi una **nuova scadenza** a 7 giorni.\n- Al primo sollecito il tono è cortese, dal secondo è più deciso.\n- Chiudi con i dati per il bonifico.",
+      "## Before you write\n\n1. Find the **invoice number**, the amount and the due date.\n2. Check whether this is the first reminder or a later one.\n\n## The email\n\n- Open by recalling the invoice, with its amount and due date.\n- Offer a **new due date** 7 days away.\n- The first reminder is polite, and from the second the tone is firmer.\n- End with the details for the bank transfer.",
+    ],
+    decided: [
+      ["la nuova scadenza a 7 giorni", "the new due date, 7 days away"],
+      ["i dati per il bonifico in chiusura", "the bank details at the end"],
+    ],
+  };
+
+  // 2 · The trial: the file, what the AI did with the draft and what it made.
+  const TRIAL = {
+    file: "appunti-chiamata-ferraris.docx",
+    ask: ["Usa questa skill su questo file.", "Use this skill on this file."],
+    made: "proposta-ferraris-trasporti.docx",
+    doing: [
+      ["eye-2", ["Leggo appunti-chiamata-ferraris.docx", "Reading appunti-chiamata-ferraris.docx"]],
+      ["magic-2", ["Leggo la skill Proposte commerciali", "Reading the Sales proposals skill"]],
+      ["eye-2", ["Leggo modello-proposta.docx", "Reading modello-proposta.docx"]],
+      ["pencil", ["Scrivo proposta-ferraris-trasporti.docx", "Writing proposta-ferraris-trasporti.docx"]],
+    ],
+    answer: [
+      "Ho scritto la proposta per Ferraris Trasporti dal modello, una sezione alla volta. I prezzi sono senza IVA, arrotondati a 50 €, con lo sconto del 12%.",
+      "I wrote the proposal for Ferraris Trasporti from the template, one section at a time. Prices are without VAT, rounded to €50, with the 12% discount.",
+    ],
+    decided: [
+      "Ha deciso da sé la validità dell'offerta, 30 giorni, perché gli appunti non la dicono.",
+      "It decided the offer's validity by itself, 30 days, because the notes don't say.",
+    ],
+    time: ["48 s", "48 s"],
+    // The first page of the file the trial made, as the app previews a Word file.
+    preview: [
+      ["Proposta per Ferraris Trasporti", [["Prezzi", "I prezzi sono senza IVA, arrotondati a 50 €. Lo sconto concordato è del 12%."]]],
+      ["Proposal for Ferraris Trasporti", [["Prices", "Prices are without VAT, rounded to €50. The agreed discount is 12%."]]],
+    ],
+  };
+  // The unsaved change the trial runs with: the discount, which the saved skill has at 10%.
+  const UNSAVED = (text) => text.replace("10%", "12%");
+
+  // 3 · The request typed in the task box: plain, and with bold and a list.
+  const BRIEF = {
+    plain: [
+      "Prepara l'offerta per il corso di gennaio di Alpi Logistica, come quella di ottobre ma con i prezzi nuovi.",
+      "Prepare the offer for Alpi Logistica's January course, like October's but with the new prices.",
+    ],
+    marked: ["con i prezzi nuovi", "with the new prices"],
+    rich: [
+      "<div>Prepara l'offerta per il corso di gennaio di Alpi Logistica, come quella di ottobre ma <b>con i prezzi nuovi</b>.</div><div>Ricordati di:</div><ul><li>usare il modello dell'offerta di ottobre</li><li>mettere le date: 12, 19 e 26 gennaio</li><li>lasciare <b>fuori</b> le spese di viaggio</li></ul>",
+      "<div>Prepare the offer for Alpi Logistica's January course, like October's but <b>with the new prices</b>.</div><div>Remember to:</div><ul><li>use the template of October's offer</li><li>put in the dates: 12, 19 and 26 January</li><li>leave travel costs <b>out</b></li></ul>",
+    ],
+    title: ["Prepara l'offerta per il corso di gennaio di Alpi…", "Prepare the offer for Alpi Logistica's January…"],
+    reply: [
+      "<div>Aggiungi in fondo:</div><ol><li>la <b>validità</b> dell'offerta, 30 giorni</li><li>il referente per le iscrizioni</li></ol>",
+      "<div>Add at the end:</div><ol><li>how long the offer is <b>valid</b>, 30 days</li><li>the contact for sign-ups</li></ol>",
+    ],
+    answer: [
+      "Ho preparato l'offerta dal modello di ottobre, con i prezzi del listino 2027 e le tre date di gennaio. Le spese di viaggio non ci sono.",
+      "I prepared the offer from October's template, with the 2027 price list and the three January dates. Travel costs aren't in it.",
+    ],
+  };
+
+  // 4 · The board's tasks: the five finished ones of the screenshot in the issue, then four in the other states.
+  const DOC = (title, parts) => `<h4>${title}</h4>${parts.map(([h, p]) => `<h5>${h}</h5><p>${p}</p>`).join("")}`;
+  const SHEET = (rows) => `<table>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
+  const TASKS = [
+    {
+      id: "contratto",
+      title: ["Traduci in inglese il contratto di noleggio", "Translate the rental contract into English"],
+      project: null,
+      files: ["contratto-noleggio-EN.docx"],
+      says: ["Ho tradotto le 6 pagine. Le clausole 4 e 9 sono da far rivedere a un legale.", "I translated all 6 pages. Clauses 4 and 9 should be checked by a lawyer."],
+      guides: ["word"],
+      ai: "ChatGPT",
+      pick: ["Equilibrato", "Balanced"],
+      when: "20:49",
+      preview: DOC("Vehicle Rental Agreement", [
+        ["1. Parties", "This agreement is made between the lessor and the lessee named on the first page, for the vehicle described in Annex A."],
+        ["2. Term", "The rental runs for 24 months from the date of delivery and is renewed only in writing."],
+        ["3. Fee", "The monthly fee is due within 30 days of the invoice date, by bank transfer."],
+        ["4. Liability", "The lessee is liable for damage to the vehicle that the insurance does not cover."],
+      ]),
+    },
+    {
+      id: "ferraris",
+      title: ["Scrivi una proposta per Ferraris Trasporti dagli appunti della chiamata", "Write a proposal for Ferraris Trasporti from the notes of the call"],
+      project: PROJECT,
+      files: ["proposta-ferraris.docx", "prezzi-ferraris.xlsx", "riepilogo-chiamata.pdf"],
+      says: ["Proposta in sei sezioni dal modello, con la tabella dei prezzi senza IVA.", "A proposal in six sections from the template, with the price table without VAT."],
+      skill: "proposte",
+      ai: "Claude",
+      pick: ["Approfondito", "Thorough"],
+      when: "17:32",
+      preview: [
+        DOC("Proposta per Ferraris Trasporti", [
+          ["Cosa ci avete chiesto", "Un corso di tre giornate sull'uso dell'AI in ufficio, per i dodici impiegati della sede di Biella."],
+          ["Cosa proponiamo", "Tre giornate in sede, a gennaio, con esercizi sui vostri documenti: offerte, bolle e solleciti."],
+          ["Prezzi", "I prezzi sono senza IVA e comprendono i materiali. Lo sconto concordato è del 10%."],
+          ["Tempi", "Le date si fissano entro dieci giorni dalla conferma."],
+        ]),
+        DOC("Proposal for Ferraris Trasporti", [
+          ["What you asked for", "A three-day course on using AI in the office, for the twelve clerks of the Biella branch."],
+          ["What we propose", "Three days on site, in January, with exercises on your own documents: offers, delivery notes and reminders."],
+          ["Prices", "Prices are without VAT and include the materials. The agreed discount is 10%."],
+          ["Timing", "The dates are set within ten days of your confirmation."],
+        ]),
+      ],
+    },
+    {
+      id: "corrieri",
+      title: ["Confronta le tariffe dei tre corrieri", "Compare the rates of the three couriers"],
+      project: PROJECT,
+      files: [],
+      says: ["Sotto i 30 kg conviene il secondo corriere, a 6,90 € a collo. Sopra i 30 kg il terzo.", "Under 30 kg the second courier is cheapest, at €6.90 a parcel. Over 30 kg, the third."],
+      ai: "ChatGPT",
+      pick: ["Veloce", "Fast"],
+      when: ["19 dic", "19 Dec"],
+    },
+    {
+      id: "spese",
+      title: ["Riassumi le spese di ottobre in una tabella", "Summarise October's expenses in a table"],
+      project: null,
+      files: ["spese-ottobre.xlsx"],
+      says: ["42 voci in cinque categorie. Il totale di ottobre è 3.870 €.", "42 items in five categories. October's total is €3,870."],
+      guides: ["excel"],
+      ai: "ChatGPT",
+      pick: ["Equilibrato", "Balanced"],
+      when: ["19 dic", "19 Dec"],
+      preview: [
+        SHEET([["Categoria", "Voci", "Totale"], ["Viaggi", "11", "1.240 €"], ["Materiali", "9", "860 €"], ["Software", "6", "540 €"], ["Sale", "4", "920 €"], ["Altro", "12", "310 €"], ["Totale", "42", "3.870 €"]]),
+        SHEET([["Category", "Items", "Total"], ["Travel", "11", "€1,240"], ["Materials", "9", "€860"], ["Software", "6", "€540"], ["Rooms", "4", "€920"], ["Other", "12", "€310"], ["Total", "42", "€3,870"]]),
+      ],
+    },
+    {
+      id: "listino",
+      title: ["Prepara il listino prezzi 2027", "Prepare the 2027 price list"],
+      project: PROJECT,
+      files: ["listino-2027.xlsx", "listino-2027.pdf"],
+      says: ["Prezzi del 2026 aumentati del 4% e arrotondati a 50 €.", "The 2026 prices raised by 4% and rounded to €50."],
+      skill: "prezzi",
+      ai: "Claude",
+      pick: ["Equilibrato", "Balanced"],
+      when: ["17 dic", "17 Dec"],
+      preview: [
+        SHEET([["Corso", "Giorni", "Prezzo 2027"], ["AI in ufficio", "3", "4.700 €"], ["Excel con l'AI", "2", "3.150 €"], ["Scrivere con l'AI", "1", "1.600 €"], ["Affiancamento", "5", "6.250 €"]]),
+        SHEET([["Course", "Days", "2027 price"], ["AI in the office", "3", "€4,700"], ["Excel with AI", "2", "€3,150"], ["Writing with AI", "1", "€1,600"], ["Coaching", "5", "€6,250"]]),
+      ],
+    },
+  ];
+  for (const task of TASKS) task.place = "recent";
+  const OTHERS = [
+    {
+      id: "aggiorna",
+      place: "needs-you",
+      title: ["Aggiorna la proposta con i nuovi prezzi", "Update the proposal with the new prices"],
+      project: PROJECT,
+      files: [],
+      line: ["L'attività vuole sostituire proposta-alpi.docx", "The task wants to replace proposta-alpi.docx"],
+      skill: "proposte",
+      ai: "ChatGPT",
+      pick: ["Equilibrato", "Balanced"],
+      when: "21:02",
+    },
+    {
+      id: "dicembre",
+      place: "needs-you",
+      title: ["Prepara l'offerta per il corso di dicembre", "Prepare the offer for the December course"],
+      project: PROJECT,
+      files: [],
+      line: ["Ti chiede: i prezzi vanno con o senza IVA?", "Asks you: are the prices with or without VAT?"],
+      ai: "ChatGPT",
+      pick: ["Equilibrato", "Balanced"],
+      when: "20:58",
+    },
+    {
+      id: "fatture",
+      place: "running",
+      title: ["Riordina le fatture del terzo trimestre", "Sort the invoices of the third quarter"],
+      project: null,
+      files: [],
+      line: ["Passo 2 di 5 · Rinomino le fatture di agosto", "Step 2 of 5 · Renaming August's invoices"],
+      ai: "Claude",
+      pick: ["Veloce", "Fast"],
+      when: "21:04",
+    },
+    {
+      id: "scadenze",
+      place: "draft",
+      title: ["Controlla le scadenze dei contratti di gennaio", "Check the contracts that run out in January"],
+      project: PROJECT,
+      files: [],
+      line: ["Richiesta scritta, non ancora avviata", "Brief written, not started"],
+      when: "20:54",
+    },
+  ];
+  const GROUPS = [
+    ["needs-you", ["Tocca a te", "Needs you"]],
+    ["running", ["In corso", "Running"]],
+    ["draft", ["Bozze", "Drafts"]],
+    ["recent", ["Fatte negli ultimi 7 giorni", "Done in the last 7 days"]],
+  ];
+  const taskById = (id) => [...OTHERS, ...TASKS].find((t) => t.id === id);
+
+  // What the mockup holds besides the state's name. `open`: the skill open in Skills; `none`: the user has no skill
+  // yet; `make`: the description for the AI (phase: off, empty, typed, writing, draft, failed; `filled`: how many of the
+  // three fields have arrived); `trial`: the trial of a draft (phase: closed, setup, file, running, result, changed,
+  // failed; `steps`: how many lines of work show); `edits`: what was typed in the skill; `sel`: the board's selected
+  // task; `tools`: the task box's tools are open (3 · B).
+  let M;
+  const fresh = () => ({
+    open: "proposte",
+    none: false,
+    make: { phase: "off", text: "", filled: 0, menu: false, card: false, redo: false },
+    trial: { phase: "closed", card: false, steps: 3, ask: null },
+    edits: {},
+    sel: null,
+    tools: false,
+    sent: null,
+  });
+  let timers = [];
+  const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+  const stopTimers = () => (timers.forEach(clearTimeout), (timers = []));
+  const config = () => FEATURES[S.feature][S.state];
+  const level = () => config().level ?? "intermediate";
+  const atLeast = (wanted) => ["beginner", "intermediate", "advanced", "expert"].indexOf(level()) >= ["beginner", "intermediate", "advanced", "expert"].indexOf(wanted);
+  /** The trial opened as a task (2 · B) leaves Skills for the task's screen. */
+  const screenNow = () => (S.feature === "try" && S.variant === "b" && ["running", "result"].includes(M.trial.phase) ? "task" : config().screen);
+
+  // ===== The sidebar's recent tasks =====
+  const paintRecents = () => {
+    const row = (title, st, on = false, tag = "") =>
+      `<div class="rec split${on ? " on" : ""}"><button type="button" class="open" data-say="same"><span class="truncate grow">${esc(title)}</span>${tag}${st}</button><button type="button" class="more" data-say="same" aria-label="${tr("Altro per", "More for")} ${esc(title)}" title="${tr("Altro per", "More for")} ${esc(title)}">${ic("more-1")}</button></div>`;
+    const review = `<span class="st review" role="img" aria-label="${tr("da vedere", "to check")}" title="${tr("da vedere", "to check")}"><i class="dot"></i></span>`;
+    const run = `<span class="st run" role="img" aria-label="${tr("al lavoro", "working")}" title="${tr("al lavoro", "working")}"><svg class="spinner" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" opacity="0.25"></circle><path d="M8 2a6 6 0 0 1 6 6"></path></svg></span>`;
+    let h = "";
+    // The task this mockup starts from the box, and the trial that B lists as a task.
+    if (S.screen === "task" && S.feature === "format") h += row(two(BRIEF.title), S.state === "sent" ? run : review, true);
+    if (S.screen === "task" && S.feature === "try") h += row(`${tr("Prova", "Trial")}: ${titleOf("proposte")}`, M.trial.phase === "running" ? run : "", true, `<span class="tag">${tr("prova", "trial")}</span>`);
+    for (const task of TASKS) h += row(two(task.title), review);
+    $("#recents").innerHTML = h;
+  };
+
+  // ===== 1 and 2 · Skills, with a skill open =====
+  const inline = (s) =>
+    esc(s)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/\*([^*\s][^*]*)\*/g, "<em>$1</em>");
+  /** The Markdown as the formatted editor shows it: headings, lists, bold, italic and code. */
+  const formatted = (text) =>
+    text
+      .replace(/^(#{1,4} .*)\n(?!\n)/gm, "$1\n\n")
+      .split(/\n{2,}/)
+      .filter((block) => block.trim())
+      .map((block) => {
+        const lines = block.split("\n");
+        const heading = /^(#{1,4}) (.*)$/.exec(block);
+        if (heading && lines.length === 1) return `<h${heading[1].length}>${inline(heading[2])}</h${heading[1].length}>`;
+        if (lines.every((l) => /^\d+\. /.test(l))) return `<ol>${lines.map((l) => `<li><p>${inline(l.replace(/^\d+\. /, ""))}</p></li>`).join("")}</ol>`;
+        if (lines.every((l) => /^[-*] /.test(l))) return `<ul>${lines.map((l) => `<li><p>${inline(l.slice(2))}</p></li>`).join("")}</ul>`;
+        return `<p>${inline(lines.join(" "))}</p>`;
+      })
+      .join("");
+  /** How many of the AI's three fields show: all of them in a draft, the ones that arrived while it writes. */
+  const arrived = () => (M.make.phase === "draft" || M.make.redo ? 3 : M.make.phase === "writing" ? M.make.filled : 0);
+  /** The open skill's fields: the saved text, or for the new skill what the AI wrote so far. */
+  const fields = () => {
+    const skill = SKILL[M.open];
+    if (M.open !== "nuova") return { title: two(skill.title), when: two(skill.when), steps: S.feature === "try" ? UNSAVED(two(skill.steps)) : two(skill.steps) };
+    const n = arrived();
+    return { title: n >= 1 ? two(DRAFTED.title) : two(skill.title), when: n >= 2 ? two(DRAFTED.when) : "", steps: n >= 3 ? two(DRAFTED.steps) : "" };
+  };
+  const aiLine = () => `${AI} · ${two(PICK)}`;
+  const aiPick = () => `<button type="button" aria-haspopup="menu" aria-expanded="false" class="pick model-pick" data-say="aimenu" aria-label="${tr("AI che scrive", "The AI that writes")}: ${aiLine()}"><b>${aiLine()}</b>${ic("down")}</button>`;
+  const writingLine = () => {
+    const what = [tr("il nome", "the name"), tr("«Quando usarla»", '"When to use it"'), tr("«Cosa fare»", '"What to do"')][Math.min(M.make.filled, 2)];
+    return `<div class="working" role="status">${PULSE}<span class="truncate">${tr(`${AI} scrive ${what}`, `${AI} is writing ${what}`)}</span></div>`;
+  };
+  const examples = () =>
+    `<p class="ai-ex"><span>${tr("Esempi:", "Examples:")}</span>${EXAMPLES.map((e, i) => `<button type="button" data-ai-ex="${i}">${esc(two(e.label))}</button>`).join("")}</p>`;
+  const aiError = () =>
+    `<p class="fld-error ai-error" role="alert">${ic("alert")}<span>${tr(`${AI} non ha risposto, quindi la skill non è stata scritta. La descrizione è ancora qui: riprova tra poco.`, `${AI} didn't answer, so the skill wasn't written. Your description is still here: try again in a moment.`)}</span></p>`;
+  const AI_PLACEHOLDER = () => tr("Cosa deve saper fare questa skill? Scrivilo come lo diresti a un collega.", "What should this skill know how to do? Write it as you'd say it to a colleague.");
+  /** 1 · A: the box in a new skill (or in the page's invitation), then the note over the draft. */
+  const makeBox = (invite = false) => {
+    const m = M.make;
+    const busy = m.phase === "writing";
+    let h = `<div class="ai-make">`;
+    if (!invite) h += `<label class="doc-h" for="ai-text">${tr("Descrivila all'AI", "Describe it to the AI")}</label>`;
+    h += `<div class="composer ai-box"><textarea id="ai-text" data-ai-text rows="3" maxlength="2000" aria-label="${tr("Descrivi la skill all'AI", "Describe the skill to the AI")}" placeholder="${AI_PLACEHOLDER()}"${busy ? " readonly" : ""}>${esc(m.text)}</textarea><div class="in">`;
+    h += busy ? writingLine() : "";
+    h += `<span class="grow"></span>`;
+    h += busy
+      ? `<button type="button" class="btn" data-ai-stop>${ic("stop")}${tr("Interrompi", "Stop")}</button>`
+      : `<button type="button" class="btn dark" data-ai-go${m.text.trim() ? "" : " disabled"}>${tr("Scrivi la skill", "Write the skill")}</button>`;
+    h += `</div></div>`;
+    // From Advanced the box says which AI writes, under it, where the task box has its own choice.
+    if (atLeast("advanced") && !busy) h += `<div class="under">${aiPick()}</div>`;
+    if (m.phase === "failed") h += aiError();
+    if (!busy) h += examples();
+    if (!busy && !invite) h += `<p class="ai-hint">${tr("L'AI compila i campi qui sotto, e niente è salvato finché non premi Salva. Se preferisci, scrivili tu.", "The AI fills in the fields below, and nothing is saved until you press Save. If you prefer, write them yourself.")}</p>`;
+    if (invite) h += `<p class="invite-or"><span>${tr("oppure", "or")}</span><button type="button" class="btn" data-new="hand">${ic("pencil")}${tr("Scrivila tu", "Write it yourself")}</button></p>`;
+    return `${h}</div>`;
+  };
+  const makeNote = () =>
+    `<div class="md-note ai-note">${ic("information")}<div><span><b>${tr(`Bozza scritta da ${AI}`, `Draft written by ${AI}`)}</b> ${tr("dalla tua descrizione. Controlla i tre campi, cambia quello che non va e premi Salva.", "from your description. Check the three fields, change what isn't right and press Save.")}</span><br><span>${tr("Queste cose non le avevi dette e le ha decise l'AI:", "You hadn't said these, so the AI decided them:")} ${DRAFTED.decided.map(two).join(", ")}.</span><div class="acts"><button type="button" class="btn" data-ai-redo>${ic("refresh-2")}${tr("Riscrivi", "Rewrite")}</button><button type="button" class="btn" data-ai-discard>${tr("Scarta la bozza", "Discard the draft")}</button></div></div></div>`;
+  /** 1 · B: the same description in a card. */
+  const makeCard = () => {
+    const m = M.make;
+    const busy = m.phase === "writing";
+    let h = `<p class="dlg-sub">${tr("Descrivi cosa deve saper fare. L'AI scrive il nome, «Quando usarla» e «Cosa fare», e la bozza si apre nell'editor, dove la controlli e la salvi.", 'Describe what it should know how to do. The AI writes the name, "When to use it" and "What to do", and the draft opens in the editor, where you check it and save it.')}</p>`;
+    h += `<label class="fld"><span>${tr("Cosa deve saper fare", "What it should know how to do")}</span><textarea class="input area" data-ai-text maxlength="2000" placeholder="${AI_PLACEHOLDER()}"${busy ? " readonly" : ""}>${esc(m.text)}</textarea></label>`;
+    if (m.phase === "failed") h += aiError();
+    if (!busy) h += examples();
+    h += `<div class="row" style="margin-top: 6px;">${busy ? writingLine() : atLeast("advanced") ? aiPick() : ""}<span class="grow"></span>`;
+    h += busy
+      ? `<button type="button" class="btn" data-ai-stop>${ic("stop")}${tr("Interrompi", "Stop")}</button>`
+      : `<button type="button" class="btn" data-ai-cancel>${tr("Annulla", "Cancel")}</button><button type="button" class="btn dark" data-ai-go${m.text.trim() ? "" : " disabled"}>${tr("Scrivi la skill", "Write the skill")}</button>`;
+    return `${h}</div>`;
+  };
+
+  /** 2 · A: the trial in the side column. */
+  const trialFile = (name, act = "") => `<div class="fileline">${thumbOf(name)}<span class="grow"><span class="nm truncate" style="display: block;">${esc(name)}</span></span>${act}</div>`;
+  const openBtn = () => `<button type="button" class="tbtn" data-say="open">${ic("external-link")}${tr("Apri", "Open")}</button>`;
+  const trialSetup = (card) => {
+    const t = M.trial;
+    const picked = t.phase !== "setup";
+    const remove = `<button type="button" class="x" data-trial-unpick aria-label="${tr("Togli", "Remove")} ${TRIAL.file}" title="${tr("Togli", "Remove")}">${ic("close")}</button>`;
+    const file = picked
+      ? `${trialFile(TRIAL.file, remove)}${card ? "" : `<button type="button" class="tbtn" style="margin: 2px 0 0 -8px;" data-say="morefiles">${ic("add")}${tr("Aggiungi un file", "Add a file")}</button>`}`
+      : `<button type="button" class="trial-pick" data-trial-pick>${ic("upload-2")}${tr("Scegli un file…", "Choose a file…")}</button>`;
+    const ask = `<textarea class="input area" data-trial-ask rows="3" maxlength="2000" aria-label="${tr("Cosa chiedere", "What to ask")}">${esc(t.ask ?? two(TRIAL.ask))}</textarea>`;
+    const go = `<button type="button" class="btn dark" data-trial-go${picked ? "" : " disabled"}>${ic("play")}${tr("Avvia la prova", "Start the trial")}</button>`;
+    return { file, ask, go };
+  };
+  const trialPanel = () => {
+    const t = M.trial;
+    const head = `<div class="trial-h"><b>${tr("Prova", "Trial")}</b><button type="button" class="iconbtn" data-trial-close aria-label="${tr("Chiudi la prova", "Close the trial")}" title="${tr("Chiudi la prova", "Close the trial")}">${ic("close")}</button></div>`;
+    const h3 = (it, en) => `<h3>${tr(it, en)}</h3>`;
+    if (t.phase === "setup" || t.phase === "file") {
+      const s = trialSetup(false);
+      return `${head}<p class="lead">${tr("L'AI lavora con la skill com'è adesso sullo schermo, anche se non l'hai salvata.", "The AI works with the skill as it is on screen now, even if you haven't saved it.")}</p>${h3("File", "File")}${s.file}${h3("Cosa chiedere", "What to ask")}${s.ask}${atLeast("advanced") ? `${h3("AI", "AI")}${aiPick()}` : ""}<div class="go">${s.go}</div><p class="fine">${tr("Lavora su una copia, quindi il tuo file non cambia. La prova non compare tra le attività.", "It works on a copy, so your file doesn't change. The trial isn't listed among your tasks.")}</p>`;
+    }
+    const asked = `${h3("File", "File")}${trialFile(TRIAL.file)}${h3("Cosa hai chiesto", "What you asked")}<p class="asked">${esc(t.ask ?? two(TRIAL.ask))}</p>`;
+    if (t.phase === "running")
+      return `${head}${asked}${h3("Cosa sta facendo", "What it's doing")}<ol class="trial-doing" aria-live="polite">${TRIAL.doing.slice(0, t.steps).map(([icon, text]) => `<li>${ic(icon)}<span class="truncate">${esc(two(text))}</span></li>`).join("")}</ol><div class="go"><button type="button" class="btn" data-trial-stop>${ic("stop")}${tr("Interrompi", "Stop")}</button></div>`;
+    if (t.phase === "failed")
+      return `${head}${asked}<p class="fld-error ai-error" role="alert" style="margin: 14px 0 0;">${ic("alert")}<span>${tr(`La prova si è fermata perché ${AI} non ha risposto. La skill e il tuo file sono come prima.`, `The trial stopped because ${AI} didn't answer. The skill and your file are as they were.`)}</span></p><div class="go"><button type="button" class="btn dark" data-trial-go>${ic("refresh-2")}${tr("Riprova", "Try again")}</button></div>`;
+    const stale = t.phase === "changed";
+    return `${head}${stale ? `<p class="trial-stale">${ic("information")}<span>${tr("Hai cambiato la skill dopo questa prova, che quindi mostra il risultato del testo di prima.", "You changed the skill after this trial, so it shows the result of the earlier text.")}</span></p>` : ""}<div${stale ? ' class="trial-was"' : ""}>${h3("Cosa ha risposto", "What it answered")}<p class="trial-answer">${esc(two(TRIAL.answer))}</p><p class="trial-answer">${esc(two(TRIAL.decided))}</p>${h3("File creati nella prova", "Files made in the trial")}${trialFile(TRIAL.made, openBtn())}<button type="button" class="tbtn" style="margin: 2px 0 0 -8px;" data-say="savecopy">${ic("download-2")}${tr("Salva una copia…", "Save a copy…")}</button><p class="trial-meta">${tr("bozza non salvata", "unsaved draft")} · ${aiLine()} · ${two(TRIAL.time)}</p></div><div class="go"><button type="button" class="btn${stale ? " dark" : ""}" data-trial-go>${ic("refresh-2")}${tr("Prova di nuovo", "Try again")}</button></div><p class="fine">${tr("Il risultato resta qui finché non riprovi o non esci dalla skill.", "The result stays here until you try again or leave the skill.")}</p>`;
+  };
+  /** 2 · B: the file and the request in a card. The trial then opens as a task. */
+  const trialCard = () => {
+    const s = trialSetup(true);
+    return `<h2 class="dlg-title" id="trial-dlg-title">${tr("Prova", "Try")} «${esc(titleOf("proposte"))}»</h2><p class="dlg-sub">${tr("L'AI lavora con la skill com'è adesso sullo schermo, anche se non l'hai salvata, su una copia del file.", "The AI works with the skill as it is on screen now, even if you haven't saved it, on a copy of the file.")}</p><div class="fld"><span>${tr("File", "File")}</span>${s.file}</div><label class="fld"><span>${tr("Cosa chiedere", "What to ask")}</span>${s.ask}</label><p class="t3" style="font-size: 13px; margin: 0;">${tr("La prova si apre come un'attività segnata «prova», fuori dai progetti e dalla bacheca.", 'The trial opens as a task marked "trial", outside the projects and the board.')}</p><div class="row" style="justify-content: flex-end; margin-top: 6px;"><button type="button" class="btn" data-trial-close>${tr("Annulla", "Cancel")}</button>${s.go}</div>`;
+  };
+
+  /** The list, the open skill's fields, the box or the note of feature 1 and the trial of feature 2. */
+  const paintSkills = () => {
+    const m = M.make;
+    const skill = SKILL[M.open];
+    const item = (id) => {
+      const on = id === M.open && !M.none;
+      const title = esc(titleOf(id));
+      if (GUIDE[id]) return `<div class="sitem"><button type="button" class="open" data-say="same"><span class="truncate grow">${title}</span></button></div>`;
+      const v = SKILL[id].versions.length ? `<span class="v" aria-hidden="true">v${SKILL[id].versions[0][0]}</span>` : "";
+      return `<div class="sitem${on ? " on" : ""}"><button type="button" class="open" data-open="${id}"${on ? ' aria-current="true"' : ""}><span class="truncate grow">${title}</span>${v}</button><button type="button" class="more" data-say="same" aria-label="${tr("Altro per", "More for")} ${title}" title="${tr("Altro per", "More for")} ${title}">${ic("more-1")}</button></div>`;
+    };
+    const mine = M.none ? [] : [...(M.open === "nuova" ? ["nuova"] : []), ...OWN];
+    $("#sl").innerHTML = `${mine.map(item).join("")}<h4 class="sgroup">${tr("Incluse", "Built in")}</h4>${Object.keys(GUIDE).map(item).join("")}`;
+
+    // With no skill of their own, the page's invitation takes the editor's place.
+    $("#invite").hidden = !M.none;
+    $("#editor").hidden = M.none;
+    const boxed = S.variant === "a" && M.open === "nuova" && m.phase !== "off" && (m.phase !== "draft" || m.redo);
+    $("#ai-slot-invite").innerHTML = !M.none
+      ? ""
+      : S.variant === "a"
+        ? makeBox(true)
+        : `<div class="row" style="margin-top: 18px;"><button type="button" class="btn dark" data-new="ai">${ic("sparkles")}${tr("Descrivila all'AI", "Describe it to the AI")}</button><button type="button" class="btn" data-new="hand">${ic("pencil")}${tr("Scrivila tu", "Write it yourself")}</button></div>`;
+    $("#ai-slot-editor").innerHTML = M.none ? "" : boxed ? makeBox() : m.phase === "draft" ? makeNote() : "";
+    const carded = m.card && S.screen === "skills";
+    $("#ai-slot-card").innerHTML = carded ? makeCard() : "";
+    $("#ai-dlg").hidden = !carded;
+    $("#new-menu").hidden = !m.menu;
+    $("#new-skill").setAttribute("aria-expanded", String(m.menu));
+    if (S.feature === "make" && S.variant === "b") $("#new-skill").setAttribute("aria-haspopup", "menu");
+    else $("#new-skill").removeAttribute("aria-haspopup");
+
+    const d = fields();
+    const n = arrived();
+    const busy = m.phase === "writing" && !m.card;
+    const edit = M.edits[M.open] ?? {};
+    $("#sk-title").value = edit.title ?? d.title;
+    $("#sk-title").classList.toggle("pending", busy && n < 1);
+    const used = skill.used ? ` · ${tr(`usata ${skill.used} volte`, `used ${skill.used} times`)}` : "";
+    const everywhere = tr("Disponibile in tutti i progetti", "Available in every project");
+    $("#sk-sub").textContent = skill.versions.length ? `${tr("Versione", "Version")} ${skill.versions[0][0]}${used} · ${everywhere}` : everywhere;
+    $("#skill-when").value = edit.when ?? d.when;
+    $("#skill-when").hidden = busy && n < 2;
+    $("#when-skel").hidden = !(busy && n < 2);
+    $("#steps-box").hidden = busy && n < 3;
+    $("#steps-skel").hidden = !(busy && n < 3);
+    $("#skill-steps").innerHTML = formatted(d.steps) || '<p><br class="ProseMirror-trailingBreak"></p>';
+    $("#steps-hint").hidden = Boolean(d.steps);
+    $("#sk-files").innerHTML = `${(skill.files ?? []).map((name) => `<span class="out">${ic("file")}${esc(name)}</span>`).join("")}<button type="button" class="tbtn" data-say="same">${ic("add")}${tr("Aggiungi un file", "Add a file")}</button>`;
+    // Save is on for the AI's draft and for the change the trial runs with.
+    $("#sk-save").disabled = !(m.phase === "draft" || (S.feature === "try" && M.open === "proposte") || Object.keys(edit).length);
+
+    // The side column as today: the skill's versions and its folder.
+    const vers = skill.versions
+      .map(([v, note], i) => {
+        const text = `v${v}${note ? ` · ${esc(two(note))}` : ""}`;
+        return i === 0
+          ? `<div class="current"><span class="grow truncate">${text}</span><span class="now">${ic("check")}${tr("in uso", "in use")}</span></div>`
+          : `<div><span class="grow truncate">${text}</span><button type="button" class="tbtn" data-say="same" aria-label="${tr("Ripristina", "Restore")} v${v}">${tr("Ripristina", "Restore")}</button></div>`;
+      })
+      .join("");
+    $("#sk-meta").innerHTML = `${vers ? `<h3>${tr("Versioni", "Versions")}</h3><div class="vers">${vers}</div>` : ""}<h3>${tr("Cartella", "Folder")}</h3><p class="truncate" title="/Users/tost/Documents/Tost Work/Skills/${two(skill.folder)}">${two(skill.folder)}</p><button type="button" class="btn" style="margin-top: 10px;" data-say="same">${ic("folder-open")}${tr("Mostra nella cartella", "Show in folder")}</button>`;
+
+    // 2 · The trial: in the side column (A), or a card and then a task (B).
+    const t = M.trial;
+    const beside = t.phase !== "closed" && S.variant === "a" && S.feature === "try";
+    $("#trial").hidden = !beside;
+    $("#smeta").hidden = beside;
+    $("#skills-grid").classList.toggle("trying", beside);
+    $("#trial").innerHTML = beside ? trialPanel() : "";
+    $("#try-btn").setAttribute("aria-pressed", String(beside));
+    const tcard = t.card && S.screen === "skills";
+    $("#trial-dlg").hidden = !tcard;
+    $("#trial-dlg").innerHTML = tcard ? trialCard() : "";
+    $("#backdrop").hidden = !(carded || tcard);
+    // The page behind an open card is out of reach, as behind the app's dialogs.
+    $(".app").inert = carded || tcard;
+    icons($("[data-screen=skills]"));
+    icons($("#ai-dlg"));
+    icons($("#trial-dlg"));
+  };
+
+  // 1 · The AI writes: the three fields arrive one after the other, then the draft is there.
+  const startWriting = () => {
+    stopTimers();
+    M.make.phase = "writing";
+    M.make.filled = 0;
+    mark("writing");
+    render();
+    later(900, () => ((M.make.filled = 1), render()));
+    later(1900, () => ((M.make.filled = 2), render()));
+    later(3600, () => {
+      Object.assign(M.make, { phase: "draft", filled: 3, card: false, redo: false });
+      M.none = false;
+      M.open = "nuova";
+      M.edits = {};
+      mark("draft");
+      render();
+      $("#sk-title").focus({ preventScroll: true });
+    });
+  };
+  // 2 · The trial runs: its lines of work show one at a time, then the result.
+  const startTrial = () => {
+    stopTimers();
+    Object.assign(M.trial, { phase: "running", card: false, steps: 1 });
+    mark("running");
+    render();
+    for (let i = 2; i <= TRIAL.doing.length; i++) later(800 * (i - 1), () => ((M.trial.steps = i), render()));
+    later(800 * TRIAL.doing.length + 500, () => {
+      M.trial.phase = "result";
+      mark("result");
+      render();
+    });
+  };
+
+  // ===== 2 · B and 3 · A task: the trial opened as one, or the task started from the box =====
+  const msgTools = (time) => `<div class="msg-tools"><button type="button" class="iconbtn" data-say="same" title="${tr("Copia", "Copy")}" aria-label="${tr("Copia", "Copy")}">${ic("copy-2")}</button><time class="sent">${time}</time></div>`;
+  const worked = (time) => `<div class="answered worked"><button type="button" aria-expanded="false" data-say="same">${ic("time")}${tr(`Ha lavorato per ${time}`, `Worked for ${time}`)}${ic("down", "chev")}</button></div>`;
+  const setrow = (icon, k, v, act = "") => `<div class="setrow">${ic(icon)}<span class="grow"><span class="k">${k}</span><span class="v">${v}</span></span>${act}</div>`;
+  const paintTask = () => {
+    const trial = S.feature === "try";
+    const running = trial ? M.trial.phase === "running" : S.state === "sent";
+    const title = trial ? `${tr("Prova", "Trial")}: ${titleOf("proposte")}` : two(BRIEF.title);
+    $("#task-crumb").innerHTML = `${trial ? `<button type="button" class="link crumb-project" data-trial-back>${tr("Skill", "Skills")}</button>` : `<button type="button" class="link crumb-project" data-say="same">${PROJECT}</button>`}<span class="t3">/</span><h1 class="retitle"><span class="truncate">${esc(title)}</span></h1>`;
+    $("#task-top").innerHTML = running
+      ? `<button type="button" class="tbtn" data-say="same" title="${tr("Interrompi", "Stop")} (⌘.)">${ic("stop")}${tr("Interrompi", "Stop")}</button>`
+      : trial
+        ? `<span class="tag">${tr("prova", "trial")}</span>`
+        : `<span class="tag mine">${tr("da vedere", "to check")}</span>`;
+    const bar = $("#trial-bar");
+    bar.hidden = !trial;
+    if (trial)
+      bar.innerHTML = `<span class="grow"><b>${tr("Prova di una skill.", "A skill's trial.")}</b> ${tr(`Usa la bozza non salvata di «${titleOf("proposte")}» e non compare in bacheca.`, `It uses the unsaved draft of "${titleOf("proposte")}" and isn't on the board.`)}</span><button type="button" class="btn" data-say="deltrial">${tr("Elimina la prova", "Delete the trial")}</button><button type="button" class="btn dark" data-trial-back>${ic("left")}${tr("Torna alla skill", "Back to the skill")}</button>`;
+
+    // The conversation: the request, then the work or the answer.
+    let col;
+    if (trial) {
+      col = `<div class="msg mine"><div class="you">${esc(M.trial.ask ?? two(TRIAL.ask))}<div class="outs"><span class="out">${ic("file")}${TRIAL.file}</span></div></div>${msgTools("21:06")}</div>`;
+      col += running
+        ? `<div class="answered activity"><button type="button" aria-expanded="true" data-say="same">${ic("history")}${tr("Cosa sta facendo", "What it's doing")}${ic("down", "chev")}</button><ol aria-live="polite">${TRIAL.doing.slice(0, M.trial.steps).map(([icon, text]) => `<li>${ic(icon)}<span class="truncate">${esc(two(text))}</span></li>`).join("")}</ol></div>`
+        : `${worked(two(TRIAL.time))}<div class="msg"><div class="agent"><p>${esc(two(TRIAL.answer))}</p><p>${esc(two(TRIAL.decided))}</p></div>${msgTools("21:07")}</div><div class="artifact"><div class="head"><b>${TRIAL.made}</b><span class="grow"></span><button type="button" class="tbtn" data-say="same" title="${tr("Mostra nella cartella", "Show in folder")}">${ic("folder-open")}<span class="lbl">${tr("Mostra nella cartella", "Show in folder")}</span></button><button type="button" class="tbtn" data-say="open" title="${tr("Apri", "Open")}">${ic("external-link")}<span class="lbl">${tr("Apri", "Open")}</span></button></div><div class="page pv"><div class="pv-docx"><section class="docx mk-doc">${DOC(...two(TRIAL.preview))}</section></div></div></div>`;
+    } else {
+      const html = M.sent ?? two(BRIEF.rich);
+      col = `<div class="msg mine"><div class="you fmt">${html}</div>${msgTools("21:06")}</div>`;
+      col += running
+        ? `<div class="steps"><p class="t3" style="font-size: 13px; margin: 0px;">${tr("Passo 2 di 4", "Step 2 of 4")}</p><div>${ic("check")}${tr("Leggere l'offerta di ottobre", "Read October's offer")}</div><div class="now">${ic("pencil")}${tr("Aggiornare i prezzi dal listino 2027", "Update the prices from the 2027 list")}</div><div>${ic("time")}${tr("Mettere le date di gennaio", "Put in the January dates")}</div><div>${ic("time")}${tr("Salvare il file Word", "Save the Word file")}</div></div>`
+        : `${worked(tr("1 min 12 s", "1 min 12 s"))}<div class="msg"><div class="agent"><p>${esc(two(BRIEF.answer))}</p></div>${msgTools("21:07")}</div><div class="agent row reviewed-row"><button type="button" class="btn dark" data-say="same">${ic("check")}${tr("Segna come controllata", "Mark as checked")}</button></div>`;
+    }
+    $("#task-col").innerHTML = col;
+    $("#task-working").hidden = !running;
+    const reply = $("#reply");
+    reply.dataset.placeholder = running ? tr("Scrivi pure il prossimo messaggio: potrai inviarlo quando si ferma", "Write your next message: you can send it when it stops") : tr("Scrivi cosa fare adesso", "Say what to do next");
+    reply.setAttribute("aria-label", reply.dataset.placeholder);
+    reply.innerHTML = S.feature === "format" && S.state === "reply" ? two(BRIEF.reply) : "";
+    blocks(reply);
+    $("#reply-send").disabled = running || !reply.textContent.trim();
+
+    // The task's panel.
+    const made = trial ? (running ? [] : [TRIAL.made]) : running ? [] : ["offerta-corso-gennaio.docx"];
+    let panel = `<h3>${tr("Creati da questa attività", "Made by this task")}</h3>`;
+    panel += made.length ? made.map((name) => `<div class="fileline"><button type="button" class="pick-file grow" data-say="same">${thumbOf(name)}<span class="grow"><span class="nm truncate" style="display: block;">${name}</span></span></button></div>`).join("") : `<p class="empty">${tr("I file che crea compariranno qui.", "The files it makes will show up here.")}</p>`;
+    panel += `<h3>${tr("Skill seguite", "Skills it followed")}</h3>`;
+    panel += trial ? `${setrow("magic-2", esc(titleOf("proposte")), tr("Bozza in prova", "Draft being tried"))}<div class="setrow">${ic("magic-2")}<span class="grow truncate">${titleOf("word")}</span></div>` : `<div class="setrow">${ic("magic-2")}<span class="grow truncate">${titleOf("proposte")}</span></div><div class="setrow">${ic("magic-2")}<span class="grow truncate">${titleOf("word")}</span></div>`;
+    panel += `<h3>${tr("Impostazioni dell'attività", "Task settings")}</h3>${setrow("chip", two(PICK), `GPT-6.1 Terra · ${tr("medio", "medium")}`)}`;
+    if (!trial) panel += `<button type="button" class="setrow press skill-row" data-say="same">${ic("magic-2")}<span class="grow"><span class="k">Skill</span><span class="v">${tr("Automatica: le sceglie l'AI", "Automatic: the AI picks them")}</span></span><span class="act">${tr("Cambia", "Change")}</span></button>`;
+    panel += setrow("folder", tr("Salva in", "Saves to"), trial ? tr("Una cartella temporanea", "A temporary folder") : `<span class="path"><span dir="ltr">/Users/tost/Documents/${PROJECT}</span></span>`);
+    $("#task-panel").innerHTML = panel;
+    $("#task-report").hidden = trial;
+    icons($("[data-screen=task]"));
+  };
+
+  // ===== 3 · The task box: bold, italic and lists =====
+  const TOOLS = [
+    ["bold", "bold", ["Grassetto", "Bold"]],
+    ["italic", "italic", ["Corsivo", "Italic"]],
+    ["insertUnorderedList", "list-check", ["Elenco puntato", "Bulleted list"]],
+    ["insertOrderedList", "list-ordered", ["Elenco numerato", "Numbered list"]],
+  ];
+  const toolButtons = (cls = "") =>
+    TOOLS.map(([cmd, icon, name]) => `<button type="button"${cls ? ` class="${cls}"` : ""} data-fmt="${cmd}" title="${two(name)}" aria-label="${two(name)}" aria-pressed="false">${ic(icon)}</button>`).join("");
+  /** The box the selection is in, if it's one of the task boxes. */
+  const richOf = (sel = getSelection()) => (sel.rangeCount ? sel.getRangeAt(0).commonAncestorContainer : null)?.parentElement?.closest(".rich") ?? (sel.anchorNode?.nodeType === 1 ? sel.anchorNode.closest?.(".rich") : null);
+  const paintBrief = () => {
+    const box = $("#brief");
+    if (S.screen !== "home") return;
+    box.innerHTML = S.state === "list" ? two(BRIEF.rich) : `<div>${esc(two(BRIEF.plain))}</div>`;
+    blocks(box);
+    // B · The button that opens the tools, and the tools beside it.
+    for (const slot of $$("[data-fmt-slot]"))
+      slot.innerHTML = `<button type="button" class="iconbtn" data-fmt-toggle aria-pressed="${M.tools}" title="${tr("Formattazione", "Formatting")}" aria-label="${tr("Formattazione", "Formatting")}">${ic("font-size")}</button>${M.tools ? `<span class="fmt-tools" role="toolbar" aria-label="${tr("Formattazione", "Formatting")}">${toolButtons("iconbtn")}</span>` : ""}`;
+    icons($("[data-screen=home]"));
+    icons($("[data-screen=task]"));
+    if (S.state !== "select") return;
+    // The words the state shows selected, as after a double click and a drag.
+    const node = box.firstChild.firstChild;
+    const at = node.nodeValue.indexOf(two(BRIEF.marked));
+    const range = new Range();
+    range.setStart(node, at);
+    range.setEnd(node, at + two(BRIEF.marked).length);
+    box.focus({ preventScroll: true });
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+  };
+  /** A · The bar over the selected text, the one the Skills editor has, with the task box's four tools. */
+  const paintBubble = () => {
+    $(".composer > .md-bubble")?.remove();
+    const sel = getSelection();
+    const box = richOf(sel);
+    const on = (cmd) => document.queryCommandState(cmd);
+    if (box) for (const b of $$("[data-fmt]", box.closest(".composer"))) b.setAttribute("aria-pressed", String(on(b.dataset.fmt)));
+    if (!box || sel.isCollapsed || (S.feature === "format" && S.variant === "b")) return;
+    const composer = box.closest(".composer");
+    const bubble = document.createElement("div");
+    bubble.className = "md-bubble";
+    bubble.setAttribute("role", "toolbar");
+    bubble.setAttribute("aria-label", tr("Formattazione", "Formatting"));
+    bubble.innerHTML = toolButtons();
+    for (const b of $$("[data-fmt]", bubble)) b.setAttribute("aria-pressed", String(on(b.dataset.fmt)));
+    composer.append(bubble);
+    icons(bubble);
+    // Centred over the selection's first line, in the window's own pixels whatever the zoom.
+    const k = $(".mk-win").getBoundingClientRect().width / (config().w ?? 1280);
+    const at = sel.getRangeAt(0).getClientRects()[0] ?? sel.getRangeAt(0).getBoundingClientRect();
+    const frame = composer.getBoundingClientRect();
+    bubble.style.left = `${Math.max(84, Math.min(frame.width / k - 84, (at.left + at.width / 2 - frame.left) / k))}px`;
+    bubble.style.top = `${(at.top - frame.top) / k}px`;
+  };
+  /** The box's text is a run of blocks (lines and lists), so that a list can start on one line and leave the others alone. */
+  const blocks = (box) => {
+    const loose = [...box.childNodes].filter((n) => !(n.nodeType === 1 && /^(DIV|UL|OL)$/.test(n.nodeName)));
+    if (loose.length) {
+      const sel = getSelection();
+      const at = sel.rangeCount ? [sel.anchorNode, sel.anchorOffset] : null;
+      const div = document.createElement("div");
+      loose[0].before(div);
+      div.append(...loose);
+      if (at) at[0] === box ? sel.collapse(div, div.childNodes.length) : sel.collapse(at[0], at[1]);
+    }
+    box.classList.toggle("is-empty", !box.textContent.trim() && !box.querySelector("li"));
+  };
+  const line = (html = "<br>") => Object.assign(document.createElement("div"), { innerHTML: html });
+  /** A line that starts with "- " or "1. " becomes a list, as it does in the Skills editor. */
+  const listFromTyping = (e) => {
+    if (e.data !== " ") return;
+    const sel = getSelection();
+    const node = sel.anchorNode;
+    const block = node?.nodeType === 3 ? node.parentElement.closest(".rich > div") : null;
+    if (!block || block.firstChild !== node) return;
+    const typed = node.nodeValue.slice(0, sel.anchorOffset);
+    const kind = /^[-*]\s$/.test(typed) ? "UL" : /^1\.\s$/.test(typed) ? "OL" : null;
+    if (!kind) return;
+    node.deleteData(0, sel.anchorOffset);
+    toList(block, kind);
+  };
+  /** Turns a line into a list item, joining the list above it when it's the same kind. */
+  const toList = (block, kind) => {
+    const li = document.createElement("li");
+    li.append(...block.childNodes);
+    if (!li.textContent) li.innerHTML = "<br>";
+    const above = block.previousElementSibling;
+    if (above?.nodeName === kind) {
+      above.append(li);
+      block.remove();
+    } else {
+      const list = document.createElement(kind);
+      list.append(li);
+      block.replaceWith(list);
+    }
+    const below = li.parentElement.nextElementSibling;
+    if (below?.nodeName === kind) (li.parentElement.append(...below.childNodes), below.remove());
+    getSelection().collapse(li, 0);
+    return li;
+  };
+  /** Takes an item out of its list, as a plain line where it was. */
+  const fromList = (li) => {
+    const list = li.parentElement;
+    const out = line(li.innerHTML || "<br>");
+    const after = [...list.children].slice([...list.children].indexOf(li) + 1);
+    list.after(out);
+    if (after.length) {
+      const rest = document.createElement(list.nodeName);
+      rest.append(...after);
+      out.after(rest);
+    }
+    li.remove();
+    if (!list.children.length) list.remove();
+    getSelection().collapse(out, 0);
+    return out;
+  };
+  /** The four tools. Bold and italic act on the selected words, the two lists on the lines the selection touches. */
+  const format = (cmd) => {
+    if (cmd === "bold" || cmd === "italic") return void document.execCommand(cmd);
+    const kind = cmd === "insertOrderedList" ? "OL" : "UL";
+    const sel = getSelection();
+    const box = richOf(sel);
+    if (!box) return;
+    blocks(box);
+    const range = sel.getRangeAt(0);
+    const touched = [...box.querySelectorAll(":scope > div, :scope > ul > li, :scope > ol > li")].filter((el) => range.intersectsNode(el));
+    if (!touched.length) return;
+    // Lines of that kind already go back to plain lines. Anything else becomes that kind of list.
+    const all = touched.every((el) => el.parentElement.nodeName === kind);
+    const made = [];
+    for (const el of touched) {
+      if (all) made.push(fromList(el));
+      else if (el.nodeName === "DIV") made.push(toList(el, kind));
+      else if (el.parentElement.nodeName !== kind) made.push(toList(fromList(el), kind));
+      else made.push(el);
+    }
+    // The lines stay selected, so the next tool acts on the same ones.
+    const lines = new Range();
+    lines.setStart(made[0], 0);
+    lines.setEnd(made.at(-1), made.at(-1).childNodes.length);
+    sel.removeAllRanges();
+    sel.addRange(lines);
+    blocks(box);
+  };
+  /** What a paste keeps: bold, italic, lists and line breaks. Everything else comes in as plain text. */
+  const KEEP = { B: "b", STRONG: "b", I: "i", EM: "i", UL: "ul", OL: "ol", LI: "li", P: "div", DIV: "div", H1: "div", H2: "div", H3: "div", H4: "div" };
+  const clean = (node) =>
+    [...node.childNodes]
+      .map((n) => {
+        if (n.nodeType === 3) return esc(n.nodeValue);
+        if (n.nodeType !== 1 || /^(STYLE|SCRIPT|META|TITLE|HEAD)$/.test(n.nodeName)) return "";
+        if (n.nodeName === "BR") return "<br>";
+        const tag = KEEP[n.nodeName];
+        return tag ? `<${tag}>${clean(n)}</${tag}>` : clean(n);
+      })
+      .join("");
+
+  // ===== 4 · The board's list =====
+  const tagOf = (task) => (task.place === "recent" ? `<span class="tag mine">${tr("da vedere", "to check")}</span>` : "");
+  const paintBoard = () => {
+    const board = $("#board");
+    const docked = S.variant === "b" && (config().w ?? 1280) >= 1600;
+    board.className = `main board${S.variant === "a" ? " board-a" : S.variant === "b" ? " board-b" : ""}${docked ? " docked" : ""}`;
+    const tasks = S.state === "mixed" ? [...OTHERS, ...TASKS] : TASKS;
+    // B · With the panel always open, a task is always selected: the first of the list, until another is clicked.
+    if (docked && !tasks.some((t) => t.id === M.sel)) M.sel = tasks[0].id;
+    const count = (place) => tasks.filter((t) => t.place === place).length;
+    const n = (c) => (c ? ` <span class="n">${c}</span>` : "");
+    $("#board-filters").innerHTML = [
+      [tr("Tutto", "Everything"), 0, true],
+      [tr("Tocca a te", "Needs you"), count("needs-you")],
+      [tr("In corso", "Running"), count("running")],
+      [tr("Da vedere", "To check"), count("recent")],
+      [tr("Pianificate", "From jobs"), 0],
+    ]
+      .map(([label, c, on]) => `<label><input class="sr" type="radio" name="board-filter"${on ? " checked" : ' data-say="same"'}><span${on ? ' class="on"' : ""}>${label}${n(c)}</span></label>`)
+      .join("");
+    const row = (task) => {
+      const title = esc(two(task.title));
+      const files = task.files.length ? task.files.join(", ") : tr("Ha risposto nella chat", "Answered in the chat");
+      // Under the name: what the task waits for or is doing, or for a finished one the files it made. In A, once the
+      // files have a column of their own, a finished task says there what the AI answered.
+      const says = task.says ? `<span class="truncate s-says">${esc(two(task.says))}</span>` : "";
+      const line = `<span class="truncate s-files">${esc(task.line ? two(task.line) : files)}</span>`;
+      const start = task.place === "draft" ? `<span class="actions"><button type="button" class="btn" data-say="same">${ic("play")}${tr("Avvia", "Start")}</button></span>` : "";
+      const shown = task.files.slice(0, 2).map((name) => `<span class="bf">${ic("file")}<span class="truncate">${name}</span></span>`);
+      if (task.files.length > 2) shown[1] = `<span class="bf">${ic("file")}<span class="truncate">${task.files[1]}</span><span class="more-n">+${task.files.length - 2}</span></span>`;
+      const skill = task.skill ? titleOf(task.skill) : task.guides ? titleOf(task.guides[0]) : "";
+      const ai = task.ai ? `${task.ai} · ${two(task.pick)}` : "";
+      const made = skill ? `<span class="truncate">${esc(skill)}</span><span class="ai truncate">${ai}</span>` : `<span class="ai truncate">${ai}</span>`;
+      const kind = task.place === "draft" ? "brief" : /\.xlsx$/.test(task.files[0] ?? "") ? "sheet" : "doc";
+      return `<div class="brow${task.id === M.sel ? " sel" : ""}"><button type="button" class="hit" data-row="${task.id}" aria-label="${title}" aria-expanded="${task.id === M.sel}"></button>${thumb(kind)}<span class="main-c"><span class="nm truncate">${title}</span><span class="sn">${tagOf(task)}${says}${line}</span>${start}</span><span class="c bfiles">${shown.join("")}</span><span class="c bproj truncate">${task.project ?? tr("Modifica veloce", "Quick edit")}</span><span class="c bwith">${made}</span><span class="c t3">${two(task.when)}</span><button type="button" class="more" data-say="same" aria-label="${tr("Altro per", "More for")} ${title}" title="${tr("Altro per", "More for")} ${title}">${ic("more-1")}</button></div>`;
+    };
+    let list = `<div class="thead" aria-hidden="true"><span style="grid-column: 1 / 3;">${tr("Attività", "Task")}</span><span class="bfiles">${tr("File", "Files")}</span><span class="bproj">${tr("Progetto", "Project")}</span><span class="bwith">${tr("Fatta con", "Made with")}</span><span>${tr("Aggiornata", "Updated")}</span></div>`;
+    for (const [place, label] of GROUPS) {
+      const rows = tasks.filter((t) => t.place === place);
+      if (rows.length) list += `<section aria-label="${two(label)}"><h2 class="gh">${two(label)}</h2>${rows.map(row).join("")}</section>`;
+    }
+    $("#board-list").innerHTML = list;
+
+    // The selected task's panel: as today, and in B wider, with what the AI answered and a preview of the first file.
+    const panel = $("#board-panel");
+    const task = taskById(M.sel);
+    panel.hidden = !task;
+    if (task) {
+      const title = esc(two(task.title));
+      panel.setAttribute("aria-label", two(task.title));
+      const waits = task.place === "needs-you" ? `<p class="bwait">${esc(two(task.line))}</p>` : "";
+      const says = docked && task.says ? `<h3>${tr("Cosa ha risposto", "What it answered")}</h3><p class="bsays">${esc(two(task.says))}</p>` : "";
+      const files = task.files.length ? task.files.map((name) => `<div class="fileline">${thumbOf(name)}<span class="grow"><span class="nm truncate" style="display: block;">${name}</span></span>${openBtn()}</div>`).join("") : `<p class="empty">${task.place === "recent" ? tr("Ha risposto nella chat, senza creare file.", "It answered in the chat and made no files.") : tr("I file che crea compariranno qui.", "The files it makes will show up here.")}</p>`;
+      const preview = docked && task.preview ? `<div class="bprev"><div class="sheet${/\.docx$/.test(task.files[0]) ? " word" : ""}">${two(task.preview)}</div></div>` : "";
+      const close = docked ? "" : `<button type="button" class="iconbtn" data-row="${task.id}" aria-label="${tr("Chiudi", "Close")}" title="${tr("Chiudi", "Close")}">${ic("close")}</button>`;
+      const acts =
+        task.place === "recent"
+          ? `<button type="button" class="btn dark" data-say="same">${ic("check")}${tr("Segna come controllata", "Mark as checked")}</button>`
+          : task.place === "draft"
+            ? `<button type="button" class="btn dark" data-say="same">${ic("play")}${tr("Avvia", "Start")}</button>`
+            : task.id === "aggiorna"
+              ? `<button type="button" class="btn" data-say="same">${tr("Non salvare", "Don't save")}</button><button type="button" class="btn dark" data-say="same">${tr("Salva come nuovo file", "Save as new file")}</button><button type="button" class="btn" data-say="same">${tr("Consenti di sostituire", "Allow overwrite")}</button>`
+              : "";
+      panel.innerHTML = `<div class="head"><b class="grow">${title}</b><button type="button" class="more" data-say="same" aria-label="${tr("Altro per", "More for")} ${title}" title="${tr("Altro per", "More for")} ${title}">${ic("more-1")}</button>${close}</div><div class="body"><p class="bmeta"><span class="truncate">${task.project ?? tr("Modifica veloce", "Quick edit")}</span>${tagOf(task)}</p>${waits}<h3>${tr("Cosa hai chiesto", "What you asked")}</h3><p class="bbrief">${title}</p>${says}<h3>${tr("Creati da questa attività", "Made by this task")}</h3>${preview}${files}</div><div class="foot2"><button type="button" class="btn" data-say="opentask">${ic("arrow-right")}${tr("Apri attività", "Open task")}</button>${acts}</div>`;
+    }
+    icons(board);
+  };
+
+  // ----- A line about what a button does outside the mockup.
+  const SAY = {
+    same: ["Questo c'è già oggi e non cambia.", "This exists today and doesn't change."],
+    aimenu: ["Apre il menu dell'AI della casella delle attività: Veloce, Equilibrato, Approfondito, e a Esperto l'elenco dei modelli.", "Opens the task box's AI menu: Fast, Balanced, Thorough, and at Expert the list of models."],
+    savecopy: ["Chiede dove salvare una copia del file, fuori dalla cartella temporanea.", "Asks where to save a copy of the file, outside the temporary folder."],
+    morefiles: ["Apre la scelta dei file, come Allega nella casella delle attività.", "Opens the file chooser, as Attach does in the task box."],
+    open: ["Apre il file con il suo programma, come oggi.", "Opens the file in its own program, as today."],
+    opentask: ["Apre l'attività, come oggi.", "Opens the task, as today."],
+    deltrial: ["Elimina la prova e i suoi file, e torna alla skill.", "Deletes the trial and its files, and goes back to the skill."],
+    columns: ["La vista a colonne non cambia in questo round.", "The Columns view doesn't change in this round."],
+    saved: ["Salvata come versione 1.", "Saved as version 1."],
+    hand: ["Apre una skill vuota da scrivere a mano, come oggi.", "Opens an empty skill to write by hand, as today."],
+  };
+  let sayTimer = 0;
+  const say = (key) => {
+    const el = $("#say");
+    el.textContent = tr(...SAY[key]);
+    el.hidden = false;
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(() => (el.hidden = true), 3400);
+  };
+
+  // ----- Moving between states.
+  /** Opens a state as its button and its link show it. */
+  function go(feature, state, keep = {}) {
+    if (!FEATURES[feature]?.[state]) state = first(feature);
+    // A and B are two drawings of one feature, so another feature starts from A.
+    if (feature !== S.feature) S.variant = "a";
+    if (S.variant === "today" && feature !== "board") S.variant = "a";
+    stopTimers();
+    S.feature = feature;
+    S.state = state;
+    M = fresh();
+    const b = S.variant === "b";
+    if (feature === "make") {
+      const text = two(EXAMPLES[0].text);
+      const m = M.make;
+      if (state === "first") M.none = true;
+      // A: the box is in the new skill. B: the skill open stays the one before, under the menu or the card.
+      if (!b || state === "draft") M.open = "nuova";
+      m.phase = { new: "empty", first: "empty", typed: "typed", advanced: "typed", writing: "writing", draft: "draft", failed: "failed" }[state];
+      if (m.phase !== "empty") m.text = text;
+      if (state === "writing") m.filled = 2;
+      if (b && state === "new") m.menu = true;
+      if (b && ["typed", "advanced", "writing", "failed"].includes(state)) m.card = true;
+    }
+    if (feature === "try") {
+      const t = M.trial;
+      t.phase = { ready: "closed", advanced: "file" }[state] ?? state;
+      // B has no result beside the skill, so the two states about it show the task.
+      if (b && ["changed", "failed"].includes(t.phase)) t.phase = "result";
+      if (b && ["setup", "file"].includes(t.phase)) t.card = true;
+    }
+    if (feature === "format") M.tools = b && state !== "plain";
+    if (feature === "board" && state === "panel") M.sel = "ferraris";
+    Object.assign(M, keep);
+    render();
+  }
+  /** A step taken on the screen itself: the state's button and the link follow. */
+  function mark(state) {
+    if (FEATURES[S.feature][state] && !config().level) S.state = state;
+    chrome();
+  }
+
+  function render() {
+    S.screen = screenNow();
+    const on = new Set([S.feature, `var-${S.variant}`, `lvl-${level()}`, ...(S.feature === "format" && S.variant === "b" ? ["fmt-b"] : []), ...(M.none ? ["none-yet"] : [])]);
+    const any = (list) => list.split(" ").some((token) => on.has(token));
+    for (const el of $$("[data-show]")) el.hidden = !any(el.dataset.show);
+    for (const el of $$("[data-hide]")) if (!el.dataset.show || !el.hidden) el.hidden = any(el.dataset.hide);
+    for (const el of $$("[data-screen]")) el.hidden = el.dataset.screen !== S.screen;
+
+    // A line said about the screen before belongs to that screen, and to its language.
+    $("#say").hidden = true;
+    document.documentElement.dataset.theme = S.theme;
+    document.documentElement.lang = S.lang;
+    document.body.classList.toggle("bare", S.bare);
+    document.body.classList.toggle("wide", S.feature === "board");
+    for (const el of $$("[data-en], [data-en-title], [data-en-aria-label], [data-en-placeholder], [data-en-data-placeholder]")) paint(el);
+    paintRecents();
+    paintSkills();
+    paintTask();
+    paintBoard();
+    chrome();
+    fit();
+    pin();
+    // After the layout is final: the menu sits under its button, and the bar over the selected words.
+    paintMenu();
+    paintBrief();
+    paintBubble();
+  }
+  /** A conversation stays at its end, as in the app, so the last lines sit right above the box. */
+  function pin() {
+    for (const scroll of $$("[data-screen=task] .mid > .scroll")) scroll.scrollTop = scroll.scrollHeight;
+  }
+  /** 1 · B: the menu under New skill, its right edge on the button's. */
+  function paintMenu() {
+    const menu = $("#new-menu");
+    if (menu.hidden) return;
+    const w = config().w ?? 1280;
+    const win = $(".mk-win").getBoundingClientRect();
+    const at = $("#new-skill").getBoundingClientRect();
+    const k = w / win.width;
+    menu.style.width = "310px";
+    menu.style.top = `${(at.bottom - win.top) * k + 6}px`;
+    menu.style.left = `${Math.min(w - 318, (at.right - win.left) * k - 310)}px`;
+  }
+  /** The page around the window: which buttons are on, where the sidebar says you are, and the link. */
+  function chrome() {
+    for (const el of $$(".side .nav")) {
+      el.classList.remove("on");
+      el.removeAttribute("aria-current");
+    }
+    const here = { home: "[data-nav=home]", skills: "[data-nav=skills]", board: "[data-nav=board]" }[S.screen];
+    if (here) $(`.side ${here}`).classList.add("on");
+    for (const b of $$("[data-tab]")) b.classList.toggle("on", b.dataset.tab === S.feature);
+    // On a phone the tabs scroll sideways, so the open one is brought into view.
+    const tab = $("[data-tab].on");
+    if (tab) $("#tabs").scrollLeft = tab.offsetLeft - $("#tabs").offsetLeft - 40;
+    for (const b of $$("[data-lang]")) b.classList.toggle("on", b.dataset.lang === S.lang);
+    for (const b of $$("[data-theme-set]")) b.classList.toggle("on", b.dataset.themeSet === S.theme);
+    for (const b of $$("[data-variant]")) b.classList.toggle("on", b.dataset.variant === S.variant);
+    for (const b of $$(".mk-chips [data-go]")) b.classList.toggle("on", b.dataset.go === `${S.feature}:${S.state}`);
+    const extra = [...(S.variant === "a" ? [] : [S.variant]), ...(S.bare ? ["bare"] : [])];
+    history.replaceState(null, "", `#${[S.feature, S.state, S.lang, S.theme, ...extra].join("/")}`);
+  }
+
+  // The window keeps its size and shrinks to fit the page, down to 68% (half for the board's wide windows); under
+  // that it scrolls sideways.
+  function fit() {
+    const { w = 1280, h = 800, x = 0.5 } = config();
+    const win = $(".mk-win");
+    win.style.setProperty("--w", `${w}px`);
+    win.style.setProperty("--h", `${h}px`);
+    const scroll = $(".mk-scroll");
+    const k = S.bare ? 1 : Math.max(Math.min(1, scroll.clientWidth / w), w > 1280 ? 0.5 : 0.68);
+    win.style.zoom = k;
+    $(".mk-stage").style.width = `${w * k}px`;
+    scroll.scrollLeft = (w * k - scroll.clientWidth) * x;
+  }
+  addEventListener("resize", () => (fit(), paintMenu(), paintBubble()));
+
+  // ----- Clicks.
+  const CLICKS =
+    "[data-tab], [data-lang], [data-theme-set], [data-variant], [data-go], [data-say], [data-open], [data-new], [data-ai-ex], [data-ai-go], [data-ai-stop], [data-ai-cancel], [data-ai-redo], [data-ai-discard], [data-trial-pick], [data-trial-unpick], [data-trial-go], [data-trial-stop], [data-trial-close], [data-trial-back], [data-fmt], [data-fmt-toggle], [data-row], #new-skill, #try-btn, #sk-save, #start, #backdrop";
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest(CLICKS);
+    // A click anywhere else closes the open menu.
+    if (M.make.menu && !e.target.closest("#new-menu, #new-skill")) {
+      M.make.menu = false;
+      render();
+    }
+    if (!el || el.disabled) return;
+    if (el.dataset.tab) return go(el.dataset.tab, first(el.dataset.tab));
+    if (el.dataset.lang) return void ((S.lang = el.dataset.lang), go(S.feature, S.state));
+    if (el.dataset.themeSet) return void ((S.theme = el.dataset.themeSet), render());
+    if (el.dataset.variant) return void ((S.variant = el.dataset.variant), go(S.feature, S.state));
+    if (el.dataset.say) return say(el.dataset.say);
+
+    // 1 · A skill written by the AI.
+    const m = M.make;
+    if (el.id === "new-skill") {
+      if (S.feature === "make" && S.variant === "b") return void ((m.menu = !m.menu), render(), m.menu && $("#new-menu button").focus({ preventScroll: true }));
+      return go("make", "new");
+    }
+    if (el.dataset.new === "hand") {
+      Object.assign(m, { menu: false, card: false, phase: "off" });
+      M.none = false;
+      M.open = "nuova";
+      render();
+      return say("hand");
+    }
+    if (el.dataset.new === "ai") {
+      Object.assign(m, { menu: false, card: true, phase: m.text ? "typed" : "empty" });
+      render();
+      return $("#ai-dlg [data-ai-text]").focus({ preventScroll: true });
+    }
+    if (el.dataset.aiEx) {
+      m.text = two(EXAMPLES[el.dataset.aiEx].text);
+      m.phase = "typed";
+      mark("typed");
+      render();
+      return $("[data-ai-text]").focus({ preventScroll: true });
+    }
+    if (el.dataset.aiGo !== undefined) return startWriting();
+    if (el.dataset.aiStop !== undefined) return void (stopTimers(), (m.phase = "typed"), mark("typed"), render());
+    if (el.dataset.aiCancel !== undefined || (el.id === "backdrop" && m.card && m.phase !== "writing")) return void ((m.card = false), (m.redo = false), render(), $("#new-skill").focus({ preventScroll: true }));
+    if (el.dataset.aiRedo !== undefined) {
+      // The description comes back over the draft, which stays until the new one replaces it.
+      Object.assign(m, { phase: "typed", redo: true, card: S.variant === "b" });
+      render();
+      return $("[data-ai-text]").focus({ preventScroll: true });
+    }
+    if (el.dataset.aiDiscard !== undefined) {
+      Object.assign(m, { phase: S.variant === "b" ? "off" : "empty", text: "", redo: false });
+      M.edits = {};
+      mark("new");
+      return render();
+    }
+    if (el.id === "sk-save") {
+      if (m.phase === "draft") Object.assign(SKILL.nuova, { title: DRAFTED.title, versions: [[1, null]] });
+      m.phase = "off";
+      M.edits = {};
+      render();
+      return say("saved");
+    }
+    if (el.dataset.open) {
+      if (S.feature === "make" && el.dataset.open !== "nuova") return go("try", "ready");
+      return;
+    }
+
+    // 2 · Trying the draft.
+    const t = M.trial;
+    if (el.id === "try-btn") {
+      if (S.variant === "b") return void ((t.card = true), (t.phase = t.phase === "closed" ? "setup" : t.phase), mark(t.phase), render(), $("#trial-dlg button").focus({ preventScroll: true }));
+      t.phase = t.phase === "closed" ? "setup" : "closed";
+      mark(t.phase === "closed" ? "ready" : "setup");
+      render();
+      return t.phase === "setup" && $("[data-trial-pick]").focus({ preventScroll: true });
+    }
+    if (el.dataset.trialPick !== undefined) return void ((t.phase = "file"), mark("file"), render(), $("[data-trial-go]").focus({ preventScroll: true }));
+    if (el.dataset.trialUnpick !== undefined) return void ((t.phase = "setup"), mark("setup"), render());
+    if (el.dataset.trialGo !== undefined) return startTrial();
+    if (el.dataset.trialStop !== undefined) return void (stopTimers(), (t.phase = "file"), mark("file"), render());
+    if (el.dataset.trialClose !== undefined || (el.id === "backdrop" && t.card)) return void (stopTimers(), (t.phase = "closed"), (t.card = false), mark("ready"), render(), $("#try-btn").focus({ preventScroll: true }));
+    if (el.dataset.trialBack !== undefined) return go("try", "ready");
+
+    // 3 · Formatting: a tool changes the selected words, or the line the caret is on.
+    if (el.dataset.fmtToggle !== undefined) return void ((M.tools = !M.tools), paintToolsOnly());
+    if (el.dataset.fmt) {
+      format(el.dataset.fmt);
+      return paintBubble();
+    }
+    if (el.id === "start") return send();
+
+    // 4 · The board: a row opens the task's panel, and closes it again.
+    if (el.dataset.row) {
+      const docked = $("#board").classList.contains("docked");
+      M.sel = M.sel === el.dataset.row && !docked ? null : el.dataset.row;
+      paintBoard();
+      return $(`.hit[data-row="${el.dataset.row}"]`)?.focus({ preventScroll: true });
+    }
+    const [feature, state] = el.dataset.go.split(":");
+    go(feature, state);
+  });
+  /** 3 · B: the tools open and close beside their button, and the text in the box stays as it is. */
+  function paintToolsOnly() {
+    for (const slot of $$("[data-fmt-slot]"))
+      slot.innerHTML = `<button type="button" class="iconbtn" data-fmt-toggle aria-pressed="${M.tools}" title="${tr("Formattazione", "Formatting")}" aria-label="${tr("Formattazione", "Formatting")}">${ic("font-size")}</button>${M.tools ? `<span class="fmt-tools" role="toolbar" aria-label="${tr("Formattazione", "Formatting")}">${toolButtons("iconbtn")}</span>` : ""}`;
+    icons($(".app"));
+    paintBubble();
+  }
+  /** 3 · Start: the task opens with the request as it was typed, bold and lists included. */
+  function send() {
+    const box = $("#brief");
+    if (!box.textContent.trim()) return;
+    getSelection().removeAllRanges();
+    box.querySelectorAll("div:empty, li:empty").forEach((el) => el.remove());
+    go("format", "sent", { sent: box.innerHTML });
+  }
+  // The tools keep the selection they act on: a press on one doesn't move the caret out of the box.
+  document.addEventListener("mousedown", (e) => {
+    if (e.target.closest("[data-fmt], [data-fmt-toggle]")) e.preventDefault();
+    delete document.documentElement.dataset.keys;
+  });
+  document.addEventListener("selectionchange", () => {
+    paintBubble();
+    // The state's button follows what the box shows.
+    if (S.feature === "format" && S.screen === "home" && richOf()) mark(getSelection().isCollapsed ? ($("#brief").querySelector("ul, ol, b, strong, i, em") ? "list" : "plain") : "select");
+  });
+
+  // 3 · A paste keeps its bold, italic and lists, and nothing else of where it came from.
+  document.addEventListener("paste", (e) => {
+    const box = e.target.closest?.(".rich") ?? (e.target.nodeType === 3 ? e.target.parentElement.closest(".rich") : null);
+    if (!box) return;
+    e.preventDefault();
+    const html = e.clipboardData.getData("text/html");
+    const kept = html ? clean(new DOMParser().parseFromString(html, "text/html").body) : esc(e.clipboardData.getData("text/plain")).replace(/\n/g, "<br>");
+    document.execCommand("insertHTML", false, kept);
+    blocks(box);
+  });
+
+  // ----- Typing.
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    // 1 · The description: the button turns on with the first word, and the box isn't drawn again.
+    if (el.matches("[data-ai-text]")) {
+      M.make.text = el.value;
+      if (M.make.phase !== "failed") M.make.phase = el.value.trim() ? "typed" : "empty";
+      for (const b of $$("[data-ai-go]")) b.disabled = !el.value.trim();
+      if (!M.make.redo) mark(M.make.phase === "empty" && !M.none ? "new" : M.make.phase);
+      return;
+    }
+    if (el.matches("[data-trial-ask]")) return void (M.trial.ask = el.value);
+    // 1 and 2 · A change to the skill turns Save on, and makes a trial's result the earlier text's.
+    if (el.matches("#sk-title, #skill-when, #skill-steps")) {
+      (M.edits[M.open] ??= {})[el.id] = true;
+      $("#sk-save").disabled = false;
+      $("#steps-hint").hidden = Boolean($("#skill-steps").textContent.trim());
+      if (M.trial.phase === "result" && S.variant === "a") {
+        M.trial.phase = "changed";
+        mark("changed");
+        $("#trial").innerHTML = trialPanel();
+        icons($("#trial"));
+      }
+      return;
+    }
+    if (el.matches(".rich")) {
+      blocks(el);
+      listFromTyping(e);
+      blocks(el);
+      if (el.id === "brief") $("#start").disabled = !el.textContent.trim();
+      if (el.id === "reply") $("#reply-send").disabled = !el.textContent.trim() || !$("#task-working").hidden;
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    // The app shows its focus ring only while the keyboard is in use.
+    if (e.key === "Tab" || e.key.startsWith("Arrow")) document.documentElement.dataset.keys = "";
+    // 3 · Enter sends, inside a list too. Shift+Enter starts a new line, or the list's next item.
+    if (e.key === "Enter" && e.target.matches?.(".rich") && !e.isComposing) {
+      e.preventDefault();
+      if (!e.shiftKey) return e.target.id === "brief" ? send() : say("same");
+      // Shift+Enter on an empty item leaves the list. Anywhere else it starts a new line, or the next item.
+      const li = getSelection().anchorNode?.nodeType === 1 ? getSelection().anchorNode.closest("li") : getSelection().anchorNode?.parentElement.closest("li");
+      if (li && !li.textContent) fromList(li);
+      else document.execCommand("insertParagraph");
+      return blocks(e.target);
+    }
+    // 3 · ⌘B and ⌘I in the box are bold and italic.
+    if ((e.metaKey || e.ctrlKey) && ["b", "i"].includes(e.key.toLowerCase()) && e.target.matches?.(".rich")) {
+      e.preventDefault();
+      return format(e.key.toLowerCase() === "b" ? "bold" : "italic");
+    }
+    // 1 · The description goes with ⌘↩ or Ctrl+↩, as a task does.
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.target.matches?.("[data-ai-text]") && M.make.text.trim() && M.make.phase !== "writing") return startWriting();
+    // 1 · B: the menu's two choices from the keyboard.
+    if (M.make.menu && ["ArrowDown", "ArrowUp"].includes(e.key)) {
+      e.preventDefault();
+      const items = $$("#new-menu button");
+      items[(items.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+    }
+    if (e.key !== "Escape") return;
+    if (M.make.menu) return void ((M.make.menu = false), render(), $("#new-skill").focus({ preventScroll: true }));
+    if (M.make.card && M.make.phase !== "writing") return void ((M.make.card = false), (M.make.redo = false), render(), $("#new-skill").focus({ preventScroll: true }));
+    if (M.trial.card) return void ((M.trial.card = false), (M.trial.phase = "closed"), mark("ready"), render(), $("#try-btn").focus({ preventScroll: true }));
+    // 4 · Escape closes the task's panel, where it can close.
+    if (S.screen === "board" && M.sel && !$("#board").classList.contains("docked")) {
+      const row = M.sel;
+      M.sel = null;
+      paintBoard();
+      $(`.hit[data-row="${row}"]`)?.focus({ preventScroll: true });
+    }
+  });
+
+  // ----- Start from the link: #feature/state/language/theme, then "b" (or "today" for the board) for the other
+  // layout and "bare" for the window alone.
+  const fromLink = () => {
+    const [feature, state, ...rest] = location.hash.slice(1).split("/");
+    if (rest.includes("en") || rest.includes("it")) S.lang = rest.includes("en") ? "en" : "it";
+    if (rest.includes("dark") || rest.includes("light")) S.theme = rest.includes("dark") ? "dark" : "light";
+    S.feature = FEATURES[feature] ? feature : "make";
+    S.variant = rest.includes("b") ? "b" : rest.includes("today") && S.feature === "board" ? "today" : "a";
+    S.bare = rest.includes("bare");
+    go(S.feature, state);
+  };
+  // A link pasted into the same tab changes only the hash, so the page follows it without a reload.
+  addEventListener("hashchange", fromLink);
+  document.execCommand("defaultParagraphSeparator", false, "div");
+  icons();
+  fromLink();
+</script>
+</body>
+</html>
