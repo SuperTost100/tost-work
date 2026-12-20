@@ -12,6 +12,7 @@ import {
   commonmark,
   headingAttr,
   headingSchema,
+  remarkMarker,
   toggleEmphasisCommand,
   toggleStrongCommand,
 } from "@milkdown/kit/preset/commonmark";
@@ -586,6 +587,9 @@ export function MarkdownEditor({
         ctx.set(defaultValueCtx, last.current);
         // "-" for bullets and rules, as people and agents usually write them.
         ctx.update(remarkStringifyOptionsCtx, (o) => ({ ...o, bullet: "-" as const, rule: "-" as const }));
+        // Since Milkdown 7.24 a list keeps the marker the file had, so "*" bullets would stay "*". Off, every list is
+        // written with the options above.
+        ctx.set(remarkMarker.options.key, { list: false });
         // Milkdown gives each heading an id made from its text, so a heading "root" would take the id the app's page
         // is mounted on. Nothing links to a heading, so they get none.
         ctx.update(headingSchema.key, (schema) => (c) => ({

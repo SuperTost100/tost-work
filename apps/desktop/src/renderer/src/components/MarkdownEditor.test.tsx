@@ -102,6 +102,24 @@ describe("MarkdownEditor", () => {
     expect(seen.at(-1)).toBe("- Hello one\n- two");
   });
 
+  it("saves a list typed with * or + as dashes, and a numbered list's 1) as 1.", async () => {
+    for (const marker of ["*", "+"]) {
+      const seen: string[] = [];
+      const editor = createRef<Editor>();
+      const { unmount } = render(
+        <MarkdownEditor value="" label="Typed" editorRef={editor} onChange={(m) => seen.push(m)} />,
+      );
+      await started("Typed");
+      await type(editor.current, `${marker} one`);
+      expect(seen.at(-1)).toBe("- one");
+      unmount();
+    }
+    const seen: string[] = [];
+    render(<MarkdownEditor value={"1) one\n2) two"} label="Numbered" onChange={(m) => seen.push(m)} />);
+    await paste(await started("Numbered"), "Hello ");
+    expect(seen.at(-1)).toBe("1. Hello one\n2. two");
+  });
+
   it("stays read-only for a guide, and shows another text when the value changes", async () => {
     const { rerender } = render(<MarkdownEditor value="# Word" label="Guide" readOnly onChange={() => {}} />);
     const box = await started("Guide");
