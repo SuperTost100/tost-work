@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { keepTabInDialogs } from "@/lib/keyboardNav";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
 import type { Level } from "../../../shared/model";
@@ -49,6 +50,29 @@ describe("a project's skills", () => {
     expect(listed?.off).not.toContain(ferraris.id);
     await click(within(dialog).getByRole("button", { name: "Done" }));
     await waitFor(async () => expect(await rowValue()).toBe("1 of your 2"));
+  });
+
+  it("keeps Tab inside the card: from Done to the first switch, and back with Shift+Tab", async () => {
+    const stop = keepTabInDialogs();
+    try {
+      await setup();
+      await click(row());
+      const dialog = await card();
+      const done = within(dialog).getByRole("button", { name: "Done" });
+      const [first] = within(dialog).getAllByRole("switch");
+      if (!first) throw new Error("the card has no switch");
+      done.focus();
+      fireEvent.keyDown(done, { key: "Tab" });
+      expect(document.activeElement).toBe(first);
+      fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+      expect(document.activeElement).toBe(done);
+      // In between, Tab is the browser's own.
+      first.focus();
+      expect(fireEvent.keyDown(first, { key: "Tab" })).toBe(true);
+      expect(document.activeElement).toBe(first);
+    } finally {
+      stop();
+    }
   });
 
   it("shows only the user's own skills at Beginner, with no headings and no project-only skills to make", async () => {
