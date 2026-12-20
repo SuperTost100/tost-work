@@ -197,14 +197,18 @@ export function packageTypeIn(resourcesPath: string): string | null {
   }
 }
 
-const TOST_APT = /supertost100\.github\.io\/tost-work\/apt/i;
+/** The repository's address, up to the end of the URI, so a longer path such as /tost-work/apt-dev doesn't count. */
+const TOST_APT = /supertost100\.github\.io\/tost-work\/apt\/?(?=\s|$)/i;
+/** The file names apt reads in sources.list.d. It ignores a name with any other character (sources.list(5)). */
+const APT_FILE_NAME = /^[A-Za-z0-9_.-]+\.(list|sources)$/;
 /** The values apt reads as false in a deb822 field such as Enabled. */
 const APT_FALSE = new Set(["no", "false", "off", "without", "disable", "0"]);
 
 /** Whether a file in the one-line format (sources.list, *.list) has a `deb` line for the repository, outside a comment. */
 function listHasSource(text: string): boolean {
   return text.split("\n").some((line) => {
-    const entry = line.replace(/#.*/, "").trim();
+    // apt drops the double quotes in a word of this format, so "https://…/apt" is the same address (deb822 refuses them).
+    const entry = line.replace(/#.*/, "").replaceAll('"', "").trim();
     return /^deb\s/.test(entry) && TOST_APT.test(entry);
   });
 }
@@ -268,6 +272,7 @@ export function aptSourceIn(etc = "/etc/apt"): boolean {
     return false;
   }
   return files.some((f) => {
+    if (!APT_FILE_NAME.test(f)) return false;
     if (f.endsWith(".list")) return listHasSource(read(join(etc, "sources.list.d", f)));
     if (f.endsWith(".sources")) return sourcesHasSource(read(join(etc, "sources.list.d", f)));
     return false;

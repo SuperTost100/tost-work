@@ -62,7 +62,9 @@ fi
 # later ship their own (/etc/apparmor.d/bwrap-userns-restrict), and a user who followed the app's notice has written
 # /etc/apparmor.d/bwrap. The kernel refuses to start a program two different profiles claim, so this profile goes in
 # only when no other file claims /usr/bin/bwrap, and goes away when one appears, as after an upgrade to Ubuntu 26.04.
-# All of them name the profile "bwrap", so even while two files exist one replaces the other instead of clashing.
+# Ubuntu's profile and the notice's are named "bwrap", like the package's, so loading one replaces the other in the
+# kernel. A profile under another name doesn't, so the package's is unloaded before it's loaded, and only when the other
+# file reads without errors.
 BWRAP_PROFILE_SOURCE='/usr/share/tost-work/apparmor/bwrap'
 BWRAP_PROFILE_TARGET='/etc/apparmor.d/tost-work-bwrap'
 
@@ -103,10 +105,20 @@ if apparmor_status --enabled > /dev/null 2>&1 && [ -e /proc/sys/kernel/apparmor_
       echo "Skipping the AppArmor profile for bubblewrap, as this version of AppArmor can't read it"
     fi
   elif [ -f "$BWRAP_PROFILE_TARGET" ]; then
-    rm -f "$BWRAP_PROFILE_TARGET"
     if [ "$BWRAP_LIVE" = yes ]; then
-      apparmor_parser --replace --write-cache --skip-read-cache "$BWRAP_OTHER_PROFILE" || echo "Couldn't reload $BWRAP_OTHER_PROFILE"
+      # A file that doesn't parse or compile, such as one with a typo or a missing include, would fail to load as well:
+      # the package's profile then stays loaded, so bubblewrap keeps working until the next boot.
+      if BWRAP_OTHER_NAMES=$(apparmor_parser -N "$BWRAP_OTHER_PROFILE" 2>/dev/null) &&
+        apparmor_parser --skip-kernel-load --skip-cache "$BWRAP_OTHER_PROFILE" > /dev/null 2>&1; then
+        if ! printf '%s\n' "$BWRAP_OTHER_NAMES" | grep -qxF bwrap; then
+          apparmor_parser --remove "$BWRAP_PROFILE_TARGET" || echo "Couldn't unload $BWRAP_PROFILE_TARGET"
+        fi
+        apparmor_parser --replace --write-cache --skip-read-cache "$BWRAP_OTHER_PROFILE" || echo "Couldn't reload $BWRAP_OTHER_PROFILE"
+      else
+        echo "Couldn't read $BWRAP_OTHER_PROFILE, so the package's AppArmor profile for bubblewrap stays loaded until the next boot"
+      fi
     fi
+    rm -f "$BWRAP_PROFILE_TARGET"
   fi
 fi
 
