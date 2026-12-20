@@ -33,16 +33,53 @@ export function trackKeyboardNav(doc: Document = document): () => void {
   };
 }
 
-/** What Tab reaches inside `box`, in order. shortcut: a positive tabindex would come first; the app uses none. */
+/** The contenteditable values that set an element's editing state. Any other value inherits it from the parent. */
+const SETS_EDITING = '[contenteditable=""], [contenteditable="true" i], [contenteditable="plaintext-only" i]';
+const SETS_STATE = `${SETS_EDITING}, [contenteditable="false" i]`;
+
+/**
+ * Whether the user can type into `el`. jsdom has no isContentEditable, so this reads the attributes the way Chromium
+ * does: the nearest element with a valid value decides.
+ */
+const editable = (el: Element | null) => el?.closest(SETS_STATE)?.matches(SETS_EDITING) ?? false;
+
+/**
+ * Whether Chromium tabs to `el` although its tabIndex reads -1: an editor's outer element (Milkdown's included), or a
+ * box that scrolls. A box that scrolls is a stop only when nothing inside it is, which the caller checks.
+ */
+function implicitStop(el: HTMLElement): "editor" | "scroller" | null {
+  // An explicit negative tabindex takes the element out. An invalid one, such as "", is ignored, as Chromium does.
+  if (Number.parseInt(el.getAttribute("tabindex") ?? "", 10) < 0) return null;
+  if (editable(el) && !editable(el.parentElement)) return "editor";
+  const tall = el.scrollHeight > el.clientHeight;
+  const wide = el.scrollWidth > el.clientWidth;
+  if (!tall && !wide) return null;
+  const style = getComputedStyle(el);
+  const scrolls = (overflow: string) => overflow === "auto" || overflow === "scroll";
+  return (tall && scrolls(style.overflowY)) || (wide && scrolls(style.overflowX)) ? "scroller" : null;
+}
+
+/**
+ * What Tab reaches inside `box`, in order: what Chromium 142 tabs to, as checked in Electron 45.
+ * shortcut: a positive tabindex would come first; the app uses none.
+ */
 function tabStops(box: Element): HTMLElement[] {
-  return [...box.querySelectorAll<HTMLElement>("*")].filter(
-    (el) =>
-      el.tabIndex >= 0 &&
-      !el.matches(":disabled") &&
-      !el.closest("[inert]") &&
+  const stops: HTMLElement[] = [];
+  // From the end, so that when a box that scrolls comes up, the stops inside it are already known. They follow it in
+  // document order, so if any of them is a stop, the stop found last is one of them.
+  for (const el of [...box.querySelectorAll<HTMLElement>("*")].reverse()) {
+    if (
+      el.matches(":disabled") ||
+      el.closest("[inert]") ||
       // jsdom has no layout to check, so there every element counts as shown.
-      (el.checkVisibility?.({ visibilityProperty: true }) ?? true),
-  );
+      !(el.checkVisibility?.({ visibilityProperty: true }) ?? true)
+    )
+      continue;
+    const implicit = el.tabIndex >= 0 ? null : implicitStop(el);
+    if (el.tabIndex >= 0 || implicit === "editor" || (implicit === "scroller" && !el.contains(stops.at(-1) ?? null)))
+      stops.push(el);
+  }
+  return stops.reverse();
 }
 
 /**

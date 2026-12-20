@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
+import { keepTabInDialogs } from "@/lib/keyboardNav";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { DEFAULT_SETTINGS, type JobDraft } from "../../../shared/model";
 
@@ -188,6 +189,26 @@ describe("the project menu: instructions", () => {
     await click("Cancel");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect((await api.projects.list())[0]?.instructions).toBe("Always cite the **source**.\n\n- In Italian");
+  });
+
+  it("keeps the instructions in Tab's round inside the dialog, both ways", async () => {
+    const stop = keepTabInDialogs();
+    try {
+      await setup("project");
+      await click(/Instructions/);
+      const dialog = await screen.findByRole("dialog", { name: "Instructions for Alpi" });
+      const box = await screen.findByRole("textbox", { name: "Instructions" });
+      await waitFor(() => expect(box.getAttribute("contenteditable")).toBe("true"));
+      // Save is greyed out until something changes, so Cancel is the last stop.
+      const cancel = within(dialog).getByRole("button", { name: "Cancel" });
+      cancel.focus();
+      fireEvent.keyDown(cancel, { key: "Tab" });
+      expect(document.activeElement).toBe(box);
+      fireEvent.keyDown(box, { key: "Tab", shiftKey: true });
+      expect(document.activeElement).toBe(cancel);
+    } finally {
+      stop();
+    }
   });
 
   it("shows a failed save in the dialog and keeps it open", async () => {
