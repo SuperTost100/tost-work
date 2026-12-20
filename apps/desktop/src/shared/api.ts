@@ -182,7 +182,7 @@ export type UpdateState =
  * the release lacks the update files, the download didn't match its checksum or broke off, or the new version couldn't
  * be installed.
  */
-export type UpdateFailure = "offline" | "network" | "missingFiles" | "download" | "install";
+export type UpdateFailure = "offline" | "network" | "rateLimited" | "missingFiles" | "download" | "install";
 
 export interface TostWorkApi {
   platform: "darwin" | "win32" | "linux";

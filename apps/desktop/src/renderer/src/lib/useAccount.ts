@@ -25,7 +25,8 @@ export function useAccount(
   const [installing, setInstalling] = useState(false);
   const [installFailed, setInstallFailed] = useState<Exclude<InstallResult, { ok: true }> | null>(null);
   const [link, setLink] = useState<string | null>(null);
-  const [codePrompt, setCodePrompt] = useState<string | null>(null);
+  // The CLI waits for the code from the sign-in page. Its own prompt isn't shown: it's in English and repeats the link.
+  const [askingCode, setAskingCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
   const [updated, setUpdated] = useState<CliUpdateResult | null>(null);
@@ -73,7 +74,7 @@ export function useAccount(
     return api.account.onSignIn((from, event) => {
       if (from !== provider) return;
       if (event.type === "link") setLink(event.url);
-      else if (event.type === "code") setCodePrompt(event.message);
+      else if (event.type === "code") setAskingCode(true);
       else if (event.type === "error") {
         setError(event.message);
         setSigningIn(false);
@@ -82,7 +83,7 @@ export function useAccount(
         onConnected?.(event.account.loggedIn);
         if (event.account.loggedIn) signedIn.current?.();
         setSigningIn(false);
-        setCodePrompt(null);
+        setAskingCode(false);
       }
     });
   }, [api, provider, check, onConnected]);
@@ -110,7 +111,7 @@ export function useAccount(
       setAccount(status);
       if (!status.loggedIn) onSignedOut?.();
       setLink(null);
-      setCodePrompt(null);
+      setAskingCode(false);
       setSigningIn(false);
       onConnected?.(status.loggedIn);
     } catch (err) {
@@ -159,7 +160,7 @@ export function useAccount(
     installing,
     installFailed,
     link,
-    codePrompt,
+    askingCode,
     error,
     check,
     signIn,

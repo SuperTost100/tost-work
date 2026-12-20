@@ -288,6 +288,16 @@ describe("the reason of a failure", () => {
     expect(failureOf(Object.assign(new Error(), { statusCode: 502 }), "check", true)).toBe("network");
     expect(failureOf(Object.assign(new Error(), { code: "ERR_CHECKSUM_MISMATCH" }), "download", true)).toBe("download");
   });
+
+  it("reads GitHub's 403 and 429 on a check as a rate limit to wait out, not as a network failure", () => {
+    for (const statusCode of [403, 429])
+      expect(failureOf(Object.assign(new Error(), { statusCode }), "check", true), String(statusCode)).toBe(
+        "rateLimited",
+      );
+    // Offline still comes first, and a download that GitHub refuses is still a download failure.
+    expect(failureOf(Object.assign(new Error(), { statusCode: 429 }), "check", false)).toBe("offline");
+    expect(failureOf(Object.assign(new Error(), { statusCode: 403 }), "download", true)).toBe("download");
+  });
 });
 
 /** Stands in for electron-updater: each check answers with the version and download the test gives it. */
@@ -481,6 +491,25 @@ describe("the updater", () => {
       },
     });
     expect(await updater.check()).toEqual({ status: "failed", reason: "offline" });
+  });
+
+  it("says to try later when the API's rate limit refuses a dev build's check, and logs the status", async () => {
+    for (const status of [403, 429]) {
+      const errors: unknown[] = [];
+      const { updater, states } = setup({
+        version: "0.1.3-dev",
+        fetch: fetchFrom({
+          "https://api.github.com/repos/SuperTost100/tost-work/releases?per_page=30": new Response(
+            '{"message":"API rate limit exceeded"}',
+            { status },
+          ),
+        }).fetch,
+        events: { app: () => {}, error: (_where, err) => errors.push(err) },
+      });
+      expect(await updater.check()).toEqual({ status: "failed", reason: "rateLimited" });
+      expect(states.at(-1)).toEqual({ status: "failed", reason: "rateLimited" });
+      expect(errors).toEqual([expect.objectContaining({ name: "HttpStatusError", statusCode: status })]);
+    }
   });
 
   it("fails as a download when the download breaks off", async () => {

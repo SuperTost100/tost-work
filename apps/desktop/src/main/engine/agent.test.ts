@@ -11,7 +11,9 @@ import {
   AgentEngine,
   type AgentFunnel,
   asCodexRequest,
+  codexResetAt,
   deletesFiles,
+  isLimitError,
   isNetworkError,
   isSignInError,
   outside,
@@ -1393,6 +1395,135 @@ describe("deletesFiles", () => {
     const works = engineFor(async () => ({ text: "Done." }));
     expect(await runOn(works, task({ provider: "claude" }))).toEqual({ type: "done" });
     expect(heard).toEqual([["claude", true]]);
+  });
+
+  it("tells a plan's usage limit from the rest, by the CLIs' own words", () => {
+    for (const message of [
+      // Codex 0.166.0, with the curly apostrophe it prints and the straight one.
+      "You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 5:55 PM.",
+      "You've hit your usage limit. To get more access now, send a request to your admin or try again at Dec 22nd, 2026 9:05 AM.",
+      // Claude Code 2.1.339.
+      "You've hit your limit · resets 5pm (Europe/Rome)",
+      "Claude AI usage limit reached|1766246400",
+      "Usage limit reached",
+    ])
+      expect(isLimitError(message), message).toBe(true);
+    for (const message of [
+      "Context limit reached",
+      "Your group's usage limit is set to $0",
+      "API Error: 529 Overloaded",
+      "model not found",
+    ])
+      expect(isLimitError(message), message).toBe(false);
+  });
+
+  it("reads the reset time Codex writes after its usage limit, in the computer's time zone", () => {
+    const now = new Date(2026, 11, 20, 14, 0);
+    expect(codexResetAt("You’ve hit your usage limit. Upgrade to Pro or try again at 5:55 PM.", now)).toEqual(
+      new Date(2026, 11, 20, 17, 55),
+    );
+    expect(codexResetAt("You've hit your usage limit or try again at 12:05 AM.", now)).toEqual(
+      new Date(2026, 11, 20, 0, 5),
+    );
+    expect(codexResetAt("You've hit your usage limit or try again at Dec 22nd, 2026 9:05 AM.", now)).toEqual(
+      new Date(2026, 11, 22, 9, 5),
+    );
+    expect(codexResetAt("You've hit your usage limit or try again at Jan 1st, 2027 12:30 PM.", now)).toEqual(
+      new Date(2027, 0, 1, 12, 30),
+    );
+    expect(codexResetAt("You've hit your usage limit. Upgrade to Plus to continue using Codex.", now)).toBeUndefined();
+    expect(codexResetAt("try again at 25:99 PM", now)).toBeUndefined();
+  });
+
+  it("says in the app's language that the AI's plan hit its limit, and when it frees up", async () => {
+    const engineFor = (script: Script, language: "en" | "it" = "en") => {
+      const { funnel } = fakeFunnel(script);
+      const engine = new AgentEngine(funnel, () => language, {
+        ...PASSES,
+        courseKey: () => ({ key: "sk-ant-test", vendor: "anthropic" }),
+      });
+      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+      return engine;
+    };
+    const runOn = async (engine: AgentEngine, t: Task) => {
+      const events: EngineEvent[] = [];
+      const signal = new AbortController().signal;
+      for await (const e of engine.run({ task: t, project: null, workdir: "/w", followUp: null, signal }))
+        events.push(e);
+      return events.at(-1);
+    };
+    const soon = new Date();
+    soon.setMinutes(soon.getMinutes() + 1, 0, 0);
+    const later = new Date(soon.getFullYear(), soon.getMonth(), soon.getDate() + 3, 9, 5);
+    const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    const codexText =
+      "You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 5:55 PM.";
+
+    // Codex: cli-funnel's limit event, with the reset time from Codex's snapshot. None of Codex's words show.
+    const codex = engineFor(async (_input, emit) => {
+      emit({ type: "limit", kind: "quota", detail: "Codex usage limit reached.", resetAt: later.toISOString() });
+      throw new Error(codexText);
+    });
+    const failed = await runOn(codex, task());
+    const day = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }).format(later);
+    expect(failed).toEqual({
+      type: "failed",
+      error: `Your ChatGPT plan has reached its usage limit, which resets on ${day} at 09:05. Send the task again after that.`,
+    });
+
+    // Claude: its rate-limit event comes first, then the result's error. Today's reset shows only the time.
+    const claude = engineFor(async (_input, emit) => {
+      emit({ type: "limit", kind: "rate", detail: "Claude session limit reached.", resetAt: soon.toISOString() });
+      emit({ type: "limit", kind: "rate", detail: "You've hit your limit · resets 5pm (Europe/Rome)" });
+      throw Object.assign(new Error("You've hit your limit · resets 5pm (Europe/Rome)"), { code: "429" });
+    }, "it");
+    const claudeFailed = await runOn(claude, task({ provider: "claude" }));
+    // A reset that is still today reads as a time; one past midnight names the day.
+    const sameDay = soon.getDate() === new Date().getDate();
+    expect(claudeFailed).toMatchObject({ type: "failed" });
+    expect((claudeFailed as { error: string }).error).toMatch(
+      sameDay
+        ? `Il tuo piano Claude ha raggiunto il limite di utilizzo, che si azzera alle ${hhmm(soon)}. Poi invia di nuovo l'attività.`
+        : /^Il tuo piano Claude ha raggiunto il limite di utilizzo, che si azzera [a-zì]+ \d+ [a-z]+ alle /,
+    );
+
+    // Without a limit event, Codex's own words are enough, and the time it names is read from them.
+    const month = new Intl.DateTimeFormat("en-US", { month: "short" }).format(later);
+    const wordsOnly = engineFor(async () => {
+      throw new Error(
+        `You’ve hit your usage limit. Upgrade to Pro or try again at ${month} ${later.getDate()}th, ${later.getFullYear()} 9:05 AM.`,
+      );
+    });
+    expect(await runOn(wordsOnly, task())).toEqual({
+      type: "failed",
+      error: `Your ChatGPT plan has reached its usage limit, which resets on ${day} at 09:05. Send the task again after that.`,
+    });
+
+    // No reset time at all: the sentence says to try later.
+    const noTime = engineFor(async (_input, emit) => {
+      emit({ type: "limit", kind: "quota", detail: "Claude Code hit a rate limit." });
+      throw new Error("Usage limit reached");
+    });
+    expect(await runOn(noTime, task({ provider: "claude" }))).toEqual({
+      type: "failed",
+      error: "Your Claude plan has reached its usage limit. Send the task again once it resets.",
+    });
+
+    // A reset time already past says nothing about when.
+    const past = engineFor(async (_input, emit) => {
+      emit({ type: "limit", kind: "rate", detail: "x", resetAt: new Date(Date.now() - 60_000).toISOString() });
+      throw new Error("Usage limit reached");
+    });
+    expect(await runOn(past, task({ provider: "claude" }))).toEqual({
+      type: "failed",
+      error: "Your Claude plan has reached its usage limit. Send the task again once it resets.",
+    });
+
+    // On the course key a limit is the key's, not a plan's: the words stay as the CLI wrote them.
+    expect(await runOn(noTime, task({ provider: "claude", auth: "key" }))).toEqual({
+      type: "failed",
+      error: "Usage limit reached",
+    });
   });
 
   it("finds commands that delete, whatever comes before them", () => {

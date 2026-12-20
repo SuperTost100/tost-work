@@ -293,6 +293,8 @@ export function failureOf(err: unknown, phase: "check" | "download" | "install",
   const e = err as { code?: unknown; statusCode?: unknown } | null;
   if (typeof e?.code === "string" && MISSING_FILES.has(e.code)) return "missingFiles";
   if (e?.statusCode === 404) return "missingFiles";
+  // GitHub's API allows 60 requests an hour from one address without a token, and answers 403 or 429 past that.
+  if (phase === "check" && (e?.statusCode === 403 || e?.statusCode === 429)) return "rateLimited";
   return phase === "download" ? "download" : "network";
 }
 

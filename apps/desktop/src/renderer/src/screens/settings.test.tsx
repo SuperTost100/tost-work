@@ -97,6 +97,47 @@ describe("settings", () => {
     expect(await screen.findByRole("button", { name: "Sign in to ChatGPT" })).toBeTruthy();
   });
 
+  it("asks for the sign-in code with a short hint in the app's language, and keeps the page as a link", async () => {
+    const url = "https://claude.ai/oauth/authorize?code=true&client_id=abc";
+    // Claude Code 2.1.339's prompt, as cli-funnel passes it on.
+    const prompt = `If the browser didn't open, visit: ${url}\n\nPaste code here if prompted >`;
+    const cases = [
+      { language: "en" as const, settings: "Settings", accounts: "AI accounts", signIn: "Sign in to Claude" },
+      { language: "it" as const, settings: "Impostazioni", accounts: "Account AI", signIn: "Accedi a Claude" },
+    ];
+    const hints: string[] = [];
+    for (const c of cases) {
+      const api = createMemoryApi({ name: "Giulia", setupDone: true, language: c.language });
+      const listeners: Parameters<typeof api.account.onSignIn>[0][] = [];
+      api.account.onSignIn = (l) => {
+        listeners.push(l);
+        return () => listeners.splice(listeners.indexOf(l), 1);
+      };
+      api.account.signIn = async (provider) => {
+        for (const l of [...listeners]) {
+          l(provider, { type: "link", url });
+          l(provider, { type: "code", message: prompt });
+        }
+      };
+      const { unmount } = render(<Root api={api} />);
+      await click(c.settings);
+      await click(c.accounts);
+      await click(c.signIn);
+      const field = (await screen.findByRole("textbox", {
+        name: c.language === "en" ? "The code from the sign-in page" : "Il codice della pagina di accesso",
+      })) as HTMLInputElement;
+      expect(field.placeholder).not.toContain("http");
+      expect(field.placeholder).not.toContain("Paste code");
+      hints.push(field.placeholder);
+      const link = screen.getByRole("link", {
+        name: c.language === "en" ? "Open the sign-in page" : "Apri la pagina di accesso",
+      }) as HTMLAnchorElement;
+      expect(link.href).toBe(url);
+      unmount();
+    }
+    expect(hints).toEqual(["Paste the code here", "Incolla qui il codice"]);
+  });
+
   it("makes the account signed in last the default, and offers the choice once both are in", async () => {
     const api = createMemoryApi();
     render(<Root api={api} />);

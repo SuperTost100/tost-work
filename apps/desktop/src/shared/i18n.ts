@@ -517,6 +517,8 @@ const en = {
   "updates.progress": "Download",
   "updates.failed.offline": "Tost Work isn't connected to the internet. Check your connection and try again.",
   "updates.failed.network": "Tost Work can't reach GitHub to look for updates. Try again later.",
+  "updates.failed.rateLimited":
+    "GitHub has received too many update checks from your network for now. Try again in an hour.",
   "updates.failed.missingFiles":
     "The new version isn't ready to download yet. Try again later, or download it from GitHub.",
   "updates.failed.download": "Tost Work can't download the update. Check your connection and try again.",
@@ -587,6 +589,10 @@ const en = {
   "task.failed": "Something went wrong: {error}",
   "task.offline": "Tost Work can't reach {ai}. Check your internet connection, then send the task again.",
   "task.signInExpired": "Your sign-in to {ai} has expired. Sign in again in Settings, then send the task again.",
+  "task.limitReached": "Your {ai} plan has reached its usage limit. Send the task again once it resets.",
+  "task.limitUntil": "Your {ai} plan has reached its usage limit, which resets {when}. Send the task again after that.",
+  "task.limitTime": "at {time}",
+  "task.limitDay": "on {day} at {time}",
   "task.openSettings": "Open Settings",
   "task.openAccounts": "Open AI accounts",
   "tag.needsYou": "needs you",
@@ -721,6 +727,7 @@ const en = {
   "ai.waiting": "Finish signing in on the page that opened.",
   "ai.openLink": "Open the sign-in page",
   "ai.code": "The code from the sign-in page",
+  "ai.codeHint": "Paste the code here",
   "ai.sendCode": "Send code",
   "setup.next.project": "Next: your first project",
   "setup.project.title": "Your first project.",
@@ -1510,6 +1517,8 @@ const it: Record<MessageKey, string> = {
   "updates.failed.offline": "Tost Work non è connesso a internet. Controlla la connessione e riprova.",
   "updates.failed.network":
     "Tost Work non riesce a raggiungere GitHub per cercare gli aggiornamenti. Riprova più tardi.",
+  "updates.failed.rateLimited":
+    "Per ora GitHub ha ricevuto troppe ricerche di aggiornamenti dalla tua rete. Riprova tra un'ora.",
   "updates.failed.missingFiles":
     "La nuova versione non è ancora pronta da scaricare. Riprova più tardi, o scaricala da GitHub.",
   "updates.failed.download": "Tost Work non riesce a scaricare l'aggiornamento. Controlla la connessione e riprova.",
@@ -1581,6 +1590,12 @@ const it: Record<MessageKey, string> = {
     "Tost Work non riesce a raggiungere {ai}. Controlla la connessione a internet, poi invia di nuovo l'attività.",
   "task.signInExpired":
     "Il tuo accesso a {ai} è scaduto. Accedi di nuovo nelle Impostazioni, poi invia ancora l'attività.",
+  "task.limitReached":
+    "Il tuo piano {ai} ha raggiunto il limite di utilizzo. Invia di nuovo l'attività quando si azzera.",
+  "task.limitUntil":
+    "Il tuo piano {ai} ha raggiunto il limite di utilizzo, che si azzera {when}. Poi invia di nuovo l'attività.",
+  "task.limitTime": "alle {time}",
+  "task.limitDay": "{day} alle {time}",
   "task.openSettings": "Apri Impostazioni",
   "task.openAccounts": "Apri Account AI",
   "tag.needsYou": "tocca a te",
@@ -1716,6 +1731,7 @@ const it: Record<MessageKey, string> = {
   "ai.waiting": "Completa l'accesso nella pagina che si è aperta.",
   "ai.openLink": "Apri la pagina di accesso",
   "ai.code": "Il codice della pagina di accesso",
+  "ai.codeHint": "Incolla qui il codice",
   "ai.sendCode": "Invia il codice",
   "setup.next.project": "Dopo: il tuo primo progetto",
   "setup.project.title": "Il tuo primo progetto.",

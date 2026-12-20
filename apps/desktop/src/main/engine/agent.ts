@@ -599,6 +599,41 @@ export function isSignInError(message: string, code?: string): boolean {
 }
 
 /**
+ * The words Codex (0.166.0) and Claude Code (2.1.339) use when the plan behind the sign-in has used up its limit. Codex
+ * says "You’ve hit your usage limit", with a curly apostrophe, then how to get more and when to try again. Claude Code
+ * says "You've hit your limit · resets 5pm", "Usage limit reached" or, in older versions, "Claude AI usage limit
+ * reached|<time>". cli-funnel's `limit` event is the main sign; these words are for a run whose CLI gave none.
+ */
+const LIMIT_ERROR = /You[’']ve hit your (usage )?limit\b|\busage limit reached\b/i;
+
+/** Whether a run failed because the plan behind the AI's sign-in reached its usage limit. */
+export function isLimitError(message: string): boolean {
+  return LIMIT_ERROR.test(message);
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * When Codex says its usage limit resets, from its message: "or try again at 5:55 PM" for later today, "or try again at
+ * Dec 22nd, 2026 9:05 AM" for another day. Codex writes it in the computer's time zone, which is the app's too.
+ */
+export function codexResetAt(message: string, now = new Date()): Date | undefined {
+  const found = /try again at (?:([A-Z][a-z]{2}) (\d{1,2})(?:st|nd|rd|th)?, (\d{4}) )?(\d{1,2}):(\d{2}) ([AP]M)\b/.exec(
+    message,
+  );
+  if (!found) return undefined;
+  const [, month, day, year, hour, minute, half] = found;
+  const h = Number(hour);
+  const m = Number(minute);
+  if (h < 1 || h > 12 || m > 59) return undefined;
+  const hours = (h % 12) + (half === "PM" ? 12 : 0);
+  if (!month) return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, m);
+  const monthIndex = MONTHS.indexOf(month);
+  if (monthIndex < 0) return undefined;
+  return new Date(Number(year), monthIndex, Number(day), hours, m);
+}
+
+/**
  * Runs tasks through cli-funnel on Codex (the ChatGPT sign-in) or Claude Code (the Claude sign-in), and Tost Work's
  * tools carry questions, approvals, files and the review. Shell commands run in each CLI's own sandbox, so they can
  * write only inside the task's folder and temp folders.
@@ -732,6 +767,26 @@ export class AgentEngine implements Engine, ToolHandler {
   /** That the AI's sign-in has expired, in the user's language. */
   private signInExpired(provider: AgentProvider): string {
     return translate(this.language(), "task.signInExpired", { ai: AI_NAME[provider] });
+  }
+
+  /**
+   * That the AI's plan reached its usage limit, in the user's language, with when it frees up if that's still ahead:
+   * the time alone for later today, the day and time for another day.
+   */
+  private limitReached(provider: AgentProvider, resetAt: Date | undefined): string {
+    const lang = this.language();
+    const ai = AI_NAME[provider];
+    const now = new Date();
+    if (!resetAt || Number.isNaN(resetAt.getTime()) || resetAt <= now)
+      return translate(lang, "task.limitReached", { ai });
+    const locale = lang === "it" ? "it-IT" : "en-GB";
+    const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
+      resetAt,
+    );
+    const today = resetAt.toDateString() === now.toDateString();
+    const day = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(resetAt);
+    const when = today ? translate(lang, "task.limitTime", { time }) : translate(lang, "task.limitDay", { day, time });
+    return translate(lang, "task.limitUntil", { ai, when });
   }
 
   /** The tool server takes this engine as its handler, so it's attached after both exist. */
@@ -1048,6 +1103,9 @@ export class AgentEngine implements Engine, ToolHandler {
     // What the agent wrote since its last tool call. Words followed by a tool call were a note between steps, such as
     // "the table is nearly done", not the answer: they go into the activity, and only the last words are the answer.
     let said = "";
+    // Whether cli-funnel reported a usage limit during the run, and the latest reset time any of its reports gave.
+    let limited = false;
+    let resetAt: string | undefined;
     // Set when Codex started a step its hook never allowed: the hook isn't running, so the task stops.
     let unchecked: string | null = null;
     // However the run ends: the copies kept before commands are settled, the user's files that changed unseen are
@@ -1093,6 +1151,12 @@ export class AgentEngine implements Engine, ToolHandler {
             } else made.add(path);
             channel.push({ type: "file", change: { path, kind: event.kind, role: "made" } });
           } else if (event.type === "tool.end") await this.serial(live, () => this.settle(live, event.id));
+          else if (event.type === "limit") {
+            limited = true;
+            if (event.resetAt) resetAt = event.resetAt;
+            else if (event.retryAfterMs !== undefined)
+              resetAt = new Date(Date.now() + event.retryAfterMs).toISOString();
+          }
         }
         const result = await stream.result;
         log.write({ type: "run.end", finishReason: result.finishReason, deniedActions: result.deniedActions });
@@ -1118,13 +1182,15 @@ export class AgentEngine implements Engine, ToolHandler {
           if (onAccount && isSignInError(message, typeof code === "string" ? code : undefined)) {
             this.signIn(provider, false);
             channel.push({ type: "failed", error: this.signInExpired(provider), signIn: provider });
-          } else
-            channel.push({
-              type: "failed",
-              // Only an error that is about the network gets the plain explanation; any other keeps the CLI's words,
-              // even when the connection dropped meanwhile.
-              error: isNetworkError(message) ? this.offline(provider) : message,
-            });
+          } else if (isNetworkError(message)) channel.push({ type: "failed", error: this.offline(provider) });
+          // A plan at its usage limit gets its own sentence, with when it frees up, and none of the CLI's words. On the
+          // course key a limit is the key's, so the words stay as the CLI wrote them.
+          else if (onAccount && (limited || isLimitError(message))) {
+            const until = resetAt ? new Date(resetAt) : codexResetAt(message);
+            channel.push({ type: "failed", error: this.limitReached(provider, until) });
+          }
+          // Any other error keeps the CLI's words.
+          else channel.push({ type: "failed", error: message });
         }
       } finally {
         // A step still waiting on a card ends with the turn. Its card stays, and the decision starts the next run.
