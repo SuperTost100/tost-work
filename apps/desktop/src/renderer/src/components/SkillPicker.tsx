@@ -44,8 +44,8 @@ export function SkillPicker({
 }) {
   const t = useT();
   const list = choosable(skills, projectId);
-  // A skill chosen earlier that isn't on offer here any more, such as one switched off in the project since, still
-  // names itself in the row, by its title where it's known.
+  // The row names the skill by its title. Callers pass only a skill on offer here: one switched off in the project
+  // since is the AI's choice again (skillNow in Task.tsx).
   const chosen = value === null ? null : (skills.find((s) => s.id === value)?.title ?? value);
   const shown = value !== null && list.some((s) => s.id === value) ? value : AUTO;
   const items = (

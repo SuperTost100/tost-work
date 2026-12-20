@@ -333,6 +333,11 @@ export type EngineEvent =
   | { type: "plan"; steps: Step[] }
   /** The run follows the skill the user chose for the task: it's there and on in the task's project. */
   | { type: "chosen"; skill: string }
+  /**
+   * The skill the user chose is off in the task's project now, or gone, so the run can't follow it: the choice goes back
+   * to the AI. The skills the task followed keep it.
+   */
+  | { type: "skillOff"; skill: string }
   /** `id` is the tool call's, for the debug view. */
   | { type: "activity"; kind: ActivityKind; target?: string; id?: string }
   | { type: "message"; text: string }

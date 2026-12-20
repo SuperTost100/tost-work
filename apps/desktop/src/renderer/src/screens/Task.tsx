@@ -104,6 +104,13 @@ function MadeFile({
 }
 
 /**
+ * The skill the task's next run follows: the one chosen, while it's on in the task's project. One switched off there
+ * since, or gone, goes back to the AI's choice at the next run, so the "Skill" row shows that already.
+ */
+const skillNow = (task: TaskT, skills: Skill[]): string | null =>
+  task.skill && choosable(skills, task.projectId).some((s) => s.id === task.skill) ? task.skill : null;
+
+/**
  * The skills a task followed, by title: the ones the user chose first, marked as theirs, then the ones the AI read by
  * itself. Nothing when there are none.
  */
@@ -1631,9 +1638,9 @@ export function Task({
                       row
                       skills={skills}
                       projectId={task.projectId}
-                      value={task.skill ?? null}
+                      value={skillNow(task, skills)}
                       onChange={onSkill}
-                      pending={(task.skill ?? null) !== (task.skillRun ?? null)}
+                      pending={skillNow(task, skills) !== (task.skillRun ?? null)}
                     />
                   )}
                   <div className="setrow">

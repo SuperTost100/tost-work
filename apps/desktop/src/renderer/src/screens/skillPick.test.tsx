@@ -122,6 +122,34 @@ describe("the skill a task follows", () => {
     expect((await api.tasks.get(task?.id ?? ""))?.skillRun).toBe(proposals.id);
   });
 
+  it("goes back to Automatic when the skill chosen is switched off in the project, keeping it among those followed", async () => {
+    const { api, alpi, proposals } = await setup();
+    await click(picker());
+    await click(choice("Sales proposals"));
+    await start("Write the proposal for Ferraris Trasporti");
+    expect((await row()).textContent).toContain("Sales proposals");
+    // Switched off elsewhere, as in the project's skills card: the task reads the skills again when it opens.
+    await act(async () => {
+      await api.skills.setOn(proposals.id, alpi.id, false);
+    });
+    await click(button("Skills"));
+    await click(button(/^Write the proposal for Ferraris Trasporti/));
+    // The run under way followed it, so the row says the change counts from the next message, and the menu ticks it.
+    await waitFor(async () => expect((await row()).textContent).toContain("Automaticfrom your next message"));
+    await click(row());
+    expect((await choice(/^Automatic/)).getAttribute("aria-checked")).toBe("true");
+    await act(async () => {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    });
+    // The next message runs without it, and the task gives the choice back to the AI.
+    await click(button(/We do/));
+    await waitFor(async () => expect((await row()).textContent).toContain("Automatic: the AI picks them"));
+    expect(screen.getByText("Chosen by you")).toBeTruthy();
+    const [task] = await api.tasks.list();
+    expect(task?.skill).toBeUndefined();
+    expect(task?.skillsChosen).toEqual([proposals.id]);
+  });
+
   it("keeps a skill chosen while the task was still being sent, for the next task", async () => {
     const { api } = await setup("intermediate");
     for (const send of ["start", "saveForLater"] as const) {
