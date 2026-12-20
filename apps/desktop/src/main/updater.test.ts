@@ -248,6 +248,20 @@ describe("which copies update themselves", () => {
       ).toBe(true);
     });
 
+    it("needs the repository's own address, not one that only starts the same", () => {
+      expect(sourcesIn({ "sources.list.d/a.list": `deb ${URL}-dev stable main\n` })).toBe(false);
+      expect(sourcesIn({ "sources.list.d/a.sources": `Types: deb\nURIs: ${URL}/old\n` })).toBe(false);
+      expect(sourcesIn({ "sources.list.d/a.list": `deb ${URL}/ stable main\n` })).toBe(true);
+      expect(sourcesIn({ "sources.list.d/a.sources": `Types: deb\nURIs: ${URL}/\n` })).toBe(true);
+    });
+
+    it("skips the files in sources.list.d whose names apt ignores", () => {
+      // apt reads only names made of letters, digits, _, - and . (sources.list(5)).
+      expect(sourcesIn({ "sources.list.d/tost work.sources": `Types: deb\nURIs: ${URL}\n` })).toBe(false);
+      expect(sourcesIn({ "sources.list.d/tost-work (copy).list": `deb ${URL} stable main\n` })).toBe(false);
+      expect(sourcesIn({ "sources.list.d/Tost_Work-2.0.list": `deb ${URL} stable main\n` })).toBe(true);
+    });
+
     it("counts what can't be read as no source", () => {
       expect(aptSourceIn(join(tmpdir(), "tost-apt-missing"))).toBe(false);
       root = mkdtempSync(join(tmpdir(), "tost-apt-"));

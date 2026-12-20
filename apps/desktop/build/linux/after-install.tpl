@@ -62,7 +62,8 @@ fi
 # later ship their own (/etc/apparmor.d/bwrap-userns-restrict), and a user who followed the app's notice has written
 # /etc/apparmor.d/bwrap. The kernel refuses to start a program two different profiles claim, so this profile goes in
 # only when no other file claims /usr/bin/bwrap, and goes away when one appears, as after an upgrade to Ubuntu 26.04.
-# All of them name the profile "bwrap", so even while two files exist one replaces the other instead of clashing.
+# Ubuntu's profile and the notice's are named "bwrap", like the package's, so loading one replaces the other in the
+# kernel. A profile under another name doesn't, so the package's is unloaded before it's loaded.
 BWRAP_PROFILE_SOURCE='/usr/share/tost-work/apparmor/bwrap'
 BWRAP_PROFILE_TARGET='/etc/apparmor.d/tost-work-bwrap'
 
@@ -103,10 +104,13 @@ if apparmor_status --enabled > /dev/null 2>&1 && [ -e /proc/sys/kernel/apparmor_
       echo "Skipping the AppArmor profile for bubblewrap, as this version of AppArmor can't read it"
     fi
   elif [ -f "$BWRAP_PROFILE_TARGET" ]; then
-    rm -f "$BWRAP_PROFILE_TARGET"
     if [ "$BWRAP_LIVE" = yes ]; then
+      if ! apparmor_parser -N "$BWRAP_OTHER_PROFILE" 2>/dev/null | grep -qxF bwrap; then
+        apparmor_parser --remove "$BWRAP_PROFILE_TARGET" || echo "Couldn't unload $BWRAP_PROFILE_TARGET"
+      fi
       apparmor_parser --replace --write-cache --skip-read-cache "$BWRAP_OTHER_PROFILE" || echo "Couldn't reload $BWRAP_OTHER_PROFILE"
     fi
+    rm -f "$BWRAP_PROFILE_TARGET"
   fi
 fi
 

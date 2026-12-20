@@ -30,7 +30,8 @@ name: Apt repository
 #
 # Needs Settings > Pages > Source set to "GitHub Actions". That creates the github-pages environment, which by default
 # deploys only from main. A release runs this workflow on its tag, so that run only starts the same workflow on main
-# with the release's tag, and the main run builds and deploys.
+# with the release's tag, and the main run builds and deploys. The main run checks again that the tag is the latest
+# release, as another release can be published between the two runs.
 on:
   release:
     # A release published as a full release, or a pre-release turned into one. Pre-releases don't trigger it.
@@ -41,6 +42,11 @@ on:
         description: The release to publish, such as v0.2.0-alpha. It must be a full release with a .deb attached.
         required: true
         type: string
+      automatic:
+        description: Started by a release's own run, so it publishes only the latest release. Leave it off by hand.
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -71,17 +77,20 @@ jobs:
             echo "::notice::$TAG isn't the latest release ($latest is), so the apt repository keeps $latest. To publish $TAG anyway, run the workflow by hand for it."
             exit 0
           fi
-          gh workflow run apt-repository.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"
+          gh workflow run apt-repository.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG" -f automatic=true
 
-  build:
-    name: Build the repository
+  check:
+    name: Check the run
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    outputs:
+      publish: ${{ steps.check.outputs.publish }}
     steps:
-      - name: Check the run
+      - id: check
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
+          AUTOMATIC: ${{ inputs.automatic }}
         run: |
           if [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "::error::Run this on main, which the github-pages environment deploys from."
@@ -91,6 +100,23 @@ jobs:
             echo "::error::\"$TAG\" isn't a version tag such as v0.2.0-alpha."
             exit 1
           fi
+          if [ "$AUTOMATIC" = true ]; then
+            latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+            if [ "$latest" != "$TAG" ]; then
+              echo "::notice::$latest was published after $TAG, so the apt repository isn't changed. To publish $TAG anyway, run the workflow by hand for it."
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build the repository
+    needs: check
+    if: needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
