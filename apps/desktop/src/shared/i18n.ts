@@ -591,6 +591,8 @@ const en = {
   "task.signInExpired": "Your sign-in to {ai} has expired. Sign in again in Settings, then send the task again.",
   "task.limitReached": "Your {ai} plan has reached its usage limit. Send the task again once it resets.",
   "task.limitUntil": "Your {ai} plan has reached its usage limit, which resets {when}. Send the task again after that.",
+  "task.needsCredits":
+    "This model needs usage credits on your {ai} plan. Choose another model for the task, or add usage credits to your {ai} account, then send the task again.",
   "task.limitTime": "at {time}",
   "task.limitDay": "on {day} at {time}",
   "task.openSettings": "Open Settings",
@@ -1594,6 +1596,8 @@ const it: Record<MessageKey, string> = {
     "Il tuo piano {ai} ha raggiunto il limite di utilizzo. Invia di nuovo l'attività quando si azzera.",
   "task.limitUntil":
     "Il tuo piano {ai} ha raggiunto il limite di utilizzo, che si azzera {when}. Poi invia di nuovo l'attività.",
+  "task.needsCredits":
+    "Questo modello richiede crediti di utilizzo sul tuo piano {ai}. Scegli un altro modello per l'attività, o aggiungi crediti di utilizzo al tuo account {ai}, poi invia di nuovo l'attività.",
   "task.limitTime": "alle {time}",
   "task.limitDay": "{day} alle {time}",
   "task.openSettings": "Apri Impostazioni",

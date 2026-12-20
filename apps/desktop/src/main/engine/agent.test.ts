@@ -11,6 +11,7 @@ import {
   AgentEngine,
   type AgentFunnel,
   asCodexRequest,
+  claudeResetAt,
   codexResetAt,
   deletesFiles,
   isLimitError,
@@ -1435,23 +1436,25 @@ describe("deletesFiles", () => {
     expect(codexResetAt("try again at 25:99 PM", now)).toBeUndefined();
   });
 
+  /** An engine whose runs follow `script`, in `language`, with a course key for the runs that use one. */
+  const engineFor = (script: Script, language: "en" | "it" = "en") => {
+    const { funnel } = fakeFunnel(script);
+    const engine = new AgentEngine(funnel, () => language, {
+      ...PASSES,
+      courseKey: () => ({ key: "sk-ant-test", vendor: "anthropic" }),
+    });
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    return engine;
+  };
+  /** The last event of a run of `t`. */
+  const runOn = async (engine: AgentEngine, t: Task) => {
+    const events: EngineEvent[] = [];
+    const signal = new AbortController().signal;
+    for await (const e of engine.run({ task: t, project: null, workdir: "/w", followUp: null, signal })) events.push(e);
+    return events.at(-1);
+  };
+
   it("says in the app's language that the AI's plan hit its limit, and when it frees up", async () => {
-    const engineFor = (script: Script, language: "en" | "it" = "en") => {
-      const { funnel } = fakeFunnel(script);
-      const engine = new AgentEngine(funnel, () => language, {
-        ...PASSES,
-        courseKey: () => ({ key: "sk-ant-test", vendor: "anthropic" }),
-      });
-      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
-      return engine;
-    };
-    const runOn = async (engine: AgentEngine, t: Task) => {
-      const events: EngineEvent[] = [];
-      const signal = new AbortController().signal;
-      for await (const e of engine.run({ task: t, project: null, workdir: "/w", followUp: null, signal }))
-        events.push(e);
-      return events.at(-1);
-    };
     const soon = new Date();
     soon.setMinutes(soon.getMinutes() + 1, 0, 0);
     const later = new Date(soon.getFullYear(), soon.getMonth(), soon.getDate() + 3, 9, 5);
@@ -1524,6 +1527,85 @@ describe("deletesFiles", () => {
       type: "failed",
       error: "Usage limit reached",
     });
+  });
+
+  it("says a model that needs usage credits needs them, instead of telling to wait for a reset", async () => {
+    // Recorded by cli-funnel from Claude Code 2.1.283: the 429 result comes as a quota limit, then the error.
+    const credits =
+      "Fable 5.1 requires usage credits. Switch to another model, or manage usage credits at claude.ai/settings/usage?from=cc_cli_limit_message, to continue.";
+    const script: Script = async (_input, emit) => {
+      emit({ type: "limit", kind: "quota", detail: credits });
+      throw Object.assign(new Error(credits), { code: "429" });
+    };
+    expect(await runOn(engineFor(script), task({ provider: "claude" }))).toEqual({
+      type: "failed",
+      error:
+        "This model needs usage credits on your Claude plan. Choose another model for the task, or add usage credits to your Claude account, then send the task again.",
+    });
+    expect(await runOn(engineFor(script, "it"), task({ provider: "claude" }))).toEqual({
+      type: "failed",
+      error:
+        "Questo modello richiede crediti di utilizzo sul tuo piano Claude. Scegli un altro modello per l'attività, o aggiungi crediti di utilizzo al tuo account Claude, poi invia di nuovo l'attività.",
+    });
+  });
+
+  it("keeps an unrelated error's words when a limit was reported earlier in the run", async () => {
+    // Codex reports a rate limit it is going to retry, and the retry then fails for another reason.
+    const engine = engineFor(async (_input, emit) => {
+      emit({ type: "limit", kind: "rate", detail: "Rate limit reached for requests. Retrying in 2s." });
+      throw new Error("Bad request: the model gpt-x does not exist");
+    });
+    expect(await runOn(engine, task())).toEqual({
+      type: "failed",
+      error: "Bad request: the model gpt-x does not exist",
+    });
+  });
+
+  it("reads Claude Code's own reset time when no limit event gave one", async () => {
+    const soon = new Date();
+    soon.setMinutes(0, 0, 0);
+    soon.setHours(soon.getHours() + 2);
+    const hour = soon.getHours();
+    const clock = `${hour % 12 || 12}${hour < 12 ? "am" : "pm"}`;
+    const text = `You've hit your limit · resets ${clock}`;
+    const engine = engineFor(async (_input, emit) => {
+      emit({ type: "limit", kind: "rate", detail: text });
+      throw Object.assign(new Error(text), { code: "429" });
+    });
+    const failed = (await runOn(engine, task({ provider: "claude" }))) as { type: string; error: string };
+    expect(failed.type).toBe("failed");
+    expect(failed.error).toMatch(/^Your Claude plan has reached its usage limit, which resets (at|on .+ at) /);
+    expect(failed.error).toContain(`${String(hour).padStart(2, "0")}:00`);
+  });
+
+  it("reads the reset time Claude Code writes after its limit, in the zone it names", () => {
+    const winter = new Date(Date.UTC(2026, 11, 20, 10, 0));
+    expect(claudeResetAt("You've hit your limit · resets 5pm (Europe/Rome)", winter)).toEqual(
+      new Date(Date.UTC(2026, 11, 20, 16, 0)),
+    );
+    expect(claudeResetAt("You've hit your limit · resets 5:30pm (America/New_York)", winter)).toEqual(
+      new Date(Date.UTC(2026, 11, 20, 22, 30)),
+    );
+    expect(claudeResetAt("You've hit your limit · resets 12am (UTC)", winter)).toEqual(
+      new Date(Date.UTC(2026, 11, 21, 0, 0)),
+    );
+    // Summer time in Rome, and a time already past today, which is tomorrow's.
+    expect(
+      claudeResetAt("You've hit your limit · resets 5pm (Europe/Rome)", new Date(Date.UTC(2026, 6, 1, 8))),
+    ).toEqual(new Date(Date.UTC(2026, 6, 1, 15, 0)));
+    expect(
+      claudeResetAt("You've hit your limit · resets 1am (Europe/Rome)", new Date(Date.UTC(2026, 11, 20, 20))),
+    ).toEqual(new Date(Date.UTC(2026, 11, 21, 0, 0)));
+    // Without a zone the time is the computer's.
+    const now = new Date(2026, 11, 20, 14, 0);
+    expect(claudeResetAt("You've hit your limit · resets 5pm", now)).toEqual(new Date(2026, 11, 20, 17, 0));
+    expect(claudeResetAt("You've hit your limit · resets 9:15am", now)).toEqual(new Date(2026, 11, 21, 9, 15));
+    // Older versions wrote the reset as Unix seconds.
+    expect(claudeResetAt("Claude AI usage limit reached|1766246400", now)).toEqual(new Date(1766246400 * 1000));
+    // A zone that doesn't exist, and a time that isn't one, give no time.
+    expect(claudeResetAt("You've hit your limit · resets 5pm (Mars/Olympus)", now)).toBeUndefined();
+    expect(claudeResetAt("You've hit your limit · resets 13pm", now)).toBeUndefined();
+    expect(claudeResetAt("Usage limit reached", now)).toBeUndefined();
   });
 
   it("finds commands that delete, whatever comes before them", () => {
