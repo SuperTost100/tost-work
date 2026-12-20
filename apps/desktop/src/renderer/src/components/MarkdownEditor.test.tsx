@@ -231,6 +231,39 @@ describe("MarkdownEditor", () => {
     expect(seen.at(-1)).toBe("1. Read\n\nPrice");
   });
 
+  it("saves an empty bullet as a bare dash, and reads it back as an empty bullet", async () => {
+    const seen: string[] = [];
+    const editor = createRef<Editor>();
+    const { unmount } = render(
+      <MarkdownEditor value={"- one\n\n1. two"} label="Steps" editorRef={editor} onChange={(m) => seen.push(m)} />,
+    );
+    const box = await started("Steps");
+    await act(async () => {
+      editor.current?.action((ctx) => {
+        const view = ctx.get(editorViewCtx);
+        view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 6)));
+      });
+    });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(seen.at(-1)).toBe("- one\n-\n\n1. two");
+    await caretAt(editor.current, "two");
+    await act(async () => {
+      editor.current?.action((ctx) => {
+        const view = ctx.get(editorViewCtx);
+        const { from } = view.state.selection;
+        view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from + 3)));
+      });
+    });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(seen.at(-1)).toBe("- one\n-\n\n1. two\n2.");
+    unmount();
+
+    render(<MarkdownEditor value={"- one\n-"} label="Again" onChange={() => {}} />);
+    const again = await started("Again");
+    expect(again.querySelectorAll("ul li")).toHaveLength(2);
+    expect(again.textContent).not.toContain("<br");
+  });
+
   it("shows a new value without reporting its own tidying as an edit", async () => {
     const seen: string[] = [];
     const { rerender } = render(<MarkdownEditor value="one" label="Steps" onChange={(m) => seen.push(m)} />);

@@ -3391,12 +3391,13 @@ ins {
   text-align: left;
   cursor: pointer;
 }
-/* In a narrow window the button goes under the name rather than squeezing it to a letter or two. */
+/* In a narrow window the button goes under the name rather than squeezing it to a few letters. At 1024 px, Save still
+   fits beside the name. */
 .editor > .row:first-child {
   flex-wrap: wrap;
 }
 .editor .title-input {
-  min-width: min(100%, 220px);
+  min-width: min(100%, 140px);
   font-size: 26px;
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -6653,6 +6654,15 @@ progress.upbar::-webkit-progress-value {
 /* In Skills: the button that moves the open skill between one project and all of them. */
 .smeta .where-acts {
   margin-top: 10px;
+}
+/* The side column's buttons stay in the column: in a narrow window a long label goes on to a second line. */
+.smeta .btn {
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding-block: 5px;
+  white-space: normal;
+  text-align: start;
 }
 /* A project's skills: the rows and switches of Settings, each with its "When to use it". Near the end, so these
    narrower rules come after the general rows and dialogs they adjust. */

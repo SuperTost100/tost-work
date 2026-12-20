@@ -32,3 +32,37 @@ export function trackKeyboardNav(doc: Document = document): () => void {
     onPointer();
   };
 }
+
+/** What Tab reaches inside `box`, in order. shortcut: a positive tabindex would come first; the app uses none. */
+function tabStops(box: Element): HTMLElement[] {
+  return [...box.querySelectorAll<HTMLElement>("*")].filter(
+    (el) =>
+      el.tabIndex >= 0 &&
+      !el.matches(":disabled") &&
+      !el.closest("[inert]") &&
+      // jsdom has no layout to check, so there every element counts as shown.
+      (el.checkVisibility?.({ visibilityProperty: true }) ?? true),
+  );
+}
+
+/**
+ * Tab from a dialog's last stop goes to its first, and Shift+Tab from its first to its last. Base UI keeps focus in a
+ * dialog with a hidden stop on each side, which hands focus back a frame later, so focus left the dialog for that frame.
+ * Every dialog in the app is modal, so this holds for each one.
+ */
+export function keepTabInDialogs(doc: Document = document): () => void {
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== "Tab" || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    const at = doc.activeElement;
+    const box = at?.closest('[role="dialog"], [role="alertdialog"]');
+    if (!box) return;
+    const stops = tabStops(box);
+    const edge = e.shiftKey ? stops[0] : stops.at(-1);
+    const next = e.shiftKey ? stops.at(-1) : stops[0];
+    if (at !== edge || !next) return;
+    e.preventDefault();
+    next.focus();
+  };
+  doc.addEventListener("keydown", onKey);
+  return () => doc.removeEventListener("keydown", onKey);
+}

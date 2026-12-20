@@ -15,7 +15,7 @@ import {
   toggleEmphasisCommand,
   toggleStrongCommand,
 } from "@milkdown/kit/preset/commonmark";
-import { gfm, toggleStrikethroughCommand } from "@milkdown/kit/preset/gfm";
+import { extendListItemSchemaForTask, gfm, toggleStrikethroughCommand } from "@milkdown/kit/preset/gfm";
 import { setBlockType } from "@milkdown/kit/prose/commands";
 import type { Node as ProseNode, ResolvedPos } from "@milkdown/kit/prose/model";
 import { liftListItem, wrapInList } from "@milkdown/kit/prose/schema-list";
@@ -592,6 +592,23 @@ export function MarkdownEditor({
           ...schema(c),
           toDOM: (node) => [`h${node.attrs.level}`, c.get(headingAttr.key)(node), 0],
         }));
+        // Milkdown writes an empty line as "<br />", so a blank line survives a save. An empty bullet would then be
+        // saved as "- <br />". A list item holding only an empty line is written with nothing in it instead, a bare
+        // "-" or "2.", which the editor reads back as an empty item. A task keeps its "<br />": its "[ ]" needs text.
+        ctx.update(extendListItemSchemaForTask.key, (schema) => (c) => {
+          const made = schema(c);
+          return {
+            ...made,
+            toMarkdown: {
+              ...made.toMarkdown,
+              runner: (state, node) => {
+                const only = node.childCount === 1 ? node.firstChild : null;
+                const empty = only?.type.name === "paragraph" && only.content.size === 0 && node.attrs.checked == null;
+                made.toMarkdown.runner(state, empty ? node.type.create(node.attrs) : node);
+              },
+            },
+          };
+        });
         ctx.update(editorViewOptionsCtx, (o) => ({
           ...o,
           editable: () => !latest.current.readOnly,
