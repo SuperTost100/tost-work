@@ -358,8 +358,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     setSavedId(task.id);
   };
 
-  // The user's skills and the guides, for the project's Skills row and card. Read again on every screen change, so
-  // what changed in Skills counts as soon as the user is elsewhere.
+  // The user's skills and the guides, for the project's Skills row and card, and for the titles in the board's list.
+  // Read again on every screen change, so what changed in Skills counts as soon as the user is elsewhere.
   const skillsOn = sectionOn(current, "skills");
   const [skills, setSkills] = useState<Skill[]>([]);
   // Counts the lists read and the switches saved: a list read before or while a switch was saved arrives without it,
@@ -367,14 +367,14 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   const skillsRead = useRef(0);
   const routeKey = JSON.stringify(route);
   useEffect(() => {
-    if (!api || !skillsOn || !routeKey) return;
+    if (!api || !(skillsOn || boardOn) || !routeKey) return;
     let alive = true;
     const read = ++skillsRead.current;
     api.skills.list().then((list) => alive && read === skillsRead.current && setSkills(list), report);
     return () => {
       alive = false;
     };
-  }, [api, skillsOn, routeKey, report]);
+  }, [api, skillsOn, boardOn, routeKey, report]);
   // The project whose skills card is open, and the skill Skills opens on when it was reached from that card.
   const [skillsFor, setSkillsFor] = useState<string | null>(null);
   const [skillToOpen, setSkillToOpen] = useState<string | null>(null);

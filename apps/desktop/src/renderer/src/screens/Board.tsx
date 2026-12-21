@@ -433,15 +433,18 @@ const ANSWER_MAX = 300;
  */
 export function answerLine(task: Pick<Task, "messages">): string {
   const text = task.messages.findLast((m) => m.from === "agent")?.text ?? "";
-  return text
-    .replace(/^\s*(?:```|#{1,6}\s).*$/gm, "")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/^\s*(?:>\s?|[-*+]\s+|\d+[.)]\s+)/gm, "")
-    .replace(/\*\*|__|`/g, "")
-    .replace(/\*(\S[^*\n]*?)\*/g, "$1")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, ANSWER_MAX);
+  return (
+    text
+      .replace(/^\s*(?:```|~~~|#{1,6}\s).*$/gm, "")
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/^\s*(?:>\s?|[-*+]\s+|\d+[.)]\s+)/gm, "")
+      // Bold only as **: AIs write it that way, and __ would take the underscores out of a name such as __init__.py.
+      .replace(/\*\*|~~|`/g, "")
+      .replace(/\*(\S[^*\n]*?)\*/g, "$1")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, ANSWER_MAX)
+  );
 }
 
 /** What the task is doing, in one line under its name. With its status tag beside it, the line leaves out what the tag

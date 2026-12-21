@@ -779,6 +779,21 @@ describe("the list's wide columns", () => {
   });
 });
 
+describe("the list's skill titles", () => {
+  it("come from the skills list even when the Skills section is off", async () => {
+    const api = createMemoryApi({ ...intermediate, sections: { skills: false } });
+    const project = await api.projects.create({ name: "Proposals", folder: "/home/giulia/Proposals" });
+    const made = await api.tasks.start({ projectId: project.id, brief: "Write the offer" });
+    api.emit(made.id, { type: "activity", kind: "skill", target: "@word" });
+    await api.tasks.answer(made.id, ["Yes"]);
+    const guide = (await api.skills.list()).find((s) => s.id === "@word");
+    await openBoard(api);
+    const with_ = (await row("Write the offer")).parentElement?.querySelector(".bwith")?.textContent ?? "";
+    expect(guide?.title).toBeTruthy();
+    expect(with_.startsWith(guide?.title ?? "-")).toBe(true);
+  });
+});
+
 describe("a row's answer line", () => {
   const says = (...texts: string[]) =>
     answerLine({ messages: texts.map((text, i) => ({ from: i % 2 ? "agent" : "user", text, at: "" })) });
@@ -797,6 +812,12 @@ describe("a row's answer line", () => {
   it("keeps underscores and lone asterisks that aren't Markdown, and leaves out code fences", () => {
     expect(says("Brief", "Saved spese_ottobre.xlsx, 3 * 4 rows\n```\nok\n```")).toBe(
       "Saved spese_ottobre.xlsx, 3 * 4 rows ok",
+    );
+  });
+
+  it("keeps the underscores of a name in code, and leaves out strikethrough marks and ~~~ fences", () => {
+    expect(says("Brief", "Open `__init__.py` and ~~delete~~ keep it\n~~~\nok\n~~~")).toBe(
+      "Open __init__.py and delete keep it ok",
     );
   });
 
