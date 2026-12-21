@@ -1,0 +1,116 @@
+/** @vitest-environment node */
+import { describe, expect, it } from "vitest";
+import type { OnceAnswer, OnceRequest } from "./engine/engine";
+import { SkillWriter, writerPrompt, writerSystem } from "./skillWriter";
+import { UserError } from "./userError";
+
+const JSON_ANSWER = JSON.stringify({
+  name: "Payment reminders",
+  when: "An invoice is past due.",
+  steps: "1. Read the invoice.",
+  decided: ["a polite tone."],
+});
+
+/** An engine that answers with these pieces of text, and records what it was asked. */
+function engineSaying(pieces: string[], over: Partial<OnceAnswer> = {}) {
+  const asked: OnceRequest[] = [];
+  const engine = {
+    answerOnce: async (request: OnceRequest): Promise<OnceAnswer | null> => {
+      asked.push(request);
+      request.onStart?.("claude");
+      for (const piece of pieces) request.onText?.(piece);
+      if (request.signal.aborted) return null;
+      return { text: pieces.join(""), provider: "claude", model: "claude-opus-5-5", effort: "high", ...over };
+    },
+  };
+  return { engine, asked };
+}
+
+describe("the skill writer", () => {
+  it("writes in the app's language, unless the description is in another", () => {
+    expect(writerSystem("it")).toContain("Italian");
+    expect(writerSystem("it")).not.toContain("{{language}}");
+    // The note for whoever edits the file isn't sent.
+    expect(writerSystem("en").startsWith("<!--")).toBe(false);
+    expect(writerPrompt("  reminders \n")).toBe(
+      "Write the skill from this description:\n\n<description>\nreminders\n</description>",
+    );
+  });
+
+  it("sends progress when a field arrives, and returns the draft", async () => {
+    const half = JSON_ANSWER.indexOf('"steps"');
+    const { engine, asked } = engineSaying([
+      JSON_ANSWER.slice(0, 10),
+      JSON_ANSWER.slice(10, half),
+      JSON_ANSWER.slice(half),
+    ]);
+    const writer = new SkillWriter(
+      engine,
+      () => "en",
+      () => "intermediate",
+    );
+    const progress: unknown[] = [];
+    const draft = await writer.write("w1", "reminders", undefined, (p) => progress.push(p));
+    expect(draft).toEqual({
+      title: "Payment reminders",
+      description: "An invoice is past due.",
+      steps: "1. Read the invoice.",
+      decided: ["a polite tone"],
+      provider: "claude",
+    });
+    expect(progress).toEqual([
+      { ai: "Claude", fields: {} },
+      { ai: "Claude", fields: { title: "Payment reminders", description: "An invoice is past due." } },
+      {
+        ai: "Claude",
+        fields: { title: "Payment reminders", description: "An invoice is past due.", steps: "1. Read the invoice." },
+      },
+    ]);
+    // Below Advanced it runs on Thorough whatever the window asked.
+    expect(asked[0]?.pick).toEqual({ preset: "thorough" });
+  });
+
+  it("reads an answer in a code fence, and says so when the answer isn't a skill", async () => {
+    const fenced = new SkillWriter(
+      engineSaying(["```json\n", JSON_ANSWER, "\n```"]).engine,
+      () => "en",
+      () => "beginner",
+    );
+    expect((await fenced.write("w1", "x", undefined, () => {}))?.title).toBe("Payment reminders");
+
+    const prose = new SkillWriter(
+      engineSaying(["Sure! Here is your skill."]).engine,
+      () => "en",
+      () => "beginner",
+    );
+    const failed = prose.write("w1", "x", undefined, () => {});
+    await expect(failed).rejects.toBeInstanceOf(UserError);
+    await expect(failed).rejects.toMatchObject({ key: "error.skillNotWritten" });
+  });
+
+  it("stops a run, and a second write from the same window stops the first", async () => {
+    let release: () => void = () => {};
+    const signals: AbortSignal[] = [];
+    const engine = {
+      answerOnce: async (request: OnceRequest): Promise<OnceAnswer | null> => {
+        signals.push(request.signal);
+        await new Promise<void>((r) => (release = r));
+        return request.signal.aborted ? null : { text: JSON_ANSWER, provider: "codex", model: "m", effort: "high" };
+      },
+    };
+    const writer = new SkillWriter(
+      engine,
+      () => "en",
+      () => "advanced",
+    );
+    const first = writer.write("w1", "x", { preset: "balanced" }, () => {});
+    const firstRelease = release;
+    const second = writer.write("w1", "x", undefined, () => {});
+    expect(signals[0]?.aborted).toBe(true);
+    firstRelease();
+    expect(await first).toBeNull();
+    writer.stop("w1");
+    release();
+    expect(await second).toBeNull();
+  });
+});

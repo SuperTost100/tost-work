@@ -30,7 +30,7 @@ import { type CodexHook, codexHookCheck } from "./codexHook";
 import { DebugLogs } from "./debugLog";
 import { documentTools } from "./documents";
 import { AgentEngine } from "./engine/agent";
-import type { Engine } from "./engine/engine";
+import type { AnswersOnce, Engine } from "./engine/engine";
 import { FakeEngine, fakeFeedback } from "./engine/fake";
 import { type AppLog, TaskRunner } from "./engine/runner";
 import { EventLog } from "./eventLog";
@@ -51,6 +51,7 @@ import { checkSandbox, systemFor } from "./sandbox";
 import { SkillPlaces } from "./skillPlaces";
 import { SkillFolder } from "./skills";
 import { SkillVersions } from "./skillVersions";
+import { SkillWriter } from "./skillWriter";
 import { setStartupTask } from "./startupTask";
 import { Store } from "./store/store";
 import { onSecondLaunch, opensWindow, panelBounds, type SecondLaunch, staysInMenuBar, trayMenu } from "./tray";
@@ -300,7 +301,7 @@ app.whenReady().then(async () => {
   const accounts = { codex: accountsFor("codex"), claude: accountsFor("claude") };
 
   // Tasks run on Codex or Claude Code. TOST_WORK_ENGINE=fake replays a script instead, for trying the interface without an account.
-  let engine: Engine;
+  let engine: Engine & AnswersOnce;
   let tools: ToolServer | null = null;
   // shortcut: kept copies are never cleaned up; add a size limit or an age limit before the public beta.
   const folders = dataFolders(app.getPath("userData"));
@@ -581,6 +582,8 @@ app.whenReady().then(async () => {
     },
   });
   // Resetting the app or one project (#150). While it runs, no task or job starts (see startsHeld).
+  // Skills written by the AI run on the same engine as tasks, at the app's level, and are never saved as tasks.
+  const writer = new SkillWriter(engine, language, () => store.getSettings().level);
   const reset = new Reset({
     store,
     runner,
@@ -778,6 +781,7 @@ app.whenReady().then(async () => {
       log: (level, message, detail) => appLog(level, message, detail),
     }),
     reset,
+    writer,
   );
   // Quitting stops the tasks still working, so it asks first, in the window's card. They show as interrupted, with
   // Resume, next time. Quit again while the card is open only brings the window forward.
@@ -811,6 +815,7 @@ app.whenReady().then(async () => {
       return;
     }
     quitting = true;
+    writer.stopAll();
     accounts.codex.cancel();
     accounts.claude.cancel();
     void tools?.stop();

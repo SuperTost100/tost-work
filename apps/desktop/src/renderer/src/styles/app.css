@@ -3748,6 +3748,142 @@ ins {
   height: 14px;
   margin-top: 3px;
 }
+/* A skill written by the AI (#161): the task box's frame at the top of an empty skill, with a button that says what it
+   does, the examples under it, and the note over the draft. */
+.ai-make {
+  margin-top: 22px;
+}
+.ai-make > .doc-h {
+  margin-top: 0;
+}
+.col .ai-make {
+  margin-top: 18px;
+}
+.ai-box textarea {
+  display: block;
+  min-height: calc(3lh + 20px);
+}
+.ai-box textarea[readonly] {
+  color: var(--t2);
+}
+.ai-box .in {
+  gap: 8px;
+  padding: 6px 10px 10px 12px;
+}
+.ai-box .in .grow {
+  flex: 1;
+  min-width: 0;
+}
+.ai-box .working {
+  margin: 0;
+  min-width: 0;
+  font-size: 14px;
+}
+.ai-make .under .model-pick {
+  margin-left: 0;
+}
+.ai-hint {
+  margin: 10px 2px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--t3);
+}
+.ai-ex {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 2px 0;
+  font-size: 13px;
+  color: var(--t3);
+}
+.ai-ex button {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+  color: var(--t2);
+  font-size: 13px;
+}
+.ai-ex button:hover {
+  border-color: var(--t3);
+  color: var(--ink);
+}
+.ai-error {
+  display: flex;
+  gap: 8px;
+  margin: 10px 2px 0;
+}
+.ai-error .ic {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+}
+.invite-or {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--t3);
+}
+/* The fields while the AI writes them: lines the shape of the text to come. */
+.skel {
+  display: grid;
+  gap: 11px;
+  padding: 10px 0 4px;
+}
+.skel i {
+  height: 11px;
+  border-radius: 6px;
+  background: var(--sel);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skel i {
+    animation: skel 1.4s ease-in-out infinite alternate;
+  }
+  @keyframes skel {
+    from {
+      opacity: 0.55;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+.editor .title-input.pending {
+  color: var(--t3);
+}
+.md-note.ai-note {
+  gap: 10px;
+  margin: 18px 0 0;
+  font-size: 14px;
+  color: var(--t2);
+}
+.ai-note > .ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--taupe);
+}
+.ai-note b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.ai-note .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.ai-note .acts .btn {
+  height: 28px;
+  padding: 0 11px;
+  font-size: 13px;
+}
 .md-note-open {
   color: var(--ink);
   font-weight: 500;

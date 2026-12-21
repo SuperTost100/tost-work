@@ -7,7 +7,7 @@ import { DEFAULT_PICK, limitChoices, type ModelPick, pickOn, SAMPLE_CHOICES } fr
 import type { TaskLog } from "../debugLog";
 import { freeName } from "../files";
 import type { ReportFunnel } from "../reportResult";
-import type { Engine, RunContext } from "./engine";
+import type { AnswersOnce, Engine, OnceAnswer, OnceRequest, RunContext } from "./engine";
 
 /** A scripted run, for building the interface before the real engine is wired. */
 export interface FakeScript {
@@ -87,6 +87,24 @@ export const FOLLOW_UP_SCRIPT: FakeScript = {
   summary: "Done, I made the change.",
 };
 
+/** The skill the fake engine writes, as the AI's JSON, from the mockup (#161). */
+const FAKE_SKILL = {
+  it: {
+    name: "Solleciti di pagamento",
+    when: "Quando l'utente chiede di sollecitare un cliente per una fattura non pagata.",
+    steps:
+      "## Prima di scrivere\n\n1. Trova il **numero della fattura**, l'importo e la data di scadenza.\n2. Controlla se è il primo sollecito o uno successivo.\n\n## L'email\n\n- Apri ricordando la fattura, con importo e scadenza.\n- Proponi una **nuova scadenza** a 7 giorni.\n- Al primo sollecito il tono è cortese, dal secondo è più deciso.\n- Chiudi con i dati per il bonifico.",
+    decided: ["la nuova scadenza a 7 giorni", "i dati per il bonifico in chiusura"],
+  },
+  en: {
+    name: "Payment reminders",
+    when: "When the user asks to remind a client about an unpaid invoice.",
+    steps:
+      "## Before you write\n\n1. Find the **invoice number**, the amount and the due date.\n2. Check whether this is the first reminder or a later one.\n\n## The email\n\n- Open by recalling the invoice, with its amount and due date.\n- Offer a **new due date** 7 days away.\n- The first reminder is polite, and from the second the tone is firmer.\n- End with the details for the bank transfer.",
+    decided: ["the new due date, 7 days away", "the bank details at the end"],
+  },
+};
+
 const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
     if (ms <= 0 || signal.aborted) return resolve();
@@ -163,7 +181,7 @@ export function fakeFeedback(real: Pick<Funnel, "feedbackSupport">, mode = "", w
 }
 
 /** Replays a script with a delay between steps, and waits for real answers to its questions and approvals. */
-export class FakeEngine implements Engine {
+export class FakeEngine implements Engine, AnswersOnce {
   private waiting = new Map<string, (reply: string) => void>();
   /** Gives each tool call an id of its own, across runs, as the real agents do. */
   private calls = 0;
@@ -291,6 +309,28 @@ export class FakeEngine implements Engine {
     }
     yield { type: "message", text: s.summary };
     yield { type: "done" };
+  }
+
+  /**
+   * A skill written from a description, the same one whatever the description says, in Italian when the app is. It
+   * comes as a real AI writes it, a field at a time. A description with "[fail]" in it fails, to try the error.
+   */
+  async answerOnce({ pick, system, prompt, signal, onStart, onText }: OnceRequest): Promise<OnceAnswer | null> {
+    const { provider, model, effort } = await this.defaults(pick);
+    onStart?.(provider);
+    const italian = system.includes("in Italian when");
+    const json = JSON.stringify(italian ? FAKE_SKILL.it : FAKE_SKILL.en);
+    // Cut where each field's text ends, so the window sees them arrive one by one.
+    const cuts = ['"when"', '"steps"', '"decided"', ""].map((key) => (key ? json.indexOf(key) : json.length));
+    let sent = 0;
+    for (const cut of cuts) {
+      await sleep(this.stepMs, signal);
+      if (signal.aborted) return null;
+      onText?.(json.slice(sent, cut));
+      sent = cut;
+    }
+    if (prompt.includes("[fail]")) throw new Error("The fake engine fails when the description asks it to.");
+    return { text: json, structured: JSON.parse(json), provider, model, effort };
   }
 
   answer(_taskId: string, questionId: string, answer: string): boolean {
