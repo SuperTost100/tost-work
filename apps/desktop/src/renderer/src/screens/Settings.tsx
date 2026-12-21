@@ -503,7 +503,13 @@ export function Settings({
                       name="login-opens"
                       options={LOGIN_OPENS}
                       value={settings.loginOpens}
-                      text={(choice) => t(`settings.loginOpens.${choice}` as MessageKey)}
+                      text={(choice) =>
+                        t(
+                          choice === "menuBar" && api.platform !== "darwin"
+                            ? "settings.loginOpens.menuBar.other"
+                            : (`settings.loginOpens.${choice}` as MessageKey),
+                        )
+                      }
                       onChange={(loginOpens) => save({ loginOpens })}
                     />
                   </div>
