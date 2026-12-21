@@ -129,6 +129,11 @@ function setup() {
   const reset = new Reset({
     store,
     runner,
+    trials: {
+      reset: async () => {
+        calls.push("trials");
+      },
+    },
     logs: new DebugLogs(join(userData, "logs"), () => true),
     folders,
     jobChanged: (change) => changes.push(change),
@@ -193,7 +198,8 @@ describe("Reset.app", () => {
       { id: "j-alpi", removed: true },
       { id: "j-brera", removed: true },
     ]);
-    expect(s.calls).toEqual(["startsSettled", "stopEverything"]);
+    // The trials stop and go with the tasks.
+    expect(s.calls).toEqual(["startsSettled", "stopEverything", "trials"]);
     for (const gone of [
       s.folders.kept,
       s.folders.pasted,
@@ -230,6 +236,7 @@ describe("Reset.app", () => {
     const s = setup();
     const reset = new Reset({
       store: s.store,
+      trials: { reset: async () => {} },
       runner: {
         startsSettled: async () => {},
         stopEverything: async () => {
@@ -255,6 +262,7 @@ describe("Reset.app", () => {
     let release = () => {};
     const reset = new Reset({
       store: s.store,
+      trials: { reset: async () => {} },
       runner: {
         startsSettled: async () => {},
         stopEverything: () =>
@@ -323,6 +331,7 @@ describe("Reset.project", () => {
     const calls: string[] = [];
     const reset = new Reset({
       store: s.store,
+      trials: { reset: async () => {} },
       runner: {
         startsSettled: async () => {},
         stopEverything: async () => {},
@@ -348,6 +357,7 @@ describe("Reset.project", () => {
     const locked = join(s.folders.kept, "a1");
     const reset = new Reset({
       store: s.store,
+      trials: { reset: async () => {} },
       runner: {
         startsSettled: async () => {},
         stopEverything: async () => {},
@@ -425,6 +435,7 @@ describe("Reset while the database can't be compacted", () => {
     const stuck = join(s.userData, "logs", "tasks", "a1.jsonl");
     const reset = new Reset({
       store: s.store,
+      trials: { reset: async () => {} },
       runner: {
         startsSettled: async () => {},
         stopEverything: async () => {},
@@ -465,6 +476,7 @@ describe("Reset while a task is starting", () => {
     );
     reset = new Reset({
       store: s.store,
+      trials: { reset: async () => {} },
       runner,
       logs: new DebugLogs(join(s.userData, "logs"), () => true),
       folders: s.folders,

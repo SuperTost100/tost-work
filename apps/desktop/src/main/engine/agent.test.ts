@@ -2865,3 +2865,115 @@ describe("a one-off answer, as a skill being written", () => {
     expect(await ask(offline, { signal: controller.signal }).answer).toBeNull();
   });
 });
+
+describe("a skill's trial run", () => {
+  it("asks the user nothing, puts up no card, works only in its folder and follows only the skill it tries", async () => {
+    const workdir = await realpath(await mkdtemp(join(tmpdir(), "tost-work-trial-")));
+    const notes = join(workdir, "notes.docx");
+    const old = join(workdir, "old.docx");
+    const draft = join(workdir, "draft.docx");
+    await writeFile(notes, "copy");
+    await writeFile(old, "copy");
+    await writeFile(draft, "copy");
+    const replies: string[] = [];
+    const decisions: unknown[] = [];
+    const holder: { engine?: AgentEngine } = {};
+    const { funnel, inputs } = fakeFunnel(async () => {
+      const engine = holder.engine;
+      if (!engine) throw new Error("no engine");
+      replies.push(await engine.ask("t1", [{ text: "Who pays?", options: ["Us", "Them"] }]));
+      replies.push(await engine.approve("t1", "delete", [old]));
+      replies.push(await engine.approve("t1", "overwrite", ["/elsewhere/x.docx"]));
+      // A file that was in the folder before the run, which would ask in a task.
+      decisions.push(await engine.gate("t1", update(notes)));
+      // Codex deleting a copy with a patch: no card, and the copy goes.
+      decisions.push(await engine.gate("t1", step("apply_patch", { command: patch(`*** Delete File: ${draft}`) })));
+      return { text: "Done" };
+    });
+    const mine = { id: "minutes", name: "minutes", title: "Meeting minutes", description: "Minutes.", steps: "" };
+    const engine = new AgentEngine(funnel, () => "en", {
+      ...PASSES,
+      skills: async () => [{ ...mine, files: [], folder: "/Docs/Skills/minutes", updatedAt: "" }],
+    });
+    holder.engine = engine;
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    const seen: EngineEvent[] = [];
+    try {
+      for await (const e of engine.run({
+        task: task({ workdir, projectId: null, attachments: [notes] }),
+        project: null,
+        workdir,
+        followUp: null,
+        signal: new AbortController().signal,
+        trial: {
+          skill: { id: "proposals", title: "Proposals", description: "A proposal.", folder: "/t/skill/proposals" },
+        },
+      }))
+        seen.push(e);
+      // The copy it asked to delete is gone; the other one is still there.
+      expect(await stat(old).catch(() => null)).toBeNull();
+      expect(await stat(draft).catch(() => null)).toBeNull();
+      expect(await stat(notes).catch(() => null)).not.toBeNull();
+    } finally {
+      await rm(workdir, { recursive: true, force: true });
+    }
+    expect(seen.filter((e) => e.type === "question" || e.type === "approval")).toEqual([]);
+    expect(seen.at(-1)).toEqual({ type: "done" });
+    expect(replies[0]).toMatch(/nobody will answer/);
+    expect(replies[1]).toMatch(/Tost Work deleted/);
+    expect(replies[2]).toMatch(/outside the trial's folder/);
+    expect(decisions).toEqual([
+      { decision: "allow" },
+      { decision: "deny", reason: expect.stringMatching(/^Tost Work deleted them: in a trial/) },
+    ]);
+    const system = inputs[0]?.system ?? "";
+    expect(system).toContain("This task is a trial of the skill above");
+    expect(system).toContain('For this task the user chose the skill "Proposals". Read /t/skill/proposals/SKILL.md');
+    expect(system).not.toContain("Meeting minutes");
+  });
+});
+
+describe("a skill's trial deleting files", () => {
+  it("takes each file it deletes off the trial's list, the files of a deleted folder included", async () => {
+    const workdir = await realpath(await mkdtemp(join(tmpdir(), "tost-work-trial-")));
+    const out = join(workdir, "out");
+    const inFolder = join(out, "a.txt");
+    const top = join(workdir, "top.txt");
+    const holder: { engine?: AgentEngine } = {};
+    const { funnel } = fakeFunnel(async () => {
+      const engine = holder.engine;
+      if (!engine) throw new Error("no engine");
+      await mkdir(out);
+      await writeFile(inFolder, "made");
+      await writeFile(top, "made");
+      await engine.reportFile("t1", { path: inFolder, kind: "add" });
+      await engine.reportFile("t1", { path: top, kind: "add" });
+      // A folder deleted through request_approval, and a file through Codex's patch.
+      await engine.approve("t1", "delete", [out]);
+      await engine.gate("t1", step("apply_patch", { command: patch(`*** Delete File: ${top}`) }));
+      return { text: "Done" };
+    });
+    const engine = new AgentEngine(funnel, () => "en", PASSES);
+    holder.engine = engine;
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    let made = task({ workdir, projectId: null, attachments: [] });
+    try {
+      for await (const e of engine.run({
+        task: made,
+        project: null,
+        workdir,
+        followUp: null,
+        signal: new AbortController().signal,
+        trial: { skill: { id: "proposals", title: "Proposals", description: "A proposal.", folder: "/t/skill/p" } },
+      }))
+        made = applyEvent(made, e, "2026-12-21T10:00:00Z");
+    } finally {
+      await rm(workdir, { recursive: true, force: true });
+    }
+    expect(made.files.filter((f) => f.kind !== "delete")).toEqual([]);
+    expect(made.files.filter((f) => f.path === inFolder || f.path === top).map((f) => f.kind)).toEqual([
+      "delete",
+      "delete",
+    ]);
+  });
+});

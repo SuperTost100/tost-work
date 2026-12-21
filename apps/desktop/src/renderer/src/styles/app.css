@@ -7045,3 +7045,201 @@ progress.upbar::-webkit-progress-value {
   padding-top: 9px;
   border-top: 1px solid var(--line-2);
 }
+/* A trial of a skill's draft (#162): the side column, a little wider, holds the files, the request and then the result.
+   Below 1180 px the skill list gives way to it, so the editor keeps its room: picking another skill ends the trial
+   anyway. At 760 px and below the trial goes under the editor, and the two share the height. */
+@container (min-width: 1180px) {
+  .skills.trying {
+    grid-template-columns: clamp(170px, 18vw, 220px) minmax(0, 1fr) clamp(260px, 27vw, 320px);
+  }
+}
+@container (min-width: 761px) and (max-width: 1179px) {
+  .skills.trying {
+    grid-template-columns: minmax(0, 1fr) clamp(260px, 32vw, 320px);
+  }
+  .skills.trying > .slist {
+    display: none;
+  }
+}
+@container (max-width: 760px) {
+  .skills.trying {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .skills.trying > .slist {
+    display: none;
+  }
+  .skills.trying > .smeta {
+    grid-column: 1;
+    grid-row: 2;
+    max-height: none;
+  }
+}
+.smeta.trial h3 {
+  margin-top: 18px;
+}
+.trial-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px -6px 2px 0;
+}
+.smeta.trial .trial-h b {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+}
+.smeta.trial .lead {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--t2);
+}
+.trial-note {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.smeta.trial .trial-note > :first-child {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--t3);
+}
+.trial-pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 46px;
+  border: 1px dashed var(--field-line);
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--t2);
+}
+.trial-pick:hover {
+  border-color: var(--t3);
+  color: var(--ink);
+  background: var(--hover);
+}
+.smeta.trial .fileline .x {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  color: var(--t3);
+}
+.smeta.trial .fileline .x:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.smeta.trial .fileline .x .ic {
+  width: 14px;
+  height: 14px;
+}
+.smeta.trial .tbtn.add {
+  margin: 2px 0 0 -8px;
+}
+.smeta.trial textarea.input.area {
+  display: block;
+  width: 100%;
+  min-height: calc(3lh + 20px);
+  font-size: 14px;
+  resize: none;
+  background: var(--paper);
+}
+.smeta.trial .asked {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.smeta.trial div.go {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.smeta.trial div.go .btn {
+  flex: 1;
+  justify-content: center;
+}
+.smeta.trial .fine {
+  margin-top: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--t3);
+}
+.smeta.trial .ai-error {
+  margin: 14px 0 0;
+}
+.trial-doing {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+  font-size: 14px;
+  color: var(--t2);
+}
+.smeta.trial .trial-doing li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.smeta.trial .trial-doing li > :first-child {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.smeta.trial .trial-doing li:last-child {
+  color: var(--ink);
+}
+.trial-answer {
+  margin-top: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+.trial-answer > :first-child {
+  margin-top: 0;
+}
+.trial-answer > :last-child {
+  margin-bottom: 0;
+}
+.trial-decided {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.trial-meta {
+  margin-top: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--t3);
+}
+.trial-stale {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 2px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.smeta.trial .trial-stale > :first-child {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--need);
+}
+.trial-was {
+  opacity: 0.6;
+}

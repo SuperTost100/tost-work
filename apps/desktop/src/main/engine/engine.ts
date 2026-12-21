@@ -1,4 +1,4 @@
-import type { AgentProvider, Decision, EngineEvent, Project, Task } from "../../shared/model";
+import type { AgentProvider, Decision, EngineEvent, Project, Skill, Task } from "../../shared/model";
 import type { ModelChoices, ModelPick } from "../../shared/modelChoice";
 
 export interface RunContext {
@@ -9,6 +9,11 @@ export interface RunContext {
   /** The user's new message when this run continues a finished task, null on the first run. */
   followUp: string | null;
   signal: AbortSignal;
+  /**
+   * Set for a trial of a skill's draft (#162): the run follows this skill only, written into the trial's own folder,
+   * asks the user nothing and puts up no card, since every file in its folder is a copy.
+   */
+  trial?: { skill: Pick<Skill, "id" | "title" | "description" | "folder"> };
 }
 
 /** A one-off answer the AI gives with no tools and no files, such as a skill written from the user's description. */

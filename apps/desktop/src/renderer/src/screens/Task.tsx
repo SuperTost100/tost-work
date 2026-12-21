@@ -233,7 +233,7 @@ function WhatChanged({
   );
 }
 
-const ACTIVITY_ICON: Record<ActivityKind, string> = {
+export const ACTIVITY_ICON: Record<ActivityKind, string> = {
   read: "eye-2",
   write: "file-new",
   edit: "pencil",
@@ -254,7 +254,7 @@ const ACTIVITY_ICON: Record<ActivityKind, string> = {
 const HAS_TARGET = new Set<ActivityKind>(["read", "write", "edit", "web", "page", "work", "skill", "helper"]);
 
 /** One line of activity in the user's language: "Leggo note.txt". */
-function useActivityText() {
+export function useActivityText() {
   const t = useT();
   return (a: Activity) =>
     HAS_TARGET.has(a.kind) && !a.target
