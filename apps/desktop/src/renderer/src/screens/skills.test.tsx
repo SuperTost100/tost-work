@@ -921,6 +921,61 @@ describe("a trial of a skill's draft", () => {
     expect(await api.tasks.list()).toEqual([]);
   });
 
+  /** A trial started from an open skill and ended, having made one file. */
+  const endedTrial = async (api: ReturnType<typeof createMemoryApi>, n: number) => {
+    await act(async () =>
+      trialRun(api, n).update({ status: "done", answer: "Done.", made: [`/tmp/t${n}/Proposta.docx`] }),
+    );
+    return screen.findByRole("complementary", { name: "Trial" });
+  };
+
+  it("takes the last file error away once the next try works", async () => {
+    const api = await opened();
+    await click("Try it");
+    await click("Start the trial");
+    const column = await endedTrial(api, 0);
+    const saveCopy = api.trials.saveCopy;
+    api.trials.saveCopy = async () => {
+      throw new Error("The Desktop is full.");
+    };
+    await click("Save a copy…");
+    expect((await within(column).findByRole("alert")).textContent).toContain("The Desktop is full.");
+    api.trials.saveCopy = saveCopy;
+    await click("Save a copy…");
+    expect(await within(column).findByText("Saved in /Users/giulia/Desktop")).toBeTruthy();
+    expect(within(column).queryByText("The Desktop is full.")).toBeNull();
+
+    // Opening a file starts without the error of the one before.
+    const open = api.trials.open;
+    api.trials.open = async () => {
+      throw new Error("No app opens it.");
+    };
+    await act(async () => {
+      fireEvent.click(within(column).getByRole("button", { name: "Open" }));
+    });
+    expect(await within(column).findByText("No app opens it.")).toBeTruthy();
+    api.trials.open = open;
+    await act(async () => {
+      fireEvent.click(within(column).getByRole("button", { name: "Open" }));
+    });
+    expect(within(column).queryByText("No app opens it.")).toBeNull();
+  });
+
+  it("doesn't show a save that finished after the next trial started as that trial's", async () => {
+    const api = await opened();
+    await click("Try it");
+    await click("Start the trial");
+    await endedTrial(api, 0);
+    const saveCopy = api.trials.saveCopy;
+    let finish = () => {};
+    api.trials.saveCopy = (id) => new Promise((done) => (finish = () => done(saveCopy(id))));
+    await click("Save a copy…");
+    await click("Try again");
+    const column = await endedTrial(api, 1);
+    await act(async () => finish());
+    expect(within(column).queryByText(/^Saved in/)).toBeNull();
+  });
+
   it("says why a trial stopped, and ends it when the user closes the column or leaves the skill", async () => {
     const api = await opened();
     await click("Try it");

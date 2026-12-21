@@ -80,16 +80,29 @@ export function SkillTrial({
     setSaved(null);
     setProblem(null);
   }, [trialId]);
+  // The trial on screen now, for an answer that comes back after another trial has started: it's dropped.
+  const trialNow = useRef(trialId);
+  trialNow.current = trialId;
+  /**
+   * Runs a file operation of this trial: it starts without the last one's error, and what it ends with, the error
+   * included, shows only while the same trial is on screen.
+   */
+  const fileOp = <T,>(work: Promise<T>, done: (result: T) => void) => {
+    const id = trialNow.current;
+    setProblem(null);
+    void work.then(
+      (result) => trialNow.current === id && done(result),
+      (err: unknown) => trialNow.current === id && setProblem(errorText(err)),
+    );
+  };
   const pick = () =>
-    void api.files.pick().then(
-      (picked) => picked.length && onFiles([...new Set([...files, ...picked])].slice(0, TRIAL_FILES_MAX)),
-      (err: unknown) => setProblem(errorText(err)),
-    );
+    fileOp(api.files.pick(), (picked) => {
+      if (picked.length) onFiles([...new Set([...files, ...picked])].slice(0, TRIAL_FILES_MAX));
+    });
   const saveCopy = (id: string) =>
-    void api.trials.saveCopy(id).then(
-      (result) => result?.saved.length && setSaved(result),
-      (err: unknown) => setProblem(errorText(err)),
-    );
+    fileOp(api.trials.saveCopy(id), (result) => {
+      if (result?.saved.length) setSaved(result);
+    });
   const head = (
     <div className="trial-h">
       <b>{t("trial.title")}</b>
@@ -286,11 +299,7 @@ export function SkillTrial({
           <>
             <h3>{t("trial.made")}</h3>
             {trial.made.map((path) => (
-              <FileLine
-                key={path}
-                path={path}
-                onOpen={() => void api.trials.open(trial.id, path).catch((err: unknown) => setProblem(errorText(err)))}
-              />
+              <FileLine key={path} path={path} onOpen={() => fileOp(api.trials.open(trial.id, path), () => {})} />
             ))}
             <button type="button" className="tbtn add" onClick={() => saveCopy(trial.id)}>
               <Icon name="download-2" />
