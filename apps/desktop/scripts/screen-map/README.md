@@ -18,7 +18,7 @@ release. The map lives in the Figma file [Tost Work · screen map](https://www.f
 2. Print the layout code for each page:
 
    ```sh
-   node scripts/screen-map/figma-script.mjs /tmp/screens light 0.0.31-dev > /tmp/screens/light.js
+   node scripts/screen-map/figma-script.mjs /tmp/screens light 0.1.5-dev > /tmp/screens/light.js
    ```
 
 3. An agent with the Figma MCP runs that code with `use_figma`. It empties the page and returns the new frame ids in
@@ -66,6 +66,14 @@ changing the app, and the map marks them in the section's note and the frame nam
 
 - **A project folder that's gone** (section "projects", frame `project-folder-missing`): the capture renames the
   project's folder on disk for that one frame, then gives it back its name.
+- **A skill written by the AI and its trial** (sections "skill-ai" and "skill-trial"): a second app at Advanced, so the
+  page starts with no skill of the user's and the box and the trial offer the AI to use. The fake engine writes the
+  same skill whatever the description says. The trial's file comes from a stand-in for the open dialog, set in the
+  main process, which returns a copy of the fake engine's sample `.docx`.
+
+Most frames are 1280 × 820. The trial frames ending in `-960` are 960 px wide, where the trial goes under the editor,
+and the board's `board-list-1600` and `board-list-1920` are 1600 × 900 and 1920 × 1080, where the list gets its File and
+Made with columns. The manifest records each frame's size, and the Figma layout uses it.
 
 The frames for a state the platform doesn't have are named for it (`windows-…`, `linux-…`), and the page title says which
 platform the rest were captured on. The Linux sandbox frames read this computer's PATH and `/etc/os-release`, so capture

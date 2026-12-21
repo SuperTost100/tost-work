@@ -10,6 +10,7 @@
 
 import { execFileSync } from "node:child_process";
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -171,6 +172,9 @@ const linkProgram = (bin, name) => {
   throw new Error(`${name} isn't on this computer's PATH`);
 };
 
+// Ends an app the capture started, by its own process id.
+const kill = (a) => process.kill(a.process().pid, "SIGKILL");
+
 let flowIndex = 0;
 const flow = (name) => {
   flowIndex++;
@@ -182,7 +186,9 @@ const flow = (name) => {
     await page.waitForTimeout(450);
     const file = `${String(flowIndex).padStart(2, "0")}-${name}__${String(n).padStart(2, "0")}-${screen}.png`;
     await grab(join(dir, file));
-    manifest.push({ flow: name, n, screen, note, platform: process.platform, file });
+    // The window's size, for the frame's: most are 1280 × 820, a few are narrower or wider on purpose.
+    const { width, height } = page.viewportSize() ?? { width: 1280, height: 820 };
+    manifest.push({ flow: name, n, screen, note, platform: process.platform, file, width, height });
     // Saved after every screen, so a step that fails later still leaves a usable capture.
     writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifest, null, 1));
   };
@@ -376,6 +382,38 @@ await page.waitForSelector("text=Tost");
     await shot(page, "home-typed");
     await page.locator(".composer [contenteditable=true]").first().fill("");
   });
+  // Bold, italic and both kinds of list, typed as a user would: the shortcuts, "- " and "1. " at a line's start, and
+  // Shift+Enter for a new line or item (on an empty item it leaves the list). Then the bubble over a selected line, and
+  // the task it sends, with the formatting in the conversation.
+  await safe("task box formatting", async () => {
+    await page.locator(".composer [contenteditable=true]").first().click({ timeout: 3000 });
+    const keys = page.keyboard;
+    await keys.type("Scrivi l'offerta per il corso di dicembre, ");
+    await keys.press("Control+b");
+    await keys.type("prezzi senza IVA");
+    await keys.press("Control+b");
+    await keys.type(" e ");
+    await keys.press("Control+i");
+    await keys.type("valida 30 giorni");
+    await keys.press("Control+i");
+    await keys.press("Shift+Enter");
+    await keys.type("- Modulo base, 8 ore");
+    await keys.press("Shift+Enter");
+    await keys.type("Modulo avanzato, 16 ore");
+    await keys.press("Shift+Enter");
+    await keys.press("Shift+Enter");
+    await keys.type("1. Leggi gli appunti della chiamata");
+    await keys.press("Shift+Enter");
+    await keys.type("Scrivi la bozza");
+    await shot(page, "home-typed-formatted");
+    await keys.press("Shift+Home");
+    await page.locator(".md-bubble").waitFor({ timeout: 3000 });
+    await shot(page, "home-selection-bubble");
+    await keys.press("End");
+    await keys.press("Enter");
+    await page.locator(".top h1.retitle").waitFor({ timeout: 6000 });
+    await shot(page, "task-sent-formatted");
+  });
   await safe("working", async () => {
     const w = await start("Riassumi le spese di ottobre in una tabella");
     await openTask(w.id);
@@ -492,7 +530,82 @@ await safe("skills", async () => {
   }
 });
 
-// 5. Jobs.
+// 5 and 6. A skill written by the AI, then a trial of it, at Advanced, where the box and the trial offer the AI to use.
+// An app of its own, so the page starts with no skill of the user's. The trial's file comes from a stand-in for the
+// open dialog, set in the main process; the fake engine writes the same skill whatever the description says.
+await safe("skills with the AI", async () => {
+  const s = await launch({
+    setupDone: true,
+    name: "Tost",
+    language: "it",
+    theme: THEME,
+    level: "advanced",
+    welcomed: stage ? version : null,
+  });
+  const p = s.page;
+  try {
+    await p.waitForSelector("text=Tost", { timeout: 20000 });
+    const notes = join(s.data, "appunti-chiamata.docx");
+    copyFileSync(join(APP, "resources/fake/Proposta.docx"), notes);
+    await s.app.evaluate(({ dialog }, f) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] });
+    }, notes);
+    const shot = flow("skill-ai");
+    await p.click("[data-nav=skills]");
+    await p.locator(".ai-make").waitFor({ timeout: 5000 });
+    await shot(p, "skills-invitation");
+    await p.locator(".ai-make .model-pick").click();
+    await p.locator(".model-menu").waitFor({ timeout: 3000 });
+    await shot(p, "skill-ai-picker-advanced");
+    await p.keyboard.press("Escape");
+    await p.getByRole("button", { name: italian("make.example", { name: italian("make.ex1.label") }) }).click();
+    await shot(p, "skills-invitation-example");
+    await p.getByRole("button", { name: italian("make.write") }).click();
+    // The fields arrive one a second: the shot comes while "When to use it" and "What to do" are still lines.
+    await p.locator(".skel").first().waitFor({ timeout: 5000 });
+    await shot(p, "skill-ai-writing");
+    await p.locator(".ai-note").waitFor({ timeout: 10000 });
+    await shot(p, "skill-ai-draft");
+    // Saved, so the trial says the version it ran on.
+    await p.getByRole("button", { name: italian("skills.save") }).click();
+    await p.locator(".ai-note").waitFor({ state: "detached", timeout: 5000 });
+
+    // A trial from the panel to its end, then the result marked older once "When to use it" changes, and a trial
+    // stopped while it runs. Once at the window's size, once at 960 px, where the trial goes under the editor.
+    const trial = flow("skill-trial");
+    const when = p.locator("#skill-when");
+    const run = async (suffix, change) => {
+      await p.locator(".editor .row .btn[aria-pressed]").click();
+      await p.locator(".trial-pick").click({ timeout: 4000 });
+      await p.locator(".smeta.trial .fileline").first().waitFor({ timeout: 4000 });
+      await trial(p, `trial-before-start${suffix}`);
+      await p.getByRole("button", { name: italian("trial.start") }).click();
+      await p.locator(".trial-doing").waitFor({ timeout: 6000 });
+      await trial(p, `trial-running${suffix}`);
+      await p.locator(".trial-answer").waitFor({ timeout: 20000 });
+      await trial(p, `trial-result${suffix}`);
+      await when.fill(`${await when.inputValue()} ${change}`);
+      await p.locator(".trial-stale").waitFor({ timeout: 3000 });
+      await trial(p, `trial-result-older${suffix}`);
+      await p.getByRole("button", { name: italian("trial.again") }).click();
+      await p.locator(".trial-doing").waitFor({ timeout: 6000 });
+      await p
+        .locator(".smeta.trial")
+        .getByRole("button", { name: italian("make.stop") })
+        .click();
+      await p.getByText(italian("trial.stopped")).waitFor({ timeout: 6000 });
+      await trial(p, `trial-stopped${suffix}`);
+      await p.getByRole("button", { name: italian("trial.close") }).click();
+    };
+    await run("", "Anche per un secondo sollecito.");
+    await p.setViewportSize({ width: 960, height: 820 });
+    await run("-960", "Non per i clienti in contenzioso.");
+  } finally {
+    kill(s.app);
+  }
+});
+
+// 7. Jobs.
 await safe("jobs", async () => {
   const shot = flow("jobs");
   await nav("jobs");
@@ -511,11 +624,20 @@ await safe("jobs", async () => {
   await page.keyboard.press("Escape");
 });
 
-// 6. Board.
+// 8. Board.
 await safe("board", async () => {
   const shot = flow("board");
   await nav("board");
   await shot(page, "board-list");
+  // A wide window: the list gets the File and Made with columns, and a finished task's answer under its name.
+  try {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await shot(page, "board-list-1600");
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await shot(page, "board-list-1920");
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 820 });
+  }
   await page.locator(".brow").first().click({ timeout: 3000 });
   await shot(page, "board-row-open");
   await page.keyboard.press("Escape");
@@ -524,7 +646,7 @@ await safe("board", async () => {
   await page.locator(".top .iconbtn").nth(0).click();
 });
 
-// 7. Settings, every tab, then What's new, About and the profile.
+// 9. Settings, every tab, then What's new, About and the profile.
 await safe("settings", async () => {
   const shot = flow("settings");
   await menu("settings");
@@ -569,7 +691,7 @@ await safe("settings", async () => {
   });
 });
 
-// 8. Tasks that can't start. The fake engine runs none of the checks that stop a real task, so each is saved as the
+// 10. Tasks that can't start. The fake engine runs none of the checks that stop a real task, so each is saved as the
 // failed task the real engine would leave, with the app's own sentence, and the real window shows it.
 await safe("task errors", async () => {
   const shot = flow("errors");
@@ -657,7 +779,7 @@ await safe("task errors", async () => {
   await shot(page, "linux-sandbox-not-ready");
 });
 
-// 9. Cards.
+// 11. Cards.
 await safe("cards", async () => {
   const shot = flow("cards");
   await menu("report");
@@ -717,11 +839,10 @@ const toConnectStep = async (p) => {
   throw new Error("the Connect an AI step didn't open");
 };
 const settingsOf = { language: "it", theme: THEME };
-const kill = (a) => process.kill(a.process().pid, "SIGKILL");
 // The main app isn't needed from here, so it goes before the next ones start.
 kill(app);
 
-// 10. Linux: the sandbox notice in setup, from a PATH with no bubblewrap and no socat, then as each is installed. The
+// 12. Linux: the sandbox notice in setup, from a PATH with no bubblewrap and no socat, then as each is installed. The
 // check runs for real in the app's main process, so the notice is the real one; "Check again" finds what was linked in.
 await safe("linux sandbox", async () => {
   const shot = flow("linux");
@@ -743,7 +864,7 @@ await safe("linux sandbox", async () => {
   }
 });
 
-// 11. Connect an AI while an install runs: Codex's row keeps its button. The status and the install are the preload's, so
+// 13. Connect an AI while an install runs: Codex's row keeps its button. The status and the install are the preload's, so
 // nothing is installed; the install never finishes.
 await safe("install running", async () => {
   const shot = flow("install");
@@ -758,7 +879,7 @@ await safe("install running", async () => {
   }
 });
 
-// 12. Windows only. The capture runs on Linux, so the preload says Claude runs unconfined, as it does on Windows; the
+// 14. Windows only. The capture runs on Linux, so the preload says Claude runs unconfined, as it does on Windows; the
 // window is still Linux's. Cancel closes each card, so nothing is installed, saved or started.
 await safe("windows", async () => {
   const shot = flow("windows");
@@ -815,7 +936,7 @@ await safe("windows", async () => {
   }
 });
 
-// 13. Updates and sign-ins, from what the preload says: the updater up to date, then with a new version ready, and
+// 15. Updates and sign-ins, from what the preload says: the updater up to date, then with a new version ready, and
 // Claude's sign-in found expired by a task. Nothing is downloaded or installed, and the restart does nothing.
 await safe("updates", async () => {
   const shot = flow("updates");
