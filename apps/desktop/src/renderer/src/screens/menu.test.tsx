@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
@@ -125,6 +125,42 @@ describe("the menu bar", () => {
     await press(api, "send");
     const next = (await api.tasks.list()).find((x) => x.title === "Write a greeting");
     expect(next?.projectId).toBe(ferraris.id);
+  });
+
+  it("doesn't put the task box back on a project removed while the file picker was open", async () => {
+    const api = createMemoryApi();
+    await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
+    const ferraris = await api.projects.create({ name: "Ferraris", folder: "/home/giulia/Ferraris" });
+    let pickDone: (paths: string[]) => void = () => {};
+    api.files.pick = () => new Promise((done) => (pickDone = done));
+    render(<Root api={api} />);
+    const picker = async () => (await screen.findByRole("button", { name: "Start task" })).closest("main");
+    fireEvent.click(await screen.findByRole("button", { name: "Alpi" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Ferraris" }));
+    // The user removes Ferraris while the file picker is open, then picks the file.
+    await press(api, "quick-edit");
+    fireEvent.click(await screen.findByRole("button", { name: "Projects" }));
+    api.pickInProjectMenu("remove");
+    fireEvent.click(await screen.findByRole("button", { name: "More for Ferraris" }));
+    const card = await screen.findByRole("alertdialog");
+    await act(async () => {
+      fireEvent.click(within(card).getByRole("button", { name: "Remove" }));
+    });
+    await waitFor(async () => expect((await api.projects.list()).map((p) => p.name)).toEqual(["Alpi"]));
+    await act(async () => pickDone(["/home/giulia/Contract.docx"]));
+    expect(await screen.findByText("Contract.docx")).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Fix the dates" } });
+    await press(api, "send");
+    await waitFor(async () => expect((await api.tasks.list()).some((x) => x.title === "Fix the dates")).toBe(true));
+
+    // The next task doesn't go to the removed project, which the app would refuse.
+    await press(api, "new-task");
+    await picker();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a greeting" } });
+    await press(api, "send");
+    await waitFor(async () => expect((await api.tasks.list()).some((x) => x.title === "Write a greeting")).toBe(true));
+    const next = (await api.tasks.list()).find((x) => x.title === "Write a greeting");
+    expect(next?.projectId).not.toBe(ferraris.id);
   });
 
   it("keeps No project when the user picks it in the task box", async () => {
