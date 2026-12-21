@@ -187,6 +187,28 @@ describe("a skill's trial", () => {
   });
 });
 
+describe("a skill's trial, as the app quits", () => {
+  it("leaves the folders of trials still ending for the next start, which deletes them", async () => {
+    const engine = new FakeEngine(undefined, 0);
+    let release = () => {};
+    const released = new Promise<void>((r) => (release = r));
+    engine.run = async function* (ctx) {
+      // A run that takes a while to end once stopped, as a CLI does.
+      await new Promise<void>((r) => ctx.signal.addEventListener("abort", () => r(), { once: true }));
+      await released;
+      yield { type: "stopped" };
+    };
+    const { all } = trials({ engine });
+    await all.start({ skillId: "proposals", draft: DRAFT, files: [], ask: "Try it." });
+    expect(all.clearAll()).toEqual([]);
+    expect(existsSync(join(dir, "trials"))).toBe(true);
+    release();
+    // The next start, with nothing of a trial running.
+    expect(trials().all.clearAll()).toEqual([]);
+    expect(existsSync(join(dir, "trials"))).toBe(false);
+  });
+});
+
 describe("a skill's trial, at its edges", () => {
   const input = { skillId: "proposals", draft: DRAFT, files: [], ask: "Try it." };
 

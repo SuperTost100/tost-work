@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -191,8 +191,14 @@ describe("Reset.app", () => {
     write(stays);
     write(logGoes);
     left.push(stays, logGoes);
-    const { leftOver } = await s.reset.app();
-    expect(leftOver).toEqual([stays]);
+    // One in a folder that can't be read: it can't be checked, so it may still be there.
+    const shut = join(s.userData, "trials", "trial-2");
+    const unchecked = join(shut, "files", "Bozza.docx");
+    write(unchecked);
+    left.push(unchecked);
+    chmodSync(shut, 0o000);
+    const { leftOver } = await s.reset.app().finally(() => chmodSync(shut, 0o700));
+    expect(leftOver).toEqual(process.platform === "win32" ? [stays] : [stays, unchecked]);
     expect(s.store.listProjects()).toEqual([]);
 
     const t = setup({

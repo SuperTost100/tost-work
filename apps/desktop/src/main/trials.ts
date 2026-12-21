@@ -319,8 +319,16 @@ export class Trials {
    * can't be deleted is logged and given back, and the app starts or quits all the same.
    */
   clearAll(): string[] {
+    // A run that hasn't ended, a stopped or discarded one's included.
+    const running = this.ending.size > 0;
     for (const run of this.runs.values()) run.controller.abort();
     this.runs.clear();
+    // A trial's commands may still be ending, and could swap a folder for a link while the folders are walked: their
+    // files wait for the next start, when nothing of a trial runs.
+    if (running) {
+      this.deps.log?.("info", "Trials were still running as the app quit: their folders go at the next start");
+      return [];
+    }
     const left = removeTree(this.deps.root);
     this.leftBehind(left);
     void this.deps.logs

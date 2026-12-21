@@ -123,9 +123,10 @@ export class Reset {
       for (const path of trialsLeft)
         if (
           !leftOver.includes(path) &&
+          // Only a path that's known to be gone drops out: one that can't be checked may still be there.
           (await lstat(path).then(
             () => true,
-            () => false,
+            (err: NodeJS.ErrnoException) => err.code !== "ENOENT",
           ))
         )
           leftOver.push(path);
