@@ -321,7 +321,10 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
   const withSkillRun = ({ skillRun: _last, ...t }: Task): Task => {
     if (!t.skill) return t;
     const run = { ...t, skillRun: t.skill };
-    const given = skills.some((s) => s.id === t.skill && skillOn(s, t.projectId));
+    // A skill whose own project was removed is on everywhere, as the list shows it.
+    const given = livePlaces(skills, new Set(projects.map((p) => p.id))).some(
+      (s) => s.id === t.skill && skillOn(s, t.projectId),
+    );
     return applyEvent(run, { type: given ? "chosen" : "skillOff", skill: t.skill }, t.updatedAt);
   };
   // The short script every task runs: two steps, then one question that `answer` finishes.
