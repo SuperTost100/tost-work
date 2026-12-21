@@ -116,7 +116,8 @@ async function overRateLimit(res: Response): Promise<boolean> {
   if (res.status === 429) return true;
   if (res.status !== 403) return false;
   if (res.headers.get("x-ratelimit-remaining") === "0" || res.headers.has("retry-after")) return true;
-  return /rate limit/i.test(await res.text());
+  // A body that can't be read says nothing about the rate limit, and the status is still worth logging.
+  return /rate limit/i.test(await res.text().catch(() => ""));
 }
 
 /** `work`, or the signal's reason once it aborts, whichever comes first. */

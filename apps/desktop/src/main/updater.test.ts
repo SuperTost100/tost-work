@@ -537,6 +537,19 @@ describe("the updater", () => {
     }
   });
 
+  it("still logs a 403's status when its body can't be read", async () => {
+    const api = "https://api.github.com/repos/SuperTost100/tost-work/releases?per_page=30";
+    const broken = new ReadableStream({ start: (c) => c.error(new TypeError("terminated")) });
+    const errors: unknown[] = [];
+    const { updater } = setup({
+      version: "0.1.3-dev",
+      fetch: fetchFrom({ [api]: new Response(broken, { status: 403 }) }).fetch,
+      events: { app: () => {}, error: (_where, err) => errors.push(err) },
+    });
+    expect(await updater.check()).toEqual({ status: "failed", reason: "network" });
+    expect(errors).toEqual([expect.objectContaining({ name: "HttpStatusError", statusCode: 403, rateLimited: false })]);
+  });
+
   it("reads a 403 that doesn't say it's GitHub's rate limit as a network failure", async () => {
     // A proxy that refuses the API, and a stable build's check, which doesn't use the API.
     for (const [version, url] of [
