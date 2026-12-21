@@ -13,6 +13,7 @@ import type { TostWorkApi } from "../../../shared/api";
 import type { MessageKey } from "../../../shared/i18n";
 import { updatedText } from "../../../shared/jobText";
 import {
+  AI_NAME,
   type BoardGroup,
   type BoardView,
   BRIEF_MAX,
@@ -21,9 +22,11 @@ import {
   type Question,
   questionItems,
   type Settings,
+  type Skill,
   type Task,
   toReview,
 } from "../../../shared/model";
+import { choiceFromModel, nameFromId } from "../../../shared/modelChoice";
 
 /** Finished tasks older than this wait behind "Show older", so the board stays about what's current. */
 const RECENT_DAYS = 7;
@@ -80,6 +83,7 @@ export function Board({
   onSavedForLater,
   onTaskMenu,
   onError,
+  skills = [],
   now = new Date(),
 }: {
   api: TostWorkApi;
@@ -97,10 +101,13 @@ export function Board({
   /** Shows the task menu, the same as in Recent, and calls `rename` if the user picks Rename. */
   onTaskMenu: (id: string, rename: () => void) => void;
   onError: (err: unknown) => void;
+  /** The skills and guides, for the titles in the list's "Made with". Without them the folder names show. */
+  skills?: Pick<Skill, "id" | "title">[];
   now?: Date;
 }) {
   const t = useT();
   const lang = useContext(LanguageContext);
+  const skillTitle = (name: string) => skills.find((s) => s.id === name)?.title ?? name.replace(/^@/, "");
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState<string | null>(null);
   const [showOlder, setShowOlder] = useState(false);
@@ -177,6 +184,7 @@ export function Board({
       key={task.id}
       task={task}
       project={projectName(task)}
+      skillTitle={skillTitle}
       when={updatedText(lang, new Date(task.updatedAt), now)}
       selected={task.id === selected}
       showTag={group === "project" || ["done", "failed", "stopped"].includes(task.status)}
@@ -244,7 +252,9 @@ export function Board({
       <div className="board-list">
         <div className="thead" aria-hidden="true">
           <span style={{ gridColumn: "1 / 3" }}>{t("board.col.task")}</span>
+          <span className="bfiles">{t("board.col.files")}</span>
           <span className="bproj">{t("board.col.project")}</span>
+          <span className="bwith">{t("board.col.with")}</span>
           <span>{t("board.col.updated")}</span>
         </div>
         {!anyShown && hidden.length === 0 && <p className="board-empty t2">{t("board.empty")}</p>}
@@ -410,12 +420,36 @@ function DisplayMenu({
   );
 }
 
+/** The files a task made that are still there: a file it deleted isn't one of them. */
+const madeFiles = (task: Task) => task.files.filter((f) => f.role === "made" && f.kind !== "delete");
+
+/** How many characters of the AI's answer a row keeps. The row cuts it to its width, which takes far fewer. */
+const ANSWER_MAX = 300;
+
+/**
+ * What the AI said last, as one line of plain text for a row: the answer a finished task ends on, without the marks of
+ * its Markdown (lists, quotes, bold, code and links). Headings are left out, because a heading such as "Done" would run
+ * into the sentence after it. Empty when the AI hasn't said anything.
+ */
+export function answerLine(task: Pick<Task, "messages">): string {
+  const text = task.messages.findLast((m) => m.from === "agent")?.text ?? "";
+  return text
+    .replace(/^\s*(?:```|#{1,6}\s).*$/gm, "")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s*(?:>\s?|[-*+]\s+|\d+[.)]\s+)/gm, "")
+    .replace(/\*\*|__|`/g, "")
+    .replace(/\*(\S[^*\n]*?)\*/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, ANSWER_MAX);
+}
+
 /** What the task is doing, in one line under its name. With its status tag beside it, the line leaves out what the tag
  * already says: that it's working, and which step it's on. */
 function useSummary() {
   const t = useT();
   return (task: Task, tagged = false): string => {
-    const made = task.files.filter((f) => f.role === "made" && f.kind !== "delete").map((f) => fileName(f.path));
+    const made = madeFiles(task).map((f) => fileName(f.path));
     switch (task.status) {
       case "draft":
         return t("board.notStarted");
@@ -501,6 +535,7 @@ const contextMenu = (onMenu: () => void) => (e: MouseEvent) => {
 function Row({
   task,
   project,
+  skillTitle,
   when,
   selected,
   showTag,
@@ -511,6 +546,7 @@ function Row({
 }: {
   task: Task;
   project: string;
+  skillTitle: (name: string) => string;
   when: string;
   selected: boolean;
   showTag: boolean;
@@ -521,6 +557,15 @@ function Row({
   actions: RowActions;
 }) {
   const summary = useSummary();
+  const t = useT();
+  const made = madeFiles(task);
+  // A finished task says what the AI answered, in the line under its name, once its files have their own column. The
+  // list's width decides that, in the styles, so both lines are here.
+  const answer = task.status === "done" ? answerLine(task) : "";
+  // The skill it followed: the user's choice first, else the first the AI read by itself.
+  const skill = task.skillsChosen?.[0] ?? task.skillsUsed?.[0];
+  const choice = task.choice ?? choiceFromModel(task.model, task.effort);
+  const ai = `${AI_NAME[task.provider ?? "codex"]} · ${choice === "custom" ? nameFromId(task.model) : t(`model.${choice}`)}`;
   return (
     <div className={selected ? "brow sel" : "brow"}>
       {/* The whole row is this one button, under the buttons it answers in place with. */}
@@ -538,11 +583,30 @@ function Row({
         {titleField || <span className="nm truncate">{task.title}</span>}
         <span className="sn">
           <Tags task={task} status={showTag} />
-          <span className="truncate">{summary(task, showTag)}</span>
+          {answer && <span className="truncate s-says">{answer}</span>}
+          <span className="truncate s-line">{summary(task, showTag)}</span>
         </span>
         <InlineActions task={task} actions={actions} />
       </span>
+      <span className="c bfiles">
+        {made.slice(0, 2).map((f, i) => (
+          <span className="bf" key={f.path}>
+            <Icon name="file" />
+            <span className="truncate">{fileName(f.path)}</span>
+            {i === 1 && made.length > 2 && <span className="more-n">+{made.length - 2}</span>}
+          </span>
+        ))}
+      </span>
       <span className="c bproj truncate">{project}</span>
+      {/* Nothing for a task saved for later: no AI has worked on it yet. */}
+      <span className="c bwith">
+        {task.status !== "draft" && (
+          <>
+            {skill && <span className="truncate">{skillTitle(skill)}</span>}
+            <span className="ai truncate">{ai}</span>
+          </>
+        )}
+      </span>
       <span className="c t3">{when}</span>
       <MoreButton task={task} onMenu={onMenu} />
     </div>
@@ -699,7 +763,7 @@ function SidePanel({
   onError: (err: unknown) => void;
 }) {
   const t = useT();
-  const made = task.files.filter((f) => f.role === "made" && f.kind !== "delete");
+  const made = madeFiles(task);
   const brief = task.brief.length > EXCERPT ? `${task.brief.slice(0, EXCERPT).trimEnd()}…` : task.brief;
   return (
     <aside className="bpanel" id="board-panel" aria-label={task.title}>

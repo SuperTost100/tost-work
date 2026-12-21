@@ -908,6 +908,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         onSavedForLater={savedForLater}
         onTaskMenu={(id, rename) => void taskMenu(id, rename)}
         onError={report}
+        skills={skills}
       />
     );
   } else {
