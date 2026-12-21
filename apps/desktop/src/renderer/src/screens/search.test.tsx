@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it } from "vitest";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
+import { write } from "@/testing";
 import type { TostWorkApi } from "../../../shared/api";
 
 // What the page held when a wait ran out, so the next failure of #210 says why: it was seen only once in about 140
@@ -39,7 +40,7 @@ const type = async (text: string, inDialog = true) => {
     { timeout: 3000, onTimeout: withState },
   );
   await act(async () => {
-    fireEvent.change(field, { target: { value: text } });
+    await write(field, text);
   });
   return field;
 };

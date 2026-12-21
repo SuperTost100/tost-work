@@ -161,6 +161,14 @@ describe("TaskRunner with the fake engine", () => {
     expect(task.title).toBe("shot.png");
   });
 
+  it("names a task after its brief's first line without the box's formatting", () => {
+    expect(taskTitle("**Prepara** l'offerta *di gennaio*\n\n- usare il modello", [])).toBe(
+      "Prepara l'offerta di gennaio",
+    );
+    expect(taskTitle("- usare il modello\n- le date", [])).toBe("usare il modello");
+    expect(taskTitle("1\\. Prepara 5 \\* 3", [])).toBe("1. Prepara 5 * 3");
+  });
+
   it("refuses a follow-up while the task works or waits", async () => {
     const { store, runner } = setup();
     const task = runner.create({ projectId: null, brief: "Write a proposal", workdir: "/tmp/p" });

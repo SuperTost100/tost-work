@@ -225,6 +225,23 @@ describe("AgentEngine", () => {
     expect(inputs.map((i) => i.prompt)).toEqual([lines, "Shorter,\n\nand in Italian"]);
   });
 
+  it("sends the task box's Markdown, bold and lists included, the same to Codex and to Claude Code", async () => {
+    const brief = "Prepara l'offerta **con i prezzi nuovi**.\nRicordati di:\n\n- usare il *modello*\n- le date";
+    const reply = "Aggiungi:\n\n1. la **validità**\n2. il referente";
+    const { inputs, run } = setup(async () => ({ text: "ok" }));
+    for (const provider of ["codex", "claude"] as const) {
+      const model = provider === "codex" ? "gpt-6-sol" : "claude-sonnet-5-5";
+      await run(task({ provider, model, brief }));
+      await run(task({ provider, model, brief, sessionId: "s1" }), reply);
+    }
+    expect(inputs.map((i) => [i.selection?.provider, i.prompt])).toEqual([
+      ["codex", brief],
+      ["codex", reply],
+      ["claude", brief],
+      ["claude", reply],
+    ]);
+  });
+
   it("puts ask_user's question on the task and tells the agent to end its turn", async () => {
     const holder: { engine?: AgentEngine } = {};
     let reply = "";

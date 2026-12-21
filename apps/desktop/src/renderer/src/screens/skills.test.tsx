@@ -24,8 +24,8 @@ const answer = async (name: string) => {
 afterEach(() => vi.restoreAllMocks());
 
 /** The formatted editor, once it has started. */
-const stepsBox = async () => {
-  const box = await screen.findByRole("textbox", { name: "What to do" });
+const stepsBox = async (name = "What to do") => {
+  const box = await screen.findByRole("textbox", { name });
   await waitFor(() => expect(box.getAttribute("contenteditable")).not.toBeNull());
   return box;
 };
@@ -250,7 +250,8 @@ describe("skills", () => {
       expect((screen.getByLabelText("Nome della skill") as HTMLInputElement).value).toBe("Documenti Word"),
     );
     expect((screen.getByLabelText("Quando usarla") as HTMLTextAreaElement).value).toMatch(/^Crea o modifica/);
-    expect((await stepsBox()).textContent).toMatch(/^Chi lavora in azienda/);
+    // The steps' editor is named in the new language too.
+    expect((await stepsBox("Cosa fare")).textContent).toMatch(/^Chi lavora in azienda/);
 
     await act(async () => api.changeSettings({ language: "en" }));
     await click("Word documents");

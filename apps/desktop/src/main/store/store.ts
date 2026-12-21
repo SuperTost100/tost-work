@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import { briefPlain } from "../../shared/briefText";
 import {
   DEFAULT_SETTINGS,
   type FileChange,
@@ -303,7 +304,7 @@ export class Store {
       )
       .all() as { id: string; title: string | null; brief: string | null }[];
     return rows
-      .filter((r) => matchesWords(`${r.title ?? ""}\n${r.brief ?? ""}`, words))
+      .filter((r) => matchesWords(`${r.title ?? ""}\n${briefPlain(r.brief ?? "")}`, words))
       .slice(0, limit)
       .flatMap((r) => this.getTask(r.id) ?? []);
   }
