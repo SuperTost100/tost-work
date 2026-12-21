@@ -260,7 +260,8 @@ describe("attaching files after the first message", () => {
     holding = true;
     const box = () => screen.getAllByRole("textbox").at(-1) as HTMLElement;
     const send = () => screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
-    await write(box(), "Shorter");
+    // The reply box's editor mounts after the conversation shows.
+    await write((await screen.findAllByRole("textbox")).at(-1) as HTMLElement, "Shorter");
     await act(async () => {
       fireEvent.click(send());
     });

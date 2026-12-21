@@ -201,8 +201,8 @@ describe("a run on Claude on Windows before the user has said yes", () => {
     return api;
   };
   const startFromHome = async (brief: string) => {
-    await screen.findByRole("button", { name: "Start task" });
-    await write(screen.getAllByRole("textbox")[0] as HTMLElement, brief);
+    // The task box's editor mounts after the rest of the page, so wait for the box itself.
+    await write(await screen.findByRole("textbox", { name: "What should get done?" }), brief);
     await click("Start task");
   };
 
