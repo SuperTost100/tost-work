@@ -27,16 +27,27 @@ if [ -f "$APPARMOR_PROFILE_DEST" ]; then
 fi
 
 # Tost Work: the AppArmor profile for bubblewrap that after-install.tpl adds, removed with the app but kept through an
-# upgrade, whose new after-install decides again. When another file defines a profile named "bwrap", as Ubuntu's and the
-# one the app's notice has users write do, loading it replaces the package's in the kernel and nothing is unloaded: if
-# the load fails, the package's profile stays live until the next boot loads the other. Otherwise the package's profile
-# is unloaded, and the other file's, under whatever name, is loaded after it. When the other file doesn't parse or
-# compile, nothing is unloaded or loaded, so the package's profile stays live until the next boot.
+# upgrade, whose new after-install decides again. When another file claims /usr/bin/bwrap, the handoff is the one in
+# after-install.tpl: the other file is loaded first, the package's profile is unloaded only after the kernel accepted
+# it (when the other isn't named "bwrap" and so didn't replace it), and the package's file goes only once both worked.
+# Otherwise the file stays, so bubblewrap keeps a profile at the next boot, and "apt purge tost-work" tries again.
 BWRAP_PROFILE_TARGET='/etc/apparmor.d/tost-work-bwrap'
+
+# The same as in after-install.tpl.
+bwrap_hand_over() {
+  local names
+  names=$(apparmor_parser -N "$1" 2>/dev/null) || return 1
+  apparmor_parser --replace --write-cache --skip-read-cache "$1" || return 1
+  printf '%s\n' "$names" | grep -qxF bwrap && return 0
+  apparmor_parser --remove "$BWRAP_PROFILE_TARGET" && return 0
+  [ -r /sys/kernel/security/apparmor/profiles ] && ! grep -q '^bwrap (' /sys/kernel/security/apparmor/profiles
+}
+
 case "$1" in
   remove|purge)
     if [ -f "$BWRAP_PROFILE_TARGET" ]; then
       BWRAP_OTHER_PROFILE=
+      BWRAP_KEEP=no
       for file in /etc/apparmor.d/*; do
         [ -f "$file" ] && [ "$file" != "$BWRAP_PROFILE_TARGET" ] || continue
         # The files AppArmor skips when it loads the folder, as in after-install.tpl.
@@ -52,17 +63,15 @@ case "$1" in
       if apparmor_status --enabled > /dev/null 2>&1 && ! { [ -x '/usr/bin/ischroot' ] && /usr/bin/ischroot; } && hash apparmor_parser 2>/dev/null; then
         if [ -z "$BWRAP_OTHER_PROFILE" ]; then
           apparmor_parser --remove "$BWRAP_PROFILE_TARGET" || true
-        elif BWRAP_OTHER_NAMES=$(apparmor_parser -N "$BWRAP_OTHER_PROFILE" 2>/dev/null) &&
-          apparmor_parser --skip-kernel-load --skip-cache "$BWRAP_OTHER_PROFILE" > /dev/null 2>&1; then
-          if ! printf '%s\n' "$BWRAP_OTHER_NAMES" | grep -qxF bwrap; then
-            apparmor_parser --remove "$BWRAP_PROFILE_TARGET" || true
-          fi
-          apparmor_parser --replace --write-cache --skip-read-cache "$BWRAP_OTHER_PROFILE" || echo "Couldn't reload $BWRAP_OTHER_PROFILE"
-        else
-          echo "Couldn't read $BWRAP_OTHER_PROFILE, so the AppArmor profile for bubblewrap stays loaded until the next boot"
+        elif ! bwrap_hand_over "$BWRAP_OTHER_PROFILE"; then
+          BWRAP_KEEP=yes
         fi
       fi
-      rm -f "$BWRAP_PROFILE_TARGET"
+      if [ "$BWRAP_KEEP" = yes ]; then
+        echo "Couldn't hand bubblewrap over to $BWRAP_OTHER_PROFILE, so $BWRAP_PROFILE_TARGET stays. Once that file loads, run \"sudo apt purge tost-work\" or delete $BWRAP_PROFILE_TARGET."
+      else
+        rm -f "$BWRAP_PROFILE_TARGET"
+      fi
     fi
     ;;
 esac

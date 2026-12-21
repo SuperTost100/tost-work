@@ -63,8 +63,9 @@ fi
 # /etc/apparmor.d/bwrap. The kernel refuses to start a program two different profiles claim, so this profile goes in
 # only when no other file claims /usr/bin/bwrap, and goes away when one appears, as after an upgrade to Ubuntu 26.04.
 # Ubuntu's profile and the notice's are named "bwrap", like the package's, so loading one replaces the other in the
-# kernel. A profile under another name doesn't, so the package's is unloaded before it's loaded, and only when the other
-# file reads without errors.
+# kernel. A profile under another name doesn't, so the package's is unloaded, but only after the kernel has accepted the
+# other. The package's file is deleted only once both steps worked: until then bubblewrap keeps the package's profile,
+# at the next boot too, and the next configure (sudo dpkg-reconfigure tost-work) tries the handoff again.
 BWRAP_PROFILE_SOURCE='/usr/share/tost-work/apparmor/bwrap'
 BWRAP_PROFILE_TARGET='/etc/apparmor.d/tost-work-bwrap'
 
@@ -86,6 +87,19 @@ other_bwrap_profile() {
   done
 }
 
+# Loads the other profile file into the kernel, then unloads the package's profile if the other has another name. It
+# fails, leaving the package's profile loaded, when the other file doesn't load (a file that doesn't parse or compile
+# changes nothing in the kernel) or the package's profile is still loaded after the unload. A profile that's already
+# unloaded, as after a handoff that stopped halfway, counts as unloaded.
+bwrap_hand_over() {
+  local names
+  names=$(apparmor_parser -N "$1" 2>/dev/null) || return 1
+  apparmor_parser --replace --write-cache --skip-read-cache "$1" || return 1
+  printf '%s\n' "$names" | grep -qxF bwrap && return 0
+  apparmor_parser --remove "$BWRAP_PROFILE_TARGET" && return 0
+  [ -r /sys/kernel/security/apparmor/profiles ] && ! grep -q '^bwrap (' /sys/kernel/security/apparmor/profiles
+}
+
 # Only on a kernel that restricts user namespaces through AppArmor: Ubuntu's, from 23.10 on.
 if apparmor_status --enabled > /dev/null 2>&1 && [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
   BWRAP_OTHER_PROFILE=$(other_bwrap_profile)
@@ -105,20 +119,12 @@ if apparmor_status --enabled > /dev/null 2>&1 && [ -e /proc/sys/kernel/apparmor_
       echo "Skipping the AppArmor profile for bubblewrap, as this version of AppArmor can't read it"
     fi
   elif [ -f "$BWRAP_PROFILE_TARGET" ]; then
-    if [ "$BWRAP_LIVE" = yes ]; then
-      # A file that doesn't parse or compile, such as one with a typo or a missing include, would fail to load as well:
-      # the package's profile then stays loaded, so bubblewrap keeps working until the next boot.
-      if BWRAP_OTHER_NAMES=$(apparmor_parser -N "$BWRAP_OTHER_PROFILE" 2>/dev/null) &&
-        apparmor_parser --skip-kernel-load --skip-cache "$BWRAP_OTHER_PROFILE" > /dev/null 2>&1; then
-        if ! printf '%s\n' "$BWRAP_OTHER_NAMES" | grep -qxF bwrap; then
-          apparmor_parser --remove "$BWRAP_PROFILE_TARGET" || echo "Couldn't unload $BWRAP_PROFILE_TARGET"
-        fi
-        apparmor_parser --replace --write-cache --skip-read-cache "$BWRAP_OTHER_PROFILE" || echo "Couldn't reload $BWRAP_OTHER_PROFILE"
-      else
-        echo "Couldn't read $BWRAP_OTHER_PROFILE, so the package's AppArmor profile for bubblewrap stays loaded until the next boot"
-      fi
+    # Without a live kernel to load into, the next boot loads the other file on its own.
+    if [ "$BWRAP_LIVE" = no ] || bwrap_hand_over "$BWRAP_OTHER_PROFILE"; then
+      rm -f "$BWRAP_PROFILE_TARGET"
+    else
+      echo "Couldn't hand bubblewrap over to $BWRAP_OTHER_PROFILE, so the package's AppArmor profile for it stays. Once that file loads, run: sudo dpkg-reconfigure tost-work"
     fi
-    rm -f "$BWRAP_PROFILE_TARGET"
   fi
 fi
 
