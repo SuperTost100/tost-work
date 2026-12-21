@@ -160,6 +160,16 @@ const trialDeleted = ({ deleted, refused }: { deleted: string[]; refused: string
     .filter(Boolean)
     .join(" ");
 
+/**
+ * How the agent deletes files, for the messages that refuse a command doing it. In a trial request_approval deletes
+ * them at once with nobody asked, so the agent carries on; in a task the user decides and the files go to the Trash.
+ * A trial that heard only about the Trash and a decision gave up on the deletion, as GPT-6.1 Terra did.
+ */
+const deleteWith = (trial: boolean) =>
+  trial
+    ? "request_approval with action delete: in a trial Tost Work deletes them at once, without asking anyone, so carry on with the work after it."
+    : `request_approval with action delete, and Tost Work moves them to the ${trashName(process.platform)}.`;
+
 /** What request_approval tells the agent: the card asks, so the agent's last words don't need to. */
 const APPROVAL_END = `${END_TURN} The card already asks for their decision, so don't write that you need their approval.`;
 
@@ -1827,7 +1837,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       if (deletesFiles(command) || scripts.some((s) => scriptDeletes(s.name, s.text)))
         return {
           decision: "deny",
-          message: `Don't delete files with commands. Call request_approval with action delete, and Tost Work moves them to the ${trashName(process.platform)}.`,
+          message: `Don't delete files with commands. Call ${deleteWith(live.trial)}`,
         };
       // What's typed into a shell that's already running isn't checked, so commands can't open one to type into.
       if (opensShell(command))
@@ -1933,7 +1943,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       )
         return {
           decision: "deny",
-          message: `Don't move files out of the task's folder. To remove them, call request_approval with action delete, and Tost Work moves them to the ${trashName(process.platform)}.`,
+          message: `Don't move files out of the task's folder. To remove them, call ${deleteWith(live.trial)}`,
         };
     const overwrites: string[] = [];
     const added: string[] = [];

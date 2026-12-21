@@ -2986,6 +2986,46 @@ describe("a skill's trial deleting files", () => {
     ]);
   });
 
+  it("tells the AI that refused deleting with a command how a trial deletes, with no Trash and no waiting", async () => {
+    const workdir = await realpath(await mkdtemp(join(tmpdir(), "tost-work-trial-")));
+    const uno = join(workdir, "uno.txt");
+    const decisions: unknown[] = [];
+    const holder: { engine?: AgentEngine } = {};
+    const { funnel, inputs } = fakeFunnel(async () => {
+      const engine = holder.engine;
+      if (!engine) throw new Error("no engine");
+      await writeFile(uno, "made");
+      decisions.push(await engine.gate("t1", step("Bash", { command: "rm uno.txt" }, workdir)));
+      decisions.push(await engine.gate("t1", step("Bash", { command: "mv uno.txt /tmp/uno.txt" }, workdir)));
+      return { text: "Done" };
+    });
+    const engine = new AgentEngine(funnel, () => "en", PASSES);
+    holder.engine = engine;
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    try {
+      for await (const _ of engine.run({
+        task: task({ workdir, projectId: null, attachments: [] }),
+        project: null,
+        workdir,
+        followUp: null,
+        signal: new AbortController().signal,
+        trial: { skill: { id: "proposals", title: "Proposals", description: "A proposal.", folder: "/t/skill/p" } },
+      }));
+    } finally {
+      await rm(workdir, { recursive: true, force: true });
+    }
+    // The way that works in a trial, said without the Trash or a card, which a trial has neither of.
+    const how = expect.stringMatching(/request_approval with action delete: in a trial Tost Work deletes them at once/);
+    expect(decisions).toEqual([
+      { decision: "deny", reason: how },
+      { decision: "deny", reason: how },
+    ]);
+    for (const decision of decisions) expect(JSON.stringify(decision)).not.toMatch(/Trash|Bin|Cestino/);
+    const system = inputs[0]?.system ?? "";
+    expect(system).toMatch(/To delete one, call request_approval with action delete/);
+    expect(system).not.toMatch(/delete them without calling request_approval/);
+  });
+
   it("takes each file it deletes off the trial's list, the files of a deleted folder included", async () => {
     const workdir = await realpath(await mkdtemp(join(tmpdir(), "tost-work-trial-")));
     const out = join(workdir, "out");
