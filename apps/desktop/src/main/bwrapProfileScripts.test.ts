@@ -1,7 +1,7 @@
 /** @vitest-environment node */
 import { spawnSync } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -38,7 +38,8 @@ esac
 `;
 
 const OWN = readFileSync(join(linux, "bwrap.apparmor"), "utf8");
-const OTHER = "abi <abi/4.0>,\nprofile bwrap-userns-restrict /usr/bin/bwrap flags=(attach_disconnected) {\n  userns,\n}\n";
+const OTHER =
+  "abi <abi/4.0>,\nprofile bwrap-userns-restrict /usr/bin/bwrap flags=(attach_disconnected) {\n  userns,\n}\n";
 
 let root: string;
 let kernel: string;

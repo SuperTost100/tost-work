@@ -112,6 +112,24 @@ describe("activity", () => {
     expect(activitiesOf("TodoWrite", {})).toEqual([]);
   });
 
+  it("records only the skills a command reads, not the ones it checks, lists or writes to", () => {
+    expect(
+      activitiesOf("Bash", { command: "cat /Users/g/Skills/a/SKILL.md && test -f /Users/g/Skills/b/SKILL.md" }),
+    ).toEqual([{ kind: "skill", target: "a" }]);
+    expect(
+      activitiesOf("command", {
+        command: `/bin/bash -lc "if [ -f /w/b/SKILL.md ]; then sed -n '1,80p' /w/a/SKILL.md; fi; ls -l /w/c/SKILL.md"`,
+      }),
+    ).toEqual([{ kind: "skill", target: "a" }]);
+    expect(commandActivity("test -f /w/b/SKILL.md && cat /w/a/SKILL.md")).toEqual({ kind: "skill", target: "a" });
+    expect(activitiesOf("Bash", { command: "cat 2>/dev/null /w/a/SKILL.md > /w/b/SKILL.md" })).toEqual([
+      { kind: "skill", target: "a" },
+    ]);
+    expect(activitiesOf("command", { command: "Get-Content -Raw 'C:\\Skills\\minutes\\SKILL.md'" })).toEqual([
+      { kind: "skill", target: "minutes" },
+    ]);
+  });
+
   it("says which skill a command reads, and what a command does to a document", () => {
     expect(commandActivity(`/bin/bash -lc "sed -n '1,200p' /Users/g/Skills/brand-voice/SKILL.md"`)).toEqual({
       kind: "skill",
