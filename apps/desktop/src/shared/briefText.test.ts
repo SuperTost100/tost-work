@@ -9,6 +9,11 @@ describe("briefPlain", () => {
     expect(briefPlain("***tutto*** e **a *b* c**")).toBe("tutto e a b c");
   });
 
+  it("takes out bold and italic written with underscores, and leaves underscores inside words", () => {
+    expect(briefPlain("Un _corsivo_ e __grassetto__, ___tutto___")).toBe("Un corsivo e grassetto, tutto");
+    expect(briefPlain("spese_ottobre.xlsx, a_b_c e __init")).toBe("spese_ottobre.xlsx, a_b_c e __init");
+  });
+
   it("takes out the marks of bulleted and numbered lists", () => {
     expect(briefPlain("Ricordati di:\n\n- usare il modello\n- le date\n\n1. la validità\n2) il referente")).toBe(
       "Ricordati di:\n\nusare il modello\nle date\n\nla validità\nil referente",
@@ -28,5 +33,7 @@ describe("briefPlain", () => {
 
   it("reads the spaces the writer spells as references", () => {
     expect(briefPlain("&#x20;rientro e&#32;spazio &#xD800;")).toBe(" rientro e spazio &#xD800;");
+    // A reference typed as text, which the box writes with its "&" escaped, stays as typed.
+    expect(briefPlain("Scrivi \\&#32; così")).toBe("Scrivi &#32; così");
   });
 });

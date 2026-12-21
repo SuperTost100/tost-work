@@ -4,6 +4,7 @@ import { TextSelection } from "@milkdown/kit/prose/state";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRef } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { briefPlain } from "../../../shared/briefText";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { wordLists } from "./wordLists";
 
@@ -94,6 +95,26 @@ describe("the task box's editor", () => {
     expect(n.last()).toBe("1. la validità");
   });
 
+  it("keeps the first number of a list typed from past 1", async () => {
+    const n = await box();
+    await type(n.editor(), "3. terzo");
+    await key(n.el, { key: "Enter", shiftKey: true });
+    await type(n.editor(), "quarto");
+    expect(n.el.querySelector("ol")?.getAttribute("start")).toBe("3");
+    expect(n.last()).toBe("3. terzo\n4. quarto");
+  });
+
+  it("keeps the first number of a Word list pasted from past 1", async () => {
+    const p = await box();
+    const word = (mark: string, text: string) =>
+      `<p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><span style='mso-list:Ignore'>${mark}<span>&nbsp; </span></span>${text}</p>`;
+    await paste(p.el, {
+      "text/html": `${word("3.", "terzo")}${word("4.", "quarto")}`,
+      "text/plain": "3. terzo\n4. quarto",
+    });
+    expect(p.last()).toBe("3. terzo\n4. quarto");
+  });
+
   it("starts a list after a Shift+Enter line break, with the line before it left as it is", async () => {
     const b = await box();
     await type(b.editor(), "Ricordati di:");
@@ -176,6 +197,21 @@ describe("the task box's editor", () => {
     expect(b.last()).toBe("**prezzi** *nuovi*");
   });
 
+  it("writes a reference typed as text with its '&' escaped, so its plain text shows it as typed", async () => {
+    const b = await box();
+    await type(b.editor(), "Scrivi &#32; così");
+    expect(b.last()).toBe("Scrivi \\&#32; così");
+    expect(briefPlain(b.last() ?? "")).toBe("Scrivi &#32; così");
+  });
+
+  it("keeps the underscores of Markdown pasted as text, which its plain text leaves out as the box shows", async () => {
+    const b = await box();
+    await paste(b.el, { "text/plain": "Un _corsivo_ e __grassetto__ in spese_ottobre.xlsx" });
+    expect(b.el.querySelector("em")?.textContent).toBe("corsivo");
+    expect(b.last()).toBe("Un _corsivo_ e __grassetto__ in spese_ottobre.xlsx");
+    expect(briefPlain(b.last() ?? "")).toBe("Un corsivo e grassetto in spese_ottobre.xlsx");
+  });
+
   it("has no '/' menu and no hint about one", async () => {
     const b = await box();
     expect(b.el.parentElement?.parentElement?.parentElement?.textContent).not.toMatch(/\//);
@@ -228,6 +264,25 @@ describe("wordLists", () => {
     expect(numbers?.tagName).toBe("OL");
     expect(numbers?.textContent).toBe("la validitàil referente");
     expect(out.textContent).not.toMatch(/·|1\./);
+  });
+
+  it("keeps the first number of a list that starts past 1", () => {
+    const out = new DOMParser().parseFromString(
+      wordLists(`${item(1, "3.", "terzo")}${item(1, "4.", "quarto")}`),
+      "text/html",
+    );
+    expect(out.querySelector("ol")?.getAttribute("start")).toBe("3");
+    expect(out.querySelectorAll("ol li")).toHaveLength(2);
+    expect(wordLists(item(1, "1.", "primo"))).not.toContain("start");
+  });
+
+  it("nests no deeper than Word's nine levels, whatever level the pasted style says", () => {
+    for (const level of ["40", "9".repeat(400)]) {
+      const html = item(1, "·", "uno").replace("level1", `level${level}`);
+      const out = new DOMParser().parseFromString(wordLists(html), "text/html");
+      expect(out.querySelectorAll("ul")).toHaveLength(9);
+      expect(out.querySelector("li")?.textContent).toBe("uno");
+    }
   });
 
   it("leaves HTML that isn't from Word as it is", () => {

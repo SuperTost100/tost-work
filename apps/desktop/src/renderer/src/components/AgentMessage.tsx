@@ -88,12 +88,26 @@ const spacedLink: TokenizerExtension = {
 
 const messageMarked = new Marked({ async: false, gfm: true, breaks: true, extensions: [spacedLink] });
 
+let purifier: ReturnType<typeof DOMPurify> | undefined;
+/** A DOMPurify of the messages' own, so its hook doesn't touch what's sanitised elsewhere in the app. */
+function messagePurifier() {
+  if (!purifier) {
+    purifier = DOMPurify(window);
+    // A numbered list that starts past 1, as "3. third", keeps its first number: digits only, on a list only.
+    purifier.addHook("uponSanitizeAttribute", (node, data) => {
+      if (data.attrName === "start" && (node.nodeName !== "OL" || !/^\d{1,9}$/.test(data.attrValue)))
+        data.keepAttr = false;
+    });
+  }
+  return purifier;
+}
+
 /** Simple Markdown to safe HTML: line breaks are kept, and links stay as their text, since a click would open them inside the app. */
 export function messageHtml(text: string): string {
   const html = messageMarked.parse(text) as string;
-  // Only text formatting, and no attributes: nothing in a message can load a resource or style itself. DOMPurify keeps
-  // data- and aria- attributes unless told not to, whatever ALLOWED_ATTR says.
-  return DOMPurify.sanitize(html, {
+  // Only text formatting, and no attributes but a numbered list's first number: nothing in a message can load a
+  // resource or style itself. DOMPurify keeps data- and aria- attributes unless told not to, whatever ALLOWED_ATTR says.
+  return messagePurifier().sanitize(html, {
     ALLOWED_TAGS: [
       "p",
       "br",
@@ -121,7 +135,7 @@ export function messageHtml(text: string): string {
       "th",
       "td",
     ],
-    ALLOWED_ATTR: [],
+    ALLOWED_ATTR: ["start"],
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
   });
@@ -182,10 +196,12 @@ function blocksOf(parent: Node, indent: string): string[] {
 function listOf(list: Element, indent: string): string {
   const items = Array.from(list.children).filter((li) => li.tagName === "LI");
   const inner = `${indent}   `;
+  const start = list.getAttribute("start") ?? "";
+  const from = /^\d{1,9}$/.test(start) ? Number(start) : 1;
   return items
     .map((li, i) => {
       const [first = "", ...rest] = blocksOf(li, inner);
-      const mark = list.tagName === "OL" ? `${i + 1}.` : "-";
+      const mark = list.tagName === "OL" ? `${from + i}.` : "-";
       // A nested list comes back already indented; a second paragraph in the item gets the item's indent.
       return [`${indent}${mark} ${first}`, ...rest.map((b) => (b.startsWith(inner) ? b : `${inner}${b}`))].join("\n");
     })

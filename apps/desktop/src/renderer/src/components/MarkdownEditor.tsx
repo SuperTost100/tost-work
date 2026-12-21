@@ -478,6 +478,19 @@ const BRIEF_PLUGINS: MilkdownPlugin[] = [
   remarkMarker,
 ].flat();
 
+/** Set when the task box is asked for the caret before its editor has started: the next one to start takes it. */
+let focusWanted = false;
+
+/**
+ * Puts the caret in the task box, now or as soon as its editor has started. After New task the box is new on the page,
+ * and its editor starts a moment after it shows.
+ */
+export function focusTaskBox(): void {
+  const box = document.querySelector<HTMLElement>(".composer .md-editor.brief [contenteditable]");
+  focusWanted = !box;
+  if (box?.getAttribute("contenteditable") === "true") box.focus();
+}
+
 /** Only one paragraph, with nothing in it: what shows the placeholder. A list with an empty item isn't empty. */
 function blank(doc: ProseNode): boolean {
   const only = doc.childCount === 1 ? doc.firstChild : null;
@@ -913,6 +926,10 @@ export function MarkdownEditor({
         if (!alive) return void made.destroy();
         editor.current = made;
         if (editorRef) editorRef.current = made;
+        if (brief && focusWanted) {
+          focusWanted = false;
+          if (!latest.current.readOnly) made.action((ctx) => ctx.get(editorViewCtx).focus());
+        }
         // A value that changed while the editor was starting, such as a restore, goes in now.
         const now = latest.current.value;
         if (now !== last.current) {

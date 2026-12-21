@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
 import { write } from "@/testing";
@@ -24,6 +24,24 @@ describe("the menu bar", () => {
     expect(await screen.findByRole("button", { name: "Start task" })).toBeTruthy();
     await press(api, "new-project");
     expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+
+  it("puts the caret in the task box on New task, once its editor has started", async () => {
+    const api = createMemoryApi();
+    render(<Root api={api} />);
+    await screen.findByRole("button", { name: "Start task" });
+    await press(api, "settings");
+    // In the app the next frame can come before the new box's editor has started. Here it comes at once, before Home
+    // is even on screen.
+    const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation((run) => {
+      run(0);
+      return 0;
+    });
+    await press(api, "new-task");
+    frame.mockRestore();
+    const box = await screen.findByRole("textbox", { name: /What should/ });
+    await waitFor(() => expect(box.getAttribute("contenteditable")).toBe("true"));
+    await waitFor(() => expect(document.activeElement).toBe(box));
   });
 
   it("sends the brief, then stops, renames and shows the open task", async () => {

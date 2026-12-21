@@ -54,6 +54,18 @@ describe("formatting in the task box", () => {
       });
     });
 
+  it("sends and shows a numbered list from its own first number", async () => {
+    const api = createMemoryApi();
+    const start = vi.spyOn(api.tasks, "start");
+    render(<App userName="Giulia" api={api} />);
+    await write(await screen.findByRole("textbox"), "Ricordati:\n\n3. terzo\n4. quarto");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Start task" }));
+    });
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ brief: "Ricordati:\n\n3. terzo\n4. quarto" }));
+    await waitFor(() => expect(document.querySelector(".you ol")?.getAttribute("start")).toBe("3"));
+  });
+
   it("sends bold and lists as Markdown, shows them in the conversation, and keeps the title plain", async () => {
     const api = createMemoryApi();
     const start = vi.spyOn(api.tasks, "start");

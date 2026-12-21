@@ -2,6 +2,8 @@
 const ITEM_STYLE = /mso-list:\s*l\d+/i;
 /** The bullet or number Word writes in front of an item, in a span of its own: "1.", "a)", "iv." for numbers. */
 const NUMBER = /^(?:\d+|[a-z]|[ivxlcdm]+)[.)]$/i;
+/** Word's deepest list level. A pasted level past it, however large, goes there. */
+const DEEPEST = 9;
 
 /**
  * Word copies a list as paragraphs, each with its bullet or number as text in a span marked "mso-list:Ignore", and a
@@ -20,11 +22,12 @@ export function wordLists(html: string): string {
   let lists: HTMLElement[] = [];
   for (const p of items) {
     if (starts.has(p)) lists = [];
-    const level = Math.max(1, Number(/level(\d+)/i.exec(p.getAttribute("style") ?? "")?.[1] ?? 1));
+    const level = Math.min(DEEPEST, Math.max(1, Number(/level(\d+)/i.exec(p.getAttribute("style") ?? "")?.[1] ?? 1)));
     const mark = Array.from(p.querySelectorAll("span")).find((s) =>
       /mso-list:\s*ignore/i.test(s.getAttribute("style") ?? ""),
     );
-    const tag = NUMBER.test(mark?.textContent?.replace(/\s/g, "") ?? "") ? "OL" : "UL";
+    const marked = mark?.textContent?.replace(/\s/g, "") ?? "";
+    const tag = NUMBER.test(marked) ? "OL" : "UL";
     mark?.remove();
     lists = lists.slice(0, level);
     // A level deeper than the one before opens a list in the item above, as many levels as it skips.
@@ -43,6 +46,9 @@ export function wordLists(html: string): string {
       lists[level - 1] = next;
       list = next;
     }
+    // A numbered list that starts past 1, as "3.", keeps its first number.
+    const start = /^(\d{1,9})[.)]$/.exec(marked)?.[1];
+    if (tag === "OL" && start && start !== "1" && !list.querySelector(":scope > li")) list.setAttribute("start", start);
     const li = doc.createElement("li");
     // Without the comments around the bullet, "[if !supportLists]", which say only that it's Word's.
     li.append(...Array.from(p.childNodes).filter((n) => n.nodeType !== Node.COMMENT_NODE));
