@@ -259,6 +259,17 @@ describe("DebugLogs", () => {
     expect(await readdir(join(dir, "tasks"))).toEqual([]);
   });
 
+  it("deletes every trial's logs, and no task's", async () => {
+    const { dir, debug } = await logs();
+    await debug.removeTrials();
+    debug.forTask("trial-1").write({ type: "run" });
+    debug.forTask("trial-1").write({ type: "raw", provider: "codex", source: "stdout", data: "x" });
+    debug.forTask("t1").write({ type: "run" });
+    await debug.flush();
+    expect(await debug.removeTrials()).toEqual([]);
+    expect(await readdir(join(dir, "tasks"))).toEqual(["t1.jsonl"]);
+  });
+
   it("refuses a task id that could reach outside the logs folder", async () => {
     const { debug } = await logs();
     expect(() => debug.taskFile("../app")).toThrow();

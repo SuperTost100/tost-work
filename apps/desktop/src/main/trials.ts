@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { rmSync } from "node:fs";
-import { cp, mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { Language, MessageKey } from "../shared/i18n";
 import { type AgentProvider, type Level, type Skill, type Task, trimSteps } from "../shared/model";
 import { choiceOf } from "../shared/modelChoice";
 import { applyEvent } from "../shared/reduce";
-import { type Trial, type TrialInput, trialPick } from "../shared/skillAi";
+import { TRIAL_ID_PREFIX, type Trial, type TrialInput, trialPick } from "../shared/skillAi";
 import type { Engine } from "./engine/engine";
 import { copyInto, inside } from "./files";
 import { formatSkill } from "./skills";
@@ -14,18 +14,31 @@ import { StartsHeld, UserError, userMessage } from "./userError";
 
 export interface TrialsDeps {
   engine: Engine;
-  /** The folder trials work in, one folder each: emptied when the app starts and quits. */
+  /**
+   * The folder trials work in, one folder each: emptied when the app starts and quits. It belongs to the app's profile,
+   * so another profile's Tost Work never empties it, and only the user's own account can open it.
+   */
   root: string;
   language: () => Language;
   level: () => Level;
   /** The skill as saved, for the files it brings, such as a template. Null when it's gone. */
   skill: (id: string) => Promise<Skill | null>;
+  /**
+   * Whether a run on this AI keeps its sandbox on this computer. A trial changes and deletes files without asking, so it
+   * runs only inside the sandbox: Claude on Windows has none.
+   */
+  confined: (provider: AgentProvider) => boolean;
   /** Throws when a run can't start on this AI now: no sandbox on Windows was accepted, or its program is updating. */
   mayRun: (provider: AgentProvider) => void;
   /** Why nothing may start now, as for tasks: an update's restart or a reset. */
   held: () => MessageKey | null;
   /** The window hears each change. */
   changed: (trial: Trial) => void;
+  /**
+   * The debug logs, where a trial's run writes as a task's does. A trial's log goes with the trial, and what a quit or a
+   * crash left goes when the app starts.
+   */
+  logs?: { removeTask: (id: string) => Promise<unknown>; removeTrials: () => Promise<unknown> };
   now?: () => string;
 }
 
@@ -45,6 +58,11 @@ interface Run {
  */
 export class Trials {
   private runs = new Map<string, Run>();
+  /**
+   * The AI each trial uses, from before it starts until its run has ended, a discarded one's included, so an AI's
+   * program is never updated under a trial.
+   */
+  private using = new Map<symbol, AgentProvider>();
   private now: () => string;
 
   constructor(private deps: TrialsDeps) {
@@ -55,16 +73,26 @@ export class Trials {
   async start(input: TrialInput): Promise<Trial> {
     const why = this.deps.held();
     if (why) throw new StartsHeld(why);
-    const pick = trialPick(this.deps.level(), input.pick);
+    const level = this.deps.level();
+    const pick = trialPick(level, input.pick);
     const { provider, auth, model, effort } = await this.deps.engine.defaults(pick);
+    // From Expert the user picks the AI in the trial; below, the trial runs on the AI new tasks use.
+    if (!this.deps.confined(provider))
+      throw new UserError(level === "expert" ? "error.trialUnconfinedPick" : "error.trialUnconfined");
     this.deps.mayRun(provider);
-    const saved = await this.deps.skill(input.skillId);
-    const id = randomUUID();
+    // No await since the check above, so an update that starts from here on finds the AI in use.
+    const use = Symbol("trial");
+    this.using.set(use, provider);
+    const id = `${TRIAL_ID_PREFIX}${randomUUID()}`;
     const folder = join(this.deps.root, id);
     const workdir = join(folder, "files");
     const skillDir = join(folder, "skill", input.skillId);
     let copies: string[];
     try {
+      const saved = await this.deps.skill(input.skillId);
+      // Only the user's own account may open the trials' folder: it holds copies of their files.
+      await mkdir(this.deps.root, { recursive: true, mode: 0o700 });
+      await chmod(this.deps.root, 0o700);
       await mkdir(workdir, { recursive: true });
       await mkdir(skillDir, { recursive: true });
       // The skill as on screen, unsaved changes included, with the files the saved one brings.
@@ -73,7 +101,13 @@ export class Trials {
       const body = `# ${input.draft.title.trim()}\n\n${trimSteps(input.draft.steps)}`;
       await writeFile(join(skillDir, "SKILL.md"), formatSkill(input.skillId, input.draft.description, body));
       copies = await copyInto(input.files, workdir);
+      // A reset or an update's restart that began while the files were copied, or an update of this AI, stops it here.
+      // From here to the run's start nothing waits, so none can begin in between.
+      const why = this.deps.held();
+      if (why) throw new StartsHeld(why);
+      this.deps.mayRun(provider);
     } catch (err) {
+      this.using.delete(use);
       await rm(folder, { recursive: true, force: true });
       throw err;
     }
@@ -124,7 +158,10 @@ export class Trials {
     const run: Run = { trial, folder, workdir, controller, ended: new Promise((r) => (done = r)) };
     this.runs.set(id, run);
     const skill = { id: input.skillId, title: task.title, description: input.draft.description, folder: skillDir };
-    void this.follow(run, task, skill).finally(done);
+    void this.follow(run, task, skill).finally(() => {
+      this.using.delete(use);
+      done();
+    });
     return trial;
   }
 
@@ -187,7 +224,7 @@ export class Trials {
     this.runs.get(id)?.controller.abort();
   }
 
-  /** Stops a trial if it runs, and removes it with its folder. */
+  /** Stops a trial if it runs, and removes it with its folder and its debug log. */
   async discard(id: string): Promise<void> {
     const run = this.runs.get(id);
     if (!run) return;
@@ -195,36 +232,79 @@ export class Trials {
     run.controller.abort();
     await run.ended;
     await rm(run.folder, { recursive: true, force: true });
+    await this.deps.logs?.removeTask(id);
   }
 
-  /** A file the trial made, checked against the ones it lists, for Open. */
+  /**
+   * A file the trial made, with its links resolved, for Open. It must be one the trial lists, and what it leads to must
+   * be inside the trial's folder: a link the AI made to a file elsewhere is refused.
+   */
   async file(id: string, path: string): Promise<string> {
     const run = this.runs.get(id);
     if (!run?.trial.made.includes(path) || !inside(run.workdir, path)) throw new UserError("error.trialFile");
-    if (!(await stat(path).catch(() => null))?.isFile()) throw new UserError("error.notFile");
-    return path;
+    const real = await this.resolved(run, path);
+    if (!real || !(await stat(real)).isFile()) throw new UserError("error.notFile");
+    return real;
   }
 
-  /** The files a finished trial made, for Save a copy. */
+  /** The files a finished trial made that are still there, with their links resolved, for Save a copy. */
   async made(id: string): Promise<string[]> {
     const run = this.runs.get(id);
     if (!run) throw new UserError("error.trialGone");
     if (run.trial.status === "running") throw new UserError("error.trialRunning");
     const there: string[] = [];
-    for (const path of run.trial.made) if ((await stat(path).catch(() => null))?.isFile()) there.push(path);
+    for (const path of run.trial.made) {
+      const real = await this.resolved(run, path);
+      if (real && (await stat(real)).isFile()) there.push(real);
+    }
     if (!there.length) throw new UserError("error.trialNoFiles");
-    return there;
+    return [...new Set(there)];
   }
 
-  /** The AIs running a trial now, so an AI's program isn't updated under one. */
+  /**
+   * Throws when the folder the user picked for Save a copy is in the trials' folder, whose files go with their trial:
+   * a copy saved there would be lost, and the one already there isn't saved anywhere.
+   */
+  async checkSaveFolder(folder: string): Promise<void> {
+    const real = await realpath(folder);
+    const root = await realpath(this.deps.root).catch(() => null);
+    if (root && (real === root || inside(root, real))) throw new UserError("error.trialSaveInside");
+  }
+
+  /** The path with its links resolved, null when nothing is there. Throws when it leads out of the trial's folder. */
+  private async resolved(run: Run, path: string): Promise<string | null> {
+    const real = await realpath(path).catch((err: NodeJS.ErrnoException) => {
+      if (err.code === "ENOENT") return null;
+      throw err;
+    });
+    if (real === null) return null;
+    if (!inside(await realpath(run.workdir), real)) throw new UserError("error.fileOutside");
+    return real;
+  }
+
+  /** The AIs a trial uses now, from before it starts until its run has ended, so an AI's program isn't updated under one. */
   inUse(): AgentProvider[] {
-    return [...this.runs.values()].filter((r) => r.trial.status === "running").map((r) => r.trial.provider);
+    return [...new Set(this.using.values())];
   }
 
-  /** Stops every trial and removes every trial's folder, as the app quits, and as it starts for what a crash left. */
+  /**
+   * Stops every trial and removes every trial's folder and debug log, as the app quits, and as it starts for what a
+   * quit or a crash left. It doesn't wait for the runs to end: a log line written after it goes at the next start.
+   */
   clearAll(): void {
     for (const run of this.runs.values()) run.controller.abort();
     this.runs.clear();
     rmSync(this.deps.root, { recursive: true, force: true });
+    void this.deps.logs?.removeTrials();
+  }
+
+  /** As clearAll, for a reset of the app: it waits for every run to end first, so nothing of a trial is left after it. */
+  async reset(): Promise<void> {
+    const runs = [...this.runs.values()];
+    this.runs.clear();
+    for (const run of runs) run.controller.abort();
+    await Promise.all(runs.map((run) => run.ended));
+    await rm(this.deps.root, { recursive: true, force: true });
+    await this.deps.logs?.removeTrials();
   }
 }

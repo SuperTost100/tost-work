@@ -115,6 +115,7 @@ describe.runIf(enabled)("trials of skill drafts on the real AIs", () => {
           language: () => c.language,
           level: () => "intermediate",
           skill: async () => null,
+          confined: () => true,
           mayRun: () => {},
           held: () => null,
           changed: (trial) => seen.push(trial),

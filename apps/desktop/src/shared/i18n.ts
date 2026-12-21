@@ -946,6 +946,12 @@ const en = {
   "error.trialNoFiles": "This trial didn't make any files",
   "error.trialFile": "That file isn't part of this trial",
   "error.trialGone": "This trial is over. Start it again to see its result.",
+  "error.trialUnconfined":
+    "Trials on Claude aren't available on this computer, because on Windows Claude isn't limited to the trial's folder and a trial changes files without asking. In Settings > AI accounts, make ChatGPT your default AI, signing in to it first if you need to.",
+  "error.trialUnconfinedPick":
+    "Trials on Claude aren't available on this computer, because on Windows Claude isn't limited to the trial's folder and a trial changes files without asking. Choose a ChatGPT model under AI.",
+  "error.trialSaveInside":
+    "Trials work in that folder, and what's in it is deleted when the trial closes. Choose another folder.",
   "error.noFilesYet": "This task hasn't made any files yet",
   "error.noLog": "This task has no log yet",
   "error.skillName": "A skill needs a name",
@@ -2028,6 +2034,12 @@ const it: Record<MessageKey, string> = {
   "error.trialNoFiles": "Questa prova non ha creato nessun file",
   "error.trialFile": "Quel file non fa parte di questa prova",
   "error.trialGone": "Questa prova è finita. Avviala di nuovo per vederne il risultato.",
+  "error.trialUnconfined":
+    "Le prove con Claude non sono disponibili su questo computer, perché su Windows Claude non è limitato alla cartella della prova e una prova modifica i file senza chiedere. In Impostazioni > Account AI scegli ChatGPT come AI predefinita, dopo averci fatto l'accesso se serve.",
+  "error.trialUnconfinedPick":
+    "Le prove con Claude non sono disponibili su questo computer, perché su Windows Claude non è limitato alla cartella della prova e una prova modifica i file senza chiedere. Scegli un modello di ChatGPT sotto AI.",
+  "error.trialSaveInside":
+    "In quella cartella lavorano le prove, e ciò che contiene viene eliminato quando la prova si chiude. Scegli un'altra cartella.",
   "error.noFilesYet": "Questa attività non ha ancora creato nessun file",
   "error.noLog": "Questa attività non ha ancora un log",
   "error.skillName": "Dai un nome alla skill",

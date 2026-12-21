@@ -162,6 +162,9 @@ export interface TrialInput {
   pick?: ModelPick;
 }
 
+/** How every trial's id starts, so its debug log can be told from a task's and removed with the others. */
+export const TRIAL_ID_PREFIX = "trial-";
+
 /**
  * A trial of a skill's draft (#162), as the window shows it. It isn't a task: it's never saved, and goes when the user
  * tries again, leaves the skill or quits.

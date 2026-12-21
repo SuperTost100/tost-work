@@ -6,6 +6,7 @@ import type { Settings, Task } from "../shared/model";
 import type { DebugLogs } from "./debugLog";
 import type { AppLog, TaskRunner } from "./engine/runner";
 import type { Store } from "./store/store";
+import type { Trials } from "./trials";
 import { UserError } from "./userError";
 
 /** The folders in the app's data that hold files of tasks, which go with the tasks. */
@@ -66,6 +67,8 @@ export interface ResetDeps {
     "getProject" | "listAllTasks" | "listJobs" | "resetAll" | "resetProject" | "compact" | "getSettings"
   >;
   runner: Pick<TaskRunner, "startsSettled" | "stopEverything" | "stopProject" | "projectStays">;
+  /** The trials of skills' drafts (#162), which an app reset stops and removes, folder and logs, as it does tasks. */
+  trials: Pick<Trials, "reset">;
   logs: Pick<DebugLogs, "removeTask" | "removeAll">;
   folders: ResetFolders;
   /** A job changed or went, for the window. */
@@ -106,6 +109,8 @@ export class Reset {
       const { store, folders, logs } = this.deps;
       await this.deps.runner.startsSettled();
       await this.deps.runner.stopEverything();
+      // No trial starts while `busy` is true (held), and a start already on its way checks again before it runs.
+      await this.deps.trials.reset();
       const jobs = store.listJobs();
       store.resetAll();
       for (const job of jobs) this.deps.jobChanged({ id: job.id, removed: true });

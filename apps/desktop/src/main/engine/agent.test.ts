@@ -2932,3 +2932,48 @@ describe("a skill's trial run", () => {
     expect(system).not.toContain("Meeting minutes");
   });
 });
+
+describe("a skill's trial deleting files", () => {
+  it("takes each file it deletes off the trial's list, the files of a deleted folder included", async () => {
+    const workdir = await realpath(await mkdtemp(join(tmpdir(), "tost-work-trial-")));
+    const out = join(workdir, "out");
+    const inFolder = join(out, "a.txt");
+    const top = join(workdir, "top.txt");
+    const holder: { engine?: AgentEngine } = {};
+    const { funnel } = fakeFunnel(async () => {
+      const engine = holder.engine;
+      if (!engine) throw new Error("no engine");
+      await mkdir(out);
+      await writeFile(inFolder, "made");
+      await writeFile(top, "made");
+      await engine.reportFile("t1", { path: inFolder, kind: "add" });
+      await engine.reportFile("t1", { path: top, kind: "add" });
+      // A folder deleted through request_approval, and a file through Codex's patch.
+      await engine.approve("t1", "delete", [out]);
+      await engine.gate("t1", step("apply_patch", { command: patch(`*** Delete File: ${top}`) }));
+      return { text: "Done" };
+    });
+    const engine = new AgentEngine(funnel, () => "en", PASSES);
+    holder.engine = engine;
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    let made = task({ workdir, projectId: null, attachments: [] });
+    try {
+      for await (const e of engine.run({
+        task: made,
+        project: null,
+        workdir,
+        followUp: null,
+        signal: new AbortController().signal,
+        trial: { skill: { id: "proposals", title: "Proposals", description: "A proposal.", folder: "/t/skill/p" } },
+      }))
+        made = applyEvent(made, e, "2026-12-21T10:00:00Z");
+    } finally {
+      await rm(workdir, { recursive: true, force: true });
+    }
+    expect(made.files.filter((f) => f.kind !== "delete")).toEqual([]);
+    expect(made.files.filter((f) => f.path === inFolder || f.path === top).map((f) => f.kind)).toEqual([
+      "delete",
+      "delete",
+    ]);
+  });
+});

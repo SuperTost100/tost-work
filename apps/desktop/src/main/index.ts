@@ -1,4 +1,4 @@
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { createFunnel } from "cli-funnel";
 import {
@@ -19,7 +19,7 @@ import { IPC, type MenuAction, type MenuState, type QuestionAnswer, type WindowQ
 import { languageFrom, type MessageKey, translate } from "../shared/i18n";
 import { CLI_NAME } from "../shared/install";
 import { type AgentProvider, livePlaces, type Settings } from "../shared/model";
-import { needsUnconfinedOk } from "../shared/sandbox";
+import { needsUnconfinedOk, sandboxFor } from "../shared/sandbox";
 import { Accounts } from "./accounts";
 import { giveAgentsOwnHomes } from "./agentHomes";
 import { menuTemplate, nextTextSize, textMenuTemplate } from "./appMenu";
@@ -586,24 +586,28 @@ app.whenReady().then(async () => {
   // Skills written by the AI run on the same engine as tasks, at the app's level, and are never saved as tasks.
   const writer = new SkillWriter(engine, language, () => store.getSettings().level);
   // Trials of a skill's draft run on the same engine too, on copies in a folder of their own, and are never saved as
-  // tasks. What a crash left of earlier ones goes now.
+  // tasks. The folder is in the app's data, so it belongs to this profile alone. What a crash left of earlier ones goes
+  // now.
   const trials = new Trials({
     engine,
-    root: join(tmpdir(), "tost-work", "trials"),
+    root: join(app.getPath("userData"), "trials"),
     language,
     level: () => store.getSettings().level,
     skill: (id) => skills.get(id),
+    confined: (provider) => sandboxFor(provider, process.platform),
     mayRun: (provider) => {
       refuseUnconfined(provider);
       if (updates.updating(provider)) throw new UserError("error.cliUpdating", { cli: CLI_NAME[provider] });
     },
     held: () => startsHeld(),
     changed: (trial) => toWindows(IPC.trialChanged, trial),
+    logs: debugLogs,
   });
   trials.clearAll();
   const reset = new Reset({
     store,
     runner,
+    trials,
     logs: debugLogs,
     folders,
     jobChanged: (change) => {

@@ -135,6 +135,8 @@ export type MemoryApi = TostWorkApi & {
     saved: number;
     update(patch: Partial<Trial>): void;
   }[];
+  /** Makes the trials started from now on wait to answer until the function it gives is called. */
+  holdTrialStarts(): () => void;
   /** Moves the updater to this state, as the main process does, and tells the window. */
   setUpdate(state: UpdateState): void;
   /** How many times the window asked for a check and for the restart. */
@@ -355,6 +357,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
   };
   const writingListeners = new Set<(runId: string, progress: WritingProgress) => void>();
   const trialListeners = new Set<(trial: Trial) => void>();
+  let trialStartsWait: Promise<void> | null = null;
   const trialRun = (id: string) => {
     const run = api.trialRuns.find((r) => r.trial.id === id);
     if (!run) throw new Error("This trial is over. Start it again to see its result.");
@@ -386,6 +389,14 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     reports: [],
     writes: [],
     trialRuns: [],
+    holdTrialStarts: () => {
+      let release = () => {};
+      trialStartsWait = new Promise<void>((r) => (release = r));
+      return () => {
+        trialStartsWait = null;
+        release();
+      };
+    },
     cliUpdates,
     setAccount: (provider, patch) => {
       accounts[provider] = { ...accounts[provider], ...patch };
@@ -1054,6 +1065,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
           },
         };
         api.trialRuns.push(run);
+        await trialStartsWait;
         return trial;
       },
       stop: async (id) => {

@@ -313,8 +313,14 @@ export function registerIpc(
     return saveCopiesOf(sources);
   });
 
-  /** Asks for a folder and copies the files there, as Save a copy does for a task and for a skill's trial. */
-  const saveCopiesOf = async (sources: string[]): Promise<SaveResult | null> => {
+  /**
+   * Asks for a folder and copies the files there, as Save a copy does for a task and for a skill's trial. `check` throws
+   * for a folder the files can't be saved in.
+   */
+  const saveCopiesOf = async (
+    sources: string[],
+    check: (folder: string) => Promise<void> = async () => {},
+  ): Promise<SaveResult | null> => {
     // It opens where the user last saved a copy, even after a restart, as the file picker does.
     const picked = await openDialog({
       title: t("save.pick"),
@@ -324,6 +330,7 @@ export function registerIpc(
     });
     const folder = picked.canceled ? undefined : picked.filePaths[0];
     if (!folder) return null;
+    await check(folder);
     store.saveValue("saveFolder", folder);
     const clash = async (name: string): Promise<Conflict> => {
       const answer = await ask({
@@ -698,7 +705,8 @@ export function registerIpc(
   });
   handle(
     IPC.trialsSaveCopy,
-    async (_e, id: unknown): Promise<SaveResult | null> => saveCopiesOf(await trials.made(text(id, "id", 100))),
+    async (_e, id: unknown): Promise<SaveResult | null> =>
+      saveCopiesOf(await trials.made(text(id, "id", 100)), (folder) => trials.checkSaveFolder(folder)),
   );
 
   // The picker opens where the user last picked files from, even after a restart.

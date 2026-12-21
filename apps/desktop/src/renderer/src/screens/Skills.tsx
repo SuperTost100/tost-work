@@ -42,6 +42,7 @@ const same = (a: SkillDraft, b: SkillDraft) =>
   a.title.trim() === b.title.trim() &&
   a.description.trim() === b.description.trim() &&
   trimSteps(a.steps) === trimSteps(b.steps);
+const sameFiles = (a: string[], b: string[]) => a.length === b.length && a.every((name) => b.includes(name));
 const byTitle = (a: Skill, b: Skill) => a.title.localeCompare(b.title);
 
 /** The name a task records when it reads a skill: its id, the folder's name, or @ and the folder's for a guide. */
@@ -134,13 +135,16 @@ export function Skills({
   const [trialPick, setTrialPick] = useState<ModelPick>({ preset: "balanced" });
   const [trialError, setTrialError] = useState<string | null>(null);
   const [trialStarting, setTrialStarting] = useState(false);
-  const [trialRan, setTrialRan] = useState<{ draft: SkillDraft; on: string } | null>(null);
+  const [trialRan, setTrialRan] = useState<{ draft: SkillDraft; files: string[]; on: string } | null>(null);
   const trialFor = useRef<string | null>(null);
   const trialId = useRef<string | null>(null);
+  // Counts the times the trial was closed, so a start that answers after its trial closed is dropped.
+  const trialSession = useRef(0);
   // The last state of each trial, kept as it comes, since the first ones can arrive before `start` answers.
   const trialSeen = useRef(new Map<string, Trial>());
   const closeTrial = useCallback(() => {
     const id = trialId.current;
+    trialSession.current++;
     trialId.current = null;
     trialFor.current = null;
     trialSeen.current.clear();
@@ -357,9 +361,14 @@ export function Skills({
   // from Advanced only, as the main process checks again.
   const trialAskNow = trialAsk ?? t(askFor(trialFiles.length));
   const startTrial = () => {
-    if (!open || !draft || trialStarting) return;
-    const skillId = open.id;
-    const ran = { draft, on: dirty || version === 0 ? t("trial.unsaved") : t("trial.version", { n: String(version) }) };
+    // While the AI writes the skill, the draft on screen isn't the one it's writing.
+    if (!open || !draft || trialStarting || writingNow.current) return;
+    const session = trialSession.current;
+    const ran = {
+      draft,
+      files: open.files,
+      on: dirty || version === 0 ? t("trial.unsaved") : t("trial.version", { n: String(version) }),
+    };
     const before = trialId.current;
     trialId.current = null;
     if (before) void api.trials.discard(before);
@@ -368,7 +377,7 @@ export function Skills({
     setTrialStarting(true);
     api.trials
       .start({
-        skillId,
+        skillId: open.id,
         draft,
         files: trialFiles,
         ask: trialAskNow.trim(),
@@ -376,13 +385,14 @@ export function Skills({
       })
       .then(
         (started) => {
-          // The user left the skill or closed the trial meanwhile: nothing will show this one.
-          if (trialFor.current !== skillId) return void api.trials.discard(started.id);
+          // The user left the skill or closed the trial meanwhile: nothing will show this one. A new name for the skill
+          // keeps it.
+          if (trialSession.current !== session) return void api.trials.discard(started.id);
           trialId.current = started.id;
           setTrial(trialSeen.current.get(started.id) ?? started);
           setTrialRan(ran);
         },
-        (err: unknown) => trialFor.current === skillId && setTrialError(errorText(err)),
+        (err: unknown) => trialSession.current === session && setTrialError(errorText(err)),
       )
       .finally(() => setTrialStarting(false));
   };
@@ -918,10 +928,10 @@ export function Skills({
                     />
                   )
                 }
-                stale={trialRan !== null && !same(trialRan.draft, draft)}
+                stale={trialRan !== null && !(same(trialRan.draft, draft) && sameFiles(trialRan.files, open.files))}
                 ranOn={trialRan?.on ?? ""}
                 error={trialError}
-                starting={trialStarting}
+                starting={trialStarting || writing !== null}
                 onStart={startTrial}
                 onStop={() => trialId.current && void api.trials.stop(trialId.current)}
                 onClose={closeTrial}

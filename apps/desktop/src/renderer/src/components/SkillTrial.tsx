@@ -63,7 +63,7 @@ export function SkillTrial({
   ranOn: string;
   /** Why the last trial couldn't start. */
   error: string | null;
-  /** A trial is on its way: Start waits for it. */
+  /** A trial is on its way, or the AI is writing the skill: Start waits for it. */
   starting: boolean;
   onStart: () => void;
   onStop: () => void;

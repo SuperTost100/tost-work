@@ -289,10 +289,11 @@ export class FakeEngine implements Engine, AnswersOnce {
         if (this.samples) {
           await mkdir(workdir, { recursive: true });
           // A file already in the folder (or a link left at its name) is replaced only when the user allows it,
-          // as the real agent must; otherwise the sample goes under a free name with an exclusive copy.
+          // as the real agent must; otherwise the sample goes under a free name with an exclusive copy. A trial asks
+          // nobody, so there it takes the free name.
           const free = await freeName(workdir, f.path);
           let replace = false;
-          if (free !== path) {
+          if (free !== path && !trial) {
             const id = `${task.id}-o${i}`;
             const decision = this.reply(id, signal);
             yield { type: "approval", approval: { id, action: "overwrite", paths: [path] } };

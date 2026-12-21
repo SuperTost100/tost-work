@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { redact } from "cli-funnel";
 import { cutOutput, type LogLine } from "../shared/debug";
 import type { Settings } from "../shared/model";
+import { TRIAL_ID_PREFIX } from "../shared/skillAi";
 
 const MASK = "[redacted]";
 /** The names of fields whose value is a credential, whatever it looks like. */
@@ -681,6 +682,22 @@ export class DebugLogs {
   async removeTask(taskId: string): Promise<string[]> {
     await this.flush();
     return this.removePaths([this.taskFile(taskId), this.rawFile(taskId)]);
+  }
+
+  /**
+   * Deletes the logs of every trial of a skill (#162), which go with their trials, and gives what it couldn't delete.
+   * A trial's id starts with TRIAL_ID_PREFIX, and a task's never does.
+   */
+  async removeTrials(): Promise<string[]> {
+    await this.flush();
+    const dir = join(this.dir, "tasks");
+    const names = await readdir(dir).catch((err: NodeJS.ErrnoException) => {
+      if (err.code === "ENOENT") return [];
+      throw err;
+    });
+    return this.removePaths(
+      names.filter((n) => n.startsWith(TRIAL_ID_PREFIX) && TASK_LOG.test(n)).map((n) => join(dir, n)),
+    );
   }
 
   /**

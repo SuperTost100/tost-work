@@ -1,6 +1,6 @@
 /** @vitest-environment node */
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -46,6 +46,7 @@ function trials(over: Partial<TrialsDeps> = {}) {
     language: () => "en",
     level: () => "intermediate",
     skill: async () => savedSkill(),
+    confined: () => true,
     mayRun: () => {},
     held: () => null,
     changed: (trial) => seen.push(trial),
@@ -183,5 +184,192 @@ describe("a skill's trial", () => {
     expect((await ended(started.id)).status).toBe("stopped");
     all.clearAll();
     expect(existsSync(join(dir, "trials"))).toBe(false);
+  });
+});
+
+describe("a skill's trial, at its edges", () => {
+  const input = { skillId: "proposals", draft: DRAFT, files: [], ask: "Try it." };
+
+  it("refuses to open or save a file the trial linked to from outside its folder", async () => {
+    const elsewhere = join(dir, "private.txt");
+    await writeFile(elsewhere, "the user's own file");
+    const engine = new FakeEngine(undefined, 0);
+    engine.run = async function* (ctx) {
+      const link = join(ctx.workdir, "result.txt");
+      await symlink(elsewhere, link);
+      yield { type: "file", change: { path: link, kind: "add", role: "made" } };
+      yield { type: "done" };
+    };
+    const { all, ended } = trials({ engine });
+    const started = await all.start(input);
+    const [link] = (await ended(started.id)).made;
+    if (!link) throw new Error("the trial listed no file");
+    await expect(all.file(started.id, link)).rejects.toMatchObject({ key: "error.fileOutside" });
+    await expect(all.made(started.id)).rejects.toMatchObject({ key: "error.fileOutside" });
+  });
+
+  it("opens and saves a file the trial made by its real path", async () => {
+    const engine = new FakeEngine(undefined, 0);
+    engine.run = async function* (ctx) {
+      await writeFile(join(ctx.workdir, "real.txt"), "made");
+      const link = join(ctx.workdir, "link.txt");
+      await symlink(join(ctx.workdir, "real.txt"), link);
+      yield { type: "file", change: { path: link, kind: "add", role: "made" } };
+      yield { type: "done" };
+    };
+    const { all, ended } = trials({ engine });
+    const started = await all.start(input);
+    const [link] = (await ended(started.id)).made;
+    if (!link) throw new Error("the trial listed no file");
+    const real = join(dir, "trials", started.id, "files", "real.txt");
+    expect(await all.file(started.id, link)).toBe(real);
+    expect(await all.made(started.id)).toEqual([real]);
+  });
+
+  it("refuses an AI without its sandbox, saying what to do at each level", async () => {
+    let ran = false;
+    const engine = new FakeEngine(undefined, 0);
+    engine.run = async function* () {
+      ran = true;
+      yield { type: "done" };
+    };
+    const below = trials({ engine, confined: () => false });
+    await expect(below.all.start(input)).rejects.toMatchObject({ key: "error.trialUnconfined" });
+    const expert = trials({ engine, confined: () => false, level: () => "expert" });
+    await expect(expert.all.start(input)).rejects.toMatchObject({ key: "error.trialUnconfinedPick" });
+    expect(ran).toBe(false);
+    expect(below.all.inUse()).toEqual([]);
+  });
+
+  it("checks for a reset and for an update again once the files are copied, and leaves nothing when one comes", async () => {
+    let ran = false;
+    const engine = new FakeEngine(undefined, 0);
+    engine.run = async function* () {
+      ran = true;
+      yield { type: "done" };
+    };
+    let resetting = false;
+    const held = trials({
+      engine,
+      held: () => (resetting ? "error.resetting" : null),
+      skill: async () => {
+        resetting = true;
+        return savedSkill();
+      },
+    });
+    await expect(held.all.start(input)).rejects.toBeInstanceOf(StartsHeld);
+    let updating = false;
+    const updated = trials({
+      engine,
+      mayRun: () => {
+        if (updating) throw new UserError("error.cliUpdating", { cli: "Codex" });
+      },
+      skill: async () => {
+        updating = true;
+        return savedSkill();
+      },
+    });
+    await expect(updated.all.start(input)).rejects.toMatchObject({ key: "error.cliUpdating" });
+    expect(ran).toBe(false);
+    expect(await readdir(join(dir, "trials"))).toEqual([]);
+    expect(updated.all.inUse()).toEqual([]);
+  });
+
+  it("counts its AI in use from before it starts until its run has ended, after a discard too", async () => {
+    const engine = new FakeEngine(undefined, 0);
+    const { provider } = await engine.defaults({ preset: "balanced" });
+    let release = () => {};
+    const released = new Promise<void>((r) => (release = r));
+    engine.run = async function* (ctx) {
+      // A run that takes a while to end once stopped, as a CLI does.
+      await new Promise<void>((r) => ctx.signal.addEventListener("abort", () => r(), { once: true }));
+      await released;
+      yield { type: "stopped" };
+    };
+    let looked = () => {};
+    const lookedUp = new Promise<void>((r) => (looked = r));
+    let found = () => {};
+    const { all } = trials({
+      engine,
+      skill: async () => {
+        looked();
+        await new Promise<void>((r) => (found = r));
+        return savedSkill();
+      },
+    });
+    const starting = all.start(input);
+    await lookedUp;
+    // Still getting ready, and already in use.
+    expect(all.inUse()).toEqual([provider]);
+    found();
+    const started = await starting;
+    const discarding = all.discard(started.id);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(all.inUse()).toEqual([provider]);
+    release();
+    await discarding;
+    expect(all.inUse()).toEqual([]);
+  });
+
+  it("keeps the trials' folder to the user's own account", async () => {
+    const { all } = trials();
+    await all.start(input);
+    if (process.platform !== "win32") expect((await stat(join(dir, "trials"))).mode & 0o777).toBe(0o700);
+  });
+
+  it("refuses to save a copy into the trials' folder", async () => {
+    const { all, ended } = trials();
+    const started = await all.start(input);
+    await ended(started.id);
+    const workdir = join(dir, "trials", started.id, "files");
+    await expect(all.checkSaveFolder(workdir)).rejects.toMatchObject({ key: "error.trialSaveInside" });
+    await expect(all.checkSaveFolder(join(dir, "trials"))).rejects.toMatchObject({ key: "error.trialSaveInside" });
+    await expect(all.checkSaveFolder(dir)).resolves.toBeUndefined();
+  });
+
+  it("removes a trial's debug log with the trial, and every trial's log when the app starts or quits", async () => {
+    const removed: string[] = [];
+    let cleared = 0;
+    const logs = {
+      removeTask: async (id: string) => removed.push(id),
+      removeTrials: async () => cleared++,
+    };
+    const { all, ended } = trials({ logs });
+    const started = await all.start(input);
+    expect(started.id.startsWith("trial-")).toBe(true);
+    await ended(started.id);
+    await all.discard(started.id);
+    expect(removed).toEqual([started.id]);
+    all.clearAll();
+    expect(cleared).toBe(1);
+  });
+
+  it("stops every trial for a reset of the app, and waits for each to end before removing its folder and logs", async () => {
+    let cleared = 0;
+    const { all } = trials({
+      engine: new FakeEngine(undefined, 50),
+      logs: { removeTask: async () => {}, removeTrials: async () => cleared++ },
+    });
+    const started = await all.start(input);
+    expect(all.inUse()).toEqual([started.provider]);
+    await all.reset();
+    // Its run has ended: the AI is no longer in use.
+    expect(all.inUse()).toEqual([]);
+    expect(existsSync(join(dir, "trials"))).toBe(false);
+    expect(cleared).toBe(1);
+  });
+
+  it("takes a free name in the fake engine when a file the trial makes is already there, without asking", async () => {
+    const samples = join(dir, "samples");
+    await mkdir(samples);
+    await writeFile(join(samples, "Proposta.docx"), "sample");
+    const given = join(dir, "Proposta.docx");
+    await writeFile(given, "the user's");
+    const { all, ended, seen } = trials({ engine: new FakeEngine(undefined, 0, samples) });
+    const started = await all.start({ ...input, files: [given] });
+    const done = await ended(started.id);
+    expect(done.status).toBe("done");
+    expect(done.made.map((path) => path.split(/[\\/]/).at(-1))).toEqual(["Proposta (2).docx"]);
+    expect(seen.some((t) => t.status !== "running" && t.status !== "done")).toBe(false);
   });
 });

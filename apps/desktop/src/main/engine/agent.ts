@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { lstat, mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
+import { lstat, mkdtemp, readdir, readFile, realpath, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import type { ApprovalDecision, ApprovalRequest, Funnel } from "cli-funnel";
@@ -576,6 +576,22 @@ async function realTarget(path: string): Promise<string | null> {
  * Whether a path, taken from the task's folder, lands outside it. Links are resolved first, because on a Mac a
  * temporary folder under /var is really under /private/var, and a link that leads nowhere counts as outside.
  */
+/**
+ * The path and, for a folder, every file and folder in it, without following links: what deleting the path removes.
+ * Empty when nothing is there.
+ */
+export async function filesAt(path: string): Promise<string[]> {
+  const info = await lstat(path).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT") return null;
+    throw err;
+  });
+  if (!info) return [];
+  if (!info.isDirectory()) return [path];
+  const found = [path];
+  for (const name of await readdir(path)) found.push(...(await filesAt(join(path, name))));
+  return found;
+}
+
 export async function outside(workdir: string, path: string): Promise<boolean> {
   const folder = await realTarget(workdir);
   const target = await realTarget(resolve(workdir, path));
@@ -2046,10 +2062,19 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     return asked;
   }
 
-  /** Deletes a trial's copies, those inside its folder only. */
+  /**
+   * Deletes a trial's copies, those inside its folder only. Each file that goes, a folder's included, comes off the
+   * trial's list, so the trial never offers to open a file that's gone.
+   */
   private async trialDelete(live: Live, paths: string[]): Promise<void> {
-    for (const path of paths)
-      if (!(await outside(live.workdir, path))) await rm(resolve(live.workdir, path), { recursive: true, force: true });
+    for (const path of paths) {
+      if (await outside(live.workdir, path)) continue;
+      const target = resolve(live.workdir, path);
+      const gone = await filesAt(target);
+      await rm(target, { recursive: true, force: true });
+      for (const file of gone)
+        live.channel.push({ type: "file", change: { path: file, kind: "delete", role: "made" } });
+    }
   }
 
   private showCard(

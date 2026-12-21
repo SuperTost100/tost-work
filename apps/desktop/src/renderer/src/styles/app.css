@@ -7047,7 +7047,7 @@ progress.upbar::-webkit-progress-value {
 }
 /* A trial of a skill's draft (#162): the side column, a little wider, holds the files, the request and then the result.
    Below 1180 px the skill list gives way to it, so the editor keeps its room: picking another skill ends the trial
-   anyway. */
+   anyway. At 760 px and below the trial goes under the editor, and the two share the height. */
 @container (min-width: 1180px) {
   .skills.trying {
     grid-template-columns: clamp(170px, 18vw, 220px) minmax(0, 1fr) clamp(260px, 27vw, 320px);
@@ -7059,6 +7059,20 @@ progress.upbar::-webkit-progress-value {
   }
   .skills.trying > .slist {
     display: none;
+  }
+}
+@container (max-width: 760px) {
+  .skills.trying {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .skills.trying > .slist {
+    display: none;
+  }
+  .skills.trying > .smeta {
+    grid-column: 1;
+    grid-row: 2;
+    max-height: none;
   }
 }
 .smeta.trial h3 {

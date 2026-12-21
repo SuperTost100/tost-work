@@ -872,6 +872,58 @@ describe("a trial of a skill's draft", () => {
     expect(trialRun(below, 0).input.pick).toBeUndefined();
   });
 
+  it("starts no trial while the AI writes the skill, from a trial column already open too", async () => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true });
+    await api.skills.create("Old one");
+    render(<Root api={api} />);
+    await click("Skills");
+    await click("New skill");
+    await click("Try it");
+    fireEvent.change(await screen.findByRole("textbox", { name: "Describe the skill to the AI" }), {
+      target: { value: "Remind clients about late invoices" },
+    });
+    await click("Write the skill");
+    const start = screen.getByRole("button", { name: "Start the trial" });
+    expect(start.hasAttribute("disabled")).toBe(true);
+    await act(async () => {
+      fireEvent.click(start);
+    });
+    expect(api.trialRuns).toEqual([]);
+  });
+
+  it("drops a trial that starts after its column closed, and keeps one when the skill gets a new name", async () => {
+    const api = await opened();
+    const release = api.holdTrialStarts();
+    await click("Try it");
+    await click("Start the trial");
+    await click("Close the trial");
+    await click("Try it");
+    await act(async () => release());
+    // The first trial answered after its column closed: it goes, and the open column stays empty.
+    expect(trialRun(api, 0).discarded).toBe(true);
+    const column = screen.getByRole("complementary", { name: "Trial" });
+    expect(within(column).getByRole("button", { name: "Start the trial" })).toBeTruthy();
+
+    const renamed = api.holdTrialStarts();
+    await click("Start the trial");
+    fireEvent.change(screen.getByLabelText("Skill name"), { target: { value: "Offers" } });
+    await click("Save");
+    await act(async () => renamed());
+    expect(trialRun(api, 1).discarded).toBe(false);
+    expect(await within(column).findByText("Starting the AI")).toBeTruthy();
+  });
+
+  it("marks the result as the earlier skill's when a file is added to the skill after the trial", async () => {
+    const api = await opened();
+    await click("Try it");
+    await click("Start the trial");
+    await act(async () => trialRun(api, 0).update({ status: "done", answer: "Done." }));
+    const column = await screen.findByRole("complementary", { name: "Trial" });
+    expect(within(column).queryByText(/You changed the skill after this trial/)).toBeNull();
+    await click("Add a file");
+    expect(await within(column).findByText(/You changed the skill after this trial/)).toBeTruthy();
+  });
+
   it("sends the AI picked at Advanced", async () => {
     const api = await opened({ name: "Giulia", setupDone: true, level: "advanced" });
     await click("Try it");
