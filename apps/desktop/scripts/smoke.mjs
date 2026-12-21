@@ -54,7 +54,7 @@ try {
     await shot(page, "2-welcome");
     await page.keyboard.press("Escape");
   }
-  await page.locator(".composer textarea").first().waitFor({ timeout: 10_000 });
+  await page.locator(".composer [contenteditable=true]").first().waitFor({ timeout: 10_000 });
   await shot(page, "3-home");
 
   // With SMOKE_LOGIN=1, starting at login goes on, and CI checks afterwards that the system recorded it. The debug
@@ -85,7 +85,7 @@ try {
   }
   // The project was made behind the window's back, so it reloads to list it.
   await page.reload();
-  await page.locator(".composer textarea").first().waitFor({ timeout: 10_000 });
+  await page.locator(".composer [contenteditable=true]").first().waitFor({ timeout: 10_000 });
   await app.evaluate(
     ({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0].webContents.send("window:open-task", id),
     task.id,

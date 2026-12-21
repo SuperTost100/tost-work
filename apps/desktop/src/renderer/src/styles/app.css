@@ -1085,29 +1085,32 @@ textarea {
 .home-col .composer .md-editor .ProseMirror {
   max-height: calc(8lh + 20px);
 }
+/* The placeholder and the text share one cell, so a placeholder that wraps makes the box taller, as the plain field
+   did, instead of running over the buttons. */
+.composer .md-body {
+  display: grid;
+}
+.composer .md-body > :not(.md-bubble) {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
 .composer .md-placeholder {
-  top: 0;
-  left: 0;
-  right: 0;
+  position: static;
   font-size: 15px;
   line-height: 1.55;
 }
 /* A blank line between paragraphs stays a blank line; a list follows its line as in the mockup, with no gap. */
-.composer .md-editor .ProseMirror p,
-.you-text p {
+:is(.composer .md-editor .ProseMirror, .you-text) p {
   margin: 0;
 }
-.composer .md-editor .ProseMirror :is(p, ul, ol) + p,
-.you-text :is(p, ul, ol) + p {
+:is(.composer .md-editor .ProseMirror, .you-text) :is(p, ul, ol) + p {
   margin-top: 1lh;
 }
-.composer .md-editor .ProseMirror :is(ul, ol),
-.you-text :is(ul, ol) {
+:is(.composer .md-editor .ProseMirror, .you-text) :is(ul, ol) {
   margin: 2px 0 0;
   padding-left: 24px;
 }
-.composer .md-editor .ProseMirror li + li,
-.you-text li + li {
+:is(.composer .md-editor .ProseMirror, .you-text) li + li {
   margin-top: 2px;
 }
 .composer .md-editor.readonly .ProseMirror {
@@ -3719,6 +3722,9 @@ ins {
   font-variant-numeric: normal;
   color: var(--t2);
 }
+.you-text li::marker {
+  font-variant-numeric: normal;
+}
 .md-editor .ProseMirror blockquote {
   padding-left: 14px;
   border-left: 2px solid var(--line);
@@ -4810,7 +4816,8 @@ input:not([type="radio"], [type="checkbox"], .input):focus-visible {
   outline: none;
 }
 /* A text box shows its focus on its own frame, so the keyboard ring above stays off it. */
-:root[data-keys] textarea:not(.input):focus-visible {
+:root[data-keys] textarea:not(.input):focus-visible,
+:root[data-keys] .composer .ProseMirror:focus-visible {
   outline: none;
 }
 :root[data-keys] .composer:has(textarea:focus-visible, .ProseMirror:focus-visible) {
