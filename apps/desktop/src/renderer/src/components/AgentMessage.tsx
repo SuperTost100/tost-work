@@ -88,6 +88,26 @@ const spacedLink: TokenizerExtension = {
 
 const messageMarked = new Marked({ async: false, gfm: true, breaks: true, extensions: [spacedLink] });
 
+const escapeHtml = (text: string) =>
+  text.replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string,
+  );
+
+/**
+ * The user's own messages read Markdown but not HTML: the task box never writes HTML, and a brief from before it wrote
+ * Markdown, or a job's request, is plain text, where "Replace <name> with the account name" means the angle brackets.
+ * HTML in them shows as the text it is, a whole block of it as a paragraph with its line breaks.
+ */
+const userMarked = new Marked({ async: false, gfm: true, breaks: true, extensions: [spacedLink] }).use({
+  renderer: {
+    html({ text, block }) {
+      const escaped = escapeHtml(text);
+      return block ? `<p>${escaped.trimEnd().replace(/\n/g, "<br>")}</p>\n` : escaped;
+    },
+  },
+});
+
 let purifier: ReturnType<typeof DOMPurify> | undefined;
 /** A DOMPurify of the messages' own, so its hook doesn't touch what's sanitised elsewhere in the app. */
 function messagePurifier() {
@@ -104,7 +124,15 @@ function messagePurifier() {
 
 /** Simple Markdown to safe HTML: line breaks are kept, and links stay as their text, since a click would open them inside the app. */
 export function messageHtml(text: string): string {
-  const html = messageMarked.parse(text) as string;
+  return safeHtml(messageMarked.parse(text) as string);
+}
+
+/** As messageHtml, for a message the user wrote: HTML in it shows as text (see userMarked). */
+export function userMessageHtml(text: string): string {
+  return safeHtml(userMarked.parse(text) as string);
+}
+
+function safeHtml(html: string): string {
   // Only text formatting, and no attributes but a numbered list's first number: nothing in a message can load a
   // resource or style itself. DOMPurify keeps data- and aria- attributes unless told not to, whatever ALLOWED_ATTR says.
   return messagePurifier().sanitize(html, {

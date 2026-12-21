@@ -1673,6 +1673,47 @@ describe("copying a message", () => {
   });
 });
 
+describe("a message with text that looks like HTML", () => {
+  it("shows and copies the user's text as written, with its bold, while the AI's answer reads as before", async () => {
+    const writes: ClipboardItem[][] = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { write: async (items: ClipboardItem[]) => void writes.push(items), writeText: async () => {} },
+    });
+    class Item {
+      constructor(readonly parts: Record<string, Blob>) {}
+    }
+    vi.stubGlobal("ClipboardItem", Item);
+    const api = createMemoryApi();
+    const project = await api.projects.create({ name: "Courses", folder: "/home/giulia/Courses" });
+    // A brief from before the task box wrote Markdown, or a job's request: plain text.
+    const brief = "**Replace** <name> with the account name\n\n- keep <b>the title</b>";
+    const task = await api.tasks.start({ projectId: project.id, brief, attachments: [] });
+    act(() => {
+      api.emit(task.id, { type: "withdrawn", id: "q1" });
+      api.emit(task.id, { type: "message", text: "Done: <b>bold</b> and <em>gone</em>." });
+    });
+    render(<App userName="Giulia" api={api} />);
+    const [open] = await screen.findAllByText(/^Replace/);
+    await act(async () => {
+      fireEvent.click(open as HTMLElement);
+    });
+    const mine = document.querySelector(".you") as HTMLElement;
+    expect(mine.querySelector("strong")?.textContent).toBe("Replace");
+    expect(mine.textContent).toContain("Replace <name> with the account name");
+    expect(mine.querySelector("li")?.textContent).toBe("keep <b>the title</b>");
+    expect(mine.querySelector("b")).toBeNull();
+    const [copy] = screen.getAllByRole("button", { name: "Copy" });
+    await act(async () => fireEvent.click(copy as HTMLElement));
+    const parts = (writes[0]?.[0] as unknown as Item | undefined)?.parts ?? {};
+    expect(await parts["text/plain"]?.text()).toBe("Replace <name> with the account name\n\n- keep <b>the title</b>");
+    expect(await parts["text/html"]?.text()).toContain("<strong>Replace</strong> &lt;name&gt;");
+    // The AI's answer keeps reading its HTML as before.
+    expect(screen.getByText("bold").tagName).toBe("B");
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("a notification click", () => {
   it("opens the task it was about, even one older than the recent list", async () => {
     const api = createMemoryApi();

@@ -39,7 +39,14 @@ import {
   type Task as TaskT,
   toReview,
 } from "../../../shared/model";
-import { AgentMessage, CopyButton, messageHtml, messagePlain, SentAt, TypedMessage } from "../components/AgentMessage";
+import {
+  AgentMessage,
+  CopyButton,
+  messagePlain,
+  SentAt,
+  TypedMessage,
+  userMessageHtml,
+} from "../components/AgentMessage";
 import { WorkingDots } from "../components/TaskTag";
 
 /**
@@ -907,7 +914,7 @@ function BoxText({ text }: { text: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const long = text.length > FOLD_AT;
   const shown = long && !open ? `${text.slice(0, FOLD_AT).trimEnd()}…` : text;
-  const html = useMemo(() => messageHtml(shown).trim(), [shown]);
+  const html = useMemo(() => userMessageHtml(shown).trim(), [shown]);
   useEffect(() => {
     if (ref.current) ref.current.innerHTML = html;
   }, [html]);
@@ -925,7 +932,7 @@ function BoxText({ text }: { text: string }) {
 
 /** The user's message, copied with its formatting where it's pasted, and without its Markdown marks as plain text. */
 function BoxCopy({ text, at }: { text: string; at: string }) {
-  return <CopyButton text={() => messagePlain(messageHtml(text))} html={() => messageHtml(text)} at={at} />;
+  return <CopyButton text={() => messagePlain(userMessageHtml(text))} html={() => userMessageHtml(text)} at={at} />;
 }
 
 /** An answer the user wrote, folded when it's long. */
