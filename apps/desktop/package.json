@@ -20,7 +20,7 @@
   "dependencies": {
     "@milkdown/kit": "7.25.0",
     "@modelcontextprotocol/sdk": "1.32.3",
-    "cli-funnel": "1.0.0",
+    "cli-funnel": "1.1.0",
     "electron-updater": "6.8.12",
     "jszip": "3.10.2",
     "zod": "^4.6.7"
