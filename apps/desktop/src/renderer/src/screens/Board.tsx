@@ -1,6 +1,15 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
-import { type DragEvent, type MouseEvent, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import {
+  type DragEvent,
+  type MouseEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { messageHtml } from "@/components/AgentMessage";
 import { approvalTitle } from "@/components/Approval";
 import { FileLine, fileName, Thumb } from "@/components/FileLine";
@@ -562,7 +571,13 @@ function Row({
   const made = madeFiles(task);
   // A finished task says what the AI answered, in the line under its name, once its files have their own column. The
   // list's width decides that, in the styles, so both lines are here.
-  const answer = task.status === "done" ? answerLine(task) : "";
+  // Kept between renders: the board draws again at every change of a running task, and reading an answer's Markdown
+  // isn't free.
+  const last = task.messages.at(-1);
+  const answer = useMemo(
+    () => (task.status === "done" && last ? answerLine({ messages: [last] }) : ""),
+    [task.status, last],
+  );
   // The skill it followed: the user's choice first, else the first the AI read by itself.
   const skill = task.skillsChosen?.[0] ?? task.skillsUsed?.[0];
   const choice = task.choice ?? choiceFromModel(task.model, task.effort);
