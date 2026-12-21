@@ -1,4 +1,4 @@
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createFunnel } from "cli-funnel";
 import {
@@ -55,6 +55,7 @@ import { SkillWriter } from "./skillWriter";
 import { setStartupTask } from "./startupTask";
 import { Store } from "./store/store";
 import { onSecondLaunch, opensWindow, panelBounds, type SecondLaunch, staysInMenuBar, trayMenu } from "./tray";
+import { Trials } from "./trials";
 import {
   aptSourceIn,
   GITHUB,
@@ -548,7 +549,7 @@ app.whenReady().then(async () => {
       update: (provider) => funnel.update(provider),
       detect: (provider) => funnel.providers[provider].detect(),
     },
-    (provider) => runner.providersInUse().includes(provider),
+    (provider) => runner.providersInUse().includes(provider) || trials.inUse().includes(provider),
     appLog,
   );
   let inUseSent = "";
@@ -584,6 +585,22 @@ app.whenReady().then(async () => {
   // Resetting the app or one project (#150). While it runs, no task or job starts (see startsHeld).
   // Skills written by the AI run on the same engine as tasks, at the app's level, and are never saved as tasks.
   const writer = new SkillWriter(engine, language, () => store.getSettings().level);
+  // Trials of a skill's draft run on the same engine too, on copies in a folder of their own, and are never saved as
+  // tasks. What a crash left of earlier ones goes now.
+  const trials = new Trials({
+    engine,
+    root: join(tmpdir(), "tost-work", "trials"),
+    language,
+    level: () => store.getSettings().level,
+    skill: (id) => skills.get(id),
+    mayRun: (provider) => {
+      refuseUnconfined(provider);
+      if (updates.updating(provider)) throw new UserError("error.cliUpdating", { cli: CLI_NAME[provider] });
+    },
+    held: () => startsHeld(),
+    changed: (trial) => toWindows(IPC.trialChanged, trial),
+  });
+  trials.clearAll();
   const reset = new Reset({
     store,
     runner,
@@ -782,6 +799,7 @@ app.whenReady().then(async () => {
     }),
     reset,
     writer,
+    trials,
   );
   // Quitting stops the tasks still working, so it asks first, in the window's card. They show as interrupted, with
   // Resume, next time. Quit again while the card is open only brings the window forward.
@@ -816,6 +834,7 @@ app.whenReady().then(async () => {
     }
     quitting = true;
     writer.stopAll();
+    trials.clearAll();
     accounts.codex.cancel();
     accounts.claude.cancel();
     void tools?.stop();

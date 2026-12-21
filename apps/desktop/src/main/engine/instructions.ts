@@ -21,6 +21,7 @@ export const PARTS = [
   "Office files on Windows",
   "The user's skills",
   "The skill the user chose",
+  "A skill's trial",
   "A job's run",
   "The folder's instructions",
 ] as const;
@@ -202,6 +203,7 @@ export function instructionsFor(
   saved: string[] = [],
   finished: string[] = [],
   folderFiles: FolderFile[] = [],
+  trial = false,
 ): string {
   const parts = [
     fill(PART["Every task"], { language: LANGUAGE_NAMES[language] }),
@@ -247,6 +249,7 @@ export function instructionsFor(
   const chosen = skills.find((s) => s.chosen);
   if (chosen)
     parts.push(fill(PART["The skill the user chose"], { title: chosen.title, file: join(chosen.folder, "SKILL.md") }));
+  if (trial) parts.push(fill(PART["A skill's trial"], {}));
   if (job) {
     // The computer's own date, as the user reads it, not UTC's, which is a day off around midnight.
     const now = new Date();

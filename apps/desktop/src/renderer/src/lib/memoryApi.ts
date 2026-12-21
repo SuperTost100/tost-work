@@ -51,7 +51,7 @@ import { removalText } from "../../../shared/projectText";
 import { applyEvent, resume } from "../../../shared/reduce";
 import { nextRun } from "../../../shared/schedule";
 import { matchesWords, SEARCH_LIMIT, searchWords } from "../../../shared/search";
-import type { SkillByAi, WritingProgress } from "../../../shared/skillAi";
+import type { SkillByAi, Trial, TrialInput, WritingProgress } from "../../../shared/skillAi";
 import { taskMenuItems } from "../../../shared/taskMenu";
 
 /** The built-in guide the memory API lists, as Tost Work lists its Word, Excel, PowerPoint and PDF guides. */
@@ -120,6 +120,19 @@ export type MemoryApi = TostWorkApi & {
     progress(p: WritingProgress): void;
     done(draft: SkillByAi | null): void;
     fail(message: string): void;
+  }[];
+  /**
+   * The trials the window started, in order. `update` changes one as the main process does, and tells the window.
+   * `stopped` and `discarded` say what the window asked for, `opened` the files it opened.
+   */
+  trialRuns: {
+    input: TrialInput;
+    trial: Trial;
+    stopped: boolean;
+    discarded: boolean;
+    opened: string[];
+    saved: number;
+    update(patch: Partial<Trial>): void;
   }[];
   /** Moves the updater to this state, as the main process does, and tells the window. */
   setUpdate(state: UpdateState): void;
@@ -340,6 +353,12 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     return log;
   };
   const writingListeners = new Set<(runId: string, progress: WritingProgress) => void>();
+  const trialListeners = new Set<(trial: Trial) => void>();
+  const trialRun = (id: string) => {
+    const run = api.trialRuns.find((r) => r.trial.id === id);
+    if (!run) throw new Error("This trial is over. Start it again to see its result.");
+    return run;
+  };
   const api: MemoryApi = {
     platform: "linux",
     claudeUnconfined: false,
@@ -365,6 +384,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     licensesOpened: 0,
     reports: [],
     writes: [],
+    trialRuns: [],
     cliUpdates,
     setAccount: (provider, patch) => {
       accounts[provider] = { ...accounts[provider], ...patch };
@@ -1000,6 +1020,61 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         const next = keep({ ...mustSkill(id), ...old.draft, updatedAt: now() });
         skills = skills.map((s) => (s.id === id ? next : s));
         return next;
+      },
+    },
+    trials: {
+      start: async (input) => {
+        const trial: Trial = {
+          id: `trial-${api.trialRuns.length + 1}`,
+          skillId: input.skillId,
+          status: "running",
+          provider: "codex",
+          model: "gpt-6.1-terra",
+          effort: "medium",
+          ask: input.ask,
+          files: input.files.map((path) => path.split(/[\\/]/).at(-1) ?? path),
+          activity: [],
+          answer: "",
+          decided: [],
+          made: [],
+          error: null,
+          startedAt: now(),
+        };
+        const run: MemoryApi["trialRuns"][number] = {
+          input,
+          trial,
+          stopped: false,
+          discarded: false,
+          opened: [],
+          saved: 0,
+          update: (patch) => {
+            run.trial = { ...run.trial, ...patch };
+            for (const l of trialListeners) l(run.trial);
+          },
+        };
+        api.trialRuns.push(run);
+        return trial;
+      },
+      stop: async (id) => {
+        const run = trialRun(id);
+        run.stopped = true;
+        run.update({ status: "stopped", endedAt: now() });
+      },
+      discard: async (id) => {
+        const run = api.trialRuns.find((r) => r.trial.id === id);
+        if (run) run.discarded = true;
+      },
+      open: async (id, path) => {
+        trialRun(id).opened.push(path);
+      },
+      saveCopy: async (id) => {
+        const run = trialRun(id);
+        run.saved++;
+        return { folder: "/Users/giulia/Desktop", saved: run.trial.made };
+      },
+      onChange: (l) => {
+        trialListeners.add(l);
+        return () => trialListeners.delete(l);
       },
     },
     debug: {

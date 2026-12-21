@@ -28,7 +28,7 @@ import {
 } from "../shared/model";
 import { choiceOf } from "../shared/modelChoice";
 import { removalText } from "../shared/projectText";
-import { DESCRIBE_MAX } from "../shared/skillAi";
+import { DESCRIBE_MAX, TRIAL_ASK_MAX, TRIAL_FILES_MAX } from "../shared/skillAi";
 import { type MenuItem, taskMenuItems } from "../shared/taskMenu";
 import type { Accounts } from "./accounts";
 import { appIpc } from "./appPage";
@@ -58,6 +58,7 @@ import { checkSandbox, type SandboxSystem } from "./sandbox";
 import type { GuideText, SkillFolder } from "./skills";
 import type { SkillWriter } from "./skillWriter";
 import type { Store } from "./store/store";
+import type { Trials } from "./trials";
 import { UserError, userMessage } from "./userError";
 import {
   absolutePath,
@@ -104,6 +105,7 @@ export function registerIpc(
   reset: Reset,
   /** Writes skills from the user's descriptions (#161). */
   writer: SkillWriter,
+  trials: Trials,
 ): void {
   // Every channel answers only the app's own page (see appIpc). A handler that fails goes to the app's debug log too,
   // and on to the window as before.
@@ -308,6 +310,11 @@ export function registerIpc(
     if (runner.isRunning(task.id)) throw new UserError("error.waitToSave");
     const sources = await savablePaths(task);
     if (sources.length === 0) throw new UserError("error.noFilesYet");
+    return saveCopiesOf(sources);
+  });
+
+  /** Asks for a folder and copies the files there, as Save a copy does for a task and for a skill's trial. */
+  const saveCopiesOf = async (sources: string[]): Promise<SaveResult | null> => {
     // It opens where the user last saved a copy, even after a restart, as the file picker does.
     const picked = await openDialog({
       title: t("save.pick"),
@@ -330,7 +337,7 @@ export function registerIpc(
     };
     const { saved } = await saveCopies(sources, folder, clash, (path) => shell.trashItem(path));
     return { folder, saved };
-  });
+  };
 
   const taskOf = (id: unknown) => {
     const task = store.getTask(text(id, "id", 100));
@@ -663,6 +670,30 @@ export function registerIpc(
     });
   });
   handle(IPC.skillsStopWriting, (_e, runId: unknown) => writer.stop(text(runId, "runId", 100)));
+  // A trial of a skill's draft (#162) runs on copies in a folder of its own, and is never saved as a task.
+  handle(IPC.trialsStart, (_e, input: unknown) => {
+    const i = (input ?? {}) as Record<string, unknown>;
+    const pick = pickInput(i);
+    return trials.start({
+      skillId: skillId(i.skillId),
+      draft: draft(i.draft),
+      files: paths(i.files, "files", TRIAL_FILES_MAX),
+      ask: text(i.ask, "ask", TRIAL_ASK_MAX),
+      ...(pick ? { pick } : {}),
+    });
+  });
+  handle(IPC.trialsStop, (_e, id: unknown) => trials.stop(text(id, "id", 100)));
+  handle(IPC.trialsDiscard, (_e, id: unknown) => trials.discard(text(id, "id", 100)));
+  handle(IPC.trialsOpen, async (_e, id: unknown, path: unknown) => {
+    const file = await trials.file(text(id, "id", 100), absolutePath(path, "path"));
+    if (await runsWhenOpened(file)) return shell.showItemInFolder(file);
+    const error = await shell.openPath(file);
+    if (error) throw new Error(error);
+  });
+  handle(
+    IPC.trialsSaveCopy,
+    async (_e, id: unknown): Promise<SaveResult | null> => saveCopiesOf(await trials.made(text(id, "id", 100))),
+  );
 
   // The picker opens where the user last picked files from, even after a restart.
   handle(IPC.filesPick, async () => {

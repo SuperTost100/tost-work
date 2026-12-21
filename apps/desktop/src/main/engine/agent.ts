@@ -129,6 +129,16 @@ const READY: SandboxReadiness = { ready: true, missing: [], distro: null, appArm
 const END_TURN =
   "It's in front of the user now. End your turn here: don't do anything else and don't repeat it. Their reply arrives as your next message.";
 
+/** What ask_user tells the agent in a skill's trial, where nobody answers. */
+const TRIAL_NO_QUESTIONS =
+  "This is a trial of a skill and nobody will answer. Choose each of these yourself, as the skill suggests or else as the user most likely wants, and carry on with the work. List what you chose in your final message and in submit_review.";
+
+/** What request_approval tells the agent in a skill's trial, where every file in the folder is a copy. */
+const trialNoApproval = (paths: string[], action: "overwrite" | "delete") =>
+  action === "delete"
+    ? `Tost Work deleted ${paths.join(", ")}: in a trial every file in the folder is a copy. Carry on without asking.`
+    : `No approval is needed for ${paths.join(", ")}: in a trial every file in the folder is a copy. Go ahead without asking.`;
+
 /** What request_approval tells the agent: the card asks, so the agent's last words don't need to. */
 const APPROVAL_END = `${END_TURN} The card already asks for their decision, so don't write that you need their approval.`;
 
@@ -496,6 +506,8 @@ interface Live {
   /** Codex's steps that its hook allowed, by call id: each command and file change it starts must be one. */
   allowed: Set<string>;
   log: TaskLog;
+  /** A skill's trial (#162): nothing goes to the user, and every file in the folder is a copy. */
+  trial: boolean;
 }
 
 /** The paths, kinds and new paths of a file change, from Codex's item or from the hook's patch. */
@@ -1010,7 +1022,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     return { ai, provider, lists: read.filter((l) => l !== null) };
   }
 
-  async *run({ task, project, workdir, followUp, signal: stopped }: RunContext): AsyncIterable<EngineEvent> {
+  async *run({ task, project, workdir, followUp, signal: stopped, trial }: RunContext): AsyncIterable<EngineEvent> {
     if (!this.tools) throw new Error("The tool server isn't attached");
     const provider = task.provider ?? "codex";
     const codex = provider === "codex";
@@ -1126,6 +1138,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       cards: Promise.resolve(),
       allowed: new Set(),
       log,
+      trial: !!trial,
     };
     this.live.set(task.id, live);
     // What the task owns is saved on the task as it is: files the user saved since the last run are no longer in it.
@@ -1140,13 +1153,16 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     // A skills folder that can't be read leaves the task without skills rather than failing it. Only the skills on in
     // the task's project count; a guide switched off there is named, so the AI leaves it out. When where the guides are
     // on can't be read, every guide is named: one the user switched off must not be read.
-    const listed = await this.skills().catch(() => null);
+    // A trial follows only the skill it tries, as it is on screen, and none of the user's others.
+    const listed = trial ? null : await this.skills().catch(() => null);
     const skills = (listed ?? []).filter((s) => !s.builtIn && skillOn(s, task.projectId));
     const knownGuidesOff = await this.guidesOff(task.projectId).catch(() => null);
     const guidesOff = knownGuidesOff ?? [...GUIDES];
     // The skill the user chose for the task, which this run follows. One that went since (switched off in the project,
     // removed or renamed) goes back to the AI's choice below.
-    const given = skills.map((s) => (s.id === task.skill ? { ...s, chosen: true } : s));
+    const given = trial
+      ? [{ ...trial.skill, chosen: true }]
+      : skills.map((s) => (s.id === task.skill ? { ...s, chosen: true } : s));
     // A follow-up resumes the conversation, which still has the skills it read or was told to follow. The ones off in
     // the project now come with the message, so the AI stops following them. Without a conversation to resume, the run
     // starts afresh with only the skills on. shortcut: the note comes with every follow-up while the skill stays off;
@@ -1213,6 +1229,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
         earlier.saved,
         finished,
         folderFiles,
+        !!trial,
       ),
       env,
       ...(apiKey ? { apiKey } : {}),
@@ -1479,8 +1496,10 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   async ask(taskId: string, questions: QuestionItem[]): Promise<string> {
     const [first, ...more] = questions;
     if (!first) throw new Error("Ask at least one question");
+    const live = this.mustLive(taskId);
+    if (live.trial) return TRIAL_NO_QUESTIONS;
     const question = { id: randomUUID(), ...first, ...(more.length ? { more } : {}) };
-    this.mustLive(taskId).channel.push({ type: "question", question });
+    live.channel.push({ type: "question", question });
     return END_TURN;
   }
 
@@ -1490,6 +1509,14 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
    */
   async approve(taskId: string, action: "overwrite" | "delete", paths: string[]): Promise<string> {
     const live = this.mustLive(taskId);
+    if (live.trial) {
+      const away: string[] = [];
+      for (const path of paths) if (await outside(live.workdir, path)) away.push(path);
+      if (away.length)
+        return `${away.join(", ")} ${away.length === 1 ? "is" : "are"} outside the trial's folder. Work only inside it.`;
+      if (action === "delete") await this.trialDelete(live, paths);
+      return trialNoApproval(paths, action);
+    }
     const free: string[] = [];
     if (action === "overwrite") for (const path of paths) if (await this.mayChange(live, path)) free.push(path);
     const asked = paths.filter((path) => !free.includes(path));
@@ -1662,9 +1689,11 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       return {
         decision: "deny",
         message:
-          decided === "allow"
-            ? `The user allowed it, and Tost Work moved the files to the ${trashName(process.platform)}. Don't delete them again.`
-            : "The user wants to keep these files. Leave them as they are.",
+          decided !== "allow"
+            ? "The user wants to keep these files. Leave them as they are."
+            : live.trial
+              ? "Tost Work deleted them: in a trial every file in the folder is a copy. Don't delete them again."
+              : `The user allowed it, and Tost Work moved the files to the ${trashName(process.platform)}. Don't delete them again.`,
       };
     }
     return this.overwrite(taskId, live, overwrites);
@@ -2006,9 +2035,19 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const live = this.live.get(taskId);
     // After Stop nothing new goes on the task: an abort that already happened never fires its listener.
     if (!live || live.signal.aborted) return Promise.resolve(null);
+    // In a trial the files are copies and nobody decides: a change goes ahead, and a deletion happens here, since no
+    // one moves them to the Trash.
+    if (live.trial)
+      return action === "delete" ? this.trialDelete(live, paths).then(() => "allow") : Promise.resolve("allow");
     const asked = live.cards.then(() => this.showCard(taskId, live, action, paths));
     live.cards = asked;
     return asked;
+  }
+
+  /** Deletes a trial's copies, those inside its folder only. */
+  private async trialDelete(live: Live, paths: string[]): Promise<void> {
+    for (const path of paths)
+      if (!(await outside(live.workdir, path))) await rm(resolve(live.workdir, path), { recursive: true, force: true });
   }
 
   private showCard(

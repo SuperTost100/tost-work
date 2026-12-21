@@ -3,7 +3,7 @@
  * runs on, and how the AI's draft is read, as it arrives and once it's whole.
  */
 
-import { type AgentProvider, LEVELS, type Level } from "./model";
+import { type Activity, type AgentProvider, LEVELS, type Level, type ReviewItem, type SkillDraft } from "./model";
 import type { ModelPick } from "./modelChoice";
 
 /** The longest description the box takes, as the task box's brief is cut for a title. */
@@ -150,4 +150,42 @@ function chosen(level: Level, asked: ModelPick | undefined): ModelPick | null {
   if (!asked || !atLeast(level, "advanced")) return null;
   if ("ai" in asked && level !== "expert") return null;
   return asked;
+}
+
+/** What the window sends to start a trial: the skill as it is on screen, the files to copy and the request. */
+export interface TrialInput {
+  skillId: string;
+  draft: SkillDraft;
+  /** The user's files, which the trial copies. None for a skill that isn't about a file. */
+  files: string[];
+  ask: string;
+  pick?: ModelPick;
+}
+
+/**
+ * A trial of a skill's draft (#162), as the window shows it. It isn't a task: it's never saved, and goes when the user
+ * tries again, leaves the skill or quits.
+ */
+export interface Trial {
+  id: string;
+  skillId: string;
+  status: "running" | "done" | "failed" | "stopped";
+  provider: AgentProvider;
+  model: string;
+  effort: string;
+  ask: string;
+  /** The names of the files the user gave, as they were picked. */
+  files: string[];
+  activity: Activity[];
+  /** What the AI answered at the end. */
+  answer: string;
+  /** What it decided by itself, from its review. */
+  decided: ReviewItem[];
+  /** The files it made or changed, in the trial's folder. */
+  made: string[];
+  error: string | null;
+  /** Set when the trial failed because this AI's sign-in no longer works. */
+  signIn?: AgentProvider;
+  startedAt: string;
+  endedAt?: string;
 }

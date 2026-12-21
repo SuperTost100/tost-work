@@ -79,6 +79,30 @@ export const EDIT_SCRIPT: FakeScript = {
   summary: "Done. Your original file stays as it is until you save a copy.",
 };
 
+/**
+ * A trial of a skill's draft (#162): it reads the skill and the files, makes a proposal and says what it decided by
+ * itself. A request with "[fail]" in it fails, to try the error.
+ */
+export const TRIAL_SCRIPT: FakeScript = {
+  steps: ["Read the skill", "Write the proposal", "Check the result"],
+  files: [{ path: "Proposta.docx", kind: "add", afterStep: 1 }],
+  activity: [
+    [
+      { kind: "skill", target: "SKILL.md" },
+      { kind: "read", target: "appunti-chiamata.docx" },
+    ],
+    [{ kind: "write", target: "Proposta.docx" }],
+    [{ kind: "read", target: "Proposta.docx" }],
+  ],
+  review: {
+    asked: [{ text: "A proposal from the call notes" }],
+    decided: [{ text: "The offer is valid for 30 days, because the notes don't say" }],
+    checkYourself: [],
+  },
+  summary:
+    "I wrote the proposal from the template, one section at a time. Prices are without VAT, rounded to €50, with the 12% discount.",
+};
+
 /** One more instruction on a finished task. */
 export const FOLLOW_UP_SCRIPT: FakeScript = {
   steps: ["Make the change"],
@@ -216,9 +240,10 @@ export class FakeEngine implements Engine, AnswersOnce {
     return Promise.race([replied, stopped]).finally(() => this.waiting.delete(id));
   }
 
-  async *run({ task, workdir, followUp, signal }: RunContext): AsyncIterable<EngineEvent> {
+  async *run({ task, workdir, followUp, signal, trial }: RunContext): AsyncIterable<EngineEvent> {
     const quickEdit = task.projectId === null && task.attachments.length > 0;
-    const s = followUp ? FOLLOW_UP_SCRIPT : quickEdit ? EDIT_SCRIPT : this.script;
+    const s = trial ? TRIAL_SCRIPT : followUp ? FOLLOW_UP_SCRIPT : quickEdit ? EDIT_SCRIPT : this.script;
+    if (trial && task.brief.includes("[fail]")) throw new Error("The fake engine fails when the request asks it to.");
     const steps = s.steps.map((text) => ({ text, status: "pending" as const }));
     const log = this.taskLog(task.id);
     log.write({

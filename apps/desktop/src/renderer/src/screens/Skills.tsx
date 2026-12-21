@@ -13,6 +13,7 @@ import { Clipped } from "@/components/Clipped";
 import { MarkdownEditor } from "@/components/MarkdownEditor";
 import { ModelPicker } from "@/components/ModelPicker";
 import { DraftNote, MakeBox, Skeleton } from "@/components/SkillAi";
+import { askFor, SkillTrial } from "@/components/SkillTrial";
 import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
 import { useConfirm } from "@/lib/useConfirm";
@@ -34,7 +35,7 @@ import {
   trimSteps,
 } from "../../../shared/model";
 import type { ModelPick } from "../../../shared/modelChoice";
-import { atLeast, type SkillPartial } from "../../../shared/skillAi";
+import { atLeast, type SkillPartial, type Trial } from "../../../shared/skillAi";
 
 const draftOf = (s: Skill): SkillDraft => ({ title: s.title, description: s.description, steps: s.steps });
 const same = (a: SkillDraft, b: SkillDraft) =>
@@ -123,10 +124,51 @@ export function Skills({
     if (runId) void api.skills.stopWriting(runId);
   }, [api]);
 
+  // A trial of the open skill's draft (#162), in the side column: whether it's open and for which skill, the files, the
+  // request and the AI it starts with, the trial started last, and what it ran with, to tell when the skill changed
+  // since. The request follows the number of files until the user changes it (null).
+  const [trialOpen, setTrialOpen] = useState(false);
+  const [trial, setTrial] = useState<Trial | null>(null);
+  const [trialFiles, setTrialFiles] = useState<string[]>([]);
+  const [trialAsk, setTrialAsk] = useState<string | null>(null);
+  const [trialPick, setTrialPick] = useState<ModelPick>({ preset: "balanced" });
+  const [trialError, setTrialError] = useState<string | null>(null);
+  const [trialStarting, setTrialStarting] = useState(false);
+  const [trialRan, setTrialRan] = useState<{ draft: SkillDraft; on: string } | null>(null);
+  const trialFor = useRef<string | null>(null);
+  const trialId = useRef<string | null>(null);
+  // The last state of each trial, kept as it comes, since the first ones can arrive before `start` answers.
+  const trialSeen = useRef(new Map<string, Trial>());
+  const closeTrial = useCallback(() => {
+    const id = trialId.current;
+    trialId.current = null;
+    trialFor.current = null;
+    trialSeen.current.clear();
+    if (id) void api.trials.discard(id);
+    setTrialOpen(false);
+    setTrial(null);
+    setTrialFiles([]);
+    setTrialAsk(null);
+    setTrialError(null);
+    setTrialRan(null);
+  }, [api]);
+  useEffect(
+    () =>
+      api.trials.onChange((changed) => {
+        trialSeen.current.set(changed.id, changed);
+        if (changed.id === trialId.current) setTrial(changed);
+      }),
+    [api],
+  );
+  // Leaving Skills ends the trial: its result goes, as it does when the user leaves the skill.
+  useEffect(() => closeTrial, [closeTrial]);
+
   // `keepDescription` when the skill opens for the description in the box, as one made from the page's invitation.
   const show = useCallback(
     (skill: Skill | null, keepDescription = false) => {
       stopWriting();
+      // Another skill ends the trial; the same one, saved or restored, keeps it.
+      if ((skill?.id ?? null) !== trialFor.current) closeTrial();
       if (!keepDescription) setDescribe("");
       setNote(null);
       setRedo(false);
@@ -134,7 +176,7 @@ export function Skills({
       setOpenId(skill?.id ?? null);
       setDraft(skill ? draftOf(skill) : null);
     },
-    [stopWriting],
+    [stopWriting, closeTrial],
   );
   // The fields arrive one by one while the AI writes; leaving Skills stops it, as nothing would take its draft.
   useEffect(
@@ -224,6 +266,8 @@ export function Skills({
     void run(async () => {
       const saved = await api.skills.save(open.id, draft);
       put(saved);
+      // A new name moves the skill to a new folder: its trial goes with it.
+      if (trialFor.current === open.id) trialFor.current = saved.id;
       show(saved);
     }).finally(() => setSaving(false));
   };
@@ -279,6 +323,44 @@ export function Skills({
     setFilled((n) => n + 1);
     setNote(null);
     setRedo(false);
+  };
+  // The trial runs the skill as it is on screen, unsaved changes included, and replaces the one before. The AI counts
+  // from Advanced only, as the main process checks again.
+  const trialAskNow = trialAsk ?? t(askFor(trialFiles.length));
+  const startTrial = () => {
+    if (!open || !draft || trialStarting) return;
+    const skillId = open.id;
+    const ran = { draft, on: dirty || version === 0 ? t("trial.unsaved") : t("trial.version", { n: String(version) }) };
+    const before = trialId.current;
+    trialId.current = null;
+    if (before) void api.trials.discard(before);
+    setTrial(null);
+    setTrialError(null);
+    setTrialStarting(true);
+    api.trials
+      .start({
+        skillId,
+        draft,
+        files: trialFiles,
+        ask: trialAskNow.trim(),
+        ...(atLeast(settings.level, "advanced") ? { pick: trialPick } : {}),
+      })
+      .then(
+        (started) => {
+          // The user left the skill or closed the trial meanwhile: nothing will show this one.
+          if (trialFor.current !== skillId) return void api.trials.discard(started.id);
+          trialId.current = started.id;
+          setTrial(trialSeen.current.get(started.id) ?? started);
+          setTrialRan(ran);
+        },
+        (err: unknown) => trialFor.current === skillId && setTrialError(errorText(err)),
+      )
+      .finally(() => setTrialStarting(false));
+  };
+  const toggleTrial = () => {
+    if (trialOpen) return closeTrial();
+    trialFor.current = openId;
+    setTrialOpen(true);
   };
   // One copy per click: a second click while the first is on its way does nothing.
   const [duplicating, setDuplicating] = useState(false);
@@ -594,7 +676,7 @@ export function Skills({
       {skills?.length === 0 ? (
         <div className="scroll">{invite}</div>
       ) : (
-        <div className="skills">
+        <div className={trialOpen && open ? "skills trying" : "skills"}>
           <nav className="slist" aria-label={t("nav.skills")}>
             {everywhere.map(row)}
             {ownGroups.map((g) => (
@@ -636,6 +718,18 @@ export function Skills({
                     {t("skills.duplicate")}
                   </button>
                 ) : (
+                  <button
+                    type="button"
+                    className="btn"
+                    aria-pressed={trialOpen}
+                    disabled={writing !== null}
+                    onClick={toggleTrial}
+                  >
+                    <Icon name="play" />
+                    {t("trial.try")}
+                  </button>
+                )}
+                {!open.builtIn && (
                   <button
                     type="button"
                     className="btn dark"
@@ -774,88 +868,120 @@ export function Skills({
           ) : (
             <div className="editor">{mine.length === 0 ? invite : <p className="t3">{t("skills.pickOne")}</p>}</div>
           )}
-          <aside className="smeta">
-            <h3>{t("skills.whereOn")}</h3>
-            <p>{open ? where(open).body : t("skills.whereOnBody")}</p>
-            {open && !open.builtIn && open.only && (
-              <div className="where-acts">
-                <button type="button" className="btn" onClick={() => keepIn(open, null)}>
-                  {t("skills.useEverywhere")}
-                </button>
-              </div>
-            )}
-            {open && !open.builtIn && !open.only && canKeepInOne && (
-              <div className="where-acts">
-                <Menu.Root>
-                  <Menu.Trigger className="btn">{t("skills.keepInOne")}</Menu.Trigger>
-                  <Menu.Portal>
-                    <Menu.Positioner sideOffset={6} align="start">
-                      <Menu.Popup className="menu">
-                        {projects.map((p) => (
-                          <Menu.Item key={p.id} className="menu-item" onClick={() => keepIn(open, p.id)}>
-                            {p.name}
-                          </Menu.Item>
-                        ))}
-                      </Menu.Popup>
-                    </Menu.Positioner>
-                  </Menu.Portal>
-                </Menu.Root>
-              </div>
-            )}
-            {open && !open.builtIn && versions.length > 0 && (
-              <>
-                <h3>{t("skills.versions")}</h3>
-                <div className="vers">
-                  {versions.map((v) => (
-                    <div key={v.n} className={v.n === version ? "current" : undefined}>
-                      <span className="grow truncate">
-                        v{v.n}
-                        {v.restoredFrom
-                          ? ` · ${t("skills.restoredFrom", { n: String(v.restoredFrom) })}`
-                          : v.note
-                            ? ` · ${v.note}`
-                            : ""}
-                      </span>
-                      {v.n === version ? (
-                        <span className="now">
-                          <Icon name="check" />
-                          {t("skills.current")}
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="tbtn"
-                          aria-label={`${t("skills.restore")} v${v.n}`}
-                          title={date(v.at)}
-                          onClick={() => restore(v.n)}
-                        >
-                          {t("skills.restore")}
-                        </button>
-                      )}
-                    </div>
-                  ))}
+          {trialOpen && open && draft ? (
+            <aside className="smeta trial" aria-label={t("trial.title")}>
+              <SkillTrial
+                api={api}
+                trial={trial}
+                files={trialFiles}
+                onFiles={setTrialFiles}
+                ask={trialAskNow}
+                onAsk={setTrialAsk}
+                picker={
+                  atLeast(settings.level, "advanced") && (
+                    <ModelPicker
+                      api={api}
+                      pick={trialPick}
+                      level={settings.level}
+                      full={settings.level === "expert"}
+                      ariaLabel={t("trial.ai")}
+                      onChange={setTrialPick}
+                    />
+                  )
+                }
+                stale={trialRan !== null && !same(trialRan.draft, draft)}
+                ranOn={trialRan?.on ?? ""}
+                error={trialError}
+                starting={trialStarting}
+                onStart={startTrial}
+                onStop={() => trialId.current && void api.trials.stop(trialId.current)}
+                onClose={closeTrial}
+              />
+            </aside>
+          ) : (
+            <aside className="smeta">
+              <h3>{t("skills.whereOn")}</h3>
+              <p>{open ? where(open).body : t("skills.whereOnBody")}</p>
+              {open && !open.builtIn && open.only && (
+                <div className="where-acts">
+                  <button type="button" className="btn" onClick={() => keepIn(open, null)}>
+                    {t("skills.useEverywhere")}
+                  </button>
                 </div>
-              </>
-            )}
-            {open && !open.builtIn && (
-              <>
-                <h3>{t("skills.folder")}</h3>
-                <p className="truncate" title={open.folder}>
-                  {open.id}
-                </p>
-                {/* Rename and Delete are in the skill's … menu, as for a task. */}
-                <button
-                  type="button"
-                  className="btn"
-                  style={{ marginTop: 10 }}
-                  onClick={() => void run(() => api.skills.reveal(open.id))}
-                >
-                  <Icon name="folder-open" />
-                  {t("preview.reveal")}
-                </button>
-              </>
-            )}
-          </aside>
+              )}
+              {open && !open.builtIn && !open.only && canKeepInOne && (
+                <div className="where-acts">
+                  <Menu.Root>
+                    <Menu.Trigger className="btn">{t("skills.keepInOne")}</Menu.Trigger>
+                    <Menu.Portal>
+                      <Menu.Positioner sideOffset={6} align="start">
+                        <Menu.Popup className="menu">
+                          {projects.map((p) => (
+                            <Menu.Item key={p.id} className="menu-item" onClick={() => keepIn(open, p.id)}>
+                              {p.name}
+                            </Menu.Item>
+                          ))}
+                        </Menu.Popup>
+                      </Menu.Positioner>
+                    </Menu.Portal>
+                  </Menu.Root>
+                </div>
+              )}
+              {open && !open.builtIn && versions.length > 0 && (
+                <>
+                  <h3>{t("skills.versions")}</h3>
+                  <div className="vers">
+                    {versions.map((v) => (
+                      <div key={v.n} className={v.n === version ? "current" : undefined}>
+                        <span className="grow truncate">
+                          v{v.n}
+                          {v.restoredFrom
+                            ? ` · ${t("skills.restoredFrom", { n: String(v.restoredFrom) })}`
+                            : v.note
+                              ? ` · ${v.note}`
+                              : ""}
+                        </span>
+                        {v.n === version ? (
+                          <span className="now">
+                            <Icon name="check" />
+                            {t("skills.current")}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="tbtn"
+                            aria-label={`${t("skills.restore")} v${v.n}`}
+                            title={date(v.at)}
+                            onClick={() => restore(v.n)}
+                          >
+                            {t("skills.restore")}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+              {open && !open.builtIn && (
+                <>
+                  <h3>{t("skills.folder")}</h3>
+                  <p className="truncate" title={open.folder}>
+                    {open.id}
+                  </p>
+                  {/* Rename and Delete are in the skill's … menu, as for a task. */}
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ marginTop: 10 }}
+                    onClick={() => void run(() => api.skills.reveal(open.id))}
+                  >
+                    <Icon name="folder-open" />
+                    {t("preview.reveal")}
+                  </button>
+                </>
+              )}
+            </aside>
+          )}
         </div>
       )}
     </main>

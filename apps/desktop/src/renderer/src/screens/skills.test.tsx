@@ -662,3 +662,123 @@ describe("a skill written by the AI", () => {
     expect(await screen.findByRole("menuitem", { name: "Choose the model…" })).toBeTruthy();
   });
 });
+
+describe("a trial of a skill's draft", () => {
+  /** A skill with steps, open in Skills. */
+  const opened = async (settings: Parameters<typeof createMemoryApi>[0] = { name: "Giulia", setupDone: true }) => {
+    const api = createMemoryApi(settings);
+    const skill = await api.skills.create("Proposals");
+    await api.skills.save(skill.id, { title: "Proposals", description: "A proposal.", steps: "1. Use the template." });
+    render(<Root api={api} />);
+    await click("Skills");
+    await screen.findByLabelText("Skill name");
+    return api;
+  };
+  const trialRun = (api: ReturnType<typeof createMemoryApi>, n: number) => {
+    const run = api.trialRuns[n];
+    if (!run) throw new Error(`No trial number ${n}`);
+    return run;
+  };
+  const askBox = () => screen.getByRole("textbox", { name: "What to ask" }) as HTMLTextAreaElement;
+
+  it("runs the skill as on screen, says up front that the AI asks nothing, and shows what it did", async () => {
+    const api = await opened();
+    // An unsaved change, which the trial uses.
+    fireEvent.change(screen.getByLabelText("When to use it"), { target: { value: "A client asks for a proposal." } });
+    await click("Try it");
+    const column = await screen.findByRole("complementary", { name: "Trial" });
+    expect(
+      within(column).getByText(
+        "In a trial the AI asks you nothing: it decides by itself and tells you what it decided.",
+      ),
+    ).toBeTruthy();
+    // No file is needed, and the request says so until the user changes it.
+    expect(askBox().value).toBe("Use this skill on an example you make up.");
+    await click("Choose files…");
+    expect(askBox().value).toBe("Use this skill on this file.");
+    expect(within(column).getByText("letter-bank.docx")).toBeTruthy();
+
+    await click("Start the trial");
+    expect(trialRun(api, 0).input).toEqual({
+      skillId: "proposals",
+      draft: { title: "Proposals", description: "A client asks for a proposal.", steps: "1. Use the template." },
+      files: ["/Users/giulia/Documents/letter-bank.docx"],
+      ask: "Use this skill on this file.",
+    });
+    expect(await within(column).findByText("Starting the AI")).toBeTruthy();
+    await act(async () =>
+      trialRun(api, 0).update({ activity: [{ kind: "read", target: "letter-bank.docx", at: "", ids: ["c1"] }] }),
+    );
+    expect(within(column).queryByText("Starting the AI")).toBeNull();
+
+    await act(async () =>
+      trialRun(api, 0).update({
+        status: "done",
+        answer: "I wrote the proposal.",
+        decided: [{ text: "The offer is valid for 30 days" }],
+        made: ["/tmp/trial/files/Proposta.docx"],
+        endedAt: new Date(Date.parse(trialRun(api, 0).trial.startedAt) + 48_000).toISOString(),
+      }),
+    );
+    expect(await within(column).findByText("I wrote the proposal.")).toBeTruthy();
+    expect(within(column).getByText("The offer is valid for 30 days")).toBeTruthy();
+    expect(within(column).getByText("unsaved draft · GPT-6.1 Terra · 48 s")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(within(column).getByRole("button", { name: "Open" }));
+    });
+    expect(trialRun(api, 0).opened).toEqual(["/tmp/trial/files/Proposta.docx"]);
+    await click("Save a copy…");
+    expect(await within(column).findByText("Saved in /Users/giulia/Desktop")).toBeTruthy();
+
+    // A change to the skill afterwards marks the result as the earlier text's.
+    fireEvent.change(screen.getByLabelText("When to use it"), { target: { value: "Something else." } });
+    expect(within(column).getByText(/You changed the skill after this trial/)).toBeTruthy();
+    // Trying again replaces the trial.
+    await click("Try again");
+    expect(trialRun(api, 0).discarded).toBe(true);
+    expect(trialRun(api, 1).input.draft.description).toBe("Something else.");
+    // Nothing of it is a task.
+    expect(await api.tasks.list()).toEqual([]);
+  });
+
+  it("says why a trial stopped, and ends it when the user closes the column or leaves the skill", async () => {
+    const api = await opened();
+    await click("Try it");
+    await click("Start the trial");
+    await act(async () => trialRun(api, 0).update({ status: "failed", error: "ChatGPT isn't reachable." }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The trial stopped. ChatGPT isn't reachable. The skill and your files are as they were.",
+    );
+    await click("Try again");
+    await click("Stop");
+    expect(trialRun(api, 1).stopped).toBe(true);
+    expect(await screen.findByText("You stopped the trial. The skill and your files are as they were.")).toBeTruthy();
+    await click("Close the trial");
+    expect(trialRun(api, 1).discarded).toBe(true);
+    expect(screen.queryByRole("complementary", { name: "Trial" })).toBeNull();
+
+    await click("Try it");
+    await click("Start the trial");
+    await click("New skill");
+    expect(trialRun(api, 2).discarded).toBe(true);
+  });
+
+  it("lets the user choose the AI from Advanced, and runs on the app's choice below it", async () => {
+    const below = await opened();
+    await click("Try it");
+    expect(screen.queryByRole("button", { name: /AI for the trial/ })).toBeNull();
+    await click("Start the trial");
+    expect(trialRun(below, 0).input.pick).toBeUndefined();
+  });
+
+  it("sends the AI picked at Advanced", async () => {
+    const api = await opened({ name: "Giulia", setupDone: true, level: "advanced" });
+    await click("Try it");
+    await click(/AI for the trial: Balanced/);
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("menuitemradio", { name: /Thorough/ }));
+    });
+    await click("Start the trial");
+    expect(trialRun(api, 0).input.pick).toEqual({ preset: "thorough" });
+  });
+});

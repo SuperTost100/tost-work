@@ -19,7 +19,7 @@ import type {
 } from "./model";
 import type { ModelChoices, ModelPick } from "./modelChoice";
 import type { SandboxReadiness } from "./sandbox";
-import type { SkillByAi, WritingProgress } from "./skillAi";
+import type { SkillByAi, Trial, TrialInput, WritingProgress } from "./skillAi";
 
 export interface NewProjectInput {
   name: string;
@@ -471,6 +471,23 @@ export interface TostWorkApi {
     /** Called as a skill is written: once the AI is known, and again as each field arrives whole. */
     onWriting(listener: (runId: string, progress: WritingProgress) => void): () => void;
   };
+  /**
+   * Trials of a skill's draft (#162): the skill as on screen runs on copies of the files, in a folder of its own, and
+   * nothing is saved as a task. A trial stays until it's discarded, which the window does as the user tries again or
+   * leaves the skill, and goes when the app quits.
+   */
+  trials: {
+    /** Starts a trial; `pick` counts from Advanced only (trialPick). Its changes come through `onChange`. */
+    start(input: TrialInput): Promise<Trial>;
+    stop(id: string): Promise<void>;
+    /** Stops it if it runs, and removes it with its copies. */
+    discard(id: string): Promise<void>;
+    /** Opens a file the trial made in its usual app. */
+    open(id: string, path: string): Promise<void>;
+    /** Asks for a folder and copies the files the trial made there. Null when the user cancels. */
+    saveCopy(id: string): Promise<SaveResult | null>;
+    onChange(listener: (trial: Trial) => void): () => void;
+  };
 }
 
 /** What the task menu offers. Start, and the two for checking, show only when the task's state allows them. */
@@ -566,6 +583,12 @@ export const IPC = {
   skillsWrite: "skills:write",
   skillsStopWriting: "skills:stop-writing",
   skillsWriting: "skills:writing",
+  trialsStart: "trials:start",
+  trialsStop: "trials:stop",
+  trialsDiscard: "trials:discard",
+  trialsOpen: "trials:open",
+  trialsSaveCopy: "trials:save-copy",
+  trialChanged: "trials:changed",
   modelsChoices: "models:choices",
   keyInfo: "key:info",
   keySave: "key:save",
