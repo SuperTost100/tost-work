@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Attachments, attachments } from "@/components/Composer";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
+import { focusTaskBox } from "@/components/MarkdownEditor";
 import { ModelPicker, ProjectAi } from "@/components/ModelPicker";
 import { NewProjectDialog } from "@/components/NewProjectDialog";
 import { ProjectInstructionsDialog } from "@/components/ProjectInstructionsDialog";
@@ -521,8 +522,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   const homeProjectId = projectId === undefined || (projectId === null && !quickEdit) ? lastUsed : projectId;
 
   // The menu bar's items. The handler is read through a ref, so the subscription doesn't change with every render.
-  const focusComposer = () =>
-    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus());
+  // On the next frame, once the page asked for is on screen: a task's own box, still there now, must not take it.
+  const focusComposer = () => requestAnimationFrame(focusTaskBox);
   const openTask = route.name === "task" ? tasks.find((x) => x.id === route.id) : undefined;
   const sidebarHidden = current.sidebarHidden;
   // The value asked for last, so a second press before the first is saved undoes it rather than asking the same.

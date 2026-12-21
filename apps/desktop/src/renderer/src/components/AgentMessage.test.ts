@@ -9,6 +9,14 @@ describe("messageHtml", () => {
     expect(html).toContain("<strong>Perché</strong>");
   });
 
+  it("keeps the first number of a numbered list that doesn't start at 1, and no other attribute", () => {
+    expect(messageHtml("3. terzo\n4. quarto")).toContain('<ol start="3">');
+    expect(messageHtml("1. primo")).toContain("<ol>");
+    expect(messageHtml('<ul start="2"><li>a</li></ul><ol start="2x" class="c"><li>b</li></ol>')).not.toMatch(
+      /start|class/,
+    );
+  });
+
   it("drops scripts, images and link targets", () => {
     const html = messageHtml("<script>alert(1)</script>Vedi [qui](https://example.com) ![x](https://e.com/a.png)");
     expect(html).not.toContain("<script");
@@ -109,6 +117,10 @@ describe("messagePlain", () => {
     expect(messagePlain(html)).toBe(
       "Ecco la scaletta.\nPrima riga\n\n1. Perché il corso\n2. Chi partecipa\n\n- uno\n- due",
     );
+  });
+
+  it("numbers a list from its first number", () => {
+    expect(messagePlain(messageHtml("3. terzo\n4. quarto"))).toBe("3. terzo\n4. quarto");
   });
 
   it("keeps nested lists, quoted paragraphs, code indentation and loose text apart", () => {
