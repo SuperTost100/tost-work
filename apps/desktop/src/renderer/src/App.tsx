@@ -149,14 +149,19 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     setProjectIdState(id);
   };
   // The menu bar's quick edit puts the box on "No project" for that one task. This is the pick from before, which comes
-  // back once the quick edit starts or is saved for later. A pick made in the box meanwhile replaces it.
-  const beforeQuick = useRef<{ id: string | null | undefined } | null>(null);
+  // back once the quick edit starts or is saved for later. A pick made in the box meanwhile replaces it. `quick` counts
+  // the quick edits, so only the one in the box when the user sent it puts the pick back: an earlier one that finishes
+  // starting after a newer quick edit opened leaves the newer one on "No project".
+  const beforeQuick = useRef<{ id: string | null | undefined; quick: number } | null>(null);
+  const quickCount = useRef(0);
   const pickProject = (id: string | null) => {
     beforeQuick.current = null;
     setProjectId(id);
   };
-  const quickSent = () => {
-    if (!beforeQuick.current) return;
+  /** The quick edit in the box now, for quickSent once what the user sent has started or been saved. */
+  const quickNow = () => beforeQuick.current?.quick;
+  const quickSent = (quick: number | undefined) => {
+    if (!beforeQuick.current || beforeQuick.current.quick !== quick) return;
     setProjectId(beforeQuick.current.id);
     beforeQuick.current = null;
   };
@@ -258,7 +263,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       removeProject(id, taskIds);
       setOverviews(({ [id]: _removed, ...rest }) => rest);
       if (projectIdNow.current === id) setProjectId(undefined);
-      if (beforeQuick.current?.id === id) beforeQuick.current = { id: undefined };
+      if (beforeQuick.current?.id === id) beforeQuick.current = { ...beforeQuick.current, id: undefined };
       setJobFor((job) => (job === id ? null : job));
       setRoute((r) =>
         (r.name === "project" && r.id === id) || (r.name === "task" && taskIds.includes(r.id)) ? { name: "home" } : r,
@@ -572,7 +577,10 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         if (!picked.length) return;
         setFiles(picked.slice(0, ATTACH_MAX));
         // The pick from now, which a removal or another quick edit may have changed while the picker was open.
-        beforeQuick.current ??= { id: projectIdNow.current };
+        beforeQuick.current = {
+          id: beforeQuick.current ? beforeQuick.current.id : projectIdNow.current,
+          quick: ++quickCount.current,
+        };
         setProjectId(null);
         setRoute({ name: "home" });
         focusComposer();
@@ -677,25 +685,26 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         allowNoProject={quickEdit}
         projects={projects}
         tasks={tasks}
-        onStart={() =>
-          !quickEdit && homeProjectId === null
-            ? setDialogOpen(true)
-            : void start(brief, homeProjectId, files, () => {
-                setBrief("");
-                setFiles([]);
-                quickSent();
-              })
-        }
+        onStart={() => {
+          if (!quickEdit && homeProjectId === null) return setDialogOpen(true);
+          const quick = quickNow();
+          void start(brief, homeProjectId, files, () => {
+            setBrief("");
+            setFiles([]);
+            quickSent(quick);
+          });
+        }}
         onSaveLater={
           boardOn
-            ? () =>
-                !quickEdit && homeProjectId === null
-                  ? setDialogOpen(true)
-                  : void saveLater(brief, homeProjectId, files, () => {
-                      setBrief("");
-                      setFiles([]);
-                      quickSent();
-                    })
+            ? () => {
+                if (!quickEdit && homeProjectId === null) return setDialogOpen(true);
+                const quick = quickNow();
+                void saveLater(brief, homeProjectId, files, () => {
+                  setBrief("");
+                  setFiles([]);
+                  quickSent(quick);
+                });
+              }
             : undefined
         }
         attach={attach(files, setFiles)}

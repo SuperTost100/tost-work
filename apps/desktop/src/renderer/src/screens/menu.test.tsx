@@ -260,6 +260,53 @@ describe("the menu bar", () => {
     expect(next?.projectId).toBe(ferraris.id);
   });
 
+  for (const how of ["started", "saved for later"] as const)
+    it(`keeps a second quick edit on No project when the first one, ${how}, finishes after it opened`, async () => {
+      // Save for later is on the box from Intermediate, with the board.
+      const api = createMemoryApi({
+        name: "Giulia",
+        setupDone: true,
+        welcomed: __APP_VERSION__,
+        level: "intermediate",
+      });
+      await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
+      await api.projects.create({ name: "Ferraris", folder: "/home/giulia/Ferraris" });
+      api.files.pick = async () => ["/home/giulia/Contract.docx"];
+      const startNow = api.tasks.start;
+      const saveNow = api.tasks.saveForLater;
+      let finish: () => void = () => {};
+      if (how === "started") api.tasks.start = (input) => new Promise((done) => (finish = () => done(startNow(input))));
+      else api.tasks.saveForLater = (input) => new Promise((done) => (finish = () => done(saveNow(input))));
+      render(<Root api={api} />);
+      const picker = async () => (await screen.findByRole("button", { name: "Start task" })).closest("main");
+      fireEvent.click(await screen.findByRole("button", { name: "Alpi" }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Ferraris" }));
+      await press(api, "quick-edit");
+      expect(await screen.findByText("Contract.docx")).toBeTruthy();
+      await write(await screen.findByRole("textbox"), "Fix the dates");
+      if (how === "started") await press(api, "send");
+      else fireEvent.click(await screen.findByRole("button", { name: "Save for later" }));
+      // The second quick edit has its file before the first has finished.
+      api.files.pick = async () => ["/home/giulia/Offer.docx"];
+      await press(api, "quick-edit");
+      expect(await screen.findByText("Offer.docx")).toBeTruthy();
+      await act(async () => finish());
+      await waitFor(async () => expect((await api.tasks.list()).some((x) => x.title === "Fix the dates")).toBe(true));
+      api.tasks.start = startNow;
+      api.tasks.saveForLater = saveNow;
+      // A started task opens, so the user goes back to the box.
+      await press(api, "new-task");
+      expect(within((await picker()) as HTMLElement).getByRole("button", { name: "No project" })).toBeTruthy();
+      await write(await screen.findByRole("textbox"), "Fix the prices");
+      await press(api, "send");
+      await waitFor(async () => expect((await api.tasks.list()).some((x) => x.title === "Fix the prices")).toBe(true));
+      expect((await api.tasks.list()).find((x) => x.title === "Fix the prices")?.projectId).toBeNull();
+
+      // Then the box goes back to Ferraris.
+      await press(api, "new-task");
+      expect(within((await picker()) as HTMLElement).getByRole("button", { name: "Ferraris" })).toBeTruthy();
+    });
+
   it("keeps No project when the user picks it in the task box", async () => {
     const api = createMemoryApi();
     await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
