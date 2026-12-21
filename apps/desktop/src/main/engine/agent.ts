@@ -573,10 +573,6 @@ async function realTarget(path: string): Promise<string | null> {
 }
 
 /**
- * Whether a path, taken from the task's folder, lands outside it. Links are resolved first, because on a Mac a
- * temporary folder under /var is really under /private/var, and a link that leads nowhere counts as outside.
- */
-/**
  * The path and, for a folder, every file and folder in it, without following links: what deleting the path removes.
  * Empty when nothing is there.
  */
@@ -592,6 +588,10 @@ export async function filesAt(path: string): Promise<string[]> {
   return found;
 }
 
+/**
+ * Whether a path, taken from the task's folder, lands outside it. Links are resolved first, because on a Mac a
+ * temporary folder under /var is really under /private/var, and a link that leads nowhere counts as outside.
+ */
 export async function outside(workdir: string, path: string): Promise<boolean> {
   const folder = await realTarget(workdir);
   const target = await realTarget(resolve(workdir, path));
