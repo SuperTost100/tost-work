@@ -359,23 +359,28 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     setSavedId(task.id);
   };
 
-  // The user's skills and the guides, for the project's Skills row and card. Read again on every screen change, so
-  // what changed in Skills counts as soon as the user is elsewhere.
+  // The user's skills and the guides, for the project's Skills row and card, and for the titles in the board's list.
+  // Read again on every screen change, so what changed in Skills counts as soon as the user is elsewhere. With Skills
+  // off they're only the board's titles, so they're read only while it's open.
   const skillsOn = sectionOn(current, "skills");
+  const boardOpen = route.name === "soon" && route.section === "board";
+  const skillsWanted = skillsOn || (boardOn && boardOpen);
   const [skills, setSkills] = useState<Skill[]>([]);
   // Counts the lists read and the switches saved: a list read before or while a switch was saved arrives without it,
   // so it's dropped.
   const skillsRead = useRef(0);
   const routeKey = JSON.stringify(route);
   useEffect(() => {
-    if (!api || !skillsOn || !routeKey) return;
+    if (!api || !skillsWanted || !routeKey) return;
     let alive = true;
     const read = ++skillsRead.current;
-    api.skills.list().then((list) => alive && read === skillsRead.current && setSkills(list), report);
+    const take = (list: Skill[]) => alive && read === skillsRead.current && setSkills(list);
+    // For the board alone a failed read shows no error: an empty list makes its rows show the skills' folder names.
+    api.skills.list().then(take, skillsOn ? report : () => take([]));
     return () => {
       alive = false;
     };
-  }, [api, skillsOn, routeKey, report]);
+  }, [api, skillsOn, skillsWanted, routeKey, report]);
   // The project whose skills card is open, and the skill Skills opens on when it was reached from that card.
   const [skillsFor, setSkillsFor] = useState<string | null>(null);
   const [skillToOpen, setSkillToOpen] = useState<string | null>(null);
@@ -417,7 +422,6 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     if (route.name === "projects" && tasks) void api?.projects.overviews().then(setOverviews, report);
   }, [route.name, api, report, tasks]);
   // The board lists every task, past the recent ones the window keeps.
-  const boardOpen = route.name === "soon" && route.section === "board";
   useEffect(() => {
     if (boardOpen) loadAll().catch(report);
   }, [boardOpen, loadAll, report]);
@@ -909,6 +913,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         onSavedForLater={savedForLater}
         onTaskMenu={(id, rename) => void taskMenu(id, rename)}
         onError={report}
+        skills={skills}
       />
     );
   } else {
