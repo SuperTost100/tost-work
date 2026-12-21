@@ -151,7 +151,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   const quickSent = () => {
     if (!beforeQuick.current) return;
     const { id } = beforeQuick.current;
-    // The project may have been removed since, even while the quick edit's file picker was open.
+    // Removing a project clears it here, but a removal while the file picker was open lands before it's set.
     setProjectId(id && !projects.some((p) => p.id === id) ? undefined : id);
     beforeQuick.current = null;
   };
@@ -253,6 +253,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       removeProject(id, taskIds);
       setOverviews(({ [id]: _removed, ...rest }) => rest);
       setProjectId((picked) => (picked === id ? undefined : picked));
+      if (beforeQuick.current?.id === id) beforeQuick.current = { id: undefined };
       setJobFor((job) => (job === id ? null : job));
       setRoute((r) =>
         (r.name === "project" && r.id === id) || (r.name === "task" && taskIds.includes(r.id)) ? { name: "home" } : r,

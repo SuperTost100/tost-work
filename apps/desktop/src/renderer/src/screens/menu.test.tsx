@@ -163,6 +163,44 @@ describe("the menu bar", () => {
     expect(next?.projectId).not.toBe(ferraris.id);
   });
 
+  it("doesn't put the task box back on a project removed while the quick edit was starting", async () => {
+    const api = createMemoryApi();
+    await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
+    const ferraris = await api.projects.create({ name: "Ferraris", folder: "/home/giulia/Ferraris" });
+    api.files.pick = async () => ["/home/giulia/Contract.docx"];
+    const startNow = api.tasks.start;
+    let letStart: () => void = () => {};
+    api.tasks.start = (input) => new Promise((done) => (letStart = () => done(startNow(input))));
+    render(<Root api={api} />);
+    const picker = async () => (await screen.findByRole("button", { name: "Start task" })).closest("main");
+    fireEvent.click(await screen.findByRole("button", { name: "Alpi" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Ferraris" }));
+    await press(api, "quick-edit");
+    expect(await screen.findByText("Contract.docx")).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Fix the dates" } });
+    await press(api, "send");
+    // The user removes Ferraris before the quick edit has finished starting.
+    fireEvent.click(await screen.findByRole("button", { name: "Projects" }));
+    api.pickInProjectMenu("remove");
+    fireEvent.click(await screen.findByRole("button", { name: "More for Ferraris" }));
+    const card = await screen.findByRole("alertdialog");
+    await act(async () => {
+      fireEvent.click(within(card).getByRole("button", { name: "Remove" }));
+    });
+    await waitFor(async () => expect((await api.projects.list()).map((p) => p.name)).toEqual(["Alpi"]));
+    await act(async () => letStart());
+    await waitFor(async () => expect((await api.tasks.list()).some((x) => x.title === "Fix the dates")).toBe(true));
+    api.tasks.start = startNow;
+
+    await press(api, "new-task");
+    await picker();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a greeting" } });
+    await press(api, "send");
+    await waitFor(async () => expect((await api.tasks.list()).some((x) => x.title === "Write a greeting")).toBe(true));
+    const next = (await api.tasks.list()).find((x) => x.title === "Write a greeting");
+    expect(next?.projectId).not.toBe(ferraris.id);
+  });
+
   it("keeps No project when the user picks it in the task box", async () => {
     const api = createMemoryApi();
     await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
