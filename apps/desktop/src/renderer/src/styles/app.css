@@ -2454,6 +2454,8 @@ h2.gh {
   width: 13px;
   height: 13px;
   color: var(--t3);
+  /* The icon's mask would take the click meant for the row under it. */
+  pointer-events: none;
 }
 .bfiles .more-n {
   flex: none;
