@@ -118,6 +118,43 @@ describe("skills", () => {
     expect((await own()).sort()).toEqual(["Kept", "Old one"]);
   });
 
+  it("hides a new skill while it's taken back, and takes back one made after Skills was left", async () => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true });
+    await api.skills.create("Old one");
+    const own = async () => (await api.skills.list()).filter((s) => !s.builtIn).map((s) => s.title);
+    // The removal waits, as it does behind a slow save.
+    let release = () => {};
+    const removeIfBlank = api.skills.removeIfBlank;
+    api.skills.removeIfBlank = async (id, title) => {
+      await new Promise<void>((r) => (release = r));
+      return removeIfBlank(id, title);
+    };
+    const view = render(<Root api={api} />);
+    await click("Skills");
+    await click("New skill");
+    await screen.findByDisplayValue("New skill");
+    await click("Old one");
+    // It's out of the list before it goes, so it can't be opened again meanwhile.
+    expect(screen.queryAllByRole("button", { name: "New skill" }).filter((b) => !b.classList.contains("btn"))).toEqual(
+      [],
+    );
+    await act(async () => release());
+    await waitFor(async () => expect(await own()).toEqual(["Old one"]));
+
+    // A New skill that's made only after Skills was left goes too.
+    api.skills.removeIfBlank = removeIfBlank;
+    let made = () => {};
+    const create = api.skills.create;
+    api.skills.create = async (title, projectId) => {
+      await new Promise<void>((r) => (made = r));
+      return create(title, projectId);
+    };
+    await click("New skill");
+    view.unmount();
+    await act(async () => made());
+    await waitFor(async () => expect(await own()).toEqual(["Old one"]));
+  });
+
   it("asks before leaving unsaved changes, and deletes a skill once confirmed", async () => {
     const api = createMemoryApi();
     await api.skills.create("Brand voice");

@@ -972,6 +972,13 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         mustSkill(id);
         skills = skills.filter((s) => s.id !== id);
       },
+      removeIfBlank: async (id, title) => {
+        const skill = skills.find((s) => s.id === id);
+        const blank =
+          skill?.title === title.trim() && !skill.description && !skill.steps && !skill.files.length && !skill.version;
+        if (blank) skills = skills.filter((s) => s.id !== id);
+        return blank;
+      },
       exportZip: async (id) => {
         mustSkill(id);
       },

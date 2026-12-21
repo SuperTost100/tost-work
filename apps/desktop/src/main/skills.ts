@@ -361,8 +361,15 @@ export class SkillFolder {
     return (await this.read(target)) as Skill;
   }
 
-  /** Copies files the skill brings, such as a template, into its folder, with a new name if one is taken. */
-  async addFiles(id: string, paths: string[]): Promise<Skill> {
+  /**
+   * Copies files the skill brings, such as a template, into its folder, with a new name if one is taken. In the queue,
+   * so removeIfBlank sees the files once they're there.
+   */
+  addFiles(id: string, paths: string[]): Promise<Skill> {
+    return this.serial(() => this.addFilesNow(id, paths));
+  }
+
+  private async addFilesNow(id: string, paths: string[]): Promise<Skill> {
     const checked = await this.checked(id);
     const folder = join(this.root, checked);
     for (const source of paths) {
@@ -375,6 +382,38 @@ export class SkillFolder {
   /** Moves the skill's folder to the system Trash, so a mistake can be undone there. */
   async remove(id: string): Promise<void> {
     await this.trash(join(this.root, await this.checked(id)));
+  }
+
+  /**
+   * Moves a skill to the Trash only while it's exactly as `create` made it with this title: its folder holds SKILL.md
+   * and nothing else, with the same text, and no version was kept. It waits in the queue behind saves and file
+   * additions, so a skill they changed first stays. Whether it went; false for one that's gone already.
+   */
+  removeIfBlank(id: string, title: string): Promise<boolean> {
+    return this.serial(async () => {
+      const name = valid(id);
+      const folder = join(this.root, name);
+      const entries = await readdir(folder, { withFileTypes: true }).catch((err: NodeJS.ErrnoException) => {
+        if (err.code === "ENOENT" || err.code === "ENOTDIR") return null;
+        throw err;
+      });
+      if (entries?.length !== 1 || entries[0]?.name !== "SKILL.md" || !entries[0].isFile()) return false;
+      const text = await readFile(join(folder, "SKILL.md"), "utf8");
+      if (
+        text !==
+        formatSkill(
+          name,
+          "",
+          `# ${title.trim()}
+
+${trimSteps("")}`,
+        )
+      )
+        return false;
+      if ((await this.versions?.list(name))?.length) return false;
+      await this.trash(folder);
+      return true;
+    });
   }
 
   /**

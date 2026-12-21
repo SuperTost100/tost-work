@@ -212,6 +212,37 @@ describe("SkillFolder", () => {
     await expect(skills.remove("..")).rejects.toThrow(/isn't a skill/);
   });
 
+  it("trashes a new skill only while it's as it was made, after a save or file addition asked for first", async () => {
+    const { base, root, skills, trashed } = await folder();
+    const untouched = await skills.create("New skill");
+    expect(await skills.removeIfBlank(untouched.id, "New skill")).toBe(true);
+    expect(trashed).toEqual([join(root, "new-skill")]);
+    // The test's Trash only records the path, so the folder is still there: a skill that's gone is one never made.
+    expect(await skills.removeIfBlank("never-made", "New skill")).toBe(false);
+    await rm(join(root, untouched.id), { recursive: true });
+
+    // A save asked for before the check keeps the skill, even with its title unchanged.
+    const saved = await skills.create("New skill");
+    const saving = skills.save(saved.id, { title: "New skill", description: "", steps: "1. Do it." });
+    expect(await skills.removeIfBlank(saved.id, "New skill")).toBe(false);
+    await saving;
+
+    // So does a file added first, a hidden file or folder put there by hand, or a field the editor doesn't show.
+    const withFile = await skills.create("With file");
+    await writeFile(join(base, "template.docx"), "t");
+    const adding = skills.addFiles(withFile.id, [join(base, "template.docx")]);
+    expect(await skills.removeIfBlank(withFile.id, "With file")).toBe(false);
+    await adding;
+    const hidden = await skills.create("Hidden");
+    await mkdir(join(root, hidden.id, ".assets"));
+    expect(await skills.removeIfBlank(hidden.id, "Hidden")).toBe(false);
+    const extra = await skills.create("Extra");
+    const md = join(root, extra.id, "SKILL.md");
+    await writeFile(md, (await readFile(md, "utf8")).replace("---\n\n", "license: MIT\n---\n\n"));
+    expect(await skills.removeIfBlank(extra.id, "Extra")).toBe(false);
+    expect(trashed).toHaveLength(1);
+  });
+
   it("lists the built-in guides read-only, and duplicates one among the user's skills", async () => {
     const { root, skills } = await folder();
     const [word] = await skills.builtIns();

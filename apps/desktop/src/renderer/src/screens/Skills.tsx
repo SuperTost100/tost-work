@@ -261,6 +261,8 @@ export function Skills({
     void run(async () => {
       if (!(await leave())) return;
       const skill = await api.skills.create(t("skills.untitled"));
+      // Skills was left while it was being made: nothing will show it.
+      if (!mounted.current) return dropBlank(skill);
       adopt(skill);
       put(skill, null);
       show(skill);
@@ -282,11 +284,11 @@ export function Skills({
    * it's still as it was made, so a file added to it meanwhile keeps it.
    */
   const takeBack = async (made: Skill) => {
-    const now = (await api.skills.list()).find((s) => s.id === made.id);
-    if (!now || now.title !== made.title || now.description || now.steps || now.files.length || now.version) return;
     // The AI was asked again on it in the meantime: that attempt decides.
     if (writingNow.current && current.current.openId === made.id) return;
-    await api.skills.remove(made.id);
+    // The main process checks it's still as it was made, after any save or file addition already on its way.
+    if (!(await api.skills.removeIfBlank(made.id, made.title))) return;
+    if (blank.current?.id === made.id) blank.current = null;
     const wasOpen = current.current.openId === made.id;
     current.current = {
       skills: (current.current.skills ?? []).filter((s) => s.id !== made.id),
@@ -304,7 +306,19 @@ export function Skills({
    * leaves as it was made is taken back, as the invitation's is when the AI writes nothing: empty skills don't pile up.
    */
   const blank = useRef<Skill | null>(null);
-  const dropBlank = (made: Skill) => void takeBack(made).catch((err: unknown) => setError(errorText(err)));
+  const mounted = useRef(true);
+  const dropBlank = (made: Skill) => {
+    // Out of the list at once, so it can't be opened again while it goes, and back in if it turns out not to be empty.
+    setSkills((list) => list?.filter((s) => s.id !== made.id) ?? list);
+    api.skills.removeIfBlank(made.id, made.title).then(
+      async (gone) => {
+        if (gone) return;
+        const back = (await api.skills.list()).find((s) => s.id === made.id);
+        if (back && mounted.current) put(back, null);
+      },
+      (err: unknown) => mounted.current && setError(errorText(err)),
+    );
+  };
   const adopt = (made: Skill) => {
     const before = blank.current;
     blank.current = made;
@@ -321,14 +335,15 @@ export function Skills({
   // Leaving Skills does the same.
   const dropOnLeave = useRef(dropBlank);
   dropOnLeave.current = dropBlank;
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       const made = blank.current;
       blank.current = null;
       if (made) dropOnLeave.current(made);
-    },
-    [],
-  );
+    };
+  }, []);
   /**
    * Has the AI write the open skill from the description, or with none open, as on the page's invitation, makes a new
    * skill to write into first. The draft fills the editor and nothing is saved until Save. A name the user typed
