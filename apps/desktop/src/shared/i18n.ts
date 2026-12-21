@@ -339,7 +339,7 @@ const en = {
   "projectSkills.new": "New skill for this project only",
   "projectSkills.use": "{title}: use in this project",
   "projectSkills.none": "You have no skills of your own yet. You can make one in Skills.",
-  "projectSkills.later": "Changes count from the next task.",
+  "projectSkills.later": "Changes count from the next message, in new tasks and in ones already started.",
   "projectSkills.done": "Done",
   "jobs.empty": "No jobs yet.",
   "jobs.emptyBody":
@@ -1340,7 +1340,7 @@ const it: Record<MessageKey, string> = {
   "projectSkills.new": "Nuova skill solo per questo progetto",
   "projectSkills.use": "{title}: usa in questo progetto",
   "projectSkills.none": "Non hai ancora skill tue. Puoi crearne una nella sezione Skill.",
-  "projectSkills.later": "Le modifiche valgono dalla prossima attività.",
+  "projectSkills.later": "Le modifiche valgono dal prossimo messaggio, nelle attività nuove e in quelle già iniziate.",
   "projectSkills.done": "Fatto",
   "jobs.empty": "Ancora nessun lavoro.",
   "jobs.emptyBody":
