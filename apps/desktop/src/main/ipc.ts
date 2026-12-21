@@ -638,6 +638,9 @@ export function registerIpc(
     if (error) throw new Error(error);
   });
   handle(IPC.skillsRemove, (_e, id: unknown) => skills.remove(skillId(id)));
+  handle(IPC.skillsRemoveIfBlank, (_e, id: unknown, title: unknown) =>
+    skills.removeIfBlank(skillId(id), text(title, "title", 200)),
+  );
   // Asks where to save, writes the zip beside it first and moves it over, and shows it in its folder.
   const saveZip = async (title: string, name: string, data: Buffer) => {
     const options = { title, defaultPath: join(app.getPath("downloads"), name) };

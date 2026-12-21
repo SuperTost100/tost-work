@@ -457,6 +457,11 @@ export interface TostWorkApi {
     reveal(id: string): Promise<void>;
     /** Moves the skill's folder to the Trash. */
     remove(id: string): Promise<void>;
+    /**
+     * Moves a new skill to the Trash only while it's still as New skill made it with this title, after any save or file
+     * addition already asked for. Whether it went.
+     */
+    removeIfBlank(id: string, title: string): Promise<boolean>;
     /** Asks where to save the skill as a .zip, writes it and shows it in Finder. Does nothing if the user cancels. */
     exportZip(id: string): Promise<void>;
     /** Shows the native skill menu, the same as a task's plus Export, and resolves with the pick. */
@@ -574,6 +579,7 @@ export const IPC = {
   skillsAddFiles: "skills:add-files",
   skillsReveal: "skills:reveal",
   skillsRemove: "skills:remove",
+  skillsRemoveIfBlank: "skills:removeIfBlank",
   skillsMenu: "skills:menu",
   skillsExport: "skills:export",
   skillsDuplicate: "skills:duplicate",
