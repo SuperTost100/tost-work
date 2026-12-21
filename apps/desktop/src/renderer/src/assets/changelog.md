@@ -15,6 +15,36 @@
   wait here until the release bumps the version.
 -->
 
+## 0.2.0-alpha
+
+### en
+
+- **Updates inside the app:** from this version, Tost Work looks for new versions by itself, downloads them in the background and shows "Restart to update" at the bottom of the sidebar. Settings has a page, Updates and reset, with the version and "Check now". On Linux the AppImage updates itself, and Debian and Ubuntu can now install Tost Work with apt, which brings new versions with the system's updates. The Microsoft Store version is updated by the Store.
+- **A skill written by the AI:** a new skill starts with "Describe it to the AI". Say what the skill should know how to do, and the AI fills in the name, "When to use it" and "What to do". Nothing is saved until you press Save, and the draft lists what the AI decided because you hadn't said it.
+- **Try a skill before saving it:** "Try it" runs the skill as it is on screen, unsaved changes included, in a panel beside it. It works on copies of your files, asks you nothing and lists what it decided by itself, so your own files stay as they are.
+- **Skills for each project:** a project's page has a Skills row with a switch for each of your skills, and from Intermediate a skill can belong to one project only. Under the task box you can choose the skill a task follows, and in a started task Change counts from your next message.
+- **An AI for each project:** a project's page has "AI for new tasks". New tasks in the project start on the AI and model you pick there.
+- **Bold, italic and lists in the task box:** typed, pasted or made with Ctrl+B and Ctrl+I (Cmd on a Mac), and shown the same way in the task. Enter still sends, inside a list too, and Shift+Enter starts the next item.
+- **A wider board:** in a wide window, the Board's list adds the columns "Files" and "Made with", and each row shows the AI's last answer.
+- **Reset the app or one project:** "Reset Tost Work" in Updates and reset clears your tasks, projects and settings, and "Reset the project…" in a project's ⋯ menu clears only that project's tasks. Both list first what goes and what stays. The files in your folders, your skills and your sign-ins stay.
+- **Update each AI from Settings:** each AI in Settings > AI accounts shows the version of Claude Code or Codex it runs through, with an Update button.
+- **Clearer messages:** an expired sign-in, a plan that reached its usage limit and a folder that stopped answering each get a message in the app's language, with what to do next.
+- **Smaller changes:** double-click a task's title to rename it. A right-click on a task in a project's list opens the task's menu. A question where several answers fit lets you tick more than one. In a skill, "What to do" can switch between Formatted and Markdown from Intermediate. Many smaller fixes from testing on Mac, Windows and Linux.
+
+### it
+
+- **Aggiornamenti dentro l'app:** da questa versione Tost Work cerca da solo le nuove versioni, le scarica in background e mostra «Riavvia per aggiornare» in fondo alla barra laterale. Nelle Impostazioni c'è la pagina Aggiornamenti e reset, con la versione e «Controlla ora». Su Linux l'AppImage si aggiorna da sola, e su Debian e Ubuntu ora puoi installare Tost Work con apt, che porta le nuove versioni insieme agli aggiornamenti del sistema. La versione del Microsoft Store resta aggiornata dallo Store.
+- **Una skill scritta dall'AI:** una nuova skill parte da «Descrivila all'AI». Scrivi cosa deve saper fare la skill, e l'AI compila il nome, «Quando usarla» e «Cosa fare». Niente è salvato finché non premi Salva, e la bozza elenca quello che l'AI ha deciso perché non l'avevi detto.
+- **Prova una skill prima di salvarla:** «Prova» esegue la skill così com'è sullo schermo, comprese le modifiche non salvate, in un pannello accanto. Lavora su copie dei tuoi file, non fa domande ed elenca cosa ha deciso da sola, quindi i tuoi file restano come sono.
+- **Skill per ogni progetto:** nella pagina di un progetto c'è la riga Skill, con un interruttore per ognuna delle tue skill, e da Intermedio una skill può appartenere a un solo progetto. Sotto la casella dell'attività puoi scegliere la skill che l'attività segue, e in un'attività già partita Cambia vale dal prossimo messaggio.
+- **Un'AI per ogni progetto:** nella pagina di un progetto c'è «AI per le nuove attività». Le nuove attività del progetto partono dall'AI e dal modello che scegli lì.
+- **Grassetto, corsivo ed elenchi nel riquadro dell'attività:** scritti, incollati o fatti con Ctrl+B e Ctrl+I (Cmd su Mac), e mostrati allo stesso modo nell'attività. Invio continua a inviare, anche dentro un elenco, e Maiusc+Invio passa alla voce successiva.
+- **Una Bacheca più larga:** in una finestra larga, l'elenco della Bacheca aggiunge le colonne «File» e «Fatta con», e ogni riga mostra l'ultima risposta dell'AI.
+- **Azzerare l'app o un progetto:** «Azzera Tost Work», in Aggiornamenti e reset, cancella attività, progetti e impostazioni, e «Azzera il progetto…», nel menu ⋯ di un progetto, cancella solo le attività di quel progetto. Tutti e due mostrano prima cosa sparisce e cosa resta. I file nelle tue cartelle, le skill e gli accessi restano.
+- **Aggiornare ogni AI dalle Impostazioni:** in Impostazioni > Account AI ogni AI mostra la versione di Claude Code o di Codex con cui funziona, con un pulsante Aggiorna.
+- **Messaggi più chiari:** un accesso scaduto, un piano che ha raggiunto il limite di utilizzo e una cartella che non risponde più hanno ognuno un messaggio nella lingua dell'app, che dice cosa fare.
+- **Cambiamenti più piccoli:** fai doppio clic sul titolo di un'attività per rinominarla. Il clic destro su un'attività nell'elenco di un progetto apre il suo menu. A una domanda a cui si adattano più risposte puoi spuntarne diverse. Da Intermedio, «Cosa fare» in una skill passa da Formattato a Markdown. E molte correzioni più piccole, dalle prove su Mac, Windows e Linux.
+
 ## 0.1.5-dev
 
 ### en
