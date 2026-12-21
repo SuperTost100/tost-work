@@ -261,6 +261,7 @@ export function Skills({
     void run(async () => {
       if (!(await leave())) return;
       const skill = await api.skills.create(t("skills.untitled"));
+      adopt(skill);
       put(skill, null);
       show(skill);
     });
@@ -269,6 +270,7 @@ export function Skills({
     setSaving(true);
     void run(async () => {
       const saved = await api.skills.save(open.id, draft);
+      if (blank.current?.id === open.id) blank.current = null;
       put(saved);
       // A new name moves the skill to a new folder: its trial goes with it.
       if (trialFor.current === open.id) trialFor.current = saved.id;
@@ -298,6 +300,36 @@ export function Skills({
     }
   };
   /**
+   * The skill "New skill" or the invitation made, until it's saved. Its folder exists from the start, so one the user
+   * leaves as it was made is taken back, as the invitation's is when the AI writes nothing: empty skills don't pile up.
+   */
+  const blank = useRef<Skill | null>(null);
+  const dropBlank = (made: Skill) => void takeBack(made).catch((err: unknown) => setError(errorText(err)));
+  const adopt = (made: Skill) => {
+    const before = blank.current;
+    blank.current = made;
+    if (before && before.id !== made.id) dropBlank(before);
+  };
+  // Another skill opened: the one made before goes if it's still empty.
+  useEffect(() => {
+    const made = blank.current;
+    if (made && openId !== made.id) {
+      blank.current = null;
+      dropBlank(made);
+    }
+  });
+  // Leaving Skills does the same.
+  const dropOnLeave = useRef(dropBlank);
+  dropOnLeave.current = dropBlank;
+  useEffect(
+    () => () => {
+      const made = blank.current;
+      blank.current = null;
+      if (made) dropOnLeave.current(made);
+    },
+    [],
+  );
+  /**
    * Has the AI write the open skill from the description, or with none open, as on the page's invitation, makes a new
    * skill to write into first. The draft fills the editor and nothing is saved until Save. A name the user typed
    * before stays theirs.
@@ -316,6 +348,7 @@ export function Skills({
         let target = open;
         if (!target) {
           made = target = await api.skills.create(t("skills.untitled"));
+          adopt(made);
           // Stopped, or Skills was left, while the skill was being made: the AI isn't asked.
           if (writingNow.current !== runId) return;
           put(target, null);

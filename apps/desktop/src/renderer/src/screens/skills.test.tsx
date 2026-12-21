@@ -76,6 +76,48 @@ describe("skills", () => {
     expect(screen.getByText(/^Version 1/)).toBeTruthy();
   });
 
+  it("takes back a new skill left as it was made, when another opens or Skills is left, and keeps a saved one", async () => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true });
+    await api.skills.create("Old one");
+    const own = async () => (await api.skills.list()).filter((s) => !s.builtIn).map((s) => s.title);
+    /** The page's New skill button, which a new skill's own row in the list shares its name with. */
+    const newSkill = async () => {
+      const button = (await screen.findAllByRole("button", { name: "New skill" })).find((b) =>
+        b.classList.contains("btn"),
+      );
+      if (!button) throw new Error("No New skill button");
+      await act(async () => {
+        fireEvent.click(button);
+      });
+    };
+    const view = render(<Root api={api} />);
+    await click("Skills");
+    await newSkill();
+    await screen.findByDisplayValue("New skill");
+    expect(await own()).toEqual(["New skill", "Old one"]);
+    await click("Old one");
+    await waitFor(async () => expect(await own()).toEqual(["Old one"]));
+
+    // A second New skill while the first is still empty leaves one, not two.
+    await newSkill();
+    await screen.findByDisplayValue("New skill");
+    await newSkill();
+    await waitFor(async () => expect(await own()).toEqual(["New skill", "Old one"]));
+
+    // Leaving Skills takes it back too.
+    await click("New task");
+    await waitFor(async () => expect(await own()).toEqual(["Old one"]));
+
+    // One that was saved stays.
+    await click("Skills");
+    await newSkill();
+    fireEvent.change(await screen.findByLabelText("Skill name"), { target: { value: "Kept" } });
+    await click("Save");
+    await click("Old one");
+    view.unmount();
+    expect((await own()).sort()).toEqual(["Kept", "Old one"]);
+  });
+
   it("asks before leaving unsaved changes, and deletes a skill once confirmed", async () => {
     const api = createMemoryApi();
     await api.skills.create("Brand voice");
