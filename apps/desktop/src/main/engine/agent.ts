@@ -634,12 +634,12 @@ export interface PutAside {
  *
  * The AI's commands keep running meanwhile and can swap a folder on the way for a link to somewhere else, so the entry
  * isn't deleted where it is. What goes is listed first, from the path, and then one rename moves the entry into a new
- * folder next to `folder`, where the AI can't write (a trial's folder sits in a folder of its own, trials.ts), and it's
- * deleted there. The folders on the way are checked again just before the rename, and the entry that arrives must be
- * the one checked, by device and inode. Otherwise something else came through a swapped folder: it isn't deleted, and
- * it isn't moved back either, since the path may now lead anywhere. It goes to `aside.folder` with a note of where it
- * came from, and the app's log names it. An entry the user's account can't delete, even once its folders are made
- * writable, stays in the folder next to `folder`, which the trials' cleanup empties.
+ * folder of `aside.folder`, outside the trials' folder, where the AI can't write, and it's deleted there. The folders
+ * on the way are checked again just before the rename, and the entry that arrives must be the one checked, by device
+ * and inode. Otherwise something else came through a swapped folder: it isn't deleted, and it isn't moved back either,
+ * since the path may now lead anywhere. It stays where it was moved, which no trial cleanup empties, with a note of
+ * where it came from, and the app's log names it. An entry the user's account can't delete, even once its folders are
+ * made writable, stays there too, and the log says so.
  *
  * shortcut: Node has no removal relative to an open folder (unlinkat), so a process of the trial that kept its working
  * folder inside the moved folder can still swap one of its subfolders for a link while rm or the chmod before a retry
@@ -676,7 +676,20 @@ export async function removeInside(folder: string, path: string, aside: PutAside
   const checked = await idOf(entry);
   if (!checked) return [];
   const listed = await filesAt(entry);
-  const bin = await mkdtemp(join(dirname(real), ".deleting-"));
+  // The entry moves into a folder of `aside.folder`, outside the trials' folder, so what turns out not to be the
+  // trial's own is already where no trial cleanup can delete it. Without that folder nothing is deleted.
+  const bin = join(aside.folder, `${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID().slice(0, 8)}`);
+  const made = await mkdir(bin, { recursive: true, mode: 0o700 }).then(
+    () => true,
+    (err: unknown) => {
+      aside.log("error", "A trial's deletion couldn't make the folder it moves files through", {
+        at: bin,
+        message: err instanceof Error ? err.message : String(err),
+      });
+      return false;
+    },
+  );
+  if (!made) return null;
   const moved = join(bin, "entry");
   const unchanged = async () => {
     for (const { at, id } of way) if (!same(await idOf(at), id)) return false;
@@ -699,13 +712,13 @@ export async function removeInside(folder: string, path: string, aside: PutAside
   }
   if (!arrived) return [];
   if (!same(await idOf(moved), checked)) {
-    await putAside(bin, moved, entry, aside);
+    await keepAside(bin, entry, aside);
     return null;
   }
   await rm(bin, { recursive: true, force: true })
     .catch(() => writable(moved).then(() => rm(bin, { recursive: true, force: true })))
     .catch((err: unknown) =>
-      aside.log("warn", "A trial's deletion couldn't delete a file, which the trials' cleanup tries again", {
+      aside.log("warn", "A trial's deletion couldn't delete a trial's file, which stays where it was moved", {
         at: bin,
         message: err instanceof Error ? err.message : String(err),
       }),
@@ -714,33 +727,25 @@ export async function removeInside(folder: string, path: string, aside: PutAside
 }
 
 /**
- * Keeps an entry that came into a trial's deletion from outside: in a new folder of `aside.folder`, as "entry", next
- * to from.txt, which says where it came from. When that fails it stays in `bin`, and the log says where.
+ * Notes where an entry that came into a trial's deletion from outside was found: it stays as "entry" in `bin`, which
+ * is outside the trials' folder, next to from.txt.
  */
-async function putAside(bin: string, moved: string, from: string, aside: PutAside): Promise<void> {
-  const at = join(aside.folder, `${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID().slice(0, 8)}`);
-  try {
-    await mkdir(at, { recursive: true, mode: 0o700 });
-    await rename(moved, join(at, "entry"));
-  } catch (err) {
-    aside.log("error", "A trial's deletion found a file from outside its folder and couldn't put it aside", {
-      from,
-      at: moved,
-      message: err instanceof Error ? err.message : String(err),
-    });
-    return;
-  }
+async function keepAside(bin: string, from: string, aside: PutAside): Promise<void> {
   // Where the swapped folder led, when it still leads somewhere: most likely where the entry belongs.
   const led = await realpath(dirname(from)).then(
     (dir) => (dir === dirname(from) ? null : join(dir, basename(from))),
     () => null,
   );
   await writeFile(
-    join(at, "from.txt"),
+    join(bin, "from.txt"),
     `Tost Work moved "entry" here from ${from} while a skill's trial deleted a file there: a folder on the way had been swapped, so it wasn't the trial's file.\n${led ? `That folder led to ${dirname(led)}, so it most likely belongs at ${led}.\n` : ""}`,
+  ).catch((err: unknown) =>
+    aside.log("error", "A trial's deletion couldn't write where a file it put aside came from", {
+      at: bin,
+      message: err instanceof Error ? err.message : String(err),
+    }),
   );
-  await rm(bin, { recursive: true, force: true });
-  aside.log("warn", "A trial's deletion found a file from outside its folder and put it aside", { from, at });
+  aside.log("warn", "A trial's deletion found a file from outside its folder and put it aside", { from, at: bin });
 }
 
 /**

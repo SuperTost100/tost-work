@@ -130,12 +130,20 @@ describe.skipIf(process.platform === "win32")("deleting inside a trial's folder"
     expect(logged).toEqual([]);
   });
 
-  it("leaves an entry it can't delete in its bin next to the folder, for the trials' cleanup", async () => {
-    race.rmFails = join(root, "trial", ".deleting-");
+  it("leaves an entry it can't delete where it moved it, outside the trial's folder", async () => {
+    race.rmFails = aside;
     expect(await remove("out")).toEqual([join(folder, "out"), join(folder, "out", "a.txt")]);
     expect(await lstat(join(folder, "out")).catch(() => null)).toBeNull();
-    expect((await readdir(join(root, "trial"))).filter((name) => name.startsWith(".deleting-"))).toHaveLength(1);
+    expect(await readdir(join(root, "trial"))).toEqual(["files"]);
+    expect(await readdir(aside)).toHaveLength(1);
     expect(logged).toEqual([["warn", expect.stringContaining("couldn't delete"), expect.anything()]]);
+  });
+
+  it("deletes nothing when it can't make the folder it moves files through", async () => {
+    await writeFile(aside, "a file where the folder should be");
+    expect(await remove("out/a.txt")).toBeNull();
+    expect(await readFile(join(folder, "out", "a.txt"), "utf8")).toBe("copy");
+    expect(logged).toEqual([["error", expect.stringContaining("couldn't make"), expect.anything()]]);
   });
 
   it("refuses a path through a link, even one that leads inside", async () => {
