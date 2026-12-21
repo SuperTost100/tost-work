@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { lstat, mkdtemp, readdir, readFile, realpath, rm, stat } from "node:fs/promises";
+import { lstat, mkdtemp, readdir, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, extname, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { ApprovalDecision, ApprovalRequest, Funnel } from "cli-funnel";
 import { type MessageKey, translate, trashName } from "../../shared/i18n";
 import type {
@@ -586,6 +586,71 @@ export async function filesAt(path: string): Promise<string[]> {
   const found = [path];
   for (const name of await readdir(path)) found.push(...(await filesAt(join(path, name))));
   return found;
+}
+
+/**
+ * Deletes a file or folder inside `folder`, a trial's, and returns what went, named under `resolve(folder, path)`. It
+ * deletes nothing when the path is outside the folder, is the folder itself, or goes through a link on the way, even one
+ * that leads back inside.
+ *
+ * The AI's commands keep running meanwhile and can swap a folder on the way for a link to somewhere else, so the entry
+ * isn't deleted where it is. One rename moves it into a new folder next to `folder`, where the AI can't write (a trial's
+ * folder sits in a folder of its own, trials.ts), and it's deleted there. The folders on the way are checked again just
+ * before the rename, and the entry that arrives must be the one checked, by device and inode. Otherwise something else
+ * came through a swapped folder: it goes back where it came from and nothing is deleted.
+ *
+ * shortcut: Node has no removal relative to an open folder (unlinkat), so a process of the trial that kept its working
+ * folder inside the moved folder can still swap one of its subfolders for a link while rm walks it, and rm then deletes
+ * through that link. Closing it needs a native fd-relative removal, or the removal run inside the trial's sandbox; do
+ * that if trials ever run where nothing confines their commands.
+ */
+export async function removeInside(folder: string, path: string): Promise<string[]> {
+  const real = await realpath(folder);
+  const target = resolve(folder, path);
+  // The path from the folder as given or, as on a Mac where /var is /private/var, from its real path.
+  const rel = [resolve(folder), real]
+    .map((from) => relative(from, target))
+    .find((r) => r !== "" && r !== ".." && !r.startsWith(`..${sep}`) && !isAbsolute(r));
+  if (!rel) return [];
+  const names = rel.split(sep);
+  const last = names.pop() as string;
+  let parent = real;
+  for (const name of names) {
+    parent = join(parent, name);
+    const info = await lstat(parent).catch(() => null);
+    if (!info?.isDirectory()) return [];
+  }
+  const entry = join(parent, last);
+  const checked = await lstat(entry).catch(() => null);
+  if (!checked) return [];
+  const bin = await mkdtemp(join(dirname(real), ".deleting-"));
+  const moved = join(bin, "entry");
+  const same = (info: { dev: number; ino: number } | null) => info?.dev === checked.dev && info.ino === checked.ino;
+  let arrived = false;
+  try {
+    // A folder on the way that became a link, or an entry the AI deleted itself meanwhile, leaves nothing to do.
+    if ((await realpath(parent).catch(() => null)) === parent)
+      arrived = await rename(entry, moved).then(
+        () => true,
+        (err: NodeJS.ErrnoException) => {
+          if (err.code === "ENOENT") return false;
+          throw err;
+        },
+      );
+  } finally {
+    if (!arrived) await rm(bin, { recursive: true, force: true });
+  }
+  if (!arrived) return [];
+  if (!same(await lstat(moved).catch(() => null))) {
+    // Not the entry checked: it goes back through the same path, and the folder is left as it is if that fails, so
+    // nothing that came from outside is ever deleted.
+    await rename(moved, entry);
+    await rm(bin, { recursive: true, force: true });
+    return [];
+  }
+  const gone = await filesAt(moved);
+  await rm(bin, { recursive: true, force: true });
+  return gone.map((file) => target + file.slice(moved.length));
 }
 
 /**
@@ -2068,11 +2133,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
    */
   private async trialDelete(live: Live, paths: string[]): Promise<void> {
     for (const path of paths) {
-      if (await outside(live.workdir, path)) continue;
-      const target = resolve(live.workdir, path);
-      const gone = await filesAt(target);
-      await rm(target, { recursive: true, force: true });
-      for (const file of gone)
+      for (const file of await removeInside(live.workdir, path))
         live.channel.push({ type: "file", change: { path: file, kind: "delete", role: "made" } });
     }
   }
