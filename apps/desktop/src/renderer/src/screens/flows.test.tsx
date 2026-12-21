@@ -527,6 +527,24 @@ describe("quick edit", () => {
     expect(await screen.findByText("constructor")).toBeTruthy();
   });
 
+  it("says the original stays as it is only when there is an original file", async () => {
+    const api = createMemoryApi();
+    await api.tasks.start({ projectId: null, brief: "Write a greeting", attachments: [] });
+    await api.tasks.start({ projectId: null, brief: "Fix the typos", attachments: ["/home/giulia/letter.docx"] });
+    render(<App userName="Giulia" api={api} />);
+    const open = async (title: RegExp) => {
+      const [row] = await screen.findAllByText(title);
+      await act(async () => {
+        fireEvent.click(row as HTMLElement);
+      });
+    };
+    await open(/Write a greeting/);
+    expect(await screen.findByText("What changed")).toBeTruthy();
+    expect(pageStatus().textContent).toBe("");
+    await open(/Fix the typos/);
+    await waitFor(() => expect(pageStatus().textContent).toBe("Your original isn't touched"));
+  });
+
   it("attaches a file, saves a copy and takes another instruction", async () => {
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} />);
