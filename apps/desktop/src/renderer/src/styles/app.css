@@ -1065,6 +1065,64 @@ textarea {
 .composer textarea::placeholder {
   color: var(--t3);
 }
+/* The task box's text, formatted: the same size and spacing as the plain text field it replaced. */
+.composer-text {
+  padding: 14px 16px 6px;
+}
+.composer .md-editor {
+  margin: 0;
+}
+.composer .md-editor .ProseMirror {
+  min-height: var(--text-min, 56px);
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 0;
+  border-radius: 0;
+  font:
+    400 15px / 1.55 "Schibsted Grotesk",
+    sans-serif;
+}
+.home-col .composer .md-editor .ProseMirror {
+  max-height: calc(8lh + 20px);
+}
+/* The placeholder and the text share one cell, so a placeholder that wraps makes the box taller, as the plain field
+   did, instead of running over the buttons. */
+.composer .md-body {
+  display: grid;
+}
+.composer .md-body > :not(.md-bubble) {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.composer .md-placeholder {
+  position: static;
+  font-size: 15px;
+  line-height: 1.55;
+}
+/* A blank line between paragraphs stays a blank line; a list follows its line as in the mockup, with no gap. */
+:is(.composer .md-editor .ProseMirror, .you-text) p {
+  margin: 0;
+}
+:is(.composer .md-editor .ProseMirror, .you-text) :is(p, ul, ol) + p {
+  margin-top: 1lh;
+}
+:is(.composer .md-editor .ProseMirror, .you-text) :is(ul, ol) {
+  margin: 2px 0 0;
+  padding-left: 24px;
+}
+:is(.composer .md-editor .ProseMirror, .you-text) li + li {
+  margin-top: 2px;
+}
+.composer .md-editor.readonly .ProseMirror {
+  cursor: default;
+}
+/* The message as sent, formatted: Markdown's own spacing, not the line breaks of its text. */
+.you-text {
+  white-space: normal;
+}
+.you-text > :first-child {
+  margin-top: 0;
+}
 .composer .in {
   display: flex;
   align-items: center;
@@ -2179,10 +2237,9 @@ textarea {
   font-weight: 800;
   letter-spacing: -0.03em;
 }
-/* At the width the Projects and Jobs pages use, with its title and rows 40px in, where theirs are. */
+/* The whole width of the page, with its title and rows 40px in, where the Projects and Jobs pages have theirs. */
 .board-wrap {
   width: 100%;
-  max-width: 1040px;
   padding: 0 8px;
 }
 .thead,
@@ -2260,7 +2317,6 @@ textarea {
   flex-direction: column;
 }
 .board-wrap.wide {
-  max-width: none;
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
@@ -2375,6 +2431,60 @@ h2.gh {
   }
   .board-list .bproj {
     display: none;
+  }
+}
+/* A wider list gains columns: from 1180px the files a task made, and from 1480px the skill and the AI it was made with.
+   Once the files have their column, a finished task's line says what the AI answered instead of naming them. */
+.board-list :is(.thead, .brow) :is(.bfiles, .bwith),
+.brow .s-says {
+  display: none;
+}
+.brow :is(.bfiles, .bwith) {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.bfiles .bf {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.brow .bfiles .bf > .ic {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--t3);
+  /* The icon's mask would take the click meant for the row under it. */
+  pointer-events: none;
+}
+.bfiles .more-n {
+  flex: none;
+}
+.bfiles .more-n,
+.bwith .ai {
+  color: var(--t3);
+}
+.brow .bwith .truncate {
+  display: block;
+}
+@container (min-width: 1180px) {
+  .board-list :is(.thead, .brow) {
+    grid-template-columns: 46px minmax(0, 2.3fr) minmax(0, 1.3fr) minmax(0, 0.9fr) 96px 24px;
+  }
+  .board-list :is(.thead, .brow) .bfiles,
+  .brow .s-says {
+    display: block;
+  }
+  .brow .s-says + .s-line {
+    display: none;
+  }
+}
+@container (min-width: 1480px) {
+  .board-list :is(.thead, .brow) {
+    grid-template-columns: 46px minmax(0, 2.2fr) minmax(0, 1.25fr) minmax(0, 0.8fr) minmax(0, 1fr) 96px 24px;
+  }
+  .board-list :is(.thead, .brow) .bwith {
+    display: block;
   }
 }
 
@@ -3664,6 +3774,9 @@ ins {
   font-variant-numeric: normal;
   color: var(--t2);
 }
+.you-text li::marker {
+  font-variant-numeric: normal;
+}
 .md-editor .ProseMirror blockquote {
   padding-left: 14px;
   border-left: 2px solid var(--line);
@@ -4891,10 +5004,11 @@ input:not([type="radio"], [type="checkbox"], .input):focus-visible {
   outline: none;
 }
 /* A text box shows its focus on its own frame, so the keyboard ring above stays off it. */
-:root[data-keys] textarea:not(.input):focus-visible {
+:root[data-keys] textarea:not(.input):focus-visible,
+:root[data-keys] .composer .ProseMirror:focus-visible {
   outline: none;
 }
-:root[data-keys] .composer:has(textarea:focus-visible) {
+:root[data-keys] .composer:has(textarea:focus-visible, .ProseMirror:focus-visible) {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }

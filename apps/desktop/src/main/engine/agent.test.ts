@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, realpath, rm, stat, symlink, writeFile } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FunnelEvent, RunRequest } from "cli-funnel";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Decision, EngineEvent, Level, Project, Skill, Task } from "../../shared/model";
 import { applyEvent } from "../../shared/reduce";
 import type { SandboxReadiness } from "../../shared/sandbox";
@@ -223,6 +223,23 @@ describe("AgentEngine", () => {
     await run(task({ brief: lines }));
     await run(task({ sessionId: "s1" }), "Shorter,\n\nand in Italian");
     expect(inputs.map((i) => i.prompt)).toEqual([lines, "Shorter,\n\nand in Italian"]);
+  });
+
+  it("sends the task box's Markdown, bold and lists included, the same to Codex and to Claude Code", async () => {
+    const brief = "Prepara l'offerta **con i prezzi nuovi**.\nRicordati di:\n\n- usare il *modello*\n- le date";
+    const reply = "Aggiungi:\n\n1. la **validità**\n2. il referente";
+    const { inputs, run } = setup(async () => ({ text: "ok" }));
+    for (const provider of ["codex", "claude"] as const) {
+      const model = provider === "codex" ? "gpt-6-sol" : "claude-sonnet-5-5";
+      await run(task({ provider, model, brief }));
+      await run(task({ provider, model, brief, sessionId: "s1" }), reply);
+    }
+    expect(inputs.map((i) => [i.selection?.provider, i.prompt])).toEqual([
+      ["codex", brief],
+      ["codex", reply],
+      ["claude", brief],
+      ["claude", reply],
+    ]);
   });
 
   it("puts ask_user's question on the task and tells the agent to end its turn", async () => {
@@ -2834,6 +2851,18 @@ describe("a one-off answer, as a skill being written", () => {
     );
     // The window still learns which AI it was, to name it.
     expect(started).toEqual(["codex"]);
+  });
+
+  it("answers nothing, rather than an offline error, when stopped while it picks the AI", async () => {
+    const { funnel } = fakeFunnel(async () => ({ text: "" }));
+    const offline = new AgentEngine(funnel, () => "en", { ...PASSES, online: () => false });
+    const controller = new AbortController();
+    const pick = offline.defaults.bind(offline);
+    vi.spyOn(offline, "defaults").mockImplementation(async (p) => {
+      controller.abort();
+      return pick(p);
+    });
+    expect(await ask(offline, { signal: controller.signal }).answer).toBeNull();
   });
 });
 

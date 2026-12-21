@@ -272,6 +272,28 @@ export function Skills({
     }).finally(() => setSaving(false));
   };
   /**
+   * The skill the invitation made, taken back when its attempt ends with no draft: nothing is kept until Save. Only while
+   * it's still as it was made, so a file added to it meanwhile keeps it.
+   */
+  const takeBack = async (made: Skill) => {
+    const now = (await api.skills.list()).find((s) => s.id === made.id);
+    if (!now || now.title !== made.title || now.description || now.steps || now.files.length || now.version) return;
+    // The AI was asked again on it in the meantime: that attempt decides.
+    if (writingNow.current && current.current.openId === made.id) return;
+    await api.skills.remove(made.id);
+    const wasOpen = current.current.openId === made.id;
+    current.current = {
+      skills: (current.current.skills ?? []).filter((s) => s.id !== made.id),
+      openId: wasOpen ? null : current.current.openId,
+    };
+    setSkills((list) => (list ?? []).filter((s) => s.id !== made.id));
+    // Back to the invitation, with the description and the reason it failed still there.
+    if (wasOpen) {
+      setOpenId(null);
+      setDraft(null);
+    }
+  };
+  /**
    * Has the AI write the open skill from the description, or with none open, as on the page's invitation, makes a new
    * skill to write into first. The draft fills the editor and nothing is saved until Save. A name the user typed
    * before stays theirs.
@@ -284,10 +306,14 @@ export function Skills({
     setMakeError(null);
     setWriting({ runId, ai: "", fields: {} });
     void (async () => {
+      let made: Skill | null = null;
+      let drafted = false;
       try {
         let target = open;
         if (!target) {
-          target = await api.skills.create(t("skills.untitled"));
+          made = target = await api.skills.create(t("skills.untitled"));
+          // Stopped, or Skills was left, while the skill was being made: the AI isn't asked.
+          if (writingNow.current !== runId) return;
           put(target, null);
           show(target, true);
           writingNow.current = runId;
@@ -300,6 +326,7 @@ export function Skills({
         writingNow.current = null;
         setWriting(null);
         if (!result) return;
+        drafted = true;
         const saved = target;
         setDraft((d) => {
           const now = d ?? draftOf(saved);
@@ -314,6 +341,8 @@ export function Skills({
         writingNow.current = null;
         setWriting(null);
         setMakeError(errorText(err));
+      } finally {
+        if (made && !drafted) await takeBack(made).catch((err: unknown) => setError(errorText(err)));
       }
     })();
   };
@@ -794,7 +823,7 @@ export function Skills({
                   </div>
                 )}
               </div>
-              {arrived ? (
+              {arrived && arrived.steps === undefined ? (
                 <Skeleton of="steps" />
               ) : view === "markdown" ? (
                 <textarea
@@ -803,9 +832,9 @@ export function Skills({
                   aria-label={t("skills.stepsMarkdown")}
                   spellCheck={false}
                   translate="no"
-                  readOnly={open.builtIn}
+                  readOnly={open.builtIn || writing !== null}
                   placeholder={t("skills.stepsHint")}
-                  value={draft.steps}
+                  value={arrived?.steps ?? draft.steps}
                   onChange={(e) => setDraft({ ...draft, steps: e.target.value })}
                 />
               ) : (
@@ -838,9 +867,9 @@ export function Skills({
                     key={`${open.id}-${filled}`}
                     id="skill-steps"
                     label={t("skills.steps")}
-                    readOnly={open.builtIn}
+                    readOnly={open.builtIn || writing !== null}
                     placeholder={t("skills.stepsHint")}
-                    value={draft.steps}
+                    value={arrived?.steps ?? draft.steps}
                     onChange={(steps) => setDraft((d) => (d ? { ...d, steps } : d))}
                     onRawLines={(lines) => setRaw({ id: open.id, lines })}
                     keepRaw

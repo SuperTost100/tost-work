@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
@@ -70,8 +70,11 @@ describe("the project page's folder row", () => {
     // The project is the same one, with only its folder changed.
     expect(await api.projects.list()).toEqual([{ ...project, folder: RENAMED }]);
     // The button the focus was on is gone, so the focus goes to the task box.
-    await act(() => new Promise(requestAnimationFrame));
-    expect(document.activeElement?.tagName).toBe("TEXTAREA");
+    // The box's editor may still be mounting, and takes the focus once it is.
+    await waitFor(() => {
+      expect(document.activeElement?.closest(".composer")).toBeTruthy();
+      expect(document.activeElement?.getAttribute("role")).toBe("textbox");
+    });
   });
 
   it("opens one picker for a double click, and another once it closed", async () => {

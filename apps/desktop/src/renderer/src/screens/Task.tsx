@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ApprovalCard } from "@/components/Approval";
 import { type Attachments, attachments, Composer } from "@/components/Composer";
 import { CallDetail, DebugStrip, useDebugLog } from "@/components/DebugDetails";
@@ -39,7 +39,7 @@ import {
   type Task as TaskT,
   toReview,
 } from "../../../shared/model";
-import { AgentMessage, CopyButton, SentAt, TypedMessage } from "../components/AgentMessage";
+import { AgentMessage, CopyButton, messageHtml, messagePlain, SentAt, TypedMessage } from "../components/AgentMessage";
 import { WorkingDots } from "../components/TaskTag";
 
 /**
@@ -549,6 +549,7 @@ function QuestionCard({
   return (
     <Composer
       className="asking"
+      plain
       value={draft}
       onChange={onDraft}
       onSubmit={submit}
@@ -896,7 +897,38 @@ function AnswerLine({ answers, files, at }: { answers: AnsweredQuestion[]; files
 /** Characters of a message shown before the rest folds away behind "Show all". */
 const FOLD_AT = 1200;
 
-/** A message the user wrote, folded when it's long, such as a pasted email. */
+/**
+ * A message the user wrote in the task box, with its bold, italic and lists, folded when it's long, such as a pasted
+ * email. The fold cuts the Markdown, so a bold cut in two shows its "**" until the message opens.
+ */
+function BoxText({ text }: { text: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const long = text.length > FOLD_AT;
+  const shown = long && !open ? `${text.slice(0, FOLD_AT).trimEnd()}…` : text;
+  const html = useMemo(() => messageHtml(shown).trim(), [shown]);
+  useEffect(() => {
+    if (ref.current) ref.current.innerHTML = html;
+  }, [html]);
+  return (
+    <>
+      <div className="you-text" ref={ref} />
+      {long && (
+        <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {t(open ? "task.showLess" : "task.showAll")}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** The user's message, copied with its formatting where it's pasted, and without its Markdown marks as plain text. */
+function BoxCopy({ text, at }: { text: string; at: string }) {
+  return <CopyButton text={() => messagePlain(messageHtml(text))} html={() => messageHtml(text)} at={at} />;
+}
+
+/** An answer the user wrote, folded when it's long. */
 function LongText({ text }: { text: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -1265,10 +1297,10 @@ export function Task({
           <div className="msg mine" style={{ marginTop: 18 }}>
             {/* Files sent without a message show alone, with nothing to copy. */}
             <div className="you">
-              {m.text && <LongText text={m.text} />}
+              {m.text && <BoxText text={m.text} />}
               <AttachedFiles paths={m.attachments} />
             </div>
-            {m.text && <CopyButton text={() => m.text} at={m.at} />}
+            {m.text && <BoxCopy text={m.text} at={m.at} />}
           </div>
         ) : typing?.index === i ? (
           <TypedMessage text={m.text} from={typing.from} onShown={follow} at={m.at} />
@@ -1429,10 +1461,10 @@ export function Task({
                 {debug && <DebugStrip task={task} view={log} />}
                 <div className="msg mine">
                   <div className="you">
-                    {task.brief && <LongText text={task.brief} />}
+                    {task.brief && <BoxText text={task.brief} />}
                     <AttachedFiles paths={task.messages[0]?.attachments ?? firstFiles(task)} />
                   </div>
-                  {task.brief && <CopyButton text={() => task.brief} at={task.messages[0]?.at ?? task.createdAt} />}
+                  {task.brief && <BoxCopy text={task.brief} at={task.messages[0]?.at ?? task.createdAt} />}
                 </div>
                 {turnsOf(task.messages).map((r) => (
                   <Fragment key={r.start}>

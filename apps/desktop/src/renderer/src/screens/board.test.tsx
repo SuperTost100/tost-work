@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { createMemoryApi, type MemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
-import { Board } from "@/screens/Board";
+import { answerLine, Board } from "@/screens/Board";
+import { textOf, write } from "@/testing";
 import { DEFAULT_SETTINGS, type Task } from "../../../shared/model";
 
 const intermediate = { name: "Giulia", level: "intermediate" as const, setupDone: true };
@@ -73,7 +74,8 @@ describe("the board", () => {
     expect(within(await group("Drafts")).getByText("Brief written, not started")).toBeTruthy();
     const done = await group("Done in the last 7 days");
     expect(within(done).getByText("to check")).toBeTruthy();
-    expect(within(done).getByText("Proposta.docx")).toBeTruthy();
+    // In the line under the name, and in the Files column, which only a wide list shows.
+    expect(within(done).getAllByText("Proposta.docx")).toHaveLength(2);
     // Each row names its project.
     expect(within(done).getByText("Proposals")).toBeTruthy();
 
@@ -93,10 +95,10 @@ describe("the board", () => {
     const start = vi.spyOn(api.tasks, "start");
     render(<Root api={api} />);
     const box = await screen.findByRole("textbox", { name: "What should get done?" });
-    fireEvent.change(box, { target: { value: "Draft the newsletter" } });
+    await write(box, "Draft the newsletter");
     await click(button("Save for later"));
 
-    expect((box as HTMLTextAreaElement).value).toBe("");
+    expect(textOf(box)).toBe("");
     expect(start).not.toHaveBeenCalled();
     const [saved] = await api.tasks.listAll();
     expect(saved).toMatchObject({ status: "draft", brief: "Draft the newsletter", projectId: "p1" });
@@ -111,7 +113,7 @@ describe("the board", () => {
     await openBoard(api);
     await click(button("New"));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("What should get done"), { target: { value: "Rewrite About" } });
+    await write(within(dialog).getByLabelText("What should get done"), "Rewrite About");
     fireEvent.change(within(dialog).getByLabelText("Project"), { target: { value: "p2" } });
     await click(within(dialog).getByRole("button", { name: "Save for later" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -182,6 +184,19 @@ describe("the board", () => {
     expect(within(panel).getByText(/contracts\.xlsx/)).toBeTruthy();
     await click(within(panel).getByRole("button", { name: "Allow overwrite" }));
     expect(decide).toHaveBeenCalledWith(ids.approving, "allow");
+  });
+
+  it("shows a brief written with bold and lists as plain text in the side panel", async () => {
+    const api = createMemoryApi(intermediate);
+    await api.tasks.saveForLater({
+      projectId: null,
+      brief: "**Scrivi** tre casi\n\n- uno *breve*\n- due",
+      attachments: [],
+    });
+    await openBoard(api);
+    await click(await row("Scrivi tre casi"));
+    const panel = await screen.findByRole("complementary", { name: "Scrivi tre casi" });
+    expect(panel.querySelector(".bbrief")?.textContent).toBe("Scrivi tre casi\n\nuno breve\ndue");
   });
 
   it("opens a summary beside the list, which Escape or a second click closes", async () => {
@@ -374,7 +389,7 @@ describe("the task menu on the board", () => {
     api.pickInMenu("rename");
     await click(inBoard().getByRole("button", { name: "More for Write three case studies" }));
     const field = within(await group("Drafts")).getByRole("textbox", { name: "Rename" });
-    fireEvent.change(field, { target: { value: "Case studies" } });
+    await write(field, "Case studies");
     await act(async () => {
       fireEvent.keyDown(field, { key: "Enter" });
     });
@@ -385,7 +400,7 @@ describe("the task menu on the board", () => {
     const panel = await screen.findByRole("complementary", { name: "Case studies" });
     await click(within(panel).getByRole("button", { name: "More for Case studies" }));
     const inPanel = within(panel).getByRole("textbox", { name: "Rename" });
-    fireEvent.change(inPanel, { target: { value: "Three case studies" } });
+    await write(inPanel, "Three case studies");
     // Escape keeps the old name, and leaves the panel open.
     fireEvent.keyDown(inPanel, { key: "Escape" });
     expect(within(panel).queryByRole("textbox")).toBeNull();
@@ -418,14 +433,14 @@ describe("a task saved for later, opened", () => {
     render(<Root api={api} />);
     await openRecent(/Write three case studies/);
 
-    const box = (await screen.findByRole("textbox", { name: "What should get done?" })) as HTMLTextAreaElement;
-    expect(box.value).toBe("Write three case studies");
+    const box = await screen.findByRole("textbox", { name: "What should get done?" });
+    await waitFor(() => expect(textOf(box)).toBe("Write three case studies"));
     expect(screen.getByRole("button", { name: "Remove notes.txt" })).toBeTruthy();
     const saveChanges = screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement;
     // Nothing to save until something changes.
     expect(saveChanges.disabled).toBe(true);
 
-    fireEvent.change(box, { target: { value: "Write two case studies" } });
+    await write(box, "Write two case studies");
     await click(screen.getByRole("button", { name: "Remove notes.txt" }));
     await click(document.querySelector(".under .pick") as HTMLElement);
     await click(await screen.findByRole("menuitem", { name: "Website" }));
@@ -451,7 +466,7 @@ describe("a task saved for later, opened", () => {
     render(<Root api={api} />);
     await openRecent(/Write three case studies/);
     const box = await screen.findByRole("textbox", { name: "What should get done?" });
-    fireEvent.change(box, { target: { value: "Write one case study, for Alpi" } });
+    await write(box, "Write one case study, for Alpi");
     await click(button("Start"));
 
     expect(await screen.findByText("Who pays the insurance?")).toBeTruthy();
@@ -502,7 +517,7 @@ describe("the message after saving for later", () => {
     await api.projects.create({ name: "Proposals", folder: "/home/giulia/Proposals" });
     render(<Root api={api} />);
     const box = await screen.findByRole("textbox", { name: "What should get done?" });
-    fireEvent.change(box, { target: { value: "Draft the newsletter" } });
+    await write(box, "Draft the newsletter");
     await click(button("Save for later"));
     const status = document.querySelector(".toasts [role=status]") as HTMLElement;
     expect(within(status).getByText("Saved to Drafts")).toBeTruthy();
@@ -517,7 +532,7 @@ describe("the message after saving for later", () => {
     await openBoard(api);
     await click(button("New"));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("What should get done"), { target: { value: "Rewrite About" } });
+    await write(within(dialog).getByLabelText("What should get done"), "Rewrite About");
     await click(within(dialog).getByRole("button", { name: "Save for later" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await screen.findByText("Saved to Drafts")).toBeTruthy();
@@ -673,5 +688,188 @@ describe("a running task's line", () => {
     const running = await group("Running");
     expect(within(running).getByText("Working on it")).toBeTruthy();
     expect(within(running).getByText("Step 2 of 3 · Write the quote")).toBeTruthy();
+  });
+});
+
+describe("the list's wide columns", () => {
+  const at = new Date(Date.UTC(2026, 9, 26, 9)).toISOString();
+  const made = (name: string) => ({ path: `/tmp/${name}`, kind: "add" as const, role: "made" as const });
+  const task = (id: string, extra: Partial<Task>): Task => ({
+    id,
+    projectId: null,
+    title: id,
+    brief: id,
+    attachments: [],
+    workdir: "/tmp",
+    provider: "codex",
+    model: "gpt-6.1-terra",
+    effort: "medium",
+    choice: "balanced",
+    status: "done",
+    reviewedAt: at,
+    steps: [],
+    files: [],
+    messages: [],
+    question: null,
+    approval: null,
+    review: null,
+    error: null,
+    createdAt: at,
+    updatedAt: at,
+    ...extra,
+  });
+  const board = (tasks: Task[]) =>
+    render(
+      <ConfirmProvider>
+        <Board
+          api={createMemoryApi(intermediate)}
+          tasks={tasks}
+          projects={[]}
+          settings={{ ...DEFAULT_SETTINGS, ...intermediate }}
+          onSettings={() => {}}
+          allowNoProject
+          onOpenTask={() => {}}
+          onTaskChanged={() => {}}
+          onSavedForLater={() => {}}
+          onTaskMenu={() => {}}
+          onError={() => {}}
+          skills={[{ id: "proposals", title: "Sales proposals" }]}
+        />
+      </ConfirmProvider>,
+    );
+  const rowOf = async (name: string) => (await row(name)).parentElement as HTMLElement;
+  const column = (el: HTMLElement, name: "bfiles" | "bwith") => el.querySelector(`.${name}`)?.textContent;
+
+  it("names two files a task made, then how many more, leaving out the ones it deleted", async () => {
+    board([
+      task("Three files", {
+        files: [
+          made("offer.docx"),
+          made("prices.xlsx"),
+          { path: "/tmp/old.pdf", kind: "delete", role: "made" },
+          made("notes.pdf"),
+          { path: "/tmp/brief.pdf", kind: "update", role: "used" },
+        ],
+      }),
+      task("One file", { files: [made("table.xlsx")] }),
+    ]);
+    expect(column(await rowOf("Three files"), "bfiles")).toBe("offer.docxprices.xlsx+1");
+    expect(column(await rowOf("One file"), "bfiles")).toBe("table.xlsx");
+  });
+
+  it("gives a finished task's answer as a line of its own, kept apart from the line that names its files", async () => {
+    board([
+      task("Answered", {
+        files: [made("offer.docx")],
+        messages: [
+          { from: "user", text: "Write it", at },
+          { from: "agent", text: "Working on it.", at },
+          { from: "agent", text: "I wrote the **offer**, with the 2027 prices.", at },
+        ],
+      }),
+      task("Failed", { status: "failed", error: "No network", messages: [{ from: "agent", text: "Halfway", at }] }),
+    ]);
+    const answered = await rowOf("Answered");
+    expect(answered.querySelector(".s-says")?.textContent).toBe("I wrote the offer, with the 2027 prices.");
+    expect(answered.querySelector(".s-line")?.textContent).toBe("offer.docx");
+    // A task that didn't finish keeps its one line, which says what went wrong.
+    const failed = await rowOf("Failed");
+    expect(failed.querySelector(".s-says")).toBeNull();
+    expect(failed.querySelector(".s-line")?.textContent).toBe("Something went wrong: No network");
+  });
+
+  it("says which skill and AI made the task, and nothing for one saved for later", async () => {
+    board([
+      task("Chosen skill", { skillsChosen: ["proposals"], skillsUsed: ["@word", "proposals"], provider: "claude" }),
+      task("Read a guide", { skillsUsed: ["@word"], choice: "custom", model: "gpt-6.1-sol" }),
+      task("No skill", { choice: "fast" }),
+      task("Saved", { status: "draft", reviewedAt: undefined }),
+    ]);
+    expect(column(await rowOf("Chosen skill"), "bwith")).toBe("Sales proposalsClaude · Balanced");
+    // A skill missing from the list shows by its folder name.
+    expect(column(await rowOf("Read a guide"), "bwith")).toBe("wordChatGPT · GPT-6.1 Sol");
+    expect(column(await rowOf("No skill"), "bwith")).toBe("ChatGPT · Fast");
+    expect(column(await rowOf("Saved"), "bwith")).toBe("");
+  });
+});
+
+describe("the list's skill titles", () => {
+  it("come from the skills list even when the Skills section is off", async () => {
+    const api = createMemoryApi({ ...intermediate, sections: { skills: false } });
+    const project = await api.projects.create({ name: "Proposals", folder: "/home/giulia/Proposals" });
+    const made = await api.tasks.start({ projectId: project.id, brief: "Write the offer" });
+    api.emit(made.id, { type: "activity", kind: "skill", target: "@word" });
+    await api.tasks.answer(made.id, ["Yes"]);
+    const guide = (await api.skills.list()).find((s) => s.id === "@word");
+    await openBoard(api);
+    const with_ = (await row("Write the offer")).parentElement?.querySelector(".bwith")?.textContent ?? "";
+    expect(guide?.title).toBeTruthy();
+    expect(with_.startsWith(guide?.title ?? "-")).toBe(true);
+  });
+
+  it("with Skills off, are read only while the board is open", async () => {
+    const api = createMemoryApi({ ...intermediate, sections: { skills: false } });
+    const list = vi.spyOn(api.skills, "list");
+    render(<Root api={api} />);
+    await screen.findByRole("button", { name: "Start task" });
+    await click(button("Projects"));
+    await screen.findByRole("heading", { level: 1, name: "Projects" });
+    expect(list).not.toHaveBeenCalled();
+    await click(button("Board"));
+    await screen.findByRole("heading", { level: 1, name: "Board" });
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it("with Skills off, fall back to the folder names without an error when the list can't be read", async () => {
+    const api = createMemoryApi({ ...intermediate, sections: { skills: false } });
+    const made = await api.tasks.start({ projectId: null, brief: "Write the offer" });
+    api.emit(made.id, { type: "activity", kind: "skill", target: "@word" });
+    await api.tasks.answer(made.id, ["Yes"]);
+    api.skills.list = () => Promise.reject(new Error("The skills folder can't be read."));
+    await openBoard(api);
+    const with_ = (await row("Write the offer")).parentElement?.querySelector(".bwith")?.textContent ?? "";
+    expect(with_.startsWith("word")).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("a row's answer line", () => {
+  const says = (...texts: string[]) =>
+    answerLine({ messages: texts.map((text, i) => ({ from: i % 2 ? "agent" : "user", text, at: "" })) });
+
+  it("is the AI's last message, as plain text on one line without its headings", () => {
+    expect(
+      says(
+        "Brief",
+        "First",
+        "Follow-up",
+        "## Done\n\n- Read the **notes** and `prices.xlsx`\n1. Wrote [the offer](offer.docx)\n> *Check* clause 4",
+      ),
+    ).toBe("Read the notes and prices.xlsx Wrote the offer Check clause 4");
+  });
+
+  it("keeps underscores and lone asterisks that aren't Markdown, and leaves out code fences", () => {
+    expect(says("Brief", "Saved spese_ottobre.xlsx, 3 * 4 rows\n```\nok\n```")).toBe(
+      "Saved spese_ottobre.xlsx, 3 * 4 rows ok",
+    );
+  });
+
+  it("keeps the underscores of a name in code, and leaves out strikethrough marks and ~~~ fences", () => {
+    expect(says("Brief", "Open `__init__.py` and ~~delete~~ keep it\n~~~\nok\n~~~")).toBe(
+      "Open __init__.py and delete keep it ok",
+    );
+  });
+
+  it("keeps the text in code as it is", () => {
+    expect(says("Brief", "Put `=A2*B2+C2*D2` in E2, then `**kwargs`")).toBe("Put =A2*B2+C2*D2 in E2, then **kwargs");
+  });
+
+  it("is empty when the last message is the user's, so a follow-up never shows the answer before it", () => {
+    expect(says("Brief", "Wrote the offer", "Make it shorter")).toBe("");
+  });
+
+  it("is empty before the AI says anything, and keeps at most 300 characters", () => {
+    expect(says("Brief")).toBe("");
+    expect(says("Brief", "a".repeat(1000))).toHaveLength(300);
   });
 });

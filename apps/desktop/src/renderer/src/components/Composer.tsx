@@ -1,9 +1,18 @@
-import { type ClipboardEvent, type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ClipboardEvent,
+  type CSSProperties,
+  type DragEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Icon } from "@/lib/Icon";
 import { withShortcut } from "@/lib/shortcut";
 import { useT } from "@/lib/useT";
 import type { TostWorkApi } from "../../../shared/api";
 import { ATTACH_MAX, BRIEF_MAX } from "../../../shared/model";
+import { MarkdownEditor } from "./MarkdownEditor";
 
 /** Files attached to a brief, kept by whoever owns the brief so they survive a trip to another section. */
 export interface Attachments {
@@ -65,7 +74,10 @@ export function acceptDroppedFiles(doc: Document): void {
   });
 }
 
-/** The quiet box from the mockups: text, attach, send. Settings go underneath, never inside. */
+/**
+ * The quiet box from the mockups: text, attach, send. Settings go underneath, never inside. The text takes bold,
+ * italic and lists, and goes out as Markdown.
+ */
 export function Composer({
   value,
   onChange,
@@ -83,6 +95,7 @@ export function Composer({
   laterLabel,
   laterDisabled = false,
   beforeSend,
+  plain = false,
 }: {
   value: string;
   onChange: (text: string) => void;
@@ -108,6 +121,8 @@ export function Composer({
   laterDisabled?: boolean;
   /** Shown just before the send button, for example the keys that answer a question. */
   beforeSend?: ReactNode;
+  /** A plain text field without formatting, for answers to the AI's questions, which show as plain text. */
+  plain?: boolean;
 }) {
   const t = useT();
   const tooLong = value.length > BRIEF_MAX;
@@ -160,22 +175,43 @@ export function Composer({
   return (
     <div className={classes} {...drop}>
       {children}
-      <textarea
-        aria-label={placeholder}
-        placeholder={placeholder}
-        value={value}
-        disabled={disabled}
-        style={minHeight ? { minHeight } : undefined}
-        onPaste={onPaste}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => {
-          // Enter sends, Shift+Enter starts a new line, as in chat apps.
-          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            if (canSend) onSubmit();
-          }
-        }}
-      />
+      {plain ? (
+        <textarea
+          aria-label={placeholder}
+          placeholder={placeholder}
+          value={value}
+          disabled={disabled}
+          style={minHeight ? { minHeight } : undefined}
+          onPaste={onPaste}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter sends, Shift+Enter starts a new line, as in chat apps.
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              if (canSend) onSubmit();
+            }
+          }}
+        />
+      ) : (
+        <div
+          className="composer-text"
+          // The text itself is as tall as the box, so a click anywhere in it puts the caret in the text.
+          style={minHeight ? ({ "--text-min": `${Math.max(0, minHeight - 20)}px` } as CSSProperties) : undefined}
+        >
+          <MarkdownEditor
+            brief
+            value={value}
+            onChange={onChange}
+            label={placeholder}
+            placeholder={placeholder}
+            readOnly={disabled}
+            onEnter={() => {
+              if (canSend) onSubmit();
+            }}
+            onFiles={takes ? (files) => take.current(files) : undefined}
+          />
+        </div>
+      )}
       <div className="in">
         <button
           type="button"
