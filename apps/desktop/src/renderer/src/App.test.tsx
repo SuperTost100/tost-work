@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { textOf, write } from "@/testing";
 import { App } from "./App";
 import { createMemoryApi } from "./lib/memoryApi";
 
@@ -21,12 +22,12 @@ describe("App", () => {
     expect(start.disabled).toBe(true);
   });
 
-  it("keeps the brief when the user visits another section and comes back", () => {
+  it("keeps the brief when the user visits another section and comes back", async () => {
     render(<App userName="Giulia" />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Summarise the contract" } });
+    await write(await screen.findByRole("textbox"), "Summarise the contract");
     fireEvent.click(screen.getByRole("button", { name: "Projects" }));
     fireEvent.click(screen.getByRole("button", { name: "New task" }));
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Summarise the contract");
+    await waitFor(async () => expect(textOf(await screen.findByRole("textbox"))).toBe("Summarise the contract"));
   });
 
   it("asks the main process's questions in its own card, with a third button, and sends back the answer", async () => {

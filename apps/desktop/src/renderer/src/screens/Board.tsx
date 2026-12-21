@@ -10,6 +10,7 @@ import { Icon } from "@/lib/Icon";
 import { LanguageContext, useT } from "@/lib/useT";
 import { editableTitle, RenameField } from "@/shell/Sidebar";
 import type { TostWorkApi } from "../../../shared/api";
+import { briefPlain } from "../../../shared/briefText";
 import type { MessageKey } from "../../../shared/i18n";
 import { updatedText } from "../../../shared/jobText";
 import {
@@ -767,7 +768,9 @@ function SidePanel({
 }) {
   const t = useT();
   const made = madeFiles(task);
-  const brief = task.brief.length > EXCERPT ? `${task.brief.slice(0, EXCERPT).trimEnd()}…` : task.brief;
+  // As plain text: the board shows no formatting.
+  const plain = briefPlain(task.brief);
+  const brief = plain.length > EXCERPT ? `${plain.slice(0, EXCERPT).trimEnd()}…` : plain;
   return (
     <aside className="bpanel" id="board-panel" aria-label={task.title}>
       <div className="head">

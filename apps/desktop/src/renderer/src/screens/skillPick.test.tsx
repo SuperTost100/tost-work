@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
+import { write } from "@/testing";
 import type { Level } from "../../../shared/model";
 
 // Find first, then act: waiting inside act holds back the updates the wait is for.
@@ -35,7 +36,7 @@ const setup = async (level: Level = "beginner") => {
 };
 
 const start = async (brief: string) => {
-  fireEvent.change(await screen.findByRole("textbox"), { target: { value: brief } });
+  await write(await screen.findByRole("textbox"), brief);
   await click(screen.getByRole("button", { name: "Start task" }));
 };
 
@@ -162,7 +163,7 @@ describe("the skill a task follows", () => {
       });
       await click(picker());
       await click(choice("Sales proposals"));
-      fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Write the proposal" } });
+      await write(await screen.findByRole("textbox"), "Write the proposal");
       await click(button(send === "start" ? "Start task" : "Save for later"));
       await click(picker());
       await click(choice(/^Alpi terms/));
@@ -179,7 +180,7 @@ describe("the skill a task follows", () => {
     const { api, proposals } = await setup("intermediate");
     await click(picker());
     await click(choice("Sales proposals"));
-    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Write the proposal" } });
+    await write(await screen.findByRole("textbox"), "Write the proposal");
     await click(button("Save for later"));
     const [saved] = await api.tasks.list();
     expect(saved?.skill).toBe(proposals.id);

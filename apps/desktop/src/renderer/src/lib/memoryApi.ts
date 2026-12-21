@@ -16,6 +16,7 @@ import type {
   UpdateState,
   WindowQuestion,
 } from "../../../shared/api";
+import { briefPlain } from "../../../shared/briefText";
 import type { LogLine } from "../../../shared/debug";
 import { guideText, translate } from "../../../shared/i18n";
 import type { CliUpdateResult } from "../../../shared/install";
@@ -261,7 +262,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     return save({
       id: `t${++taskCount}`,
       projectId: input.projectId,
-      title: input.brief.split("\n")[0] || (input.attachments?.[0]?.split("/").pop() ?? ""),
+      title: briefPlain(input.brief).trim().split("\n")[0] || (input.attachments?.[0]?.split("/").pop() ?? ""),
       brief: input.brief,
       attachments: input.attachments ?? [],
       workdir: "/tmp/quick",
@@ -619,7 +620,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       search: async (query) => {
         const words = searchWords(query);
         return [...tasks.values()]
-          .filter((t) => matchesWords(`${t.title}\n${t.brief}`, words))
+          .filter((t) => matchesWords(`${t.title}\n${briefPlain(t.brief)}`, words))
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
           .slice(0, SEARCH_LIMIT);
       },
@@ -651,7 +652,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         if (!brief && !input.attachments?.length) throw new Error("A task needs a brief");
         if (input.projectId && !projects.some((p) => p.id === input.projectId))
           throw new Error("That project doesn't exist");
-        const title = (text: string) => text.split("\n")[0] ?? "";
+        const title = (text: string) => briefPlain(text).trim().split("\n")[0] ?? "";
         const attachments = input.attachments ?? [];
         const { skill: _skill, ...kept } = t;
         return save({

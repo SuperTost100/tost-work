@@ -5,6 +5,7 @@ import { acceptDroppedFiles } from "@/components/Composer";
 import { versionLabel } from "@/lib/changelog";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
+import { textOf, write } from "@/testing";
 import { type Answer, DEFAULT_SETTINGS, type Question } from "../../../shared/model";
 
 /** The page's own status line, not the window's message area, which is a status region too. */
@@ -22,7 +23,7 @@ describe("starting and finishing a task", () => {
   it("starts a task from the home, answers its question and shows the review", async () => {
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a proposal for Alpi Logistica" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal for Alpi Logistica");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -40,6 +41,68 @@ describe("starting and finishing a task", () => {
     expect(screen.getAllByText("Proposta.docx")).toHaveLength(2);
     expect(await screen.findByText(/ci ha chiesto di ridurre i tempi/)).toBeTruthy();
     expect(screen.queryByText("Who pays the insurance?")).toBeNull();
+  });
+});
+
+describe("formatting in the task box", () => {
+  /** Pastes HTML into the box, as a copy from Word or a web page does. */
+  const pasteHtml = (box: HTMLElement, html: string) =>
+    act(async () => {
+      box.focus();
+      fireEvent.paste(box, {
+        clipboardData: { types: ["text/html"], files: [], getData: (t: string) => (t === "text/html" ? html : "") },
+      });
+    });
+
+  it("sends and shows a numbered list from its own first number", async () => {
+    const api = createMemoryApi();
+    const start = vi.spyOn(api.tasks, "start");
+    render(<App userName="Giulia" api={api} />);
+    await write(await screen.findByRole("textbox"), "Ricordati:\n\n3. terzo\n4. quarto");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Start task" }));
+    });
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ brief: "Ricordati:\n\n3. terzo\n4. quarto" }));
+    await waitFor(() => expect(document.querySelector(".you ol")?.getAttribute("start")).toBe("3"));
+  });
+
+  it("sends bold and lists as Markdown, shows them in the conversation, and keeps the title plain", async () => {
+    const api = createMemoryApi();
+    const start = vi.spyOn(api.tasks, "start");
+    const followUp = vi.spyOn(api.tasks, "followUp");
+    render(<App userName="Giulia" api={api} />);
+    await write(await screen.findByRole("textbox"), "");
+    await pasteHtml(
+      await screen.findByRole("textbox"),
+      "<p>Prepara <b>l'offerta</b> di gennaio</p><ul><li>usare il modello</li><li>le <i>date</i></li></ul>",
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Start task" }));
+    });
+    const brief = "Prepara **l'offerta** di gennaio\n\n- usare il modello\n- le *date*";
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ brief }));
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: /We do/ }));
+    });
+    await screen.findByText("Check it against your brief");
+    const mine = document.querySelector(".you") as HTMLElement;
+    expect(mine.querySelector("strong")?.textContent).toBe("l'offerta");
+    expect([...mine.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["usare il modello", "le date"]);
+    expect(mine.textContent).not.toMatch(/\*/);
+    // The title, in the header and in Recent, has no Markdown marks.
+    expect(screen.getByRole("heading", { level: 1, name: "Prepara l'offerta di gennaio" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /^Prepara l'offerta di gennaio/ }).length).toBeGreaterThan(0);
+
+    // The reply in the task is formatted too.
+    const reply = (await screen.findAllByRole("textbox")).at(-1) as HTMLElement;
+    await pasteHtml(reply, "<p>Aggiungi:</p><ol><li>la <b>validità</b></li><li>il referente</li></ol>");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    });
+    const text = "Aggiungi:\n\n1. la **validità**\n2. il referente";
+    expect(followUp).toHaveBeenCalledWith(expect.any(String), text, []);
+    const sent = [...document.querySelectorAll(".you")].at(-1) as HTMLElement;
+    await waitFor(() => expect(sent.querySelector("ol li strong")?.textContent).toBe("validità"));
   });
 });
 
@@ -70,7 +133,7 @@ describe("where the page stops when a task finishes", () => {
     });
     const api = createMemoryApi();
     const { container } = render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a proposal for Alpi Logistica" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal for Alpi Logistica");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -82,7 +145,7 @@ describe("where the page stops when a task finishes", () => {
     // That run ended on the user's answers, with no answer of its own: the page stays where it was.
     expect(page.scrollTop).toBe(0);
     // The next one ends with an answer, and the page shows its start.
-    fireEvent.change(screen.getAllByRole("textbox").at(-1) as HTMLElement, { target: { value: "Shorter" } });
+    await write((await screen.findAllByRole("textbox")).at(-1) as HTMLElement, "Shorter");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Send" }));
     });
@@ -98,7 +161,7 @@ describe("attaching files after the first message", () => {
     const answer = vi.spyOn(api.tasks, "answer");
     const followUp = vi.spyOn(api.tasks, "followUp");
     const { container } = render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a proposal for Alpi Logistica" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal for Alpi Logistica");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -114,7 +177,7 @@ describe("attaching files after the first message", () => {
     await screen.findByText("Check it against your brief");
     expect(container.querySelector(".answered .out")?.textContent).toBe("letter-bank.docx");
 
-    fireEvent.change(screen.getAllByRole("textbox").at(-1) as HTMLElement, { target: { value: "Shorter" } });
+    await write((await screen.findAllByRole("textbox")).at(-1) as HTMLElement, "Shorter");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Attach files" }));
     });
@@ -143,7 +206,7 @@ describe("attaching files after the first message", () => {
     const { container } = render(<App userName="Giulia" api={api} />);
     // Home starts on the project once the list has come in.
     await screen.findByText("Proposals");
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a proposal for Alpi Logistica" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal for Alpi Logistica");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -154,7 +217,7 @@ describe("attaching files after the first message", () => {
     expect(container.querySelector(".artifact")).not.toBeNull();
 
     holding = true;
-    fireEvent.change(screen.getAllByRole("textbox").at(-1) as HTMLElement, { target: { value: "Shorter" } });
+    await write((await screen.findAllByRole("textbox")).at(-1) as HTMLElement, "Shorter");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Send" }));
     });
@@ -185,7 +248,7 @@ describe("attaching files after the first message", () => {
         else l(task);
       });
     render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a proposal" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -195,18 +258,18 @@ describe("attaching files after the first message", () => {
     await screen.findByText("Check it against your brief");
 
     holding = true;
-    const box = () => screen.getAllByRole("textbox").at(-1) as HTMLTextAreaElement;
+    const box = () => screen.getAllByRole("textbox").at(-1) as HTMLElement;
     const send = () => screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
-    fireEvent.change(box(), { target: { value: "Shorter" } });
+    await write(box(), "Shorter");
     await act(async () => {
       fireEvent.click(send());
     });
     await screen.findByText("Done, I made the change.");
     // Still working: the box takes the next message, and neither Send nor Enter sends it.
     const followUp = vi.spyOn(api.tasks, "followUp");
-    expect(box().disabled).toBe(false);
-    expect(box().placeholder).toBe("Write your next message: you can send it when it stops");
-    fireEvent.change(box(), { target: { value: "Add the travel costs too" } });
+    expect(box().getAttribute("contenteditable")).toBe("true");
+    expect(box().getAttribute("aria-label")).toBe("Write your next message: you can send it when it stops");
+    await write(box(), "Add the travel costs too");
     expect(send().disabled).toBe(true);
     fireEvent.keyDown(box(), { key: "Enter" });
     expect(followUp).not.toHaveBeenCalled();
@@ -215,7 +278,7 @@ describe("attaching files after the first message", () => {
     act(() => {
       for (const deliver of held) deliver();
     });
-    expect(box().value).toBe("Add the travel costs too");
+    expect(textOf(box())).toBe("Add the travel costs too");
     expect(send().disabled).toBe(false);
     await act(async () => {
       fireEvent.click(send());
@@ -226,7 +289,7 @@ describe("attaching files after the first message", () => {
   it("sends a follow-up once when Send is pressed twice while it's on its way", async () => {
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a proposal" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -238,7 +301,7 @@ describe("attaching files after the first message", () => {
     let release = () => {};
     const sent = vi.fn(() => new Promise<never>((_, reject) => (release = () => reject(new Error("stopped")))));
     api.tasks.followUp = sent;
-    fireEvent.change(screen.getAllByRole("textbox").at(-1) as HTMLElement, { target: { value: "Shorter" } });
+    await write((await screen.findAllByRole("textbox")).at(-1) as HTMLElement, "Shorter");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Send" }));
       fireEvent.click(screen.getByRole("button", { name: "Send" }));
@@ -250,7 +313,7 @@ describe("attaching files after the first message", () => {
   it("keeps the follow-up's text and files when sending it fails", async () => {
     const api = createMemoryApi();
     const { container } = render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a proposal" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -262,8 +325,8 @@ describe("attaching files after the first message", () => {
     api.tasks.followUp = async () => {
       throw new Error("letter-bank.docx isn't there any more");
     };
-    const box = screen.getAllByRole("textbox").at(-1) as HTMLTextAreaElement;
-    fireEvent.change(box, { target: { value: "Shorter" } });
+    const box = (await screen.findAllByRole("textbox")).at(-1) as HTMLElement;
+    await write(box, "Shorter");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Attach files" }));
     });
@@ -271,7 +334,7 @@ describe("attaching files after the first message", () => {
       fireEvent.click(screen.getByRole("button", { name: "Send" }));
     });
     expect(screen.getByRole("alert").textContent).toMatch(/isn't there any more/);
-    expect(box.value).toBe("Shorter");
+    expect(textOf(box)).toBe("Shorter");
     expect(container.querySelector(".foot .attached")?.textContent).toMatch("letter-bank.docx");
   });
 });
@@ -281,7 +344,7 @@ describe("what was typed in a task", () => {
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} />);
     for (const brief of ["Write a proposal", "Plan the trip"]) {
-      fireEvent.change(screen.getByRole("textbox"), { target: { value: brief } });
+      await write(await screen.findByRole("textbox"), brief);
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "Start task" }));
       });
@@ -296,15 +359,15 @@ describe("what was typed in a task", () => {
       }
     }
     // The second task is open: type in its follow-up box, then go to the first and back.
-    fireEvent.change(screen.getAllByRole("textbox").at(-1) as HTMLElement, { target: { value: "Shorter" } });
+    await write((await screen.findAllByRole("textbox")).at(-1) as HTMLElement, "Shorter");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /^Write a proposal/ }));
     });
-    expect((screen.getAllByRole("textbox").at(-1) as HTMLTextAreaElement).value).toBe("");
+    await waitFor(() => expect(textOf(screen.getAllByRole("textbox").at(-1) as HTMLElement)).toBe(""));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /^Plan the trip/ }));
     });
-    expect((screen.getAllByRole("textbox").at(-1) as HTMLTextAreaElement).value).toBe("Shorter");
+    await waitFor(() => expect(textOf(screen.getAllByRole("textbox").at(-1) as HTMLElement)).toBe("Shorter"));
   });
 });
 
@@ -312,8 +375,8 @@ describe("failures and double clicks", () => {
   it("starts one task when Enter is pressed twice", async () => {
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} />);
-    const box = screen.getByRole("textbox");
-    fireEvent.change(box, { target: { value: "Write a proposal" } });
+    const box = await screen.findByRole("textbox");
+    await write(box, "Write a proposal");
     await act(async () => {
       fireEvent.keyDown(box, { key: "Enter" });
       fireEvent.keyDown(box, { key: "Enter" });
@@ -324,7 +387,7 @@ describe("failures and double clicks", () => {
   it("shows an answer that fails instead of dropping it", async () => {
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a proposal" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -346,7 +409,7 @@ describe("answering twice", () => {
   it("sends one answer when an option is clicked twice", async () => {
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a proposal" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -370,7 +433,7 @@ describe("the answer draft", () => {
   const startAndWait = async () => {
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a proposal" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -380,7 +443,7 @@ describe("the answer draft", () => {
 
   it("goes when an option is picked instead", async () => {
     const { api, box } = await startAndWait();
-    fireEvent.change(box, { target: { value: "Maybe half" } });
+    await write(box, "Maybe half");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /We do/ }));
     });
@@ -405,7 +468,7 @@ describe("the answer draft", () => {
       if (!task) throw new Error("no task");
       return task;
     };
-    fireEvent.change(open, { target: { value: "A dinner for twenty" } });
+    await write(open, "A dinner for twenty");
     await act(async () => {
       fireEvent.keyDown(open, { key: "Enter" });
     });
@@ -443,10 +506,10 @@ describe("the answer draft", () => {
         finish = () => waiting && resolve(waiting);
       });
     };
-    fireEvent.change(box, { target: { value: "Half and half" } });
+    await write(box, "Half and half");
     fireEvent.keyDown(box, { key: "Enter" });
     expect(sent).toEqual(["Half and half"]);
-    fireEvent.change(box, { target: { value: "Also add a note" } });
+    await write(box, "Also add a note");
     await act(async () => finish());
     expect(box.value).toBe("Also add a note");
   });
@@ -456,7 +519,7 @@ describe("a typed answer", () => {
   it("stays in the box when sending it fails, and goes once it's sent", async () => {
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a proposal" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -465,7 +528,7 @@ describe("a typed answer", () => {
     api.tasks.answer = async () => {
       throw new Error("The app didn't respond");
     };
-    fireEvent.change(box, { target: { value: "Split it half and half" } });
+    await write(box, "Split it half and half");
     await act(async () => {
       fireEvent.keyDown(box, { key: "Enter" });
     });
@@ -492,7 +555,7 @@ describe("file actions", () => {
       throw new Error("The file was moved or deleted");
     };
     render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a proposal" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -557,7 +620,7 @@ describe("quick edit", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Attach files" }));
     });
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Fix the typos" } });
+    await write(await screen.findByRole("textbox"), "Fix the typos");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -574,9 +637,7 @@ describe("quick edit", () => {
     });
     expect(pageStatus().textContent).toBe("Saved in /Users/giulia/Documents");
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Ask for another change" }), {
-      target: { value: "Make it shorter" },
-    });
+    await write(await screen.findByRole("textbox", { name: "Ask for another change" }), "Make it shorter");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Send" }));
     });
@@ -617,9 +678,10 @@ describe("files without a message", () => {
     acceptDroppedFiles(document);
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} />);
-    const box = screen.getByRole("textbox");
+    const box = await screen.findByRole("textbox");
+    await write(box, "");
     await act(async () => {
-      fireEvent.paste(box, { clipboardData: { files: [png()], types: ["Files"] } });
+      fireEvent.paste(box, { clipboardData: { files: [png()], types: ["Files"], getData: () => "" } });
     });
     expect(await screen.findByText("shot.png")).toBeTruthy();
     const dropped = new File([new Uint8Array([1])], "plan.pdf");
@@ -634,7 +696,7 @@ describe("approvals", () => {
   it("asks before an overwrite, then lets the user restore the old version", async () => {
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Update the proposal" } });
+    await write(await screen.findByRole("textbox"), "Update the proposal");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -673,7 +735,7 @@ describe("a user's file the task changed without a card", () => {
   it("offers its earlier version when Tost Work kept a copy, and says there's none when it couldn't", async () => {
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Update the proposal" } });
+    await write(await screen.findByRole("textbox"), "Update the proposal");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -702,7 +764,7 @@ describe("turning an overwrite down", () => {
     const api = createMemoryApi();
     const decide = vi.spyOn(api.tasks, "decide");
     render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Update the proposal" } });
+    await write(await screen.findByRole("textbox"), "Update the proposal");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -724,7 +786,7 @@ describe("turning an overwrite down", () => {
   it("offers it only for an overwrite, not for a deletion", async () => {
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Tidy the folder" } });
+    await write(await screen.findByRole("textbox"), "Tidy the folder");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -924,9 +986,7 @@ describe("a question that takes several answers", () => {
     fireEvent.click(box("Calendar of the days"));
     expect((await api.tasks.get(task.id))?.question?.id).toBe("m1");
     expect(send().disabled).toBe(false);
-    fireEvent.change(screen.getByRole("textbox", { name: "Add more in your own words" }), {
-      target: { value: "A page on travel costs" },
-    });
+    await write(await screen.findByRole("textbox", { name: "Add more in your own words" }), "A page on travel costs");
     await act(async () => {
       fireEvent.click(send());
     });
@@ -945,7 +1005,7 @@ describe("a question that takes several answers", () => {
 
   it("sends the user's own words alone, with nothing ticked", async () => {
     const { api, task } = await open({ id: "m2", text: "Which sections?", options: SECTIONS, many: true });
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Only the prices" } });
+    await write(await screen.findByRole("textbox"), "Only the prices");
     expect(send().disabled).toBe(false);
     await act(async () => {
       fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
@@ -1083,9 +1143,9 @@ describe("a round of questions", () => {
     // New words for the first question, then Forward: they become its answer.
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Engineers and managers" } });
+    await write(await screen.findByRole("textbox"), "Engineers and managers");
     fireEvent.click(screen.getByRole("button", { name: "Forward" }));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Two hours" } });
+    await write(await screen.findByRole("textbox"), "Two hours");
     fireEvent.click(screen.getByRole("button", { name: "Next question" }));
     expect(screen.getByText("Question 3 of 3")).toBeTruthy();
     await act(async () => {
@@ -1123,7 +1183,7 @@ describe("a round of questions", () => {
     };
     await openTask("Plan the visit");
     fireEvent.click(screen.getByRole("button", { name: /^1Mon$/ }));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "The big one" } });
+    await write(await screen.findByRole("textbox"), "The big one");
     await openTask("Book the room");
     await openTask("Plan the visit");
     // The text typed for the second question comes back on the second question, not on the first.
@@ -1150,7 +1210,7 @@ describe("a round of questions", () => {
       fireEvent.click(open as HTMLElement);
     });
     fireEvent.click(screen.getByRole("button", { name: /^1Mon$/ }));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "stale text" } });
+    await write(await screen.findByRole("textbox"), "stale text");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /^2B$/ }));
     });
@@ -1178,7 +1238,7 @@ describe("a round of questions", () => {
       fireEvent.click(open as HTMLElement);
     });
     fireEvent.click(screen.getByRole("button", { name: /^1A$/ }));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "half typed" } });
+    await write(await screen.findByRole("textbox"), "half typed");
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: /^1A$/ }));
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("half typed");
@@ -1191,11 +1251,11 @@ describe("a round of questions", () => {
     const box = screen.getByRole("textbox");
     box.focus();
     for (const text of ["t", "ty", "typ"]) {
-      fireEvent.change(box, { target: { value: text } });
+      await write(box, text);
       expect(document.activeElement).toBe(box);
     }
     // Text typed and then replaced by an option doesn't come back.
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "typed first" } });
+    await write(await screen.findByRole("textbox"), "typed first");
     fireEvent.click(screen.getByRole("button", { name: /^1A$/ }));
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("");
@@ -1204,9 +1264,9 @@ describe("a round of questions", () => {
 
     // Two answers that each fit, but not together.
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "x".repeat(60_000) } });
+    await write(await screen.findByRole("textbox"), "x".repeat(60_000));
     fireEvent.click(screen.getByRole("button", { name: "Next question" }));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "y".repeat(60_000) } });
+    await write(await screen.findByRole("textbox"), "y".repeat(60_000));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -1216,9 +1276,9 @@ describe("a round of questions", () => {
 });
 
 describe("long messages", () => {
-  it("won't send a text longer than a message holds, and says to attach it", () => {
+  it("won't send a text longer than a message holds, and says to attach it", async () => {
     render(<App userName="Giulia" api={createMemoryApi()} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "x".repeat(100_001) } });
+    await write(await screen.findByRole("textbox"), "x".repeat(100_001));
     expect(screen.getByRole("button", { name: "Start task" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("alert").textContent).toMatch(/Attach it as a file/);
   });
@@ -1419,7 +1479,7 @@ describe("a running task", () => {
   it("says it's working until it stops", async () => {
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a proposal" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -1495,9 +1555,9 @@ describe("the account row", () => {
     render(<App userName="Giulia" api={api} settings={await api.settings.get()} />);
     fireEvent.click(screen.getByRole("button", { name: "Giulia, About you" }));
     const work = screen.getByRole("textbox", { name: "What you do" }) as HTMLInputElement;
-    fireEvent.change(work, { target: { value: "Writer" } });
+    await write(work, "Writer");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    fireEvent.change(work, { target: { value: "Writer and trainer" } });
+    await write(work, "Writer and trainer");
     await act(async () => finish());
     expect(work.value).toBe("Writer and trainer");
   });
@@ -1507,7 +1567,7 @@ describe("the task menu in Recent", () => {
   const started = async () => {
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a proposal" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
@@ -1524,7 +1584,7 @@ describe("the task menu in Recent", () => {
       fireEvent.click(screen.getByRole("button", { name: "More for Write a proposal" }));
     });
     const field = screen.getByRole("textbox", { name: "Rename" });
-    fireEvent.change(field, { target: { value: "Alpi proposal" } });
+    await write(field, "Alpi proposal");
     await act(async () => {
       fireEvent.keyDown(field, { key: "Enter" });
     });
@@ -1539,7 +1599,7 @@ describe("the task menu in Recent", () => {
       fireEvent.contextMenu(screen.getByRole("button", { name: "More for Write a proposal" }));
     });
     const field = screen.getByRole("textbox", { name: "Rename" });
-    fireEvent.change(field, { target: { value: "Something else" } });
+    await write(field, "Something else");
     fireEvent.keyDown(field, { key: "Escape" });
     expect(screen.queryByRole("textbox", { name: "Rename" })).toBeNull();
     expect((await api.tasks.list())[0]?.title).toBe("Write a proposal");
@@ -1570,7 +1630,7 @@ describe("the task menu in Recent", () => {
 });
 
 describe("copying a message", () => {
-  it("copies the agent's message with its formatting, and the user's as text", async () => {
+  it("copies the agent's message and the user's with their formatting", async () => {
     const writes: ClipboardItem[][] = [];
     const texts: string[] = [];
     Object.defineProperty(navigator, "clipboard", {
@@ -1586,7 +1646,7 @@ describe("copying a message", () => {
     vi.stubGlobal("ClipboardItem", Item);
     const api = createMemoryApi();
     const project = await api.projects.create({ name: "Courses", folder: "/home/giulia/Courses" });
-    const task = await api.tasks.start({ projectId: project.id, brief: "Sum up the calls", attachments: [] });
+    const task = await api.tasks.start({ projectId: project.id, brief: "**Sum up** the calls", attachments: [] });
     act(() => {
       api.emit(task.id, { type: "withdrawn", id: "q1" });
       api.emit(task.id, { type: "message", text: "Two **calls** done." });
@@ -1598,10 +1658,13 @@ describe("copying a message", () => {
     });
     const [brief, message] = screen.getAllByRole("button", { name: "Copy" });
     await act(async () => fireEvent.click(brief as HTMLElement));
-    expect(texts).toEqual(["Sum up the calls"]);
+    const mine = (writes[0]?.[0] as unknown as Item | undefined)?.parts ?? {};
+    expect(await mine["text/plain"]?.text()).toBe("Sum up the calls");
+    expect(await mine["text/html"]?.text()).toContain("<strong>Sum up</strong>");
     await act(async () => fireEvent.click(message as HTMLElement));
-    expect(writes).toHaveLength(1);
-    const parts = (writes[0]?.[0] as unknown as Item | undefined)?.parts ?? {};
+    expect(texts).toEqual([]);
+    expect(writes).toHaveLength(2);
+    const parts = (writes[1]?.[0] as unknown as Item | undefined)?.parts ?? {};
     expect(await parts["text/plain"]?.text()).toBe("Two calls done.");
     expect(await parts["text/html"]?.text()).toContain("<strong>calls</strong>");
     expect(screen.getAllByRole("button", { name: "Copied" })).toHaveLength(2);

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
+import { textOf, write } from "@/testing";
 import { type ModelPick, SAMPLE_CHOICES } from "../../../shared/modelChoice";
 import type { SandboxReadiness } from "../../../shared/sandbox";
 
@@ -154,7 +155,7 @@ describe("Claude on Windows runs without a sandbox", () => {
       const { api } = windows({ installed: true, loggedIn: false });
       const save = vi.spyOn(api.key, "save");
       const box = await keyStep(api);
-      fireEvent.change(box, { target: { value: "sk-ant-api03-abcdefghijklmnopWXYZ" } });
+      await write(box, "sk-ant-api03-abcdefghijklmnopWXYZ");
       await click("Use key");
       await screen.findByRole("alertdialog");
       await click("Cancel");
@@ -173,7 +174,7 @@ describe("Claude on Windows runs without a sandbox", () => {
     it("saves an OpenAI key without asking, and adds no note", async () => {
       const { api } = windows({ installed: true, loggedIn: false });
       const box = await keyStep(api);
-      fireEvent.change(box, { target: { value: "sk-proj-abcdefghijklmnopWXYZ" } });
+      await write(box, "sk-proj-abcdefghijklmnopWXYZ");
       await click("Use key");
       expect(await screen.findByText("OpenAI key ending in WXYZ")).toBeTruthy();
       expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -201,7 +202,7 @@ describe("a run on Claude on Windows before the user has said yes", () => {
   };
   const startFromHome = async (brief: string) => {
     await screen.findByRole("button", { name: "Start task" });
-    fireEvent.change(screen.getAllByRole("textbox")[0] as HTMLElement, { target: { value: brief } });
+    await write(screen.getAllByRole("textbox")[0] as HTMLElement, brief);
     await click("Start task");
   };
 
@@ -216,7 +217,7 @@ describe("a run on Claude on Windows before the user has said yes", () => {
     expect(within(card).getByText(/When Claude edits files itself/)).toBeTruthy();
     await click("Cancel");
     expect(start).not.toHaveBeenCalled();
-    expect((screen.getAllByRole("textbox")[0] as HTMLTextAreaElement).value).toBe("Prepare the 2027 price list");
+    expect(textOf(screen.getAllByRole("textbox")[0] as HTMLElement)).toBe("Prepare the 2027 price list");
     expect((await api.settings.get()).unconfinedAcknowledged).toBe(false);
 
     await click("Start task");
@@ -273,7 +274,7 @@ describe("a run on Claude on Windows before the user has said yes", () => {
     await click("Continue");
     expect(answer).toHaveBeenCalledTimes(1);
     await screen.findByText("Check it against your brief");
-    fireEvent.change(screen.getAllByRole("textbox").at(-1) as HTMLElement, { target: { value: "Shorter" } });
+    await write((await screen.findAllByRole("textbox")).at(-1) as HTMLElement, "Shorter");
     await click("Send");
     expect(followUp).toHaveBeenCalledTimes(1);
     expect(resume).not.toHaveBeenCalled();

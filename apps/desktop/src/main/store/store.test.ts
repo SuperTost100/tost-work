@@ -113,6 +113,17 @@ describe("Store", () => {
     expect(s.searchTasks("n", 5)).toHaveLength(5);
   });
 
+  it("finds words in a brief written with bold and lists, across their marks", () => {
+    const s = new Store(":memory:");
+    s.saveTask({
+      ...task("md", "done", "2026-01-01T00:00:00Z"),
+      title: "Offerta",
+      brief: "Pre**para** l'offerta\n\n- prezzi",
+    });
+    expect(s.searchTasks("prepara").map((t) => t.id)).toEqual(["md"]);
+    expect(s.searchTasks("- prezzi")).toEqual([]);
+  });
+
   it("gives each project what's working, what needs the user, and the newest file made", () => {
     const s = new Store(":memory:");
     const made = (path: string, kind: "add" | "delete" = "add") => ({ path, kind, role: "made" as const });

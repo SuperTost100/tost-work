@@ -1065,6 +1065,64 @@ textarea {
 .composer textarea::placeholder {
   color: var(--t3);
 }
+/* The task box's text, formatted: the same size and spacing as the plain text field it replaced. */
+.composer-text {
+  padding: 14px 16px 6px;
+}
+.composer .md-editor {
+  margin: 0;
+}
+.composer .md-editor .ProseMirror {
+  min-height: var(--text-min, 56px);
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 0;
+  border-radius: 0;
+  font:
+    400 15px / 1.55 "Schibsted Grotesk",
+    sans-serif;
+}
+.home-col .composer .md-editor .ProseMirror {
+  max-height: calc(8lh + 20px);
+}
+/* The placeholder and the text share one cell, so a placeholder that wraps makes the box taller, as the plain field
+   did, instead of running over the buttons. */
+.composer .md-body {
+  display: grid;
+}
+.composer .md-body > :not(.md-bubble) {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.composer .md-placeholder {
+  position: static;
+  font-size: 15px;
+  line-height: 1.55;
+}
+/* A blank line between paragraphs stays a blank line; a list follows its line as in the mockup, with no gap. */
+:is(.composer .md-editor .ProseMirror, .you-text) p {
+  margin: 0;
+}
+:is(.composer .md-editor .ProseMirror, .you-text) :is(p, ul, ol) + p {
+  margin-top: 1lh;
+}
+:is(.composer .md-editor .ProseMirror, .you-text) :is(ul, ol) {
+  margin: 2px 0 0;
+  padding-left: 24px;
+}
+:is(.composer .md-editor .ProseMirror, .you-text) li + li {
+  margin-top: 2px;
+}
+.composer .md-editor.readonly .ProseMirror {
+  cursor: default;
+}
+/* The message as sent, formatted: Markdown's own spacing, not the line breaks of its text. */
+.you-text {
+  white-space: normal;
+}
+.you-text > :first-child {
+  margin-top: 0;
+}
 .composer .in {
   display: flex;
   align-items: center;
@@ -3714,6 +3772,9 @@ ins {
   font-variant-numeric: normal;
   color: var(--t2);
 }
+.you-text li::marker {
+  font-variant-numeric: normal;
+}
 .md-editor .ProseMirror blockquote {
   padding-left: 14px;
   border-left: 2px solid var(--line);
@@ -4805,10 +4866,11 @@ input:not([type="radio"], [type="checkbox"], .input):focus-visible {
   outline: none;
 }
 /* A text box shows its focus on its own frame, so the keyboard ring above stays off it. */
-:root[data-keys] textarea:not(.input):focus-visible {
+:root[data-keys] textarea:not(.input):focus-visible,
+:root[data-keys] .composer .ProseMirror:focus-visible {
   outline: none;
 }
-:root[data-keys] .composer:has(textarea:focus-visible) {
+:root[data-keys] .composer:has(textarea:focus-visible, .ProseMirror:focus-visible) {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }

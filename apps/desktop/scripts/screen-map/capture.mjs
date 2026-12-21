@@ -366,15 +366,15 @@ await page.waitForSelector("text=Tost");
   await safe("sidebar search focused", async () => {
     await page.locator(".sidebar .search input, .search input").first().focus({ timeout: 3000 });
     await shot(page, "sidebar-search-focused");
-    await page.locator(".composer textarea").first().focus();
+    await page.locator(".composer [contenteditable=true]").first().focus();
   });
   await safe("home typed", async () => {
     await page
-      .locator(".composer textarea")
+      .locator(".composer [contenteditable=true]")
       .first()
       .fill("Scrivi l'offerta per il corso di dicembre, come quella di ottobre");
     await shot(page, "home-typed");
-    await page.locator(".composer textarea").first().fill("");
+    await page.locator(".composer [contenteditable=true]").first().fill("");
   });
   await safe("working", async () => {
     const w = await start("Riassumi le spese di ottobre in una tabella");
@@ -805,7 +805,7 @@ await safe("windows", async () => {
       .click();
     await shot(m.page, "windows-settings-claude-note");
     await m.page.click("[data-nav=home]");
-    await m.page.locator(".composer textarea").first().fill("Scrivi l'offerta per il corso di dicembre");
+    await m.page.locator(".composer [contenteditable=true]").first().fill("Scrivi l'offerta per il corso di dicembre");
     await m.page.keyboard.press("Enter");
     await m.page.getByRole("alertdialog").waitFor({ timeout: 4000 });
     await shot(m.page, "windows-first-claude-task-card");

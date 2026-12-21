@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { describe, expect, it } from "vitest";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
+import { write } from "@/testing";
 import type { Settings } from "../../../shared/model";
 import type { ModelPick } from "../../../shared/modelChoice";
 
@@ -35,7 +36,7 @@ const setup = async ({ pick, settings = {} }: { pick?: ModelPick; settings?: Par
 };
 
 const start = async (brief: string) => {
-  fireEvent.change(await screen.findByRole("textbox"), { target: { value: brief } });
+  await write(await screen.findByRole("textbox"), brief);
   await click(screen.getByRole("button", { name: "Start task" }));
 };
 const projectPick = async (api: ReturnType<typeof createMemoryApi>, id: string) =>

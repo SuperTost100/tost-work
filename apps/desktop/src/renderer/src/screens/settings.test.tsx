@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
+import { write } from "@/testing";
 
 // Find first, then act: waiting inside act holds back the updates the wait is for.
 const click = async (name: string | RegExp, role: "button" | "radio" | "switch" = "button") => {
@@ -164,7 +165,7 @@ describe("settings", () => {
     await click("Settings");
     await click("AI accounts");
     await click("Sign in to ChatGPT");
-    fireEvent.change(await screen.findByLabelText("API key"), { target: { value: "sk-proj-abcdefghijklmnop1234" } });
+    await write(await screen.findByLabelText("API key"), "sk-proj-abcdefghijklmnop1234");
     await click("Use key");
     expect(await screen.findByText("OpenAI key ending in 1234")).toBeTruthy();
     expect((await api.settings.get()).defaultAi).toBe("key");
@@ -180,7 +181,7 @@ describe("settings", () => {
     const api = createMemoryApi({ name: "Giulia", setupDone: true, sections: { quickEdit: false } });
     await api.projects.create({ name: "Proposals", folder: "/home/giulia/Proposals" });
     render(<Root api={api} />);
-    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Write a proposal" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal");
     await click("Start task");
     const [task] = await api.tasks.list();
     expect(task?.projectId).toBe("p1");
@@ -190,7 +191,7 @@ describe("settings", () => {
     const api = createMemoryApi({ name: "Giulia", setupDone: true });
     await api.projects.create({ name: "Proposals", folder: "/home/giulia/Proposals" });
     render(<Root api={api} />);
-    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Write a proposal" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal");
     await click("Start task");
     const [task] = await api.tasks.list();
     expect(task?.projectId).toBe("p1");
@@ -199,7 +200,7 @@ describe("settings", () => {
   it("asks for a project when quick edit is off and there is none", async () => {
     const api = createMemoryApi({ name: "Giulia", setupDone: true, sections: { quickEdit: false } });
     render(<Root api={api} />);
-    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Write a proposal" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal");
     await click("Start task");
     expect(await screen.findByRole("dialog")).toBeTruthy();
     expect(await api.tasks.list()).toEqual([]);
