@@ -614,22 +614,35 @@ export async function removeInside(folder: string, path: string): Promise<string
   if (!rel) return [];
   const names = rel.split(sep);
   const last = names.pop() as string;
+  type Id = { dev: number; ino: number };
+  const idOf = async (at: string): Promise<(Id & { folder: boolean }) | null> => {
+    const info = await lstat(at).catch(() => null);
+    return info && { dev: info.dev, ino: info.ino, folder: info.isDirectory() };
+  };
+  const same = (a: Id | null, b: Id) => a?.dev === b.dev && a.ino === b.ino;
+  // Each folder on the way, the trial's own included, as it is now: a folder, not a link, and which one by inode.
+  const way: { at: string; id: Id }[] = [];
   let parent = real;
-  for (const name of names) {
-    parent = join(parent, name);
-    const info = await lstat(parent).catch(() => null);
-    if (!info?.isDirectory()) return [];
+  for (const name of [undefined, ...names]) {
+    if (name !== undefined) parent = join(parent, name);
+    const id = await idOf(parent);
+    if (!id?.folder) return [];
+    way.push({ at: parent, id });
   }
   const entry = join(parent, last);
-  const checked = await lstat(entry).catch(() => null);
+  const checked = await idOf(entry);
   if (!checked) return [];
   const bin = await mkdtemp(join(dirname(real), ".deleting-"));
   const moved = join(bin, "entry");
-  const same = (info: { dev: number; ino: number } | null) => info?.dev === checked.dev && info.ino === checked.ino;
+  const unchanged = async () => {
+    for (const { at, id } of way) if (!same(await idOf(at), id)) return false;
+    return true;
+  };
   let arrived = false;
   try {
-    // A folder on the way that became a link, or an entry the AI deleted itself meanwhile, leaves nothing to do.
-    if ((await realpath(parent).catch(() => null)) === parent)
+    // A folder on the way that became a link or another folder, or an entry the AI deleted itself meanwhile, leaves
+    // nothing to do.
+    if (await unchanged())
       arrived = await rename(entry, moved).then(
         () => true,
         (err: NodeJS.ErrnoException) => {
@@ -641,7 +654,7 @@ export async function removeInside(folder: string, path: string): Promise<string
     if (!arrived) await rm(bin, { recursive: true, force: true });
   }
   if (!arrived) return [];
-  if (!same(await lstat(moved).catch(() => null))) {
+  if (!same(await idOf(moved), checked)) {
     // Not the entry checked: it goes back through the same path, and the folder is left as it is if that fails, so
     // nothing that came from outside is ever deleted.
     await rename(moved, entry);
