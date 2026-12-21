@@ -19,6 +19,7 @@ import type {
 } from "./model";
 import type { ModelChoices, ModelPick } from "./modelChoice";
 import type { SandboxReadiness } from "./sandbox";
+import type { SkillByAi, WritingProgress } from "./skillAi";
 
 export interface NewProjectInput {
   name: string;
@@ -460,6 +461,15 @@ export interface TostWorkApi {
     exportZip(id: string): Promise<void>;
     /** Shows the native skill menu, the same as a task's plus Export, and resolves with the pick. */
     menu(id: string): Promise<SkillMenuAction | null>;
+    /**
+     * Has the AI write a skill from the user's description (#161), under `runId`, which names it to `stopWriting` and
+     * to `onWriting`. Nothing is saved: the draft is for the editor. `pick` counts from Advanced only (writingPick).
+     * Null when stopped.
+     */
+    write(runId: string, description: string, pick?: ModelPick): Promise<SkillByAi | null>;
+    stopWriting(runId: string): Promise<void>;
+    /** Called as a skill is written: once the AI is known, and again as each field arrives whole. */
+    onWriting(listener: (runId: string, progress: WritingProgress) => void): () => void;
   };
 }
 
@@ -553,6 +563,9 @@ export const IPC = {
   skillsImport: "skills:import",
   skillsHistory: "skills:history",
   skillsRestore: "skills:restore",
+  skillsWrite: "skills:write",
+  skillsStopWriting: "skills:stop-writing",
+  skillsWriting: "skills:writing",
   modelsChoices: "models:choices",
   keyInfo: "key:info",
   keySave: "key:save",

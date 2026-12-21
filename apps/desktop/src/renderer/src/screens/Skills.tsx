@@ -11,12 +11,15 @@ import {
 } from "react";
 import { Clipped } from "@/components/Clipped";
 import { MarkdownEditor } from "@/components/MarkdownEditor";
+import { ModelPicker } from "@/components/ModelPicker";
+import { DraftNote, MakeBox, Skeleton } from "@/components/SkillAi";
 import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
 import { useConfirm } from "@/lib/useConfirm";
 import { LanguageContext, useT } from "@/lib/useT";
 import type { TostWorkApi } from "../../../shared/api";
 import {
+  AI_NAME,
   DEFAULT_SETTINGS,
   LEVELS,
   type Project,
@@ -30,6 +33,8 @@ import {
   type Task,
   trimSteps,
 } from "../../../shared/model";
+import type { ModelPick } from "../../../shared/modelChoice";
+import { atLeast, type SkillPartial } from "../../../shared/skillAi";
 
 const draftOf = (s: Skill): SkillDraft => ({ title: s.title, description: s.description, steps: s.steps });
 const same = (a: SkillDraft, b: SkillDraft) =>
@@ -99,10 +104,47 @@ export function Skills({
   const [raw, setRaw] = useState({ id: "", lines: 0 });
   const rawLines = raw.id === openId ? raw.lines : 0;
 
-  const show = useCallback((skill: Skill | null) => {
-    setOpenId(skill?.id ?? null);
-    setDraft(skill ? draftOf(skill) : null);
-  }, []);
+  // A skill written by the AI (#161): the description in the box, the run while the AI writes, the note over its draft,
+  // whether Rewrite brought the box back, and why the last run failed. All of it belongs to the open skill.
+  const [describe, setDescribe] = useState("");
+  const [writing, setWriting] = useState<{ runId: string; ai: string; fields: SkillPartial } | null>(null);
+  const [note, setNote] = useState<{ ai: string; decided: string[]; title: string } | null>(null);
+  const [redo, setRedo] = useState(false);
+  const [makeError, setMakeError] = useState<string | null>(null);
+  // From Advanced the box offers the AI to write with, starting on Thorough as below it.
+  const [writePick, setWritePick] = useState<ModelPick>({ preset: "thorough" });
+  // Counts the times the AI filled or emptied the fields, so "What to do" starts again from the new text.
+  const [filled, setFilled] = useState(0);
+  const writingNow = useRef<string | null>(null);
+  const stopWriting = useCallback(() => {
+    const runId = writingNow.current;
+    writingNow.current = null;
+    setWriting(null);
+    if (runId) void api.skills.stopWriting(runId);
+  }, [api]);
+
+  // `keepDescription` when the skill opens for the description in the box, as one made from the page's invitation.
+  const show = useCallback(
+    (skill: Skill | null, keepDescription = false) => {
+      stopWriting();
+      if (!keepDescription) setDescribe("");
+      setNote(null);
+      setRedo(false);
+      setMakeError(null);
+      setOpenId(skill?.id ?? null);
+      setDraft(skill ? draftOf(skill) : null);
+    },
+    [stopWriting],
+  );
+  // The fields arrive one by one while the AI writes; leaving Skills stops it, as nothing would take its draft.
+  useEffect(
+    () =>
+      api.skills.onWriting((runId, progress) =>
+        setWriting((w) => (w?.runId === runId ? { ...w, ai: progress.ai || w.ai, fields: progress.fields } : w)),
+      ),
+    [api],
+  );
+  useEffect(() => stopWriting, [stopWriting]);
 
   // Each list asked for takes the next number, so one that comes back after a newer one is dropped.
   const listing = useRef(0);
@@ -184,6 +226,88 @@ export function Skills({
       put(saved);
       show(saved);
     }).finally(() => setSaving(false));
+  };
+  /**
+   * The skill the invitation made, taken back when its attempt ends with no draft: nothing is kept until Save. Only while
+   * it's still as it was made, so a file added to it meanwhile keeps it.
+   */
+  const takeBack = async (made: Skill) => {
+    const now = (await api.skills.list()).find((s) => s.id === made.id);
+    if (!now || now.title !== made.title || now.description || now.steps || now.files.length || now.version) return;
+    // The AI was asked again on it in the meantime: that attempt decides.
+    if (writingNow.current && current.current.openId === made.id) return;
+    await api.skills.remove(made.id);
+    const wasOpen = current.current.openId === made.id;
+    current.current = {
+      skills: (current.current.skills ?? []).filter((s) => s.id !== made.id),
+      openId: wasOpen ? null : current.current.openId,
+    };
+    setSkills((list) => (list ?? []).filter((s) => s.id !== made.id));
+    // Back to the invitation, with the description and the reason it failed still there.
+    if (wasOpen) {
+      setOpenId(null);
+      setDraft(null);
+    }
+  };
+  /**
+   * Has the AI write the open skill from the description, or with none open, as on the page's invitation, makes a new
+   * skill to write into first. The draft fills the editor and nothing is saved until Save. A name the user typed
+   * before stays theirs.
+   */
+  const write = () => {
+    const words = describe.trim();
+    if (!words || writingNow.current) return;
+    const runId = crypto.randomUUID();
+    writingNow.current = runId;
+    setMakeError(null);
+    setWriting({ runId, ai: "", fields: {} });
+    void (async () => {
+      let made: Skill | null = null;
+      let drafted = false;
+      try {
+        let target = open;
+        if (!target) {
+          made = target = await api.skills.create(t("skills.untitled"));
+          // Stopped, or Skills was left, while the skill was being made: the AI isn't asked.
+          if (writingNow.current !== runId) return;
+          put(target, null);
+          show(target, true);
+          writingNow.current = runId;
+          setWriting({ runId, ai: "", fields: {} });
+        }
+        const pick = atLeast(settings.level, "advanced") ? writePick : undefined;
+        const result = await api.skills.write(runId, words, pick);
+        // The user moved to another skill, or stopped it: this draft has nowhere to go.
+        if (writingNow.current !== runId) return;
+        writingNow.current = null;
+        setWriting(null);
+        if (!result) return;
+        drafted = true;
+        const saved = target;
+        setDraft((d) => {
+          const now = d ?? draftOf(saved);
+          const own = now.title.trim() !== saved.title.trim() && now.title !== note?.title;
+          return { title: own ? now.title : result.title, description: result.description, steps: result.steps };
+        });
+        setFilled((n) => n + 1);
+        setNote({ ai: AI_NAME[result.provider], decided: result.decided, title: result.title });
+        setRedo(false);
+      } catch (err) {
+        if (writingNow.current !== runId) return;
+        writingNow.current = null;
+        setWriting(null);
+        setMakeError(errorText(err));
+      } finally {
+        if (made && !drafted) await takeBack(made).catch((err: unknown) => setError(errorText(err)));
+      }
+    })();
+  };
+  // Discard the draft: the fields as they were saved, empty, and the description still in the box.
+  const discardDraft = () => {
+    if (open) setDraft(draftOf(open));
+    setFilled((n) => n + 1);
+    setNote(null);
+    setRedo(false);
   };
   // One copy per click: a second click while the first is on its way does nothing.
   const [duplicating, setDuplicating] = useState(false);
@@ -421,6 +545,36 @@ export function Skills({
     </div>
   );
 
+  // The box where the user describes a skill to the AI, and what goes with it, at the page's invitation or at the top of
+  // an empty skill. From Advanced it offers the AI to write with, and the full list of models at Expert.
+  const makeBox = (invite: boolean) => (
+    <MakeBox
+      text={describe}
+      onText={(text) => {
+        setDescribe(text);
+        setMakeError(null);
+      }}
+      writing={writing && { ai: writing.ai, fields: writing.fields }}
+      onWrite={write}
+      onStop={stopWriting}
+      error={makeError}
+      picker={
+        atLeast(settings.level, "advanced") && (
+          <ModelPicker
+            api={api}
+            pick={writePick}
+            level={settings.level}
+            full={settings.level === "expert"}
+            ariaLabel={t("make.ai")}
+            onChange={setWritePick}
+          />
+        )
+      }
+      invite={invite}
+      onByHand={create}
+    />
+  );
+
   const invite = (
     <div className="col" style={{ paddingTop: 96 }}>
       <div className="hello">
@@ -429,14 +583,16 @@ export function Skills({
       <p className="t2" style={{ fontSize: 15 }}>
         {t("skills.emptyBody")}
       </p>
-      <div className="row" style={{ marginTop: 18 }}>
-        <button type="button" className="btn dark" onClick={create}>
-          <Icon name="add" />
-          {t("skills.new")}
-        </button>
-      </div>
+      {makeBox(true)}
     </div>
   );
+  // The box shows at the top of a skill with nothing in "When to use it" and "What to do" yet, while the AI writes, and
+  // again after Rewrite; the note shows over the draft the AI wrote.
+  const empty = draft !== null && !draft.description.trim() && !trimSteps(draft.steps);
+  const boxed = open !== null && !open.builtIn && (writing !== null || redo || (empty && note === null));
+  const noted = open !== null && note !== null && writing === null && !redo;
+  // While the AI writes, the fields show what arrived and are read-only, so its draft can't overwrite a change.
+  const arrived = writing?.fields;
 
   return (
     <main className={dropping ? "main dropping" : "main"} {...dropZone}>
@@ -495,12 +651,12 @@ export function Skills({
                   // A new field for each skill, so Rename from the menu can focus it as it appears.
                   key={open.id}
                   ref={focusName}
-                  className="title-input grow"
+                  className={arrived && arrived.title === undefined ? "title-input grow pending" : "title-input grow"}
                   aria-label={t("skills.name")}
-                  value={draft.title}
-                  title={draft.title}
+                  value={arrived?.title ?? draft.title}
+                  title={arrived?.title ?? draft.title}
                   maxLength={200}
-                  readOnly={open.builtIn}
+                  readOnly={open.builtIn || writing !== null}
                   onChange={(e) => setDraft({ ...draft, title: e.target.value })}
                 />
                 {open.builtIn ? (
@@ -512,7 +668,7 @@ export function Skills({
                   <button
                     type="button"
                     className="btn dark"
-                    disabled={!dirty || saving || !draft.title.trim()}
+                    disabled={!dirty || saving || !draft.title.trim() || writing !== null}
                     onClick={save}
                   >
                     {t("skills.save")}
@@ -526,19 +682,32 @@ export function Skills({
                       .filter(Boolean)
                       .join(" · ")}
               </p>
+              {boxed && makeBox(false)}
+              {noted && (
+                <DraftNote
+                  ai={note.ai}
+                  decided={note.decided}
+                  onRewrite={() => setRedo(true)}
+                  onDiscard={discardDraft}
+                />
+              )}
               <label className="doc-h" htmlFor="skill-when">
                 {t("skills.when")}
               </label>
-              <textarea
-                id="skill-when"
-                className="editable area"
-                rows={2}
-                maxLength={1024}
-                readOnly={open.builtIn}
-                placeholder={t("skills.whenHint")}
-                value={draft.description}
-                onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-              />
+              {arrived && arrived.description === undefined ? (
+                <Skeleton of="when" />
+              ) : (
+                <textarea
+                  id="skill-when"
+                  className="editable area"
+                  rows={2}
+                  maxLength={1024}
+                  readOnly={open.builtIn || writing !== null}
+                  placeholder={t("skills.whenHint")}
+                  value={arrived?.description ?? draft.description}
+                  onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                />
+              )}
               <div className="doc-h steps-h">
                 <span aria-hidden="true">{t("skills.steps")}</span>
                 {switchable && (
@@ -560,16 +729,18 @@ export function Skills({
                   </div>
                 )}
               </div>
-              {view === "markdown" ? (
+              {arrived && arrived.steps === undefined ? (
+                <Skeleton of="steps" />
+              ) : view === "markdown" ? (
                 <textarea
                   id="skill-steps"
                   className="md-plain"
                   aria-label={t("skills.stepsMarkdown")}
                   spellCheck={false}
                   translate="no"
-                  readOnly={open.builtIn}
+                  readOnly={open.builtIn || writing !== null}
                   placeholder={t("skills.stepsHint")}
-                  value={draft.steps}
+                  value={arrived?.steps ?? draft.steps}
                   onChange={(e) => setDraft({ ...draft, steps: e.target.value })}
                 />
               ) : (
@@ -599,12 +770,12 @@ export function Skills({
                   {/* A new editor per skill, so undo never reaches into another skill's text. Switching to the
                       Markdown and back starts it again from the draft, which it doesn't change until it's edited. */}
                   <MarkdownEditor
-                    key={open.id}
+                    key={`${open.id}-${filled}`}
                     id="skill-steps"
                     label={t("skills.steps")}
-                    readOnly={open.builtIn}
+                    readOnly={open.builtIn || writing !== null}
                     placeholder={t("skills.stepsHint")}
-                    value={draft.steps}
+                    value={arrived?.steps ?? draft.steps}
                     onChange={(steps) => setDraft((d) => (d ? { ...d, steps } : d))}
                     onRawLines={(lines) => setRaw({ id: open.id, lines })}
                     keepRaw

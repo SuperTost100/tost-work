@@ -4,6 +4,7 @@ import type { JobChange, MenuAction, SignInEvent, UpdateState, WindowQuestion } 
 import { IPC, type TostWorkApi } from "../shared/api";
 import { type AgentProvider, ATTACH_MAX, PASTED_MAX_BYTES, type Settings, type Task } from "../shared/model";
 import { claudeUnconfined } from "../shared/sandbox";
+import type { WritingProgress } from "../shared/skillAi";
 
 // In full screen macOS hides the traffic lights, so the page drops the space it keeps for them.
 ipcRenderer.on(IPC.fullScreen, (_: unknown, on: boolean) => {
@@ -249,6 +250,13 @@ const api: TostWorkApi = {
     remove: (id) => ipcRenderer.invoke(IPC.skillsRemove, id),
     exportZip: (id) => ipcRenderer.invoke(IPC.skillsExport, id),
     menu: (id) => ipcRenderer.invoke(IPC.skillsMenu, id),
+    write: (runId, description, pick) => ipcRenderer.invoke(IPC.skillsWrite, runId, description, pick),
+    stopWriting: (runId) => ipcRenderer.invoke(IPC.skillsStopWriting, runId),
+    onWriting: (listener) => {
+      const handler = (_: unknown, runId: string, progress: WritingProgress) => listener(runId, progress);
+      ipcRenderer.on(IPC.skillsWriting, handler);
+      return () => ipcRenderer.removeListener(IPC.skillsWriting, handler);
+    },
   },
 };
 

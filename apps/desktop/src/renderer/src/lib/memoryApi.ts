@@ -52,6 +52,7 @@ import { removalText } from "../../../shared/projectText";
 import { applyEvent, resume } from "../../../shared/reduce";
 import { nextRun } from "../../../shared/schedule";
 import { matchesWords, SEARCH_LIMIT, searchWords } from "../../../shared/search";
+import type { SkillByAi, WritingProgress } from "../../../shared/skillAi";
 import { taskMenuItems } from "../../../shared/taskMenu";
 
 /** The built-in guide the memory API lists, as Tost Work lists its Word, Excel, PowerPoint and PDF guides. */
@@ -108,6 +109,19 @@ export type MemoryApi = TostWorkApi & {
   cliUpdates: AgentProvider[];
   /** What "Report this result" asked the main process to do, in order. */
   reports: { taskId: string; input: ResultReportInput }[];
+  /**
+   * The skills the window asked the AI to write, in order, each still waiting for the test to finish it: `progress`
+   * tells the window as the main process does, `done` gives the draft (null as when stopped) and `fail` an error.
+   */
+  writes: {
+    runId: string;
+    description: string;
+    pick?: ModelPick;
+    stopped: boolean;
+    progress(p: WritingProgress): void;
+    done(draft: SkillByAi | null): void;
+    fail(message: string): void;
+  }[];
   /** Moves the updater to this state, as the main process does, and tells the window. */
   setUpdate(state: UpdateState): void;
   /** How many times the window asked for a check and for the restart. */
@@ -326,6 +340,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     if (!log) throw new Error("This task has no log yet");
     return log;
   };
+  const writingListeners = new Set<(runId: string, progress: WritingProgress) => void>();
   const api: MemoryApi = {
     platform: "linux",
     claudeUnconfined: false,
@@ -350,6 +365,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     menuStateNow: () => menuState,
     licensesOpened: 0,
     reports: [],
+    writes: [],
     cliUpdates,
     setAccount: (provider, patch) => {
       accounts[provider] = { ...accounts[provider], ...patch };
@@ -954,6 +970,31 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         return skill;
       },
       history: async (id) => [...(versions.get(mustSkill(id).id) ?? [])].reverse().map(({ draft: _d, ...v }) => v),
+      write: (runId, description, pick) =>
+        new Promise((resolve, reject) => {
+          const write: MemoryApi["writes"][number] = {
+            runId,
+            description,
+            ...(pick ? { pick } : {}),
+            stopped: false,
+            progress: (p) => {
+              for (const l of writingListeners) l(runId, p);
+            },
+            done: resolve,
+            fail: (message) => reject(new Error(message)),
+          };
+          api.writes.push(write);
+        }),
+      stopWriting: async (runId) => {
+        const write = api.writes.find((w) => w.runId === runId && !w.stopped);
+        if (!write) return;
+        write.stopped = true;
+        write.done(null);
+      },
+      onWriting: (l) => {
+        writingListeners.add(l);
+        return () => writingListeners.delete(l);
+      },
       restore: async (id, n) => {
         const old = versions.get(id)?.find((v) => v.n === n);
         if (!old) throw new Error("That version isn't kept any more");

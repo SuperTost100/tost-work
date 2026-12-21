@@ -11,6 +11,30 @@ export interface RunContext {
   signal: AbortSignal;
 }
 
+/** A one-off answer the AI gives with no tools and no files, such as a skill written from the user's description. */
+export interface OnceRequest {
+  /** What it runs on, as a new task's pick. */
+  pick: ModelPick;
+  system: string;
+  prompt: string;
+  /** A JSON Schema the answer follows, which the answer then carries parsed in `structured`. */
+  schema?: { name?: string; schema: Record<string, unknown> };
+  signal: AbortSignal;
+  /** Called once the AI it runs on is known, before it starts. */
+  onStart?: (provider: AgentProvider) => void;
+  /** Each piece of the answer as the AI writes it. */
+  onText?: (text: string) => void;
+}
+
+export interface OnceAnswer {
+  text: string;
+  /** The answer parsed, when the request gave a schema and the answer was JSON. */
+  structured?: unknown;
+  provider: AgentProvider;
+  model: string;
+  effort: string;
+}
+
 /** Something that does the work of a task: the real one wraps cli-funnel, the fake one replays a script. */
 export interface Engine {
   /** The agent, model and effort a new task starts with: the middle choice unless `pick` says otherwise. */
@@ -31,4 +55,10 @@ export interface Engine {
   answer(taskId: string, questionId: string, answer: string): boolean;
   /** The user's decision on an overwrite or delete. Returns false, like `answer`, when no run is waiting. */
   decide(taskId: string, approvalId: string, decision: Decision): boolean;
+}
+
+/** An engine that also gives one-off answers. */
+export interface AnswersOnce {
+  /** Asks for a one-off answer (see OnceRequest). Resolves with null when stopped, and throws the reason in the user's words. */
+  answerOnce(request: OnceRequest): Promise<OnceAnswer | null>;
 }

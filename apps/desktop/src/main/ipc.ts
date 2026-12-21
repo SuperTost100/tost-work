@@ -28,6 +28,7 @@ import {
 } from "../shared/model";
 import { choiceOf } from "../shared/modelChoice";
 import { removalText } from "../shared/projectText";
+import { DESCRIBE_MAX } from "../shared/skillAi";
 import { type MenuItem, taskMenuItems } from "../shared/taskMenu";
 import type { Accounts } from "./accounts";
 import { appIpc } from "./appPage";
@@ -55,6 +56,7 @@ import type { ResultReports } from "./reportResult";
 import { dataFolders, type Reset } from "./reset";
 import { checkSandbox, type SandboxSystem } from "./sandbox";
 import type { GuideText, SkillFolder } from "./skills";
+import type { SkillWriter } from "./skillWriter";
 import type { Store } from "./store/store";
 import { UserError, userMessage } from "./userError";
 import {
@@ -100,6 +102,8 @@ export function registerIpc(
   reports: ResultReports,
   /** Resets the app or one project (#150). */
   reset: Reset,
+  /** Writes skills from the user's descriptions (#161). */
+  writer: SkillWriter,
 ): void {
   // Every channel answers only the app's own page (see appIpc). A handler that fails goes to the app's debug log too,
   // and on to the window as before.
@@ -649,6 +653,22 @@ export function registerIpc(
     skillId(id);
     return skillMenu();
   });
+  // A skill written by the AI goes to the window that asked, field by field, and is never saved here.
+  handle(IPC.skillsWrite, (e, runId: unknown, description: unknown, pick: unknown) => {
+    const id = text(runId, "runId", 100);
+    const words = text(description, "description", DESCRIBE_MAX).trim();
+    if (!words) throw new UserError("error.describeFirst");
+    return writer.write(
+      id,
+      words,
+      pickInput({ pick }),
+      (progress) => {
+        if (!e.sender.isDestroyed()) e.sender.send(IPC.skillsWriting, id, progress);
+      },
+      e.sender,
+    );
+  });
+  handle(IPC.skillsStopWriting, (_e, runId: unknown) => writer.stop(text(runId, "runId", 100)));
 
   // The picker opens where the user last picked files from, even after a restart.
   handle(IPC.filesPick, async () => {

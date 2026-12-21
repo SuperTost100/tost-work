@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { lstat, readFile, realpath, stat } from "node:fs/promises";
+import { lstat, mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import type { ApprovalDecision, ApprovalRequest, Funnel } from "cli-funnel";
-import { translate, trashName } from "../../shared/i18n";
+import { type MessageKey, translate, trashName } from "../../shared/i18n";
 import type {
   AgentProvider,
   AiId,
@@ -57,7 +58,7 @@ import {
   type WriteTarget,
   writtenPaths,
 } from "./commands";
-import type { Engine, RunContext } from "./engine";
+import type { AnswersOnce, Engine, OnceAnswer, OnceRequest, RunContext } from "./engine";
 import { folderInstructions, GUIDES, instructionsFor } from "./instructions";
 import { type Listed, listFolder, pathKey, sameStamp, stampOf, untilStop } from "./listing";
 import { OVERWRITE_NOTE, withFiles } from "./runner";
@@ -67,6 +68,24 @@ import { OVERWRITE_NOTE, withFiles } from "./runner";
  * about 30 seconds back to the model, which then guesses or gives up. So the agent ends its turn, and the user's
  * answer or decision starts the next one.
  */
+/** The sentences a failure is said with, by what failed: a task's say to send it again. */
+const TASK_WORDS = {
+  offline: "task.offline",
+  signIn: "task.signInExpired",
+  limit: "task.limitReached",
+  limitUntil: "task.limitUntil",
+  credits: "task.needsCredits",
+} as const satisfies Record<string, MessageKey>;
+type FailureWords = Record<keyof typeof TASK_WORDS, MessageKey>;
+/** A one-off answer's, such as a skill being written, say to try again. */
+const ONCE_WORDS: FailureWords = {
+  offline: "once.offline",
+  signIn: "once.signInExpired",
+  limit: "once.limitReached",
+  limitUntil: "once.limitUntil",
+  credits: "once.needsCredits",
+};
+
 /** What Codex and Claude Code pass on from their subagents: the text for the activity, the calls for the debug view. */
 const SUBAGENTS = { forwardSubagentText: true, forwardSubagentTools: true };
 
@@ -753,7 +772,7 @@ export function claudeResetAt(message: string, now = new Date()): Date | undefin
  * steps reach the policy through its PreToolUse hook instead (codexHook.ts and `gate`), and every command and file
  * change Codex starts must be one the hook allowed, or the task stops.
  */
-export class AgentEngine implements Engine, ToolHandler {
+export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   private live = new Map<string, Live>();
   private waiting = new Map<string, (reply: Decision | null) => void>();
   /** Every approval put on a task, by id, so a decision that comes after the run knows its files. */
@@ -877,25 +896,24 @@ export class AgentEngine implements Engine, ToolHandler {
   }
 
   /** Why the task can't reach its AI, in the user's language. */
-  private offline(provider: AgentProvider): string {
-    return translate(this.language(), "task.offline", { ai: provider === "claude" ? "Claude" : "ChatGPT" });
+  private offline(provider: AgentProvider, words: FailureWords = TASK_WORDS): string {
+    return translate(this.language(), words.offline, { ai: provider === "claude" ? "Claude" : "ChatGPT" });
   }
 
   /** That the AI's sign-in has expired, in the user's language. */
-  private signInExpired(provider: AgentProvider): string {
-    return translate(this.language(), "task.signInExpired", { ai: AI_NAME[provider] });
+  private signInExpired(provider: AgentProvider, words: FailureWords = TASK_WORDS): string {
+    return translate(this.language(), words.signIn, { ai: AI_NAME[provider] });
   }
 
   /**
    * That the AI's plan reached its usage limit, in the user's language, with when it frees up if that's still ahead:
    * the time alone for later today, the day and time for another day.
    */
-  private limitReached(provider: AgentProvider, resetAt: Date | undefined): string {
+  private limitReached(provider: AgentProvider, resetAt: Date | undefined, words: FailureWords = TASK_WORDS): string {
     const lang = this.language();
     const ai = AI_NAME[provider];
     const now = new Date();
-    if (!resetAt || Number.isNaN(resetAt.getTime()) || resetAt <= now)
-      return translate(lang, "task.limitReached", { ai });
+    if (!resetAt || Number.isNaN(resetAt.getTime()) || resetAt <= now) return translate(lang, words.limit, { ai });
     const locale = lang === "it" ? "it-IT" : "en-GB";
     const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
       resetAt,
@@ -903,7 +921,7 @@ export class AgentEngine implements Engine, ToolHandler {
     const today = resetAt.toDateString() === now.toDateString();
     const day = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(resetAt);
     const when = today ? translate(lang, "task.limitTime", { time }) : translate(lang, "task.limitDay", { day, time });
-    return translate(lang, "task.limitUntil", { ai, when });
+    return translate(lang, words.limitUntil, { ai, when });
   }
 
   /** The tool server takes this engine as its handler, so it's attached after both exist. */
@@ -1311,31 +1329,7 @@ export class AgentEngine implements Engine, ToolHandler {
           const message = err instanceof Error ? err.message : String(err);
           const code = (err as { code?: unknown } | null)?.code;
           log.write({ type: "run.failed", message, ...(code !== undefined ? { code } : {}) });
-          // A sign-in that no longer works gets its own sentence and a way to Settings. On the course key the same
-          // words are about the key, so they stay as the CLI wrote them.
-          if (onAccount && isSignInError(message, typeof code === "string" ? code : undefined)) {
-            this.signIn(provider, false);
-            channel.push({ type: "failed", error: this.signInExpired(provider), signIn: provider });
-          } else if (isNetworkError(message)) channel.push({ type: "failed", error: this.offline(provider) });
-          // A model the plan has no usage credits for: waiting won't help, another model or credits will.
-          else if (onAccount && isCreditsError(message))
-            channel.push({
-              type: "failed",
-              error: translate(this.language(), "task.needsCredits", { ai: AI_NAME[provider] }),
-            });
-          // A plan at its usage limit gets its own sentence, with when it frees up, and none of the CLI's words. The
-          // error is the limit when its words say so, when a limit event carried the same words, or when it is Claude
-          // Code's 429, which cli-funnel reports as a limit. On the course key a limit is the key's, so the words stay
-          // as the CLI wrote them.
-          else if (
-            onAccount &&
-            (isLimitError(message) || limits.has(message.trim()) || (limits.size > 0 && code === "429"))
-          ) {
-            const until = resetAt ? new Date(resetAt) : (codexResetAt(message) ?? claudeResetAt(message));
-            channel.push({ type: "failed", error: this.limitReached(provider, until) });
-          }
-          // Any other error keeps the CLI's words.
-          else channel.push({ type: "failed", error: message });
+          channel.push({ type: "failed", ...this.failure(err, provider, onAccount, limits, resetAt) });
         }
       } finally {
         // A step still waiting on a card ends with the turn. Its card stays, and the decision starts the next run.
@@ -1357,6 +1351,106 @@ export class AgentEngine implements Engine, ToolHandler {
       // so it doesn't go on working in the folder with nobody to see its cards.
       if (!drained) abort.abort();
       await pump;
+    }
+  }
+
+  /**
+   * Why a run failed, in the user's words. A sign-in that no longer works gets its own sentence and a way to Settings,
+   * and Settings hears of it. On the course key the same words are about the key, so they stay as the CLI wrote them.
+   * `limits` are the words of each limit cli-funnel reported during the run, and `resetAt` the latest reset time any
+   * of them gave.
+   */
+  private failure(
+    err: unknown,
+    provider: AgentProvider,
+    onAccount: boolean,
+    limits: Set<string>,
+    resetAt: string | undefined,
+    words: FailureWords = TASK_WORDS,
+  ): { error: string; signIn?: AgentProvider } {
+    const message = err instanceof Error ? err.message : String(err);
+    const code = (err as { code?: unknown } | null)?.code;
+    if (onAccount && isSignInError(message, typeof code === "string" ? code : undefined)) {
+      this.signIn(provider, false);
+      return { error: this.signInExpired(provider, words), signIn: provider };
+    }
+    if (isNetworkError(message)) return { error: this.offline(provider, words) };
+    // A model the plan has no usage credits for: waiting won't help, another model or credits will.
+    if (onAccount && isCreditsError(message))
+      return { error: translate(this.language(), words.credits, { ai: AI_NAME[provider] }) };
+    // A plan at its usage limit gets its own sentence, with when it frees up, and none of the CLI's words. The error is
+    // the limit when its words say so, when a limit event carried the same words, or when it is Claude Code's 429,
+    // which cli-funnel reports as a limit. On the course key a limit is the key's, so the words stay as the CLI wrote
+    // them.
+    if (onAccount && (isLimitError(message) || limits.has(message.trim()) || (limits.size > 0 && code === "429"))) {
+      const until = resetAt ? new Date(resetAt) : (codexResetAt(message) ?? claudeResetAt(message));
+      return { error: this.limitReached(provider, until, words) };
+    }
+    // Any other error keeps the CLI's words.
+    return { error: message };
+  }
+
+  /**
+   * A one-off answer from the AI a pick runs on, such as a skill written from the user's description: text in, text
+   * out, with no tools, no commands and no files, in an empty folder of its own that goes afterwards. It isn't kept in
+   * the AI's history, so it never shows in the user's ChatGPT or Claude. Resolves with null when `signal` stops it,
+   * and throws the reason in the user's words when it fails.
+   */
+  async answerOnce({ pick, system, prompt, schema, signal, onStart, onText }: OnceRequest): Promise<OnceAnswer | null> {
+    const { provider, auth, model, effort } = await this.defaults(pick);
+    // A Stop while the AI was being picked resolves to null here, so a check below, such as the offline one, can't throw.
+    if (signal.aborted) return null;
+    onStart?.(provider);
+    if (!this.online()) throw new Error(this.offline(provider, ONCE_WORDS));
+    const onAccount = auth !== "key";
+    let apiKey: string | undefined;
+    if (!onAccount) {
+      const key = this.courseKey();
+      if (!key || KEY_PROVIDER[key.vendor] !== provider) throw new UserError("error.courseKeyGone");
+      apiKey = key.key;
+    }
+    const ignore = await this.leavesFolderOut(provider);
+    const cwd = await mkdtemp(join(tmpdir(), "tost-work-once-"));
+    const limits = new Set<string>();
+    let resetAt: string | undefined;
+    try {
+      // The same checks as a task's run, though nothing here can run a command or write a file.
+      if (provider === "codex") await this.codexHook(cwd);
+      else if (!ignore) await this.claudeFolder(cwd);
+      const stream = this.funnel.stream({
+        selection: { provider, model, effort, cwd, access: "none" },
+        prompt,
+        system,
+        ...(schema ? { responseSchema: schema } : {}),
+        ...(apiKey ? { apiKey } : {}),
+        ...(ignore ? { folderConfig: "ignore" as const } : {}),
+        persist: false,
+        signal,
+      });
+      for await (const event of stream) {
+        if (event.type === "text.delta") onText?.(event.text);
+        else if (event.type === "limit") {
+          limits.add(event.detail.trim());
+          if (event.resetAt) resetAt = event.resetAt;
+          else if (event.retryAfterMs !== undefined) resetAt = new Date(Date.now() + event.retryAfterMs).toISOString();
+        }
+      }
+      const result = await stream.result;
+      if (result.finishReason === "cancelled" || signal.aborted) return null;
+      if (onAccount) this.signIn(provider, true);
+      return {
+        text: result.text,
+        ...(result.structured !== undefined ? { structured: result.structured } : {}),
+        provider,
+        model,
+        effort,
+      };
+    } catch (err) {
+      if (signal.aborted) return null;
+      if (err instanceof UserError) throw err;
+      throw new Error(this.failure(err, provider, onAccount, limits, resetAt, ONCE_WORDS).error);
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
     }
   }
 

@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, realpath, rm, stat, symlink, writeFile } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FunnelEvent, RunRequest } from "cli-funnel";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Decision, EngineEvent, Level, Project, Skill, Task } from "../../shared/model";
 import { applyEvent } from "../../shared/reduce";
 import type { SandboxReadiness } from "../../shared/sandbox";
@@ -2783,5 +2783,85 @@ describe("A run that ends early", () => {
     await firstStarted;
     await drain("Seconda");
     expect(answers).toEqual([{ decision: "allow" }]);
+  });
+});
+
+describe("a one-off answer, as a skill being written", () => {
+  const ask = (engine: AgentEngine, over: { signal?: AbortSignal; onText?: (t: string) => void } = {}) => {
+    const started: string[] = [];
+    const answer = engine.answerOnce({
+      pick: { preset: "thorough" },
+      system: "Write a skill.",
+      prompt: "<description>reminders</description>",
+      schema: { name: "skill", schema: { type: "object" } },
+      signal: over.signal ?? new AbortController().signal,
+      onStart: (p) => started.push(p),
+      ...(over.onText ? { onText: over.onText } : {}),
+    });
+    return { answer, started };
+  };
+
+  it("runs with no tools, keeps no session, passes the schema, and streams the text", async () => {
+    const { funnel, inputs } = fakeFunnel(async (_input, emit) => {
+      emit({ type: "text.delta", text: '{"name":' } as FunnelEvent);
+      return { text: '{"name":"Reminders"}', structured: { name: "Reminders" } } as { text: string };
+    });
+    const engine = new AgentEngine(funnel, () => "en", PASSES);
+    const text: string[] = [];
+    const { answer, started } = ask(engine, { onText: (t) => text.push(t) });
+    expect(await answer).toMatchObject({
+      text: '{"name":"Reminders"}',
+      structured: { name: "Reminders" },
+      provider: "codex",
+    });
+    expect(started).toEqual(["codex"]);
+    expect(text).toEqual(['{"name":']);
+    const [input] = inputs;
+    expect(input?.selection.access).toBe("none");
+    expect(input?.persist).toBe(false);
+    expect(input?.responseSchema).toEqual({ name: "skill", schema: { type: "object" } });
+    expect(input?.system).toBe("Write a skill.");
+    // The empty folder it ran in is gone.
+    await expect(stat(input?.selection.cwd ?? "")).rejects.toThrow();
+  });
+
+  it("answers nothing when stopped", async () => {
+    const controller = new AbortController();
+    const { funnel } = fakeFunnel(async () => {
+      controller.abort();
+      return { text: "", finishReason: "cancelled" };
+    });
+    const engine = new AgentEngine(funnel, () => "en", PASSES);
+    expect(await ask(engine, { signal: controller.signal }).answer).toBeNull();
+  });
+
+  it("says to try again, not to send the task again, when the plan's limit is reached or the network is down", async () => {
+    const { funnel } = fakeFunnel(async () => {
+      throw new Error("You've hit your usage limit. Upgrade to Pro or try again later.");
+    });
+    const engine = new AgentEngine(funnel, () => "en", PASSES);
+    await expect(ask(engine).answer).rejects.toThrow(
+      "Your ChatGPT plan has reached its usage limit. Try again once it resets.",
+    );
+
+    const offline = new AgentEngine(funnel, () => "en", { ...PASSES, online: () => false });
+    const { answer, started } = ask(offline);
+    await expect(answer).rejects.toThrow(
+      "Tost Work can't reach ChatGPT. Check your internet connection, then try again.",
+    );
+    // The window still learns which AI it was, to name it.
+    expect(started).toEqual(["codex"]);
+  });
+
+  it("answers nothing, rather than an offline error, when stopped while it picks the AI", async () => {
+    const { funnel } = fakeFunnel(async () => ({ text: "" }));
+    const offline = new AgentEngine(funnel, () => "en", { ...PASSES, online: () => false });
+    const controller = new AbortController();
+    const pick = offline.defaults.bind(offline);
+    vi.spyOn(offline, "defaults").mockImplementation(async (p) => {
+      controller.abort();
+      return pick(p);
+    });
+    expect(await ask(offline, { signal: controller.signal }).answer).toBeNull();
   });
 });

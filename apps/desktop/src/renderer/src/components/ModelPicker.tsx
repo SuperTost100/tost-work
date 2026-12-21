@@ -125,12 +125,18 @@ export function ModelPicker({
   pick,
   level,
   onChange,
+  full = true,
+  ariaLabel,
 }: {
   api: TostWorkApi;
   pick: ModelPick;
   /** The user's level: below Expert the picker never offers "max", even in lists loaded while it was Expert. */
   level: Level;
   onChange: (pick: ModelPick) => void;
+  /** Whether "Choose the model…" offers the full list, as the task box does. The Skills box offers it at Expert only. */
+  full?: boolean;
+  /** What a screen reader calls the picker, when it isn't the task's AI. */
+  ariaLabel?: string;
 }) {
   const t = useT();
   const { choices, load } = useChoices(api, level);
@@ -166,7 +172,7 @@ export function ModelPicker({
         }
       }}
     >
-      <Menu.Trigger className="pick model-pick" aria-label={`${t("model.label")}: ${name}`}>
+      <Menu.Trigger className="pick model-pick" aria-label={`${ariaLabel ?? t("model.label")}: ${name}`}>
         {label}
         <Icon name="down" />
       </Menu.Trigger>
@@ -196,7 +202,7 @@ export function ModelPicker({
                 >
                   <PresetItems modelLine={modelLine} />
                 </Menu.RadioGroup>
-                <ChooseModel choices={choices} onClick={() => setAll(true)} />
+                {full && <ChooseModel choices={choices} onClick={() => setAll(true)} />}
               </>
             )}
           </Menu.Popup>
