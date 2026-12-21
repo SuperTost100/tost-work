@@ -276,6 +276,19 @@ describe("wordLists", () => {
     expect(wordLists(item(1, "1.", "primo"))).not.toContain("start");
   });
 
+  it("keeps two lists Word put one after the other apart, each with its first number", () => {
+    const second = (mark: string, text: string) => item(1, mark, text).replace("lfo1", "lfo2");
+    const out = new DOMParser().parseFromString(
+      wordLists(`${item(1, "1.", "uno")}${item(1, "2.", "due")}${second("3.", "tre")}${second("4.", "quattro")}`),
+      "text/html",
+    );
+    const lists = [...out.querySelectorAll("ol")];
+    expect(lists.map((ol) => [ol.getAttribute("start"), ol.children.length])).toEqual([
+      [null, 2],
+      ["3", 2],
+    ]);
+  });
+
   it("nests no deeper than Word's nine levels, whatever level the pasted style says", () => {
     for (const level of ["40", "9".repeat(400)]) {
       const html = item(1, "·", "uno").replace("level1", `level${level}`);

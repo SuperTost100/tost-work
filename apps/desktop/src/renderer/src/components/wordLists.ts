@@ -17,8 +17,19 @@ export function wordLists(html: string): string {
     ITEM_STYLE.test(p.getAttribute("style") ?? ""),
   );
   if (!items.length) return html;
-  // Read before anything moves: an item right after another continues its list.
-  const starts = new Set(items.filter((p) => !items.includes(p.previousElementSibling as HTMLParagraphElement)));
+  // Read before anything moves: an item right after another of the same list continues it. Word names the list each
+  // paragraph belongs to with "lfo" and a number (the list's own numbering), or only with "l" and a number in older
+  // copies, so two lists Word put one after the other stay two.
+  const listOf = (p: Element) => {
+    const style = p.getAttribute("style") ?? "";
+    return (/\blfo(\d+)/i.exec(style) ?? /mso-list:\s*l(\d+)/i.exec(style))?.[0].toLowerCase();
+  };
+  const starts = new Set(
+    items.filter((p) => {
+      const before = p.previousElementSibling;
+      return !before || !items.includes(before as HTMLParagraphElement) || listOf(before) !== listOf(p);
+    }),
+  );
   let lists: HTMLElement[] = [];
   for (const p of items) {
     if (starts.has(p)) lists = [];
