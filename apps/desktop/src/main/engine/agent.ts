@@ -1398,6 +1398,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
    */
   async answerOnce({ pick, system, prompt, schema, signal, onStart, onText }: OnceRequest): Promise<OnceAnswer | null> {
     const { provider, auth, model, effort } = await this.defaults(pick);
+    // A Stop while the AI was being picked resolves to null here, so a check below, such as the offline one, can't throw.
+    if (signal.aborted) return null;
     onStart?.(provider);
     if (!this.online()) throw new Error(this.offline(provider, ONCE_WORDS));
     const onAccount = auth !== "key";

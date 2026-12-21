@@ -658,9 +658,15 @@ export function registerIpc(
     const id = text(runId, "runId", 100);
     const words = text(description, "description", DESCRIBE_MAX).trim();
     if (!words) throw new UserError("error.describeFirst");
-    return writer.write(id, words, pickInput({ pick }), (progress) => {
-      if (!e.sender.isDestroyed()) e.sender.send(IPC.skillsWriting, id, progress);
-    });
+    return writer.write(
+      id,
+      words,
+      pickInput({ pick }),
+      (progress) => {
+        if (!e.sender.isDestroyed()) e.sender.send(IPC.skillsWriting, id, progress);
+      },
+      e.sender,
+    );
   });
   handle(IPC.skillsStopWriting, (_e, runId: unknown) => writer.stop(text(runId, "runId", 100)));
 

@@ -1,4 +1,5 @@
 /** @vitest-environment node */
+import { EventEmitter } from "node:events";
 import { describe, expect, it } from "vitest";
 import type { OnceAnswer, OnceRequest } from "./engine/engine";
 import { SkillWriter, writerPrompt, writerSystem } from "./skillWriter";
@@ -112,5 +113,31 @@ describe("the skill writer", () => {
     writer.stop("w1");
     release();
     expect(await second).toBeNull();
+  });
+
+  it("stops when the window that asked closes, and stops listening to it when done", async () => {
+    const engine = {
+      answerOnce: (request: OnceRequest) =>
+        new Promise<OnceAnswer | null>((resolve) => request.signal.addEventListener("abort", () => resolve(null))),
+    };
+    const writer = new SkillWriter(
+      engine,
+      () => "en",
+      () => "advanced",
+    );
+    const page = new EventEmitter();
+    const writing = writer.write("w1", "x", undefined, () => {}, page);
+    page.emit("destroyed");
+    expect(await writing).toBeNull();
+
+    // A write that ends on its own leaves nothing behind on the window.
+    const { engine: answering } = engineSaying([JSON_ANSWER]);
+    const done = new SkillWriter(
+      answering,
+      () => "en",
+      () => "advanced",
+    );
+    await done.write("w2", "x", undefined, () => {}, page);
+    expect(page.listenerCount("destroyed")).toBe(0);
   });
 });

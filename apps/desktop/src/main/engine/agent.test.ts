@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, realpath, rm, stat, symlink, writeFile } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FunnelEvent, RunRequest } from "cli-funnel";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Decision, EngineEvent, Level, Project, Skill, Task } from "../../shared/model";
 import { applyEvent } from "../../shared/reduce";
 import type { SandboxReadiness } from "../../shared/sandbox";
@@ -2851,5 +2851,17 @@ describe("a one-off answer, as a skill being written", () => {
     );
     // The window still learns which AI it was, to name it.
     expect(started).toEqual(["codex"]);
+  });
+
+  it("answers nothing, rather than an offline error, when stopped while it picks the AI", async () => {
+    const { funnel } = fakeFunnel(async () => ({ text: "" }));
+    const offline = new AgentEngine(funnel, () => "en", { ...PASSES, online: () => false });
+    const controller = new AbortController();
+    const pick = offline.defaults.bind(offline);
+    vi.spyOn(offline, "defaults").mockImplementation(async (p) => {
+      controller.abort();
+      return pick(p);
+    });
+    expect(await ask(offline, { signal: controller.signal }).answer).toBeNull();
   });
 });

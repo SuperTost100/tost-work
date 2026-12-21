@@ -44,6 +44,12 @@ function answerJson(structured: unknown, text: string): unknown {
   }
 }
 
+/** The part of the asking window's WebContents the writer watches, so tests can stand in for it. */
+export interface WritingPage {
+  once(event: "destroyed", listener: () => void): unknown;
+  removeListener(event: "destroyed", listener: () => void): unknown;
+}
+
 /**
  * Writes skills from the user's descriptions (#161), one per window at a time, by id. A draft is never saved here: the
  * window fills the editor with it, and the user saves it. Nor is it a task, so it's never listed among them.
@@ -63,10 +69,14 @@ export class SkillWriter {
     description: string,
     asked: ModelPick | undefined,
     progress: (p: WritingProgress) => void,
+    page?: WritingPage,
   ): Promise<SkillByAi | null> {
     this.stop(id);
     const controller = new AbortController();
     this.running.set(id, controller);
+    // A window that closes stops its skill: nothing is left to show the draft in.
+    const closed = () => controller.abort();
+    page?.once("destroyed", closed);
     let ai = "";
     let json = "";
     let sent = 0;
@@ -96,6 +106,7 @@ export class SkillWriter {
       if (!written) throw new UserError("error.skillNotWritten", { ai: AI_NAME[answer.provider] });
       return { ...written, provider: answer.provider };
     } finally {
+      page?.removeListener("destroyed", closed);
       if (this.running.get(id) === controller) this.running.delete(id);
     }
   }

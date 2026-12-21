@@ -642,6 +642,106 @@ describe("a skill written by the AI", () => {
     expect(screen.getByText("Draft written by ChatGPT")).toBeTruthy();
   });
 
+  it("shows the steps read-only as soon as they arrive", async () => {
+    const api = await newSkill();
+    await describeIt("Something");
+    await click("Write the skill");
+    expect(screen.queryByRole("textbox", { name: "What to do" })).toBeNull();
+    await act(async () =>
+      nth(api, 0).progress({
+        ai: "ChatGPT",
+        fields: { title: DRAFT.title, description: DRAFT.description, steps: DRAFT.steps },
+      }),
+    );
+    const steps = await stepsBox();
+    await waitFor(() => expect(steps.textContent).toContain("Read the invoice."));
+    expect(steps.getAttribute("contenteditable")).toBe("false");
+
+    // After Stop the steps the AI sent are gone, because none of them were the user's.
+    await click("Stop");
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: "What to do" }).textContent).not.toContain("invoice"),
+    );
+  });
+
+  /** Skills with nothing open yet, and the description typed in the page's invitation. */
+  const invited = async (api = createMemoryApi()) => {
+    const shown = render(<Root api={api} />);
+    await click("Skills");
+    await describeIt("Minutes of our Monday meeting");
+    return shown;
+  };
+  const own = async (api: ReturnType<typeof createMemoryApi>) => (await api.skills.list()).filter((s) => !s.builtIn);
+
+  it("asks the AI nothing, and keeps no skill, when stopped while the invitation makes the skill", async () => {
+    const api = createMemoryApi();
+    const make = api.skills.create;
+    let made: () => void = () => {};
+    vi.spyOn(api.skills, "create").mockImplementation(
+      (title) => new Promise((resolve) => (made = () => resolve(make(title)))),
+    );
+    await invited(api);
+    await click("Write the skill");
+    await click("Stop");
+    await act(async () => made());
+    expect(api.writes).toHaveLength(0);
+    await waitFor(async () => expect(await own(api)).toEqual([]));
+    expect(screen.queryByLabelText("Skill name")).toBeNull();
+    expect(((await describeBox()) as HTMLTextAreaElement).value).toBe("Minutes of our Monday meeting");
+  });
+
+  it("asks the AI nothing when Skills is left while the invitation makes the skill", async () => {
+    const api = createMemoryApi();
+    const make = api.skills.create;
+    let made: () => void = () => {};
+    vi.spyOn(api.skills, "create").mockImplementation(
+      (title) => new Promise((resolve) => (made = () => resolve(make(title)))),
+    );
+    const { unmount } = await invited(api);
+    await click("Write the skill");
+    unmount();
+    await act(async () => made());
+    expect(api.writes).toHaveLength(0);
+    await waitFor(async () => expect(await own(api)).toEqual([]));
+  });
+
+  it("keeps no skill from the invitation when the AI fails or is stopped", async () => {
+    const api = createMemoryApi();
+    await invited(api);
+    await click("Write the skill");
+    await waitFor(() => expect(api.writes).toHaveLength(1));
+    await act(async () => nth(api, 0).fail("ChatGPT isn't reachable."));
+    await waitFor(async () => expect(await own(api)).toEqual([]));
+    // Back at the invitation, with the reason and the description.
+    expect((await screen.findByRole("alert")).textContent).toContain("ChatGPT isn't reachable.");
+    expect(((await describeBox()) as HTMLTextAreaElement).value).toBe("Minutes of our Monday meeting");
+    expect(screen.queryByLabelText("Skill name")).toBeNull();
+
+    await click("Write the skill");
+    await waitFor(() => expect(api.writes).toHaveLength(2));
+    await click("Stop");
+    await waitFor(async () => expect(await own(api)).toEqual([]));
+  });
+
+  it("keeps a skill the user made by hand when the AI is stopped", async () => {
+    const api = await newSkill();
+    await describeIt("Something");
+    await click("Write the skill");
+    await click("Stop");
+    expect((await own(api)).map((s) => s.title)).toContain("New skill");
+  });
+
+  it("keeps a skill from the invitation that got a file while the AI wrote", async () => {
+    const invitedApi = createMemoryApi();
+    await invited(invitedApi);
+    await click("Write the skill");
+    await waitFor(() => expect(invitedApi.writes).toHaveLength(1));
+    await click("Add a file");
+    await click("Stop");
+    expect(invitedApi.writes[0]?.stopped).toBe(true);
+    await waitFor(async () => expect((await own(invitedApi)).map((s) => s.files)).toEqual([["template.docx"]]));
+  });
+
   it("offers the AI to write with from Advanced, and the full list only at Expert", async () => {
     const advanced = await newSkill({ name: "Giulia", setupDone: true, level: "advanced" });
     const trigger = await screen.findByRole("button", { name: /AI that writes the skill: Thorough/ });
