@@ -1,0 +1,237 @@
+import type { Editor } from "@milkdown/kit/core";
+import { editorViewCtx } from "@milkdown/kit/core";
+import { TextSelection } from "@milkdown/kit/prose/state";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createRef } from "react";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { MarkdownEditor } from "./MarkdownEditor";
+import { wordLists } from "./wordLists";
+
+/** The task box's editor, with what it last sent out and each Enter. */
+async function box(value = "") {
+  const editor = createRef<Editor>();
+  const seen: string[] = [];
+  const onEnter = vi.fn();
+  const onFiles = vi.fn();
+  render(
+    <MarkdownEditor
+      brief
+      value={value}
+      label="What should get done?"
+      placeholder="What should get done?"
+      editorRef={editor}
+      onChange={(m) => seen.push(m)}
+      onEnter={onEnter}
+      onFiles={onFiles}
+    />,
+  );
+  const el = await screen.findByRole("textbox", { name: "What should get done?" });
+  await waitFor(() => expect(el.getAttribute("contenteditable")).toBe("true"));
+  return { el, editor: () => editor.current, last: () => seen.at(-1), onEnter, onFiles };
+}
+
+/** Types the text a key at a time, through the editor's own input handling first, as the keyboard does. */
+const type = (editor: Editor | null, text: string) =>
+  act(async () => {
+    editor?.action((ctx) => {
+      const view = ctx.get(editorViewCtx);
+      view.focus();
+      for (const key of text) {
+        const { from, to } = view.state.selection;
+        const typed = () => view.state.tr.insertText(key, from, to);
+        if (!view.someProp("handleTextInput", (f) => f(view, from, to, key, typed))) view.dispatch(typed());
+      }
+    });
+  });
+
+/** Selects the words, as a drag over them does, with the text focused. */
+const select = (editor: Editor | null, words: string) =>
+  act(async () => {
+    editor?.action((ctx) => {
+      const view = ctx.get(editorViewCtx);
+      view.focus();
+      let from = -1;
+      view.state.doc.descendants((node, pos) => {
+        const at = node.isText ? (node.text ?? "").indexOf(words) : -1;
+        if (from < 0 && at >= 0) from = pos + at;
+      });
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, from + words.length)));
+    });
+  });
+
+const key = (el: HTMLElement, init: KeyboardEventInit) =>
+  act(async () => {
+    fireEvent.keyDown(el, init);
+  });
+
+const paste = (el: HTMLElement, data: Record<string, string>, files: File[] = []) =>
+  act(async () => {
+    fireEvent.paste(el, {
+      clipboardData: { types: Object.keys(data), files, getData: (t: string) => data[t] ?? "" },
+    });
+  });
+
+describe("the task box's editor", () => {
+  // jsdom lays nothing out, and the editor measures the selection to scroll it into view.
+  beforeAll(() => {
+    const none = () =>
+      ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList;
+    Object.assign(Range.prototype, { getClientRects: none, getBoundingClientRect: () => new DOMRect() });
+    Object.assign(Element.prototype, { getClientRects: none });
+  });
+
+  it("starts a bulleted list from '- ' at the start of a line", async () => {
+    const b = await box();
+    await type(b.editor(), "- usare il modello");
+    expect(b.el.querySelector("ul li")?.textContent).toBe("usare il modello");
+    expect(b.last()).toBe("- usare il modello");
+  });
+
+  it("starts a numbered list from '1. '", async () => {
+    const n = await box();
+    await type(n.editor(), "1. la validità");
+    expect(n.el.querySelector("ol li")?.textContent).toBe("la validità");
+    expect(n.last()).toBe("1. la validità");
+  });
+
+  it("starts a list after a Shift+Enter line break, with the line before it left as it is", async () => {
+    const b = await box();
+    await type(b.editor(), "Ricordati di:");
+    await key(b.el, { key: "Enter", shiftKey: true });
+    await type(b.editor(), "- usare il modello");
+    await key(b.el, { key: "Enter", shiftKey: true });
+    await type(b.editor(), "le date");
+    expect(b.last()).toBe("Ricordati di:\n\n- usare il modello\n- le date");
+    expect(b.el.querySelector("p")?.textContent).toBe("Ricordati di:");
+  });
+
+  it("sends on Enter, inside a list too, without splitting the line", async () => {
+    const b = await box();
+    await type(b.editor(), "- usare il modello");
+    await key(b.el, { key: "Enter" });
+    expect(b.onEnter).toHaveBeenCalledTimes(1);
+    expect(b.el.querySelectorAll("li")).toHaveLength(1);
+    // Enter while a word is being composed, as with an accent on a Mac, finishes the word and sends nothing.
+    await key(b.el, { key: "Enter", isComposing: true });
+    expect(b.onEnter).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts a new line on Shift+Enter, written as a plain newline", async () => {
+    const b = await box();
+    await type(b.editor(), "Prima riga");
+    await key(b.el, { key: "Enter", shiftKey: true });
+    await type(b.editor(), "seconda");
+    expect(b.el.querySelectorAll("br").length).toBeGreaterThan(0);
+    expect(b.last()).toBe("Prima riga\nseconda");
+    expect(b.onEnter).not.toHaveBeenCalled();
+  });
+
+  it("takes an empty item out of the list on Shift+Enter", async () => {
+    const b = await box();
+    await type(b.editor(), "- uno");
+    await key(b.el, { key: "Enter", shiftKey: true });
+    await key(b.el, { key: "Enter", shiftKey: true });
+    await type(b.editor(), "dopo");
+    expect(b.last()).toBe("- uno\n\ndopo");
+  });
+
+  it("shows a plain text's line breaks as lines and leaves its text as it was", async () => {
+    const b = await box("Riga uno\nRiga due\n\nAltro paragrafo");
+    expect(b.el.querySelectorAll("br")).toHaveLength(1);
+    expect(b.el.querySelectorAll("p")).toHaveLength(2);
+    await act(async () => {
+      b.editor()?.action((ctx) => {
+        const view = ctx.get(editorViewCtx);
+        view.dispatch(view.state.tr.insertText("!", view.state.doc.content.size - 1));
+      });
+    });
+    expect(b.last()).toBe("Riga uno\nRiga due\n\nAltro paragrafo!");
+  });
+
+  it("has a bubble with bold, italic and the two lists, and nothing else", async () => {
+    const b = await box("Prepara l'offerta con i prezzi nuovi");
+    await select(b.editor(), "con i prezzi nuovi");
+    const bubble = await screen.findByRole("toolbar");
+    expect(
+      within(bubble)
+        .getAllByRole("button")
+        .map((x) => x.getAttribute("aria-label")),
+    ).toEqual(["Bold", "Italic", "Bulleted list", "Numbered list"]);
+    fireEvent.click(within(bubble).getByRole("button", { name: "Bold" }));
+    expect(b.last()).toBe("Prepara l'offerta **con i prezzi nuovi**");
+    fireEvent.click(within(bubble).getByRole("button", { name: "Bulleted list" }));
+    expect(b.last()).toBe("- Prepara l'offerta **con i prezzi nuovi**");
+    // Pressed again, the list goes and the line stays.
+    await select(b.editor(), "con i prezzi nuovi");
+    fireEvent.click(within(await screen.findByRole("toolbar")).getByRole("button", { name: "Bulleted list" }));
+    expect(b.last()).toBe("Prepara l'offerta **con i prezzi nuovi**");
+  });
+
+  it("makes text bold with Ctrl+B and italic with Ctrl+I", async () => {
+    const b = await box("prezzi nuovi");
+    await select(b.editor(), "prezzi");
+    await key(b.el, { key: "b", ctrlKey: true });
+    await select(b.editor(), "nuovi");
+    await key(b.el, { key: "i", ctrlKey: true });
+    expect(b.last()).toBe("**prezzi** *nuovi*");
+  });
+
+  it("has no '/' menu and no hint about one", async () => {
+    const b = await box();
+    expect(b.el.parentElement?.parentElement?.parentElement?.textContent).not.toMatch(/\//);
+    await type(b.editor(), "/");
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    expect(b.last()).toBe("/");
+  });
+
+  it("keeps bold, italic and lists from a web page and drops headings, links and pictures", async () => {
+    const b = await box();
+    await paste(b.el, {
+      "text/html":
+        '<h1>Offerta</h1><p>Con <b>prezzi</b> e <a href="https://x.it">un <i>link</i></a><img src="x.png"></p><ul><li>uno</li><li>due</li></ul>',
+      "text/plain": "Offerta\nCon prezzi e un link\nuno\ndue",
+    });
+    expect(b.last()).toBe("Offerta\n\nCon **prezzi** e un *link*\n\n- uno\n- due");
+  });
+
+  it("reads Markdown pasted as text, such as an AI's answer, with its lists and bold", async () => {
+    const b = await box();
+    await paste(b.el, { "text/plain": "Fai così:\n\n1. **leggi** il file\n2. riassumi\n\n## Note\n`codice`" });
+    expect(b.el.querySelector("ol")).not.toBeNull();
+    expect(b.el.querySelector("strong")?.textContent).toBe("leggi");
+    expect(b.el.querySelector("h2, code")).toBeNull();
+    expect(b.last()).toContain("1. **leggi** il file\n2. riassumi");
+  });
+
+  it("attaches a pasted file, but takes the text when Word also sends a picture of it", async () => {
+    const b = await box();
+    const shot = new File(["png"], "shot.png", { type: "image/png" });
+    await paste(b.el, { Files: "" }, [shot]);
+    expect(b.onFiles).toHaveBeenCalledWith([shot]);
+    await paste(b.el, { "text/html": "<p><b>Testo</b> da Word</p>", "text/plain": "Testo da Word" }, [shot]);
+    expect(b.onFiles).toHaveBeenCalledTimes(1);
+    expect(b.last()).toBe("**Testo** da Word");
+  });
+});
+
+describe("wordLists", () => {
+  const item = (level: number, mark: string, text: string) =>
+    `<p class=MsoListParagraph style='margin-left:36pt;text-indent:-18pt;mso-list:l0 level${level} lfo1'><!--[if !supportLists]--><span style='font-family:Symbol;mso-list:Ignore'>${mark}<span style='font:7pt "Times New Roman"'>&nbsp;&nbsp; </span></span><!--[endif]-->${text}<o:p></o:p></p>`;
+
+  it("turns Word's list paragraphs into lists, nested by level, without their bullet text", () => {
+    const html = `<p>Ricordati di:</p>${item(1, "·", "usare il <b>modello</b>")}${item(2, "o", "di ottobre")}${item(1, "·", "le date")}<p>Poi</p>${item(1, "1.", "la validità")}${item(1, "2.", "il referente")}`;
+    const out = new DOMParser().parseFromString(wordLists(html), "text/html").body;
+    const [bullets, numbers] = [...out.children].filter((e) => e.tagName === "UL" || e.tagName === "OL");
+    expect(bullets?.tagName).toBe("UL");
+    expect([...(bullets?.children ?? [])].map((li) => li.firstChild?.textContent)).toEqual(["usare il ", "le date"]);
+    expect(bullets?.querySelector("li ul li")?.textContent).toBe("di ottobre");
+    expect(numbers?.tagName).toBe("OL");
+    expect(numbers?.textContent).toBe("la validitàil referente");
+    expect(out.textContent).not.toMatch(/·|1\./);
+  });
+
+  it("leaves HTML that isn't from Word as it is", () => {
+    const html = "<p>Ciao <b>Tost</b></p><ul><li>uno</li></ul>";
+    expect(wordLists(html)).toBe(html);
+  });
+});

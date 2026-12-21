@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
 import { PEEK_FOLD_MS, PEEK_OPEN_MS, PEEK_TOLERANCE_PX } from "@/shell/Sidebar";
+import { write } from "@/testing";
 
 // The sidebar in its place, not the rail nor the sidebar shown over the page from it.
 const sections = () => document.querySelector(".app > aside.side");
@@ -86,16 +87,21 @@ describe("the sidebar", () => {
     expect(sections()).toBeNull();
   });
 
-  it("toggles with Ctrl+B from the task box, but leaves it to the Skills editor, where it makes text bold", async () => {
+  it("leaves Ctrl+B to the task box and the Skills editor, where it makes text bold, and toggles from elsewhere", async () => {
     const api = createMemoryApi();
     render(<Root api={api} />);
     // The text box is drawn before the app listens for its shortcuts, so wait for the app as the menu test does.
     await screen.findByRole("button", { name: "Start task" });
     await act(async () => {});
-    const box = await screen.findByRole("textbox", { name: /./ });
+    const box = await screen.findByRole("textbox", { name: "What should get done?" });
+    await write(box, "Prepare the offer");
+    await press(box, { key: "a", ctrlKey: true });
     await press(box, { ctrlKey: true });
+    expect(sections()).toBeTruthy();
+    expect(box.querySelector("strong")?.textContent).toBe("Prepare the offer");
+    await press(screen.getByRole("button", { name: "Start task" }), { ctrlKey: true });
     expect(sections()).toBeNull();
-    await press(box, { ctrlKey: true });
+    await press(document.body, { ctrlKey: true });
     expect(sections()).toBeTruthy();
 
     const editor = document.createElement("div");

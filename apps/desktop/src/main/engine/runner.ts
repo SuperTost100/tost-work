@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { lstat } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
+import { briefPlain } from "../../shared/briefText";
 import { type Language, type MessageKey, trashName } from "../../shared/i18n";
 import type {
   AgentProvider,
@@ -112,9 +113,12 @@ export function withFiles(text: string, files: string[]): string {
 export const FILES_ONLY =
   "I sent these files without writing a message. If the conversation already makes clear what to do with them, do it. If not, look at them and ask me what I'd like done:";
 
-/** A task's title: the first line of its brief, or the first file's name when the user sent only files. */
+/**
+ * A task's title: the first line of its brief, without the brief's bold, italic and list marks, or the first file's
+ * name when the user sent only files.
+ */
 export const taskTitle = (brief: string, files: string[]): string =>
-  titleFrom(brief) || titleFrom(basename(files[0] ?? ""));
+  titleFrom(briefPlain(brief)) || titleFrom(basename(files[0] ?? ""));
 
 /**
  * The prompt of a run that never started, as its message left it: the user's last instruction when it was a follow-up,

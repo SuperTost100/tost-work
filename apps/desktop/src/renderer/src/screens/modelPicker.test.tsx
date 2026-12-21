@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { rememberModelChoices } from "@/lib/lastModelChoices";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
+import { write } from "@/testing";
 import type { Settings } from "../../../shared/model";
 import type { ModelChoices } from "../../../shared/modelChoice";
 import { SAMPLE_CHOICES } from "../../../shared/modelChoice";
@@ -25,7 +26,7 @@ const open = async (settings: Partial<Settings> = {}) => {
 };
 
 const start = async (brief: string) => {
-  fireEvent.change(await screen.findByRole("textbox"), { target: { value: brief } });
+  await write(await screen.findByRole("textbox"), brief);
   await click(screen.getByRole("button", { name: "Start task" }));
 };
 
@@ -208,7 +209,7 @@ describe("the model picker under the task box", () => {
     await click(await screen.findByText(project.name));
     await click(picker(/AI for this task/));
     await click(choice(/Fast/));
-    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Check the totals" } });
+    await write(await screen.findByRole("textbox"), "Check the totals");
     await click(screen.getByRole("button", { name: "Start task" }));
     const [task] = await api.tasks.list();
     expect(task).toMatchObject({ projectId: project.id, model: "gpt-6-luna", effort: "medium" });

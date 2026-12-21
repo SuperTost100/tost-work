@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { describe, expect, it } from "vitest";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
+import { write } from "@/testing";
 
 const press = async (api: ReturnType<typeof createMemoryApi>, action: Parameters<typeof api.pressMenu>[0]) => {
   // Let React finish its effects first: the window subscribes to the menu in one, and on a slow machine a press could
@@ -32,7 +33,7 @@ describe("the menu bar", () => {
       revealed.push(id);
     };
     render(<Root api={api} />);
-    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Write a proposal" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal");
     await press(api, "send");
     const [task] = await api.tasks.list();
     expect(task?.title).toBe("Write a proposal");
@@ -53,7 +54,7 @@ describe("the menu bar", () => {
       shown.push(path);
     };
     render(<Root api={api} />);
-    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Write a proposal" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal");
     await press(api, "send");
     const [task] = await api.tasks.list();
     await act(async () => {
@@ -67,7 +68,7 @@ describe("the menu bar", () => {
   it("renames a recent task in its own header while the sidebar is hidden", async () => {
     const api = createMemoryApi({ name: "Giulia", setupDone: true, sidebarHidden: true });
     render(<Root api={api} />);
-    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Write a proposal" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal");
     await press(api, "send");
     await press(api, "rename");
     expect(screen.getByRole("textbox", { name: "Rename" })).toBeTruthy();
@@ -83,7 +84,7 @@ describe("the menu bar", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Draft 1(?!\d)/ }));
     await press(api, "rename");
     const field = screen.getByRole("textbox", { name: "Rename" });
-    fireEvent.change(field, { target: { value: "First draft" } });
+    await write(field, "First draft");
     await act(async () => {
       fireEvent.keyDown(field, { key: "Enter" });
     });
@@ -113,7 +114,7 @@ describe("the menu bar", () => {
     await press(api, "quick-edit");
     expect(await screen.findByText("Contract.docx")).toBeTruthy();
     expect(within((await picker()) as HTMLElement).getByRole("button", { name: "No project" })).toBeTruthy();
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Fix the dates" } });
+    await write(await screen.findByRole("textbox"), "Fix the dates");
     await press(api, "send");
     const quick = (await api.tasks.list()).find((x) => x.title === "Fix the dates");
     expect(quick?.projectId).toBeNull();
@@ -121,7 +122,7 @@ describe("the menu bar", () => {
     // The next new task starts in Ferraris again, not outside the projects.
     await press(api, "new-task");
     expect(within((await picker()) as HTMLElement).getByRole("button", { name: "Ferraris" })).toBeTruthy();
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a greeting" } });
+    await write(await screen.findByRole("textbox"), "Write a greeting");
     await press(api, "send");
     const next = (await api.tasks.list()).find((x) => x.title === "Write a greeting");
     expect(next?.projectId).toBe(ferraris.id);
@@ -149,14 +150,14 @@ describe("the menu bar", () => {
     await waitFor(async () => expect((await api.projects.list()).map((p) => p.name)).toEqual(["Alpi"]));
     await act(async () => pickDone(["/home/giulia/Contract.docx"]));
     expect(await screen.findByText("Contract.docx")).toBeTruthy();
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Fix the dates" } });
+    await write(await screen.findByRole("textbox"), "Fix the dates");
     await press(api, "send");
     await waitFor(async () => expect((await api.tasks.list()).some((x) => x.title === "Fix the dates")).toBe(true));
 
     // The next task doesn't go to the removed project, which the app would refuse.
     await press(api, "new-task");
     await picker();
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a greeting" } });
+    await write(await screen.findByRole("textbox"), "Write a greeting");
     await press(api, "send");
     await waitFor(async () => expect((await api.tasks.list()).some((x) => x.title === "Write a greeting")).toBe(true));
     const next = (await api.tasks.list()).find((x) => x.title === "Write a greeting");
@@ -177,7 +178,7 @@ describe("the menu bar", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "Ferraris" }));
     await press(api, "quick-edit");
     expect(await screen.findByText("Contract.docx")).toBeTruthy();
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Fix the dates" } });
+    await write(await screen.findByRole("textbox"), "Fix the dates");
     await press(api, "send");
     // The user removes Ferraris before the quick edit has finished starting.
     fireEvent.click(await screen.findByRole("button", { name: "Projects" }));
@@ -194,7 +195,7 @@ describe("the menu bar", () => {
 
     await press(api, "new-task");
     await picker();
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a greeting" } });
+    await write(await screen.findByRole("textbox"), "Write a greeting");
     await press(api, "send");
     await waitFor(async () => expect((await api.tasks.list()).some((x) => x.title === "Write a greeting")).toBe(true));
     const next = (await api.tasks.list()).find((x) => x.title === "Write a greeting");
@@ -216,7 +217,7 @@ describe("the menu bar", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "Ferraris" }));
     await press(api, "quick-edit");
     expect(await screen.findByText("Contract.docx")).toBeTruthy();
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Fix the dates" } });
+    await write(await screen.findByRole("textbox"), "Fix the dates");
     await press(api, "send");
     // While the first quick edit is still starting, the user opens a second one and picks its file only after the
     // first has started.
@@ -227,14 +228,14 @@ describe("the menu bar", () => {
     api.tasks.start = startNow;
     await act(async () => pickDone(["/home/giulia/Offer.docx"]));
     expect(await screen.findByText("Offer.docx")).toBeTruthy();
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Fix the prices" } });
+    await write(await screen.findByRole("textbox"), "Fix the prices");
     await press(api, "send");
     await waitFor(async () => expect((await api.tasks.list()).some((x) => x.title === "Fix the prices")).toBe(true));
 
     // The next new task starts in Ferraris again.
     await press(api, "new-task");
     expect(within((await picker()) as HTMLElement).getByRole("button", { name: "Ferraris" })).toBeTruthy();
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a greeting" } });
+    await write(await screen.findByRole("textbox"), "Write a greeting");
     await press(api, "send");
     await waitFor(async () => expect((await api.tasks.list()).some((x) => x.title === "Write a greeting")).toBe(true));
     const next = (await api.tasks.list()).find((x) => x.title === "Write a greeting");
@@ -247,7 +248,7 @@ describe("the menu bar", () => {
     render(<Root api={api} />);
     fireEvent.click(await screen.findByRole("button", { name: "Alpi" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "No project" }));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Fix the dates" } });
+    await write(await screen.findByRole("textbox"), "Fix the dates");
     await press(api, "send");
     await press(api, "new-task");
     expect(await screen.findByRole("button", { name: "No project" })).toBeTruthy();

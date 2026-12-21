@@ -522,7 +522,9 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
 
   // The menu bar's items. The handler is read through a ref, so the subscription doesn't change with every render.
   const focusComposer = () =>
-    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus());
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>('.composer [contenteditable="true"], .composer textarea')?.focus(),
+    );
   const openTask = route.name === "task" ? tasks.find((x) => x.id === route.id) : undefined;
   const sidebarHidden = current.sidebarHidden;
   // The value asked for last, so a second press before the first is saved undoes it rather than asking the same.

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { LanguageContext } from "@/lib/useT";
+import { write } from "@/testing";
 import type { ResultReportCard, ResultReportOutcome, TostWorkApi } from "../../../shared/api";
 import { ResultReportDialog, ResultReportRow } from "./ResultReportDialog";
 
@@ -277,7 +278,7 @@ describe("Report this result", () => {
   it("shows on a task that ran, opens from the panel and closes with Escape back to the row", async () => {
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Write a proposal for Alpi Logistica" } });
+    await write(await screen.findByRole("textbox"), "Write a proposal for Alpi Logistica");
     await press(screen.getByRole("button", { name: "Start task" }));
     const row = await screen.findByRole("button", { name: "Report this result" });
     row.focus();

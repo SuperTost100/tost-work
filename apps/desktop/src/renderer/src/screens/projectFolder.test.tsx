@@ -71,7 +71,8 @@ describe("the project page's folder row", () => {
     expect(await api.projects.list()).toEqual([{ ...project, folder: RENAMED }]);
     // The button the focus was on is gone, so the focus goes to the task box.
     await act(() => new Promise(requestAnimationFrame));
-    expect(document.activeElement?.tagName).toBe("TEXTAREA");
+    expect(document.activeElement?.closest(".composer")).toBeTruthy();
+    expect(document.activeElement?.getAttribute("role")).toBe("textbox");
   });
 
   it("opens one picker for a double click, and another once it closed", async () => {

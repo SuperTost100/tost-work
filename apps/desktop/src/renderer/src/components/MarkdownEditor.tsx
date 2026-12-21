@@ -3,31 +3,73 @@ import {
   Editor,
   editorViewCtx,
   editorViewOptionsCtx,
+  parserCtx,
   remarkStringifyOptionsCtx,
   rootCtx,
   serializerCtx,
 } from "@milkdown/kit/core";
+import type { MilkdownPlugin } from "@milkdown/kit/ctx";
 import { history } from "@milkdown/kit/plugin/history";
 import {
+  blockContainerTypes,
+  bulletListAttr,
+  bulletListKeymap,
+  bulletListSchema,
   commonmark,
+  docSchema,
+  emphasisAttr,
+  emphasisKeymap,
+  emphasisSchema,
+  hardbreakAttr,
+  hardbreakClearMarkPlugin,
+  hardbreakFilterNodes,
+  hardbreakFilterPlugin,
+  hardbreakSchema,
   headingAttr,
   headingSchema,
+  inlineNodesCursorPlugin,
+  liftFirstListItemCommand,
+  liftListItemCommand,
+  listItemAttr,
+  listItemKeymap,
+  listItemSchema,
+  orderedListAttr,
+  orderedListKeymap,
+  orderedListSchema,
+  paragraphAttr,
+  paragraphSchema,
+  remarkAddOrderInListPlugin,
+  remarkInlineLinkPlugin,
+  remarkLineBreak,
   remarkMarker,
+  remarkUnsupportedPlugin,
+  sinkListItemCommand,
+  splitListItemCommand,
+  strongAttr,
+  strongKeymap,
+  strongSchema,
+  syncListOrderPlugin,
+  textSchema,
   toggleEmphasisCommand,
   toggleStrongCommand,
+  wrapInBulletListCommand,
+  wrapInOrderedListCommand,
 } from "@milkdown/kit/preset/commonmark";
 import { extendListItemSchemaForTask, gfm, toggleStrikethroughCommand } from "@milkdown/kit/preset/gfm";
 import { setBlockType } from "@milkdown/kit/prose/commands";
-import type { Node as ProseNode, ResolvedPos } from "@milkdown/kit/prose/model";
-import { liftListItem, wrapInList } from "@milkdown/kit/prose/schema-list";
+import { InputRule } from "@milkdown/kit/prose/inputrules";
+import { type Node as ProseNode, type ResolvedPos, type Schema, Slice } from "@milkdown/kit/prose/model";
+import { liftListItem, splitListItem, wrapInList } from "@milkdown/kit/prose/schema-list";
 import { type Command, type EditorState, Plugin, PluginKey } from "@milkdown/kit/prose/state";
+import { canJoin, findWrapping } from "@milkdown/kit/prose/transform";
 import { Decoration, DecorationSet, type EditorView, type MarkViewConstructor } from "@milkdown/kit/prose/view";
-import { $prose, $remark, callCommand, replaceAll } from "@milkdown/kit/utils";
+import { $inputRule, $prose, $remark, callCommand, replaceAll } from "@milkdown/kit/utils";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/lib/Icon";
 import { useT } from "@/lib/useT";
 import type { MessageKey } from "../../../shared/i18n";
 import { keepWebLink } from "./Preview";
+import { wordLists } from "./wordLists";
 
 /** A link in read-only text, drawn as the previews draw one: see keepWebLink. */
 const webLink: MarkViewConstructor = (mark) => {
@@ -286,6 +328,156 @@ export function turnInto(view: EditorView, block: Block): void {
   run(setBlockType(type, block === "heading" ? { level: 2 } : null));
 }
 
+/** Takes the caret's list away when it's the kind asked for, else makes the line, or the selected lines, that list. */
+export function toggleList(view: EditorView, kind: ListKind): void {
+  const item = view.state.schema.nodes.list_item;
+  if (listAt(view.state)?.kind !== kind || !item) {
+    turnInto(view, kind);
+    return;
+  }
+  for (let i = 0; i < 8 && listAt(view.state); i++) if (!liftListItem(item)(view.state, view.dispatch)) break;
+}
+
+/**
+ * The task box's keys. Enter sends, inside a list too, as in a chat app. Shift+Enter starts the next item in a list, takes an
+ * empty item out of it, and elsewhere starts a new line.
+ */
+export function briefKeys(view: EditorView, event: KeyboardEvent, onEnter: () => void): boolean {
+  if (event.key !== "Enter" || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return false;
+  if (!event.shiftKey) {
+    onEnter();
+    return true;
+  }
+  const { state } = view;
+  const { list_item: item, hardbreak } = state.schema.nodes;
+  if (item && listAt(state)) {
+    const lift = state.selection.empty && state.selection.$from.parent.content.size === 0;
+    return (lift ? liftListItem(item) : splitListItem(item))(state, view.dispatch);
+  }
+  if (!hardbreak) return false;
+  view.dispatch(state.tr.replaceSelectionWith(hardbreak.create({ isInline: true })).scrollIntoView());
+  return true;
+}
+
+/**
+ * "- " or "1. " typed at the start of a line starts a list. A line is also what follows a Shift+Enter, which is a line
+ * break inside the paragraph: the text after it goes into the list, and the text before it stays above.
+ */
+const listRule = (kind: ListKind) =>
+  $inputRule(
+    () =>
+      new InputRule(
+        // The input rules read a line break as U+FFFC, the character for an object in the text.
+        kind === "bullet_list" ? /(?:^|\ufffc)[ \t]*[-+*] $/ : /(?:^|\ufffc)[ \t]*(\d{1,9})\. $/,
+        (state, match, start, end) => {
+          const type = state.schema.nodes[kind];
+          const afterBreak = match[0].startsWith("\ufffc");
+          if (!type || (afterBreak && state.doc.resolve(start).nodeAfter?.type.name !== "hardbreak")) return null;
+          const tr = state.tr.delete(start, end);
+          // After a line break the break goes too, and the line after it becomes a paragraph of its own.
+          let at = start;
+          if (afterBreak) {
+            tr.split(start);
+            at = start + 2;
+          }
+          const range = tr.doc.resolve(at).blockRange();
+          const wrapping =
+            range && findWrapping(range, type, kind === "ordered_list" ? { order: Number(match[1]) } : null);
+          if (!range || !wrapping) return null;
+          tr.wrap(range, wrapping);
+          // Next to a list of the same kind, as after taking an empty item out of one, the two become one list.
+          const before = tr.doc.resolve(range.start).nodeBefore;
+          if (before?.type === type && canJoin(tr.doc, range.start)) tr.join(range.start);
+          return tr;
+        },
+      ),
+  );
+
+/**
+ * Text pasted without formatting, as one paragraph for each block between blank lines, with its line breaks kept.
+ */
+function plainSlice(schema: Schema, text: string): Slice {
+  const { paragraph, hardbreak } = schema.nodes;
+  if (!paragraph || !hardbreak) return Slice.empty;
+  const blocks = text
+    .replace(/\r\n?/g, "\n")
+    .split(/\n{2,}/)
+    .map((block) =>
+      paragraph.create(
+        null,
+        block
+          .split("\n")
+          .flatMap((line, i) => [
+            ...(i > 0 ? [hardbreak.create({ isInline: true })] : []),
+            ...(line ? [schema.text(line)] : []),
+          ]),
+      ),
+    );
+  return Slice.maxOpen(schema.topNodeType.create(null, blocks).content);
+}
+
+/**
+ * The files a paste brings, which go in as attachments, or none when its text goes in instead. A copy from Word or a
+ * web page can bring a picture of what was copied along with its text, and then the text wins. A file copied in the
+ * Finder brings its name as text, and an image copied from a web page brings HTML with no text: those are files.
+ */
+export function pastedFiles(data: DataTransfer | null): File[] {
+  const files = [...(data?.files ?? [])];
+  const html = data?.getData("text/html") ?? "";
+  if (!files.length || !html) return files;
+  const text = new DOMParser().parseFromString(html, "text/html").body.textContent ?? "";
+  return text.trim() ? [] : files;
+}
+
+/**
+ * The task box's editor: bold, italic and the two kinds of list, and nothing else Markdown has. Markdown with more,
+ * such as a heading pasted as Markdown, comes in as its text. HTML pasted from Word or a web page keeps the same four
+ * and drops the rest.
+ */
+const BRIEF_PLUGINS: MilkdownPlugin[] = [
+  docSchema,
+  paragraphAttr,
+  paragraphSchema,
+  hardbreakAttr,
+  hardbreakSchema,
+  bulletListAttr,
+  bulletListSchema,
+  orderedListAttr,
+  orderedListSchema,
+  listItemAttr,
+  listItemSchema,
+  emphasisAttr,
+  emphasisSchema,
+  strongAttr,
+  strongSchema,
+  textSchema,
+  listRule("bullet_list"),
+  listRule("ordered_list"),
+  toggleStrongCommand,
+  toggleEmphasisCommand,
+  wrapInBulletListCommand,
+  wrapInOrderedListCommand,
+  sinkListItemCommand,
+  liftListItemCommand,
+  splitListItemCommand,
+  liftFirstListItemCommand,
+  strongKeymap,
+  emphasisKeymap,
+  listItemKeymap,
+  bulletListKeymap,
+  orderedListKeymap,
+  hardbreakClearMarkPlugin,
+  hardbreakFilterNodes,
+  hardbreakFilterPlugin,
+  inlineNodesCursorPlugin,
+  syncListOrderPlugin,
+  blockContainerTypes,
+  remarkAddOrderInListPlugin,
+  remarkInlineLinkPlugin,
+  remarkLineBreak,
+  remarkMarker,
+].flat();
+
 /** Only one paragraph, with nothing in it: what shows the placeholder. A list with an empty item isn't empty. */
 function blank(doc: ProseNode): boolean {
   const only = doc.childCount === 1 ? doc.firstChild : null;
@@ -304,9 +496,15 @@ interface Bubble {
   strong: boolean;
   emphasis: boolean;
   strike: boolean;
+  /** The kind of list the selection starts in, if any. */
+  list: ListKind | null;
 }
 
-function bubbleFor(view: EditorView, box: HTMLElement): Bubble | null {
+/**
+ * `overBox`: the bubble may go over what's above the editor, as the task box's does over the page, when the window has
+ * room for it. A skill's goes over its own text only.
+ */
+function bubbleFor(view: EditorView, box: HTMLElement, overBox = false): Bubble | null {
   const { state } = view;
   const { from, to, empty } = state.selection;
   // Focus on the bubble's own buttons, from the keyboard, still counts as being in the text.
@@ -318,7 +516,7 @@ function bubbleFor(view: EditorView, box: HTMLElement): Bubble | null {
   // Over the middle of the selection when it's on one line, over its start when it runs onto more.
   const middle = start.top === end.top ? (start.left + end.right) / 2 : start.left;
   const { strong, emphasis, strike_through: strike } = state.schema.marks;
-  const below = start.top - frame.top < BUBBLE_ROOM;
+  const below = start.top - (overBox ? 0 : frame.top) < BUBBLE_ROOM;
   return {
     left: Math.min(Math.max(middle - frame.left, 70), Math.max(frame.width - 70, 70)),
     top: below ? end.bottom - frame.top : start.top - frame.top,
@@ -326,6 +524,7 @@ function bubbleFor(view: EditorView, box: HTMLElement): Bubble | null {
     strong: Boolean(strong && state.doc.rangeHasMark(from, to, strong)),
     emphasis: Boolean(emphasis && state.doc.rangeHasMark(from, to, emphasis)),
     strike: Boolean(strike && state.doc.rangeHasMark(from, to, strike)),
+    list: listAt(state)?.kind ?? null,
   };
 }
 
@@ -391,6 +590,9 @@ export function MarkdownEditor({
   editorRef,
   onRawLines,
   keepRaw = false,
+  brief = false,
+  onEnter,
+  onFiles,
 }: {
   id?: string;
   value: string;
@@ -407,6 +609,15 @@ export function MarkdownEditor({
    * such as a skill's Markdown view or its file: elsewhere, the grey lines can be deleted like any other text.
    */
   keepRaw?: boolean;
+  /**
+   * The task box: bold, italic and lists only, no "/" menu, Enter sends and Shift+Enter starts a new line. Fixed once
+   * the editor is made.
+   */
+  brief?: boolean;
+  /** In the task box, Enter without Shift. */
+  onEnter?: () => void;
+  /** In the task box, files pasted into it. Files dropped on it are left to the box around it. */
+  onFiles?: (files: File[]) => void;
 }) {
   const t = useT();
   const menuId = useId();
@@ -414,8 +625,36 @@ export function MarkdownEditor({
   const editor = useRef<Editor | null>(null);
   // The Markdown the editor holds, so a value the editor itself sent isn't put back, which would move the caret.
   const last = useRef(value);
-  const latest = useRef({ onChange, onRawLines, keepRaw, readOnly, label, id, editorRef, value, t, menuId });
-  latest.current = { onChange, onRawLines, keepRaw, readOnly, label, id, editorRef, value, t, menuId };
+  const latest = useRef({
+    onChange,
+    onRawLines,
+    keepRaw,
+    readOnly,
+    label,
+    id,
+    editorRef,
+    value,
+    t,
+    menuId,
+    brief,
+    onEnter,
+    onFiles,
+  });
+  latest.current = {
+    onChange,
+    onRawLines,
+    keepRaw,
+    readOnly,
+    label,
+    id,
+    editorRef,
+    value,
+    t,
+    menuId,
+    brief,
+    onEnter,
+    onFiles,
+  };
   // Set while the editor puts in a new value itself: its own tidying of that text, such as "*" bullets becoming "-",
   // isn't an edit, so the draft keeps the text as it came.
   const replacing = useRef(false);
@@ -428,7 +667,7 @@ export function MarkdownEditor({
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    const { id, editorRef } = latest.current;
+    const { id, editorRef, brief } = latest.current;
     let alive = true;
     // Every change as it happens, not Milkdown's listener, which waits 200 ms: a Save straight after typing has it all.
     const changes = $prose(
@@ -456,7 +695,7 @@ export function MarkdownEditor({
           view: () => ({
             update: (view) => {
               const box = body.current;
-              setBubble(box && !latest.current.readOnly ? bubbleFor(view, box) : null);
+              setBubble(box && !latest.current.readOnly ? bubbleFor(view, box, latest.current.brief) : null);
             },
           }),
           props: {
@@ -581,6 +820,10 @@ export function MarkdownEditor({
       }
       return false;
     };
+    const plugins = brief
+      ? [BRIEF_PLUGINS, history, changes, bubbles, remarkUnsupportedPlugin].flat()
+      : // keepDefinitions goes before the presets, whose own step takes the definitions out.
+        [keepDefinitions, commonmark, gfm, history, raw, changes, bubbles, slashes].flat();
     const made = Editor.make()
       .config((ctx) => {
         ctx.set(rootCtx, el);
@@ -590,6 +833,56 @@ export function MarkdownEditor({
         // Since Milkdown 7.24 a list keeps the marker the file had, so "*" bullets would stay "*". Off, every list is
         // written with the options above.
         ctx.set(remarkMarker.options.key, { list: false });
+        ctx.update(editorViewOptionsCtx, (o) => ({
+          ...o,
+          editable: () => !latest.current.readOnly,
+          markViews: markViews(latest.current.readOnly),
+          // The view's own handler comes before the presets' keymaps, which would split the line on Enter or join the
+          // item to the one above on Backspace.
+          handleKeyDown: (view, event) => slashKeys(view, event) || backspaceOutOfList(view, event),
+          // Read on each update, so a label that changes, as the task box's does while the AI works, is the one heard.
+          attributes: () => ({
+            role: "textbox",
+            "aria-multiline": "true",
+            "aria-label": latest.current.label,
+            ...(id ? { id } : {}),
+          }),
+        }));
+        if (brief) {
+          // A line break in the task box is a line of its own, shown as one and written as a plain newline, as the
+          // box wrote it before it had formatting. Milkdown draws a soft break as a space and writes a typed break as
+          // a backslash at the end of the line.
+          ctx.update(hardbreakSchema.key, (schema) => (c) => {
+            const made = schema(c);
+            return {
+              ...made,
+              toDOM: (node) => ["br", c.get(hardbreakAttr.key)(node)],
+              toMarkdown: { ...made.toMarkdown, runner: (state) => void state.addNode("text", undefined, "\n") },
+            };
+          });
+          ctx.update(editorViewOptionsCtx, (o) => ({
+            ...o,
+            handleKeyDown: (view, event) =>
+              briefKeys(view, event, () => latest.current.onEnter?.()) || backspaceOutOfList(view, event),
+            handlePaste: (_view, event) => {
+              const files = pastedFiles(event.clipboardData);
+              const take = latest.current.onFiles;
+              if (!files.length || !take) return false;
+              take(files);
+              return true;
+            },
+            // Files dropped on the text go to the box around it, which attaches them, instead of their names going in.
+            handleDrop: (_view, event) => Boolean(event.dataTransfer?.types.includes("Files")),
+            transformPastedHTML: wordLists,
+            // Text without HTML, such as Markdown copied from a chat with an AI, reads as Markdown, so its lists and bold
+            // come in formatted. Shift+Cmd+V keeps it as text.
+            clipboardTextParser: (text, _context, plain, view) => {
+              if (plain) return plainSlice(view.state.schema, text);
+              return Slice.maxOpen(ctx.get(parserCtx)(text).content);
+            },
+          }));
+          return;
+        }
         // Milkdown gives each heading an id made from its text, so a heading "root" would take the id the app's page
         // is mounted on. Nothing links to a heading, so they get none.
         ctx.update(headingSchema.key, (schema) => (c) => ({
@@ -613,30 +906,8 @@ export function MarkdownEditor({
             },
           };
         });
-        ctx.update(editorViewOptionsCtx, (o) => ({
-          ...o,
-          editable: () => !latest.current.readOnly,
-          markViews: markViews(latest.current.readOnly),
-          // The view's own handler comes before the presets' keymaps, which would split the line on Enter or join the
-          // item to the one above on Backspace.
-          handleKeyDown: (view, event) => slashKeys(view, event) || backspaceOutOfList(view, event),
-          attributes: {
-            role: "textbox",
-            "aria-multiline": "true",
-            "aria-label": latest.current.label,
-            ...(id ? { id } : {}),
-          },
-        }));
       })
-      // Before the presets, whose own step takes the definitions out.
-      .use(keepDefinitions)
-      .use(commonmark)
-      .use(gfm)
-      .use(history)
-      .use(raw)
-      .use(changes)
-      .use(bubbles)
-      .use(slashes);
+      .use(plugins);
     made.create().then(
       () => {
         if (!alive) return void made.destroy();
@@ -681,6 +952,11 @@ export function MarkdownEditor({
     });
   }, [readOnly]);
 
+  useEffect(() => {
+    // The view sets its attributes again on its next change only, so a new label goes on now.
+    editor.current?.action((ctx) => ctx.get(editorViewCtx).dom.setAttribute("aria-label", label));
+  }, [label]);
+
   const run = (command: Parameters<typeof callCommand>[0]) => () => {
     editor.current?.action(callCommand(command));
     editor.current?.action((ctx) => ctx.get(editorViewCtx).focus());
@@ -692,16 +968,32 @@ export function MarkdownEditor({
       view.focus();
     });
 
-  const tools: [icon: string, name: string, act: () => void, on: boolean][] = bubble
+  const list = (kind: ListKind) => () => {
+    editor.current?.action((ctx) => {
+      const view = ctx.get(editorViewCtx);
+      toggleList(view, kind);
+      view.focus();
+    });
+  };
+  type Tool = [icon: string, name: string, act: () => void, on: boolean];
+  const more: Tool[] = !bubble
+    ? []
+    : brief
+      ? [
+          ["list-check", t("editor.bullets"), list("bullet_list"), bubble.list === "bullet_list"],
+          ["list-ordered", t("editor.numbers"), list("ordered_list"), bubble.list === "ordered_list"],
+        ]
+      : [["strikethrough", t("editor.strike"), run(toggleStrikethroughCommand.key), bubble.strike]];
+  const tools: Tool[] = bubble
     ? [
         ["bold", t("editor.bold"), run(toggleStrongCommand.key), bubble.strong],
         ["italic", t("editor.italic"), run(toggleEmphasisCommand.key), bubble.emphasis],
-        ["strikethrough", t("editor.strike"), run(toggleStrikethroughCommand.key), bubble.strike],
+        ...more,
       ]
     : [];
 
   return (
-    <div className={readOnly ? "md-editor readonly" : "md-editor"}>
+    <div className={["md-editor", brief && "brief", readOnly && "readonly"].filter(Boolean).join(" ")}>
       <div className="md-body" ref={body}>
         {bubble && (
           <div
@@ -765,7 +1057,7 @@ export function MarkdownEditor({
         {empty && !readOnly && (
           <span className="md-placeholder" aria-hidden="true">
             {placeholder}
-            <span className="md-placeholder-hint">{t("editor.slashHint")}</span>
+            {!brief && <span className="md-placeholder-hint">{t("editor.slashHint")}</span>}
           </span>
         )}
         <div ref={root} />
