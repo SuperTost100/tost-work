@@ -131,7 +131,7 @@ const END_TURN =
 
 /** What ask_user tells the agent in a skill's trial, where nobody answers. */
 const TRIAL_NO_QUESTIONS =
-  "This is a trial of a skill and nobody will answer. Choose each of these yourself, as the skill suggests or else as the user most likely wants, and carry on with the work. List what you chose in your final message and in submit_review.";
+  "This is a trial of a skill and nobody will answer. Choose each of these yourself, as the skill suggests or else as the user most likely wants, and carry on with the work. List what you chose in submit_review.";
 
 /** What request_approval tells the agent in a skill's trial, where every file in the folder is a copy. */
 const trialNoApproval = (paths: string[], action: "overwrite" | "delete") =>

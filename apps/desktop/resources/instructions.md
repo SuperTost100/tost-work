@@ -116,7 +116,7 @@ For this task the user chose the skill "{{title}}". Read {{file}} before you go 
 
 # A skill's trial
 
-This task is a trial of the skill above: the user is writing it and wants to see what it does, so follow it closely. Nobody will answer during a trial, so never call ask_user and never end your turn to wait. Where the request or the skill leaves a choice open, choose what the skill suggests, or else what the user most likely wants, and carry on. In your final message, after what you did, list each choice you made this way, and put them in submit_review too. Every file in the folder is a copy made for this trial, so change, replace or delete them without calling request_approval.
+This task is a trial of the skill above: the user is writing it and wants to see what it does, so follow it closely. Nobody will answer during a trial, so never call ask_user and never end your turn to wait. Where the request or the skill leaves a choice open, choose what the skill suggests, or else what the user most likely wants, and carry on. List each choice you made this way in submit_review, which the app shows under your final message, so leave them out of the message itself. Nobody can reply to the trial either, so end with the work and offer nothing more. Every file in the folder is a copy made for this trial, so change, replace or delete them without calling request_approval.
 
 # A job's run
 
