@@ -140,7 +140,13 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   const [files, setFiles] = useState<string[]>([]);
   const [projectFiles, setProjectFiles] = useState<string[]>([]);
   // undefined until the user picks: then Home offers the project used last. null is "No project", picked on purpose.
-  const [projectId, setProjectId] = useState<string | null | undefined>(undefined);
+  const [projectId, setProjectIdState] = useState<string | null | undefined>(undefined);
+  // The pick as it is now, for code that reads it after waiting: the value a callback captured may be stale by then.
+  const projectIdNow = useRef(projectId);
+  const setProjectId = (id: string | null | undefined) => {
+    projectIdNow.current = id;
+    setProjectIdState(id);
+  };
   // The menu bar's quick edit puts the box on "No project" for that one task. This is the pick from before, which comes
   // back once the quick edit starts or is saved for later. A pick made in the box meanwhile replaces it.
   const beforeQuick = useRef<{ id: string | null | undefined } | null>(null);
@@ -150,9 +156,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   };
   const quickSent = () => {
     if (!beforeQuick.current) return;
-    const { id } = beforeQuick.current;
-    // Removing a project clears it here, but a removal while the file picker was open lands before it's set.
-    setProjectId(id && !projects.some((p) => p.id === id) ? undefined : id);
+    setProjectId(beforeQuick.current.id);
     beforeQuick.current = null;
   };
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -252,7 +256,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       await api.projects.remove(id);
       removeProject(id, taskIds);
       setOverviews(({ [id]: _removed, ...rest }) => rest);
-      setProjectId((picked) => (picked === id ? undefined : picked));
+      if (projectIdNow.current === id) setProjectId(undefined);
       if (beforeQuick.current?.id === id) beforeQuick.current = { id: undefined };
       setJobFor((job) => (job === id ? null : job));
       setRoute((r) =>
@@ -562,7 +566,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       void api.files.pick().then((picked) => {
         if (!picked.length) return;
         setFiles(picked.slice(0, ATTACH_MAX));
-        beforeQuick.current ??= { id: projectId };
+        // The pick from now, which a removal or another quick edit may have changed while the picker was open.
+        beforeQuick.current ??= { id: projectIdNow.current };
         setProjectId(null);
         setRoute({ name: "home" });
         focusComposer();
