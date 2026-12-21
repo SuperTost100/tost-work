@@ -1,5 +1,7 @@
 /** A Markdown backslash escape: a backslash before an ASCII punctuation character. */
 const ESCAPE = /\\([!-/:-@[-`{-~])/g;
+/** Text without Markdown's backslash escapes, as briefPlain takes them out: `\[` is `[`, and nothing else changes. */
+export const withoutEscapes = (text: string): string => text.replace(ESCAPE, "$1");
 /** Where escaped characters wait while the marks are taken out, so an escaped `*` is never read as a mark. */
 const HELD = 0xe000;
 /**

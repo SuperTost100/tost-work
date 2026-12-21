@@ -124,6 +124,23 @@ describe("Store", () => {
     expect(s.searchTasks("- prezzi")).toEqual([]);
   });
 
+  it("finds a path typed with backslashes, in a brief whose plain text has lost them and in one that kept them", () => {
+    const s = new Store(":memory:");
+    // A brief in plain text, as a job's request, where briefPlain reads "\[" as an escaped "[".
+    s.saveTask({
+      ...task("plain", "done", "2026-01-01T00:00:00Z"),
+      title: "A",
+      brief: "Apri C:\\[client]\\report.txt",
+    });
+    // The same path as the task box writes it in Markdown, its backslashes escaped.
+    s.saveTask({
+      ...task("md", "done", "2026-01-02T00:00:00Z"),
+      title: "B",
+      brief: "Apri C:\\\\\\[client\\]\\\\report.txt",
+    });
+    expect(s.searchTasks("C:\\[client]\\report.txt").map((t) => t.id)).toEqual(["md", "plain"]);
+  });
+
   it("gives each project what's working, what needs the user, and the newest file made", () => {
     const s = new Store(":memory:");
     const made = (path: string, kind: "add" | "delete" = "add") => ({ path, kind, role: "made" as const });
