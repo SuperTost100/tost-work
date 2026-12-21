@@ -22,7 +22,8 @@ export function wordLists(html: string): string {
   // copies, so two lists Word put one after the other stay two.
   const listOf = (p: Element) => {
     const style = p.getAttribute("style") ?? "";
-    return (/\blfo(\d+)/i.exec(style) ?? /mso-list:\s*l(\d+)/i.exec(style))?.[0].toLowerCase();
+    const lfo = /\blfo(\d+)/i.exec(style)?.[1];
+    return lfo ? `lfo${lfo}` : `l${/mso-list:\s*l(\d+)/i.exec(style)?.[1]}`;
   };
   const starts = new Set(
     items.filter((p) => {

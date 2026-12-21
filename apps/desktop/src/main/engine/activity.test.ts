@@ -128,6 +128,12 @@ describe("activity", () => {
     expect(activitiesOf("command", { command: "Get-Content -Raw 'C:\\Skills\\minutes\\SKILL.md'" })).toEqual([
       { kind: "skill", target: "minutes" },
     ]);
+    // A line is a command of its own, a redirection's target ends at the next operator, and a command run inside
+    // another's arguments still reads.
+    expect(commandActivity("ls /w\ncat /w/a/SKILL.md")).toEqual({ kind: "skill", target: "a" });
+    expect(commandActivity("cat >/dev/null</w/a/SKILL.md")).toEqual({ kind: "skill", target: "a" });
+    expect(commandActivity(`printf '%s\\n' "$(cat /w/a/SKILL.md)"`)).toEqual({ kind: "skill", target: "a" });
+    expect(commandActivity("printf '%s\\n' /w/a/SKILL.md")).toEqual({ kind: "work", target: "SKILL.md" });
   });
 
   it("says which skill a command reads, and what a command does to a document", () => {

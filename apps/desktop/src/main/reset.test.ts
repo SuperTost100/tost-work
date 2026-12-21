@@ -183,10 +183,16 @@ describe("taskFolders", () => {
 
 describe("Reset.app", () => {
   it("lists the trials' files it couldn't delete and resets the rest, but stops at a trial that can't be stopped", async () => {
-    const left = "/data/trials";
-    const s = setup({ reset: async () => [left] });
+    // A trial's file that stays, and a trial's log that was locked when the trials went but goes with the other logs.
+    const left: string[] = [];
+    const s = setup({ reset: async () => left });
+    const stays = join(s.userData, "trials", "trial-1", "files", "Proposta.docx");
+    const logGoes = join(s.userData, "logs", "tasks", "trial-1.jsonl");
+    write(stays);
+    write(logGoes);
+    left.push(stays, logGoes);
     const { leftOver } = await s.reset.app();
-    expect(leftOver).toEqual([left]);
+    expect(leftOver).toEqual([stays]);
     expect(s.store.listProjects()).toEqual([]);
 
     const t = setup({

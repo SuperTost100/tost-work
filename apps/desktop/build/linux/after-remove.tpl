@@ -29,8 +29,10 @@ fi
 # Tost Work: the AppArmor profile for bubblewrap that after-install.tpl adds, removed with the app but kept through an
 # upgrade, whose new after-install decides again. When another file claims /usr/bin/bwrap, the handoff is the one in
 # after-install.tpl: the other file is loaded first, the package's profile is unloaded only after the kernel accepted
-# it (when the other isn't named "bwrap" and so didn't replace it), and the package's file goes only once both worked.
-# Otherwise the file stays, so bubblewrap keeps a profile at the next boot, and "apt purge tost-work" tries again.
+# it (when the other isn't named "bwrap" and so didn't replace it), and the package's file goes once the other loaded.
+# When the other doesn't load, the file stays, so bubblewrap keeps a profile at the next boot. After a remove,
+# "apt purge tost-work" tries again. After a purge dpkg runs none of the package's scripts again, so the message gives
+# the user's own steps.
 BWRAP_PROFILE_TARGET='/etc/apparmor.d/tost-work-bwrap'
 
 # The same as in after-install.tpl.
@@ -40,7 +42,8 @@ bwrap_hand_over() {
   apparmor_parser --replace --write-cache --skip-read-cache "$1" || return 1
   printf '%s\n' "$names" | grep -qxF bwrap && return 0
   apparmor_parser --remove "$BWRAP_PROFILE_TARGET" && return 0
-  [ -r /sys/kernel/security/apparmor/profiles ] && ! grep -q '^bwrap (' /sys/kernel/security/apparmor/profiles
+  [ -r /sys/kernel/security/apparmor/profiles ] && ! grep -q '^bwrap (' /sys/kernel/security/apparmor/profiles && return 0
+  echo "The package's AppArmor profile for bubblewrap couldn't be unloaded, so it stays loaded next to $1 until the computer restarts, and bubblewrap may not start until then. Restart the computer to finish."
 }
 
 case "$1" in
@@ -67,8 +70,10 @@ case "$1" in
           BWRAP_KEEP=yes
         fi
       fi
-      if [ "$BWRAP_KEEP" = yes ]; then
-        echo "Couldn't hand bubblewrap over to $BWRAP_OTHER_PROFILE, so $BWRAP_PROFILE_TARGET stays. Once that file loads, run \"sudo apt purge tost-work\" or delete $BWRAP_PROFILE_TARGET."
+      if [ "$BWRAP_KEEP" = yes ] && [ "$1" = purge ]; then
+        echo "Couldn't hand bubblewrap over to $BWRAP_OTHER_PROFILE, so $BWRAP_PROFILE_TARGET stays. Once \"sudo apparmor_parser -r $BWRAP_OTHER_PROFILE\" works, run \"sudo rm $BWRAP_PROFILE_TARGET\" and restart the computer."
+      elif [ "$BWRAP_KEEP" = yes ]; then
+        echo "Couldn't hand bubblewrap over to $BWRAP_OTHER_PROFILE, so $BWRAP_PROFILE_TARGET stays. Once that file loads, run \"sudo apt purge tost-work\"."
       else
         rm -f "$BWRAP_PROFILE_TARGET"
       fi

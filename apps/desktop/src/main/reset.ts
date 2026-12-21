@@ -1,4 +1,4 @@
-import { rm } from "node:fs/promises";
+import { lstat, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, sep } from "node:path";
 import type { AppResetDone, JobChange, ProjectResetDone } from "../shared/api";
@@ -118,7 +118,17 @@ export class Reset {
       // Every kept copy and pasted file belongs to a task, including ones left by tasks deleted before, and the quick
       // edits' folder holds only copies the app made: each goes whole.
       const leftOver = await this.removeAll([folders.kept, folders.pasted, folders.quick, ...folders.databaseCopies]);
-      leftOver.push(...trialsLeft, ...(await logs.removeAll()));
+      leftOver.push(...(await logs.removeAll()));
+      // A trial's log that couldn't be deleted with the trials may have gone with the other logs just now.
+      for (const path of trialsLeft)
+        if (
+          !leftOver.includes(path) &&
+          (await lstat(path).then(
+            () => true,
+            () => false,
+          ))
+        )
+          leftOver.push(path);
       const settings = store.getSettings();
       this.deps.settingsSaved(settings);
       const compactFailed = !this.compact();

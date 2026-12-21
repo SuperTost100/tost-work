@@ -48,13 +48,14 @@ const NOT_READING =
 
 /**
  * The skills a shell command reads, as skillsRead names them: those named in a part of the command that reads, and
- * not as the file a redirection writes to. `cat a/SKILL.md && test -f b/SKILL.md` reads a only.
+ * not as the file a redirection writes to. `cat a/SKILL.md && test -f b/SKILL.md` reads a only. A part that runs a
+ * command inside its arguments, as `printf "$(cat a/SKILL.md)"` does, counts as reading.
  */
 function skillsInCommand(command: string, builtIns?: string): string[] {
   const names = commandParts(command)
-    .filter((part) => !NOT_READING.test(part))
-    // A redirection's target is the file written to, so it's left out.
-    .flatMap((part) => skillsRead(part.replace(/\d*>>?\s*(?:"[^"]*"|'[^']*'|\S+)/g, ""), builtIns));
+    .filter((part) => !NOT_READING.test(part) || /\$\(|`/.test(part))
+    // A redirection's target is the file written to, so it's left out. It ends at the next shell operator.
+    .flatMap((part) => skillsRead(part.replace(/\d*>>?\s*(?:"[^"]*"|'[^']*'|[^\s<>|;&]+)/g, ""), builtIns));
   return [...new Set(names)];
 }
 /**
@@ -73,7 +74,7 @@ const LISTS = /^(\s*(ls|find|tree|pwd|stat)\b[^;&|]*([;&|]+|$))+$/;
 const OFFICE_READS = /officecli\s+(view|get|query|validate|check|info)\b/;
 const OFFICE_WRITES = /officecli\s+(create|add|set|remove|move|merge|batch|import)\b/;
 
-/** A command split at ; && || and | outside quotes, so `grep 'a|b' file` stays one part. */
+/** A command split at ; && || | and new lines outside quotes, so `grep 'a|b' file` stays one part. */
 function commandParts(command: string): string[] {
   const parts: string[] = [];
   let part = "";
@@ -90,7 +91,7 @@ function commandParts(command: string): string[] {
     } else if (c === '"' || c === "'") {
       quote = c;
       part += c;
-    } else if (c === ";" || c === "|" || (c === "&" && next === "&")) {
+    } else if (c === ";" || c === "|" || c === "\n" || (c === "&" && next === "&")) {
       parts.push(part);
       part = "";
       if (next === c) i++;

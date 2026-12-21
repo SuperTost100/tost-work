@@ -64,8 +64,9 @@ fi
 # only when no other file claims /usr/bin/bwrap, and goes away when one appears, as after an upgrade to Ubuntu 26.04.
 # Ubuntu's profile and the notice's are named "bwrap", like the package's, so loading one replaces the other in the
 # kernel. A profile under another name doesn't, so the package's is unloaded, but only after the kernel has accepted the
-# other. The package's file is deleted only once both steps worked: until then bubblewrap keeps the package's profile,
-# at the next boot too, and the next configure (sudo dpkg-reconfigure tost-work) tries the handoff again.
+# other. The package's file is deleted once the other loaded, even if the unload failed, so the next boot loads only
+# the other. Until the other loads, bubblewrap keeps the package's profile, at the next boot too, and the next
+# configure (sudo dpkg-reconfigure tost-work) tries the handoff again.
 BWRAP_PROFILE_SOURCE='/usr/share/tost-work/apparmor/bwrap'
 BWRAP_PROFILE_TARGET='/etc/apparmor.d/tost-work-bwrap'
 
@@ -88,16 +89,18 @@ other_bwrap_profile() {
 }
 
 # Loads the other profile file into the kernel, then unloads the package's profile if the other has another name. It
-# fails, leaving the package's profile loaded, when the other file doesn't load (a file that doesn't parse or compile
-# changes nothing in the kernel) or the package's profile is still loaded after the unload. A profile that's already
-# unloaded, as after a handoff that stopped halfway, counts as unloaded.
+# fails, leaving the package's profile loaded, only when the other file doesn't load (a file that doesn't parse or
+# compile changes nothing in the kernel). When the package's profile is still loaded after the unload, it says that a
+# restart finishes the handoff. A profile that's already unloaded, as after a handoff that stopped halfway, counts as
+# unloaded.
 bwrap_hand_over() {
   local names
   names=$(apparmor_parser -N "$1" 2>/dev/null) || return 1
   apparmor_parser --replace --write-cache --skip-read-cache "$1" || return 1
   printf '%s\n' "$names" | grep -qxF bwrap && return 0
   apparmor_parser --remove "$BWRAP_PROFILE_TARGET" && return 0
-  [ -r /sys/kernel/security/apparmor/profiles ] && ! grep -q '^bwrap (' /sys/kernel/security/apparmor/profiles
+  [ -r /sys/kernel/security/apparmor/profiles ] && ! grep -q '^bwrap (' /sys/kernel/security/apparmor/profiles && return 0
+  echo "The package's AppArmor profile for bubblewrap couldn't be unloaded, so it stays loaded next to $1 until the computer restarts, and bubblewrap may not start until then. Restart the computer to finish."
 }
 
 # Only on a kernel that restricts user namespaces through AppArmor: Ubuntu's, from 23.10 on.

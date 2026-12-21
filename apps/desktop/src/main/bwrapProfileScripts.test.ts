@@ -118,17 +118,14 @@ describe.skipIf(process.platform === "win32")("handing bubblewrap over to anothe
         expect(existsSync(target)).toBe(true);
       });
 
-      it("keeps the package's file when its profile can't be unloaded, and a rerun recovers", async () => {
+      it("deletes the package's file once the other profile loaded, even when its own can't be unloaded", async () => {
         await writeFile(join(root, "etc/apparmor.d/bwrap-userns-restrict"), OTHER);
         await writeFile(target, `# NOUNLOAD\n${OWN}`);
-        await run(file, arg);
+        const said = await run(file, arg);
+        // Both stay loaded until a restart, which loads only the other.
         expect(await loaded()).toEqual(["bwrap (unconfined)", "bwrap-userns-restrict (unconfined)"]);
-        expect(existsSync(target)).toBe(true);
-
-        await writeFile(target, OWN);
-        await run(file, arg);
-        expect(await loaded()).toEqual(["bwrap-userns-restrict (unconfined)"]);
         expect(existsSync(target)).toBe(false);
+        expect(said).toMatch(/Restart the computer/);
       });
 
       it("finishes a handoff that stopped after the package's profile was unloaded", async () => {
@@ -147,4 +144,17 @@ describe.skipIf(process.platform === "win32")("handing bubblewrap over to anothe
       });
     });
   }
+});
+
+describe.skipIf(process.platform === "win32")("a handoff that fails as the package goes", () => {
+  it("offers apt purge again after a remove, and steps that work without the package after a purge", async () => {
+    await writeFile(join(root, "etc/apparmor.d/bwrap-userns-restrict"), `# WONTLOAD\n${OTHER}`);
+    expect(await run("after-remove.tpl", "remove")).toContain("sudo apt purge tost-work");
+    const said = await run("after-remove.tpl", "purge");
+    expect(existsSync(target)).toBe(true);
+    // dpkg runs no hook of a purged package again, so the steps are the user's own.
+    expect(said).not.toContain("apt purge");
+    expect(said).toContain(`sudo apparmor_parser -r ${join(root, "etc/apparmor.d/bwrap-userns-restrict")}`);
+    expect(said).toContain(`sudo rm ${target}`);
+  });
 });

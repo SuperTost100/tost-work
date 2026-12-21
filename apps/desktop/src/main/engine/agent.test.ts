@@ -2924,7 +2924,7 @@ describe("a skill's trial run", () => {
     expect(replies[2]).toMatch(/outside the trial's folder/);
     expect(decisions).toEqual([
       { decision: "allow" },
-      { decision: "deny", reason: expect.stringMatching(/^Tost Work deleted them: in a trial/) },
+      { decision: "deny", reason: expect.stringMatching(new RegExp(`^Tost Work deleted ${draft}: in a trial`)) },
     ]);
     const system = inputs[0]?.system ?? "";
     expect(system).toContain("This task is a trial of the skill above");
@@ -2934,6 +2934,58 @@ describe("a skill's trial run", () => {
 });
 
 describe("a skill's trial deleting files", () => {
+  it("tells the AI which files it deleted and which it refused, as for a path through a link inside the folder", async () => {
+    const workdir = await realpath(await mkdtemp(join(tmpdir(), "tost-work-trial-")));
+    const out = join(workdir, "out");
+    const kept = join(out, "kept.txt");
+    const gone = join(workdir, "gone.txt");
+    const replies: string[] = [];
+    const decisions: unknown[] = [];
+    const holder: { engine?: AgentEngine } = {};
+    const { funnel } = fakeFunnel(async () => {
+      const engine = holder.engine;
+      if (!engine) throw new Error("no engine");
+      await mkdir(out);
+      for (const file of [kept, gone]) await writeFile(file, "made");
+      await symlink(out, join(workdir, "link"));
+      const throughLink = join(workdir, "link", "kept.txt");
+      replies.push(await engine.approve("t1", "delete", [gone, throughLink]));
+      await writeFile(gone, "made");
+      decisions.push(
+        await engine.gate(
+          "t1",
+          step("apply_patch", { command: patch(`*** Delete File: ${gone}`, `*** Delete File: ${throughLink}`) }),
+        ),
+      );
+      return { text: "Done" };
+    });
+    const engine = new AgentEngine(funnel, () => "en", PASSES);
+    holder.engine = engine;
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    try {
+      for await (const _ of engine.run({
+        task: task({ workdir, projectId: null, attachments: [] }),
+        project: null,
+        workdir,
+        followUp: null,
+        signal: new AbortController().signal,
+        trial: { skill: { id: "proposals", title: "Proposals", description: "A proposal.", folder: "/t/skill/p" } },
+      }));
+      expect(await stat(kept).catch(() => null)).not.toBeNull();
+      expect(await stat(gone).catch(() => null)).toBeNull();
+    } finally {
+      await rm(workdir, { recursive: true, force: true });
+    }
+    const throughLink = join(workdir, "link", "kept.txt");
+    expect(replies[0]).toMatch(new RegExp(`^Tost Work deleted ${gone}: .* Tost Work didn't delete ${throughLink}:`));
+    expect(decisions).toEqual([
+      {
+        decision: "deny",
+        reason: expect.stringMatching(new RegExp(`deleted ${gone}: .*didn't delete ${throughLink}:`)),
+      },
+    ]);
+  });
+
   it("takes each file it deletes off the trial's list, the files of a deleted folder included", async () => {
     const workdir = await realpath(await mkdtemp(join(tmpdir(), "tost-work-trial-")));
     const out = join(workdir, "out");
