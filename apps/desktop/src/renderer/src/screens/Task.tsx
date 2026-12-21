@@ -215,7 +215,9 @@ function WhatChanged({
       </div>
       <div className="foot2">
         <span className="t3 note" role="status" title={saved?.folder}>
-          {error ?? (saved ? t("quick.saved", { folder: saved.folder }) : t("quick.original"))}
+          {/* A quick edit started without a file has no original to keep, so it doesn't promise one. */}
+          {error ??
+            (saved ? t("quick.saved", { folder: saved.folder }) : task.attachments.length > 0 && t("quick.original"))}
         </span>
         <button
           type="button"
