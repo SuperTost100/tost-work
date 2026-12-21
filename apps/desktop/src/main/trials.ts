@@ -63,6 +63,9 @@ export class Trials {
    * program is never updated under a trial.
    */
   private using = new Map<symbol, AgentProvider>();
+  /** The starts on their way and the runs that haven't ended, a discarded one's included: what a reset waits for. */
+  private starting = new Set<Promise<void>>();
+  private ending = new Set<Promise<void>>();
   private now: () => string;
 
   constructor(private deps: TrialsDeps) {
@@ -70,7 +73,18 @@ export class Trials {
   }
 
   /** Starts a trial and returns it as it starts. Its changes reach the window through `changed`. */
-  async start(input: TrialInput): Promise<Trial> {
+  start(input: TrialInput): Promise<Trial> {
+    const started = this.begin(input);
+    const settled = started.then(
+      () => {},
+      () => {},
+    );
+    this.starting.add(settled);
+    void settled.then(() => this.starting.delete(settled));
+    return started;
+  }
+
+  private async begin(input: TrialInput): Promise<Trial> {
     const why = this.deps.held();
     if (why) throw new StartsHeld(why);
     const level = this.deps.level();
@@ -157,9 +171,11 @@ export class Trials {
     let done = () => {};
     const run: Run = { trial, folder, workdir, controller, ended: new Promise((r) => (done = r)) };
     this.runs.set(id, run);
+    this.ending.add(run.ended);
     const skill = { id: input.skillId, title: task.title, description: input.draft.description, folder: skillDir };
     void this.follow(run, task, skill).finally(() => {
       this.using.delete(use);
+      this.ending.delete(run.ended);
       done();
     });
     return trial;
@@ -298,12 +314,16 @@ export class Trials {
     void this.deps.logs?.removeTrials();
   }
 
-  /** As clearAll, for a reset of the app: it waits for every run to end first, so nothing of a trial is left after it. */
+  /**
+   * As clearAll, for a reset of the app, which holds new starts while this runs. It waits first for the starts already
+   * on their way, which the hold then refuses, and for every run to end, a discarded one's included, so nothing of a
+   * trial is left after it.
+   */
   async reset(): Promise<void> {
-    const runs = [...this.runs.values()];
+    while (this.starting.size) await Promise.all(this.starting);
+    for (const run of this.runs.values()) run.controller.abort();
     this.runs.clear();
-    for (const run of runs) run.controller.abort();
-    await Promise.all(runs.map((run) => run.ended));
+    await Promise.all(this.ending);
     await rm(this.deps.root, { recursive: true, force: true });
     await this.deps.logs?.removeTrials();
   }

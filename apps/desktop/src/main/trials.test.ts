@@ -359,6 +359,60 @@ describe("a skill's trial, at its edges", () => {
     expect(cleared).toBe(1);
   });
 
+  it("waits, in a reset, for a start that is still on its way, which then doesn't run", async () => {
+    let resetting = false;
+    let found = () => {};
+    let looked = () => {};
+    const lookedUp = new Promise<void>((r) => (looked = r));
+    const { all } = trials({
+      held: () => (resetting ? "error.resetting" : null),
+      skill: async () => {
+        looked();
+        await new Promise<void>((r) => (found = r));
+        return savedSkill();
+      },
+    });
+    const starting = all.start(input);
+    const refused = expect(starting).rejects.toBeInstanceOf(StartsHeld);
+    await lookedUp;
+    // The reset holds new starts for as long as it runs, as Reset does.
+    resetting = true;
+    const reset = all.reset().then(() => {
+      resetting = false;
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    found();
+    await reset;
+    await refused;
+    expect(all.inUse()).toEqual([]);
+    expect(existsSync(join(dir, "trials"))).toBe(false);
+  });
+
+  it("waits, in a reset, for a discarded trial whose run hasn't ended yet", async () => {
+    const engine = new FakeEngine(undefined, 0);
+    let release = () => {};
+    const released = new Promise<void>((r) => (release = r));
+    engine.run = async function* (ctx) {
+      await new Promise<void>((r) => ctx.signal.addEventListener("abort", () => r(), { once: true }));
+      await released;
+      yield { type: "stopped" };
+    };
+    const { all } = trials({ engine });
+    const started = await all.start(input);
+    const discarded = all.discard(started.id);
+    let over = false;
+    const reset = all.reset().then(() => {
+      over = true;
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(over).toBe(false);
+    release();
+    await reset;
+    await discarded;
+    expect(all.inUse()).toEqual([]);
+    expect(existsSync(join(dir, "trials"))).toBe(false);
+  });
+
   it("takes a free name in the fake engine when a file the trial makes is already there, without asking", async () => {
     const samples = join(dir, "samples");
     await mkdir(samples);
