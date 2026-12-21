@@ -225,9 +225,11 @@ describe("settings", () => {
     await click("Open Tost Work when you log in", "switch");
     // Starting at login offers what to show, the icon alone by default.
     const opens = screen.getByRole("radiogroup", { name: "At login, show" });
-    expect((within(opens).getByRole("radio", { name: "Only the menu-bar icon" }) as HTMLInputElement).checked).toBe(
-      true,
-    );
+    // The memory API is on Linux, where the icon is in the notification area, not a menu bar.
+    expect(
+      (within(opens).getByRole("radio", { name: "Only the icon in the notification area" }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
     await act(async () => {
       fireEvent.click(within(opens).getByText("The window too"));
     });
