@@ -15,6 +15,24 @@
   wait here until the release bumps the version.
 -->
 
+## 0.1.5-dev
+
+### en
+
+- **A skill written by the AI:** a new skill starts with "Describe it to the AI". Say what the skill should know how to do, press "Write the skill", and the AI fills in the name, "When to use it" and "What to do". Nothing is saved until you press Save, and the draft lists what the AI decided because you hadn't said it.
+- **Try a skill before saving it:** "Try it" on a skill runs the draft on screen, unsaved changes included, in a panel beside it. You can give it files, and it works on copies in a folder of its own, so your files stay as they are. In a trial the AI asks you nothing and lists what it decided by itself. A trial with Claude on Windows isn't available, because there Claude isn't limited to the trial's folder.
+- **Bold, italic and lists in the task box:** the box where you write a task now keeps bold, italic, bulleted and numbered lists, as you type them or paste them, and the task shows them the same way.
+- **A wider board list:** in a wide window, the Board's list adds the columns "Files" and "Made with", and each row shows the first line of the AI's last answer.
+- **Smaller fixes:** after a quick edit, the task box goes back to the project it had. A quick edit with no file no longer says the original stays as it is. The time a task waited on a card for you no longer counts in "Worked for".
+
+### it
+
+- **Una skill scritta dall'AI:** una nuova skill parte da "Descrivila all'AI". Scrivi cosa deve saper fare la skill, premi "Scrivi la skill" e l'AI compila il nome, "Quando usarla" e "Cosa fare". Niente è salvato finché non premi Salva, e la bozza elenca quello che l'AI ha deciso perché non l'avevi detto.
+- **Prova una skill prima di salvarla:** "Prova" su una skill esegue la bozza che hai sullo schermo, comprese le modifiche non salvate, in un pannello accanto. Puoi darle dei file, e lavora su copie in una cartella sua, quindi i tuoi file restano come sono. Nella prova l'AI non fa domande ed elenca cosa ha deciso da sola. La prova con Claude su Windows non è disponibile, perché lì Claude non è limitato alla cartella della prova.
+- **Grassetto, corsivo ed elenchi nel riquadro dell'attività:** il riquadro in cui scrivi un'attività ora mantiene grassetto, corsivo, elenchi puntati e numerati, sia scritti sia incollati, e l'attività li mostra allo stesso modo.
+- **Un elenco più largo nella Bacheca:** in una finestra larga, l'elenco della Bacheca aggiunge le colonne "File" e "Fatta con", e ogni riga mostra la prima riga dell'ultima risposta dell'AI.
+- **Correzioni più piccole:** dopo una modifica veloce, il riquadro dell'attività torna al progetto che aveva. Una modifica veloce senza file non dice più che l'originale resta com'è. Il tempo in cui un'attività ha aspettato una tua risposta a una scheda non conta più in "Ha lavorato per".
+
 ## 0.1.4-dev
 
 ### en
