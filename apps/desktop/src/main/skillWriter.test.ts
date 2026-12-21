@@ -140,4 +140,74 @@ describe("the skill writer", () => {
     await done.write("w2", "x", undefined, () => {}, page);
     expect(page.listenerCount("destroyed")).toBe(0);
   });
+
+  it("counts its AI in use while it writes, and tells when that changes", async () => {
+    let release = () => {};
+    const engine = {
+      answerOnce: async (request: OnceRequest): Promise<OnceAnswer | null> => {
+        request.onStart?.("claude");
+        await new Promise<void>((r) => (release = r));
+        return { text: JSON_ANSWER, provider: "claude", model: "m", effort: "high" };
+      },
+    };
+    const heard: string[][] = [];
+    const writer: SkillWriter = new SkillWriter(
+      engine,
+      () => "en",
+      () => "advanced",
+      { mayRun: () => {}, changed: () => heard.push(writer.inUse()) },
+    );
+    const writing = writer.write("w1", "x", undefined, () => {});
+    await new Promise((r) => setTimeout(r, 0));
+    expect(writer.inUse()).toEqual(["claude"]);
+    release();
+    await writing;
+    expect(writer.inUse()).toEqual([]);
+    expect(heard).toEqual([["claude"], []]);
+  });
+
+  it("doesn't start while its AI's program is being updated", async () => {
+    const { engine } = engineSaying([JSON_ANSWER]);
+    const heard: string[][] = [];
+    const writer: SkillWriter = new SkillWriter(
+      engine,
+      () => "en",
+      () => "advanced",
+      {
+        mayRun: () => {
+          throw new UserError("error.cliUpdating", { cli: "Claude Code" });
+        },
+        changed: () => heard.push(writer.inUse()),
+      },
+    );
+    await expect(writer.write("w1", "x", undefined, () => {})).rejects.toMatchObject({ key: "error.cliUpdating" });
+    expect(writer.inUse()).toEqual([]);
+    expect(heard).toEqual([]);
+  });
+
+  it("returns null, not the error, for a write stopped while it was getting ready", async () => {
+    const engine = {
+      // Picking the AI fails after the Stop, as a model list that can't be read does.
+      answerOnce: (request: OnceRequest) =>
+        new Promise<OnceAnswer | null>((_, reject) =>
+          request.signal.addEventListener("abort", () => reject(new Error("no models"))),
+        ),
+    };
+    const writer = new SkillWriter(
+      engine,
+      () => "en",
+      () => "advanced",
+    );
+    const writing = writer.write("w1", "x", undefined, () => {});
+    writer.stop("w1");
+    expect(await writing).toBeNull();
+
+    // A failure without a Stop still reaches the window.
+    const failing = new SkillWriter(
+      { answerOnce: async () => Promise.reject(new Error("no models")) },
+      () => "en",
+      () => "advanced",
+    );
+    await expect(failing.write("w2", "x", undefined, () => {})).rejects.toThrow("no models");
+  });
 });

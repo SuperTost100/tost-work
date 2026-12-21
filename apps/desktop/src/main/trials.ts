@@ -34,6 +34,8 @@ export interface TrialsDeps {
   held: () => MessageKey | null;
   /** The window hears each change. */
   changed: (trial: Trial) => void;
+  /** Called each time an AI starts or stops being in use by a trial (see inUse), for the account rows' Update. */
+  inUseChanged?: () => void;
   /**
    * The debug logs, where a trial's run writes as a task's does. A trial's log goes with the trial, and what a quit or a
    * crash left goes when the app starts.
@@ -97,6 +99,7 @@ export class Trials {
     // No await since the check above, so an update that starts from here on finds the AI in use.
     const use = Symbol("trial");
     this.using.set(use, provider);
+    this.deps.inUseChanged?.();
     const id = `${TRIAL_ID_PREFIX}${randomUUID()}`;
     const folder = join(this.deps.root, id);
     const workdir = join(folder, "files");
@@ -121,7 +124,7 @@ export class Trials {
       if (why) throw new StartsHeld(why);
       this.deps.mayRun(provider);
     } catch (err) {
-      this.using.delete(use);
+      this.release(use);
       await rm(folder, { recursive: true, force: true });
       throw err;
     }
@@ -174,11 +177,15 @@ export class Trials {
     this.ending.add(run.ended);
     const skill = { id: input.skillId, title: task.title, description: input.draft.description, folder: skillDir };
     void this.follow(run, task, skill).finally(() => {
-      this.using.delete(use);
+      this.release(use);
       this.ending.delete(run.ended);
       done();
     });
     return trial;
+  }
+
+  private release(use: symbol): void {
+    if (this.using.delete(use)) this.deps.inUseChanged?.();
   }
 
   private async follow(

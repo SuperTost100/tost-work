@@ -289,6 +289,8 @@ describe("a skill's trial, at its edges", () => {
     let looked = () => {};
     const lookedUp = new Promise<void>((r) => (looked = r));
     let found = () => {};
+    // What the account rows hear each time the use changes.
+    const heard: string[][] = [];
     const { all } = trials({
       engine,
       skill: async () => {
@@ -296,11 +298,13 @@ describe("a skill's trial, at its edges", () => {
         await new Promise<void>((r) => (found = r));
         return savedSkill();
       },
+      inUseChanged: () => heard.push(all.inUse()),
     });
     const starting = all.start(input);
     await lookedUp;
     // Still getting ready, and already in use.
     expect(all.inUse()).toEqual([provider]);
+    expect(heard).toEqual([[provider]]);
     found();
     const started = await starting;
     const discarding = all.discard(started.id);
@@ -309,6 +313,19 @@ describe("a skill's trial, at its edges", () => {
     release();
     await discarding;
     expect(all.inUse()).toEqual([]);
+    expect(heard).toEqual([[provider], []]);
+  });
+
+  it("tells when its AI stops being in use after a start that fails", async () => {
+    const heard: string[][] = [];
+    const { all } = trials({
+      skill: async () => {
+        throw new Error("the skill's folder is gone");
+      },
+      inUseChanged: () => heard.push(all.inUse()),
+    });
+    await expect(all.start(input)).rejects.toThrow("the skill's folder is gone");
+    expect(heard.map((providers) => providers.length)).toEqual([1, 0]);
   });
 
   it("keeps the trials' folder to the user's own account", async () => {

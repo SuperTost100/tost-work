@@ -1,6 +1,6 @@
 import source from "../../resources/skill-writer.md?raw";
 import type { Language } from "../shared/i18n";
-import { AI_NAME, type Level } from "../shared/model";
+import { type AgentProvider, AI_NAME, type Level } from "../shared/model";
 import type { ModelPick } from "../shared/modelChoice";
 import {
   partialSkill,
@@ -56,12 +56,27 @@ export interface WritingPage {
  */
 export class SkillWriter {
   private running = new Map<string, AbortController>();
+  /** The AI each write runs on, from the moment it's known until the write ends. */
+  private using = new Map<AbortController, AgentProvider>();
 
   constructor(
     private engine: AnswersOnce,
     private language: () => Language,
     private level: () => Level,
+    /**
+     * As for tasks and trials: `mayRun` throws when a write can't start on this AI now, as while its program is being
+     * updated, and `changed` is called each time an AI starts or stops being in use by a write.
+     */
+    private uses: { mayRun: (provider: AgentProvider) => void; changed: () => void } = {
+      mayRun: () => {},
+      changed: () => {},
+    },
   ) {}
+
+  /** The AIs the writes use now, so an AI's program isn't updated under one. */
+  inUse(): AgentProvider[] {
+    return [...new Set(this.using.values())];
+  }
 
   /** Resolves with the draft, or null when stopped. Throws the reason in the user's words when it fails. */
   async write(
@@ -88,6 +103,10 @@ export class SkillWriter {
         schema: SKILL_SCHEMA,
         signal: controller.signal,
         onStart: (provider) => {
+          // No await between the check and the use, so an update that starts from here on finds the AI in use.
+          this.uses.mayRun(provider);
+          this.using.set(controller, provider);
+          this.uses.changed();
           ai = AI_NAME[provider];
           progress({ ai, fields: {} });
         },
@@ -105,9 +124,14 @@ export class SkillWriter {
       const written = skillWritten(answerJson(answer.structured, answer.text));
       if (!written) throw new UserError("error.skillNotWritten", { ai: AI_NAME[answer.provider] });
       return { ...written, provider: answer.provider };
+    } catch (err) {
+      // Stopped while the AI was being picked, a failure that comes after the Stop still ends as a stop.
+      if (controller.signal.aborted) return null;
+      throw err;
     } finally {
       page?.removeListener("destroyed", closed);
       if (this.running.get(id) === controller) this.running.delete(id);
+      if (this.using.delete(controller)) this.uses.changed();
     }
   }
 
