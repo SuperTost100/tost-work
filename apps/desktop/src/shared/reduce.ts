@@ -99,7 +99,7 @@ export function applyEvent(task: Task, event: EngineEvent, at: string): Task {
       if (task.question?.id === event.id || task.approval?.id === event.id) return resume(task, at);
       return task;
     case "approval":
-      return { ...next, status: "needs-you", approval: event.approval };
+      return { ...next, status: "needs-you", approval: { ...event.approval, at } };
     case "review":
       return { ...next, review: event.review };
     case "done":
@@ -131,7 +131,12 @@ export function applyEvent(task: Task, event: EngineEvent, at: string): Task {
   }
 }
 
-/** Clears a question or approval once the user has answered, and puts the task back to running. */
+/**
+ * Clears a question or approval once the user has answered, and puts the task back to running. The time an approval
+ * card waited is kept, so it doesn't count as work.
+ */
 export function resume(task: Task, at: string): Task {
-  return { ...task, status: "running", question: null, approval: null, updatedAt: at };
+  const since = task.approval?.at;
+  const waited = since ? [...(task.waited ?? []), { from: since, to: at }] : task.waited;
+  return { ...task, status: "running", question: null, approval: null, ...(waited ? { waited } : {}), updatedAt: at };
 }

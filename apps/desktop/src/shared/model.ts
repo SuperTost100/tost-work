@@ -126,6 +126,8 @@ export interface Approval {
   paths: string[];
   /** Paths already handled when an earlier try failed part way, so a retry does only the rest. */
   done?: string[];
+  /** When the card showed. Set as the task takes it; missing on cards from before. */
+  at?: string;
 }
 
 /**
@@ -255,6 +257,11 @@ export interface Task {
   messages: Message[];
   question: Question | null;
   approval: Approval | null;
+  /**
+   * The stretches the task waited on an approval card, from when it showed to when it came off, so "Worked for" leaves
+   * them out. A question's wait shows in the messages already. Missing when there are none.
+   */
+  waited?: { from: string; to: string }[];
   review: Review | null;
   /** Missing on tasks saved before copies were kept. */
   kept?: KeptCopy[];
