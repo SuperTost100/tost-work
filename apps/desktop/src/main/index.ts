@@ -608,6 +608,7 @@ app.whenReady().then(async () => {
     changed: (trial) => toWindows(IPC.trialChanged, trial),
     inUseChanged: () => inUseChanged(),
     logs: debugLogs,
+    log,
   });
   trials.clearAll();
   const reset = new Reset({

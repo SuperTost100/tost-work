@@ -1,6 +1,6 @@
 /** @vitest-environment node */
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -349,7 +349,10 @@ describe("a skill's trial, at its edges", () => {
     let cleared = 0;
     const logs = {
       removeTask: async (id: string) => removed.push(id),
-      removeTrials: async () => cleared++,
+      removeTrials: async () => {
+        cleared++;
+        return [];
+      },
     };
     const { all, ended } = trials({ logs });
     const started = await all.start(input);
@@ -365,7 +368,13 @@ describe("a skill's trial, at its edges", () => {
     let cleared = 0;
     const { all } = trials({
       engine: new FakeEngine(undefined, 50),
-      logs: { removeTask: async () => {}, removeTrials: async () => cleared++ },
+      logs: {
+        removeTask: async () => {},
+        removeTrials: async () => {
+          cleared++;
+          return [];
+        },
+      },
     });
     const started = await all.start(input);
     expect(all.inUse()).toEqual([started.provider]);
@@ -375,6 +384,48 @@ describe("a skill's trial, at its edges", () => {
     expect(existsSync(join(dir, "trials"))).toBe(false);
     expect(cleared).toBe(1);
   });
+
+  // As root a folder's mode stops nothing, so these can't be made to fail.
+  const asRoot = process.platform === "win32" || process.getuid?.() === 0;
+
+  it.skipIf(asRoot)("removes a folder a trial made read-only, when the app starts and in a reset", async () => {
+    for (const clear of ["clearAll", "reset"] as const) {
+      const { all } = trials();
+      const locked = join(dir, "trials", "trial-old", "files", "locked");
+      await mkdir(locked, { recursive: true });
+      await writeFile(join(locked, "a.txt"), "made");
+      await chmod(locked, 0o500);
+      expect(clear === "clearAll" ? all.clearAll() : await all.reset()).toEqual([]);
+      expect(existsSync(join(dir, "trials"))).toBe(false);
+    }
+  });
+
+  it.skipIf(asRoot)(
+    "logs and gives what it can't remove, and doesn't throw, when the app starts and in a reset",
+    async () => {
+      const parent = join(dir, "locked");
+      const root = join(parent, "trials");
+      for (const clear of ["clearAll", "reset"] as const) {
+        await mkdir(join(root, "trial-old", "files"), { recursive: true });
+        await writeFile(join(root, "trial-old", "files", "a.txt"), "made");
+        // The trials' folder itself can't go from a folder the app can't write to.
+        await chmod(parent, 0o500);
+        const logged: unknown[] = [];
+        const { all } = trials({ root, log: (level, message, detail) => logged.push({ level, message, detail }) });
+        try {
+          const left = clear === "clearAll" ? all.clearAll() : await all.reset();
+          expect(left).toEqual([root]);
+          expect(logged).toEqual([
+            { level: "error", message: "Couldn't delete the trials' folder", detail: { left: [root] } },
+          ]);
+          // What could go went.
+          expect(existsSync(join(root, "trial-old"))).toBe(false);
+        } finally {
+          await chmod(parent, 0o700);
+        }
+      }
+    },
+  );
 
   it("waits, in a reset, for a start that is still on its way, which then doesn't run", async () => {
     let resetting = false;

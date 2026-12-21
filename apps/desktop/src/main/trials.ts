@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { rmSync } from "node:fs";
+import { chmodSync, lstatSync, readdirSync, rmdirSync, rmSync, unlinkSync } from "node:fs";
 import { chmod, cp, mkdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { Language, MessageKey } from "../shared/i18n";
@@ -8,6 +8,7 @@ import { choiceOf } from "../shared/modelChoice";
 import { applyEvent } from "../shared/reduce";
 import { TRIAL_ID_PREFIX, type Trial, type TrialInput, trialPick } from "../shared/skillAi";
 import type { Engine } from "./engine/engine";
+import type { AppLog } from "./engine/runner";
 import { copyInto, inside } from "./files";
 import { formatSkill } from "./skills";
 import { StartsHeld, UserError, userMessage } from "./userError";
@@ -40,7 +41,9 @@ export interface TrialsDeps {
    * The debug logs, where a trial's run writes as a task's does. A trial's log goes with the trial, and what a quit or a
    * crash left goes when the app starts.
    */
-  logs?: { removeTask: (id: string) => Promise<unknown>; removeTrials: () => Promise<unknown> };
+  logs?: { removeTask: (id: string) => Promise<unknown>; removeTrials: () => Promise<string[]> };
+  /** The app's log, which names what of the trials' folder couldn't be deleted. */
+  log?: AppLog;
   now?: () => string;
 }
 
@@ -312,26 +315,88 @@ export class Trials {
 
   /**
    * Stops every trial and removes every trial's folder and debug log, as the app quits, and as it starts for what a
-   * quit or a crash left. It doesn't wait for the runs to end: a log line written after it goes at the next start.
+   * quit or a crash left. It doesn't wait for the runs to end: a log line written after it goes at the next start. What
+   * can't be deleted is logged and given back, and the app starts or quits all the same.
    */
-  clearAll(): void {
+  clearAll(): string[] {
     for (const run of this.runs.values()) run.controller.abort();
     this.runs.clear();
-    rmSync(this.deps.root, { recursive: true, force: true });
-    void this.deps.logs?.removeTrials();
+    const left = removeTree(this.deps.root);
+    this.leftBehind(left);
+    void this.deps.logs
+      ?.removeTrials()
+      .catch((err: unknown) => this.deps.log?.("error", "Couldn't delete the trials' logs", err));
+    return left;
   }
 
   /**
    * As clearAll, for a reset of the app, which holds new starts while this runs. It waits first for the starts already
    * on their way, which the hold then refuses, and for every run to end, a discarded one's included, so nothing of a
-   * trial is left after it.
+   * trial is left after it. The folders and logs it couldn't delete are given back for the reset to list, as its own.
    */
-  async reset(): Promise<void> {
+  async reset(): Promise<string[]> {
     while (this.starting.size) await Promise.all(this.starting);
     for (const run of this.runs.values()) run.controller.abort();
     this.runs.clear();
     await Promise.all(this.ending);
-    await rm(this.deps.root, { recursive: true, force: true });
-    await this.deps.logs?.removeTrials();
+    const left = await rm(this.deps.root, { recursive: true, force: true }).then(
+      () => [],
+      () => removeTree(this.deps.root),
+    );
+    this.leftBehind(left);
+    const logsLeft = await (this.deps.logs?.removeTrials() ?? Promise.resolve([])).catch((err: unknown) => {
+      this.deps.log?.("error", "Couldn't delete the trials' logs", err);
+      return [] as string[];
+    });
+    return [...left, ...logsLeft];
   }
+
+  private leftBehind(left: string[]): void {
+    if (left.length) this.deps.log?.("error", "Couldn't delete the trials' folder", { left });
+  }
+}
+
+/** Runs `work`, and says whether it went without an error. */
+function tried(work: () => void): boolean {
+  try {
+    work();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Removes a folder and everything in it as far as it can, and gives the paths it couldn't remove. A trial's commands
+ * can leave a folder read-only, which rm can't empty even with `force`, so after a failed rm each folder is made the
+ * user's to write again, and each entry goes on its own: one that can't go doesn't keep the others.
+ */
+function removeTree(path: string): string[] {
+  if (tried(() => rmSync(path, { recursive: true, force: true }))) return [];
+  return removeEach(path);
+}
+
+function removeEach(path: string): string[] {
+  let info: ReturnType<typeof lstatSync>;
+  try {
+    info = lstatSync(path);
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "ENOENT" ? [] : [path];
+  }
+  // lstat, so a link is removed as a link and never made writable at the other end.
+  if (!info.isDirectory()) {
+    if (tried(() => unlinkSync(path))) return [];
+    // Windows doesn't delete a read-only file.
+    return tried(() => chmodSync(path, 0o600)) && tried(() => unlinkSync(path)) ? [] : [path];
+  }
+  tried(() => chmodSync(path, 0o700));
+  let names: string[];
+  try {
+    names = readdirSync(path);
+  } catch {
+    return [path];
+  }
+  const left = names.flatMap((name) => removeEach(join(path, name)));
+  if (left.length) return left;
+  return tried(() => rmdirSync(path)) ? [] : [path];
 }

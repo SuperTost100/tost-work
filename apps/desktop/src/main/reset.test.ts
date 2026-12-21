@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS, type Job, type Project, type Settings, type Task } fr
 import { DebugLogs } from "./debugLog";
 import { FakeEngine, PROPOSAL_SCRIPT } from "./engine/fake";
 import { TaskRunner } from "./engine/runner";
-import { dataFolders, folderIn, Reset, taskFolders } from "./reset";
+import { dataFolders, folderIn, Reset, type ResetDeps, taskFolders } from "./reset";
 import { Store } from "./store/store";
 
 // Every test works in a throwaway folder of its own, never in the app's real data.
@@ -63,7 +63,7 @@ const write = (path: string, text = "x") => {
  * An app's data in a temporary folder: the database, logs, kept copies, pasted files and quick edits, next to a home
  * with two project folders and the Skills folder, as on a computer that has used Tost Work for a while.
  */
-function setup() {
+function setup(trials?: ResetDeps["trials"]) {
   const root = mkdtempSync(join(tmpdir(), "tost-work-reset-"));
   made.push(root);
   const userData = join(root, "userData");
@@ -129,9 +129,10 @@ function setup() {
   const reset = new Reset({
     store,
     runner,
-    trials: {
+    trials: trials ?? {
       reset: async () => {
         calls.push("trials");
+        return [];
       },
     },
     logs: new DebugLogs(join(userData, "logs"), () => true),
@@ -181,6 +182,22 @@ describe("taskFolders", () => {
 });
 
 describe("Reset.app", () => {
+  it("lists the trials' files it couldn't delete and resets the rest, but stops at a trial that can't be stopped", async () => {
+    const left = "/data/trials";
+    const s = setup({ reset: async () => [left] });
+    const { leftOver } = await s.reset.app();
+    expect(leftOver).toEqual([left]);
+    expect(s.store.listProjects()).toEqual([]);
+
+    const t = setup({
+      reset: async () => {
+        throw new Error("a trial is still running");
+      },
+    });
+    await expect(t.reset.app()).rejects.toThrow("a trial is still running");
+    expect(t.store.listProjects()).not.toEqual([]);
+  });
+
   it("clears the app's records and files, and leaves the folders, the files, the skills and the sign-ins", async () => {
     const s = setup();
     const { settings, leftOver, compactFailed } = await s.reset.app();
@@ -236,7 +253,7 @@ describe("Reset.app", () => {
     const s = setup();
     const reset = new Reset({
       store: s.store,
-      trials: { reset: async () => {} },
+      trials: { reset: async () => [] },
       runner: {
         startsSettled: async () => {},
         stopEverything: async () => {
@@ -262,7 +279,7 @@ describe("Reset.app", () => {
     let release = () => {};
     const reset = new Reset({
       store: s.store,
-      trials: { reset: async () => {} },
+      trials: { reset: async () => [] },
       runner: {
         startsSettled: async () => {},
         stopEverything: () =>
@@ -331,7 +348,7 @@ describe("Reset.project", () => {
     const calls: string[] = [];
     const reset = new Reset({
       store: s.store,
-      trials: { reset: async () => {} },
+      trials: { reset: async () => [] },
       runner: {
         startsSettled: async () => {},
         stopEverything: async () => {},
@@ -357,7 +374,7 @@ describe("Reset.project", () => {
     const locked = join(s.folders.kept, "a1");
     const reset = new Reset({
       store: s.store,
-      trials: { reset: async () => {} },
+      trials: { reset: async () => [] },
       runner: {
         startsSettled: async () => {},
         stopEverything: async () => {},
@@ -435,7 +452,7 @@ describe("Reset while the database can't be compacted", () => {
     const stuck = join(s.userData, "logs", "tasks", "a1.jsonl");
     const reset = new Reset({
       store: s.store,
-      trials: { reset: async () => {} },
+      trials: { reset: async () => [] },
       runner: {
         startsSettled: async () => {},
         stopEverything: async () => {},
@@ -476,7 +493,7 @@ describe("Reset while a task is starting", () => {
     );
     reset = new Reset({
       store: s.store,
-      trials: { reset: async () => {} },
+      trials: { reset: async () => [] },
       runner,
       logs: new DebugLogs(join(s.userData, "logs"), () => true),
       folders: s.folders,
