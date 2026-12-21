@@ -79,6 +79,18 @@ import {
 const EVENTS_IN_REPORT = 3000;
 
 /** Validates everything that comes from the interface, because IPC is a trust boundary. */
+/**
+ * The AIs whose programs are in use now: by a task, a skill's trial or a skill being written. An AI's Update waits while
+ * it's in use, and none of those starts on an AI while its program is being updated.
+ */
+export function aisInUse(
+  runner: Pick<TaskRunner, "providersInUse">,
+  trials: Pick<Trials, "inUse">,
+  writer: Pick<SkillWriter, "inUse">,
+): AgentProvider[] {
+  return [...new Set([...runner.providersInUse(), ...trials.inUse(), ...writer.inUse()])].sort();
+}
+
 export function registerIpc(
   store: Store,
   runner: TaskRunner,
@@ -167,7 +179,7 @@ export function registerIpc(
     account(provider);
     return updates.update(provider as AgentProvider);
   });
-  handle(IPC.accountInUse, () => runner.providersInUse());
+  handle(IPC.accountInUse, () => aisInUse(runner, trials, writer));
   handle(IPC.sandboxCheck, (_e, provider: unknown) => {
     if (provider !== null && provider !== "codex" && provider !== "claude")
       throw new Error("provider must be codex, claude or null");

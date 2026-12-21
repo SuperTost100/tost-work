@@ -1,7 +1,19 @@
 import { randomUUID } from "node:crypto";
-import { lstat, mkdtemp, readdir, readFile, realpath, rm, stat } from "node:fs/promises";
+import {
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, extname, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { ApprovalDecision, ApprovalRequest, Funnel } from "cli-funnel";
 import { type MessageKey, translate, trashName } from "../../shared/i18n";
 import type {
@@ -61,7 +73,7 @@ import {
 import type { AnswersOnce, Engine, OnceAnswer, OnceRequest, RunContext } from "./engine";
 import { folderInstructions, GUIDES, instructionsFor } from "./instructions";
 import { type Listed, listFolder, pathKey, sameStamp, stampOf, untilStop } from "./listing";
-import { OVERWRITE_NOTE, withFiles } from "./runner";
+import { type AppLog, OVERWRITE_NOTE, withFiles } from "./runner";
 
 /**
  * What ask_user and request_approval tell the agent. They return at once: Codex hands a tool that runs longer than
@@ -134,10 +146,19 @@ const TRIAL_NO_QUESTIONS =
   "This is a trial of a skill and nobody will answer. Choose each of these yourself, as the skill suggests or else as the user most likely wants, and carry on with the work. List what you chose in submit_review.";
 
 /** What request_approval tells the agent in a skill's trial, where every file in the folder is a copy. */
-const trialNoApproval = (paths: string[], action: "overwrite" | "delete") =>
-  action === "delete"
-    ? `Tost Work deleted ${paths.join(", ")}: in a trial every file in the folder is a copy. Carry on without asking.`
-    : `No approval is needed for ${paths.join(", ")}: in a trial every file in the folder is a copy. Go ahead without asking.`;
+const trialNoApproval = (paths: string[]) =>
+  `No approval is needed for ${paths.join(", ")}: in a trial every file in the folder is a copy. Go ahead without asking.`;
+
+/** What the agent hears after a trial's deletion: the paths that went, and those refused, which are still there. */
+const trialDeleted = ({ deleted, refused }: { deleted: string[]; refused: string[] }) =>
+  [
+    deleted.length &&
+      `Tost Work deleted ${deleted.join(", ")}: in a trial every file in the folder is a copy. Carry on without asking, and don't delete them again.`,
+    refused.length &&
+      `Tost Work didn't delete ${refused.join(", ")}: the path goes through a link, or a folder on the way changed meanwhile. Name each file by its own path inside the trial's folder, with no link on the way.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
 /** What request_approval tells the agent: the card asks, so the agent's last words don't need to. */
 const APPROVAL_END = `${END_TURN} The card already asks for their decision, so don't write that you need their approval.`;
@@ -574,7 +595,7 @@ async function realTarget(path: string): Promise<string | null> {
 
 /**
  * The path and, for a folder, every file and folder in it, without following links: what deleting the path removes.
- * Empty when nothing is there.
+ * Empty when nothing is there. A folder that can't be listed is named alone.
  */
 export async function filesAt(path: string): Promise<string[]> {
   const info = await lstat(path).catch((err: NodeJS.ErrnoException) => {
@@ -583,9 +604,148 @@ export async function filesAt(path: string): Promise<string[]> {
   });
   if (!info) return [];
   if (!info.isDirectory()) return [path];
+  const names = await readdir(path).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "EACCES") return [];
+    throw err;
+  });
   const found = [path];
-  for (const name of await readdir(path)) found.push(...(await filesAt(join(path, name))));
+  for (const name of names) found.push(...(await filesAt(join(path, name))));
   return found;
+}
+
+/** Lets the user's account delete everything in a folder: each folder in it, not following links, becomes 0700. */
+async function writable(path: string): Promise<void> {
+  if (!(await lstat(path)).isDirectory()) return;
+  await chmod(path, 0o700);
+  for (const name of await readdir(path)) await writable(join(path, name));
+}
+
+/** Where `removeInside` keeps an entry that isn't the one it checked, and the app's log that names it. */
+export interface PutAside {
+  /** A folder outside the trials' folder, on the same disk, which no cleanup empties. */
+  folder: string;
+  log: AppLog;
+}
+
+/**
+ * Deletes a file or folder inside `folder`, a trial's, and returns what went, named under `resolve(folder, path)`, or
+ * an empty list when nothing was there. It deletes nothing, and returns null, when the path is outside the folder, is
+ * the folder itself, or goes through a link on the way, even one that leads back inside.
+ *
+ * The AI's commands keep running meanwhile and can swap a folder on the way for a link to somewhere else, so the entry
+ * isn't deleted where it is. What goes is listed first, from the path, and then one rename moves the entry into a new
+ * folder of `aside.folder`, outside the trials' folder, where the AI can't write, and it's deleted there. The folders
+ * on the way are checked again just before the rename, and the entry that arrives must be the one checked, by device
+ * and inode. Otherwise something else came through a swapped folder: it isn't deleted, and it isn't moved back either,
+ * since the path may now lead anywhere. It stays where it was moved, which no trial cleanup empties, with a note of
+ * where it came from, and the app's log names it. An entry the user's account can't delete, even once its folders are
+ * made writable, stays there too, and the log says so.
+ *
+ * shortcut: Node has no removal relative to an open folder (unlinkat), so a process of the trial that kept its working
+ * folder inside the moved folder can still swap one of its subfolders for a link while rm or the chmod before a retry
+ * walks it, and they then act through that link. The listing made before the rename can name files through a swapped
+ * folder too, but only in the trial's list. Closing it needs a native fd-relative removal, or the removal run inside
+ * the trial's sandbox; do that if trials ever run where nothing confines their commands.
+ */
+export async function removeInside(folder: string, path: string, aside: PutAside): Promise<string[] | null> {
+  const real = await realpath(folder);
+  const target = resolve(folder, path);
+  // The path from the folder as given or, as on a Mac where /var is /private/var, from its real path.
+  const rel = [resolve(folder), real]
+    .map((from) => relative(from, target))
+    .find((r) => r !== "" && r !== ".." && !r.startsWith(`..${sep}`) && !isAbsolute(r));
+  if (!rel) return null;
+  const names = rel.split(sep);
+  const last = names.pop() as string;
+  type Id = { dev: number; ino: number };
+  const idOf = async (at: string): Promise<(Id & { folder: boolean }) | null> => {
+    const info = await lstat(at).catch(() => null);
+    return info && { dev: info.dev, ino: info.ino, folder: info.isDirectory() };
+  };
+  const same = (a: Id | null, b: Id) => a?.dev === b.dev && a.ino === b.ino;
+  // Each folder on the way, the trial's own included, as it is now: a folder, not a link, and which one by inode.
+  const way: { at: string; id: Id }[] = [];
+  let parent = real;
+  for (const name of [undefined, ...names]) {
+    if (name !== undefined) parent = join(parent, name);
+    const id = await idOf(parent);
+    if (!id?.folder) return null;
+    way.push({ at: parent, id });
+  }
+  const entry = join(parent, last);
+  const checked = await idOf(entry);
+  if (!checked) return [];
+  const listed = await filesAt(entry);
+  // The entry moves into a folder of `aside.folder`, outside the trials' folder, so what turns out not to be the
+  // trial's own is already where no trial cleanup can delete it. Without that folder nothing is deleted.
+  const bin = join(aside.folder, `${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID().slice(0, 8)}`);
+  const made = await mkdir(bin, { recursive: true, mode: 0o700 }).then(
+    () => true,
+    (err: unknown) => {
+      aside.log("error", "A trial's deletion couldn't make the folder it moves files through", {
+        at: bin,
+        message: err instanceof Error ? err.message : String(err),
+      });
+      return false;
+    },
+  );
+  if (!made) return null;
+  const moved = join(bin, "entry");
+  const unchanged = async () => {
+    for (const { at, id } of way) if (!same(await idOf(at), id)) return false;
+    return true;
+  };
+  let arrived = false;
+  try {
+    // A folder on the way that became a link or another folder refuses the deletion, and an entry the AI deleted
+    // itself meanwhile leaves nothing to do.
+    if (!(await unchanged())) return null;
+    arrived = await rename(entry, moved).then(
+      () => true,
+      (err: NodeJS.ErrnoException) => {
+        if (err.code === "ENOENT") return false;
+        throw err;
+      },
+    );
+  } finally {
+    if (!arrived) await rm(bin, { recursive: true, force: true });
+  }
+  if (!arrived) return [];
+  if (!same(await idOf(moved), checked)) {
+    await keepAside(bin, entry, aside);
+    return null;
+  }
+  await rm(bin, { recursive: true, force: true })
+    .catch(() => writable(moved).then(() => rm(bin, { recursive: true, force: true })))
+    .catch((err: unknown) =>
+      aside.log("warn", "A trial's deletion couldn't delete a trial's file, which stays where it was moved", {
+        at: bin,
+        message: err instanceof Error ? err.message : String(err),
+      }),
+    );
+  return listed.map((file) => target + file.slice(entry.length));
+}
+
+/**
+ * Notes where an entry that came into a trial's deletion from outside was found: it stays as "entry" in `bin`, which
+ * is outside the trials' folder, next to from.txt.
+ */
+async function keepAside(bin: string, from: string, aside: PutAside): Promise<void> {
+  // Where the swapped folder led, when it still leads somewhere: most likely where the entry belongs.
+  const led = await realpath(dirname(from)).then(
+    (dir) => (dir === dirname(from) ? null : join(dir, basename(from))),
+    () => null,
+  );
+  await writeFile(
+    join(bin, "from.txt"),
+    `Tost Work moved "entry" here from ${from} while a skill's trial deleted a file there: a folder on the way had been swapped, so it wasn't the trial's file.\n${led ? `That folder led to ${dirname(led)}, so it most likely belongs at ${led}.\n` : ""}`,
+  ).catch((err: unknown) =>
+    aside.log("error", "A trial's deletion couldn't write where a file it put aside came from", {
+      at: bin,
+      message: err instanceof Error ? err.message : String(err),
+    }),
+  );
+  aside.log("warn", "A trial's deletion found a file from outside its folder and put it aside", { from, at: bin });
 }
 
 /**
@@ -829,6 +989,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   private leavesFolderOut: (provider: AgentProvider) => Promise<boolean>;
   private copies: Copies | null;
   private signIn: (provider: AgentProvider, works: boolean) => void;
+  private trialAside: PutAside;
 
   constructor(
     private funnel: AgentFunnel,
@@ -895,6 +1056,11 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
        * finished (true), so Settings can show the AI as signed out until it works again.
        */
       signIn?: (provider: AgentProvider, works: boolean) => void;
+      /**
+       * Where a trial's deletion keeps an entry that came from outside the trial's folder, and the app's log that names
+       * it (removeInside). A folder in the system's temporary folder, and no log, when not given.
+       */
+      trialAside?: PutAside;
     } = {},
   ) {
     this.documents = options.documents ?? null;
@@ -920,6 +1086,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     this.claudeFolder = options.claudeFolder ?? ((workdir) => checkClaudeFolder(workdir));
     this.leavesFolderOut = options.leavesFolderOut ?? (async () => false);
     this.copies = options.copies ?? null;
+    this.trialAside = options.trialAside ?? { folder: join(tmpdir(), "tost-work-trial-recovered"), log: () => {} };
     this.signIn = options.signIn ?? (() => {});
   }
 
@@ -1532,8 +1699,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       for (const path of paths) if (await outside(live.workdir, path)) away.push(path);
       if (away.length)
         return `${away.join(", ")} ${away.length === 1 ? "is" : "are"} outside the trial's folder. Work only inside it.`;
-      if (action === "delete") await this.trialDelete(live, paths);
-      return trialNoApproval(paths, action);
+      return action === "delete" ? trialDeleted(await this.trialDelete(live, paths)) : trialNoApproval(paths);
     }
     const free: string[] = [];
     if (action === "overwrite") for (const path of paths) if (await this.mayChange(live, path)) free.push(path);
@@ -1701,6 +1867,12 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       for (const target of targets)
         if (target && !overwrites.includes(target) && !(await this.mayChange(live, target))) overwrites.push(target);
     }
+    // In a trial the files are copies and nobody decides: they're deleted here, since no one moves them to the Trash.
+    if (deletes.length && live.trial && !live.signal.aborted) {
+      const done = await this.trialDelete(live, deletes);
+      for (const path of done.deleted) live.trashed.add(path);
+      return { decision: "deny", message: trialDeleted(done) };
+    }
     if (deletes.length) {
       const decided = await this.askApproval(taskId, "delete", deletes);
       if (decided === "allow") for (const path of deletes) live.trashed.add(path);
@@ -1709,9 +1881,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
         message:
           decided !== "allow"
             ? "The user wants to keep these files. Leave them as they are."
-            : live.trial
-              ? "Tost Work deleted them: in a trial every file in the folder is a copy. Don't delete them again."
-              : `The user allowed it, and Tost Work moved the files to the ${trashName(process.platform)}. Don't delete them again.`,
+            : `The user allowed it, and Tost Work moved the files to the ${trashName(process.platform)}. Don't delete them again.`,
       };
     }
     return this.overwrite(taskId, live, overwrites);
@@ -2053,28 +2223,28 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const live = this.live.get(taskId);
     // After Stop nothing new goes on the task: an abort that already happened never fires its listener.
     if (!live || live.signal.aborted) return Promise.resolve(null);
-    // In a trial the files are copies and nobody decides: a change goes ahead, and a deletion happens here, since no
-    // one moves them to the Trash.
-    if (live.trial)
-      return action === "delete" ? this.trialDelete(live, paths).then(() => "allow") : Promise.resolve("allow");
+    // In a trial the files are copies and nobody decides: a change goes ahead. A deletion never asks here, since gate
+    // deletes a trial's files itself.
+    if (live.trial) return Promise.resolve("allow");
     const asked = live.cards.then(() => this.showCard(taskId, live, action, paths));
     live.cards = asked;
     return asked;
   }
 
   /**
-   * Deletes a trial's copies, those inside its folder only. Each file that goes, a folder's included, comes off the
-   * trial's list, so the trial never offers to open a file that's gone.
+   * Deletes a trial's copies, those inside its folder only, and gives the paths deleted and those refused (removeInside).
+   * A path with nothing there counts as deleted. Each file that goes, a folder's included, comes off the trial's list,
+   * so the trial never offers to open a file that's gone.
    */
-  private async trialDelete(live: Live, paths: string[]): Promise<void> {
+  private async trialDelete(live: Live, paths: string[]): Promise<{ deleted: string[]; refused: string[] }> {
+    const done = { deleted: [] as string[], refused: [] as string[] };
     for (const path of paths) {
-      if (await outside(live.workdir, path)) continue;
-      const target = resolve(live.workdir, path);
-      const gone = await filesAt(target);
-      await rm(target, { recursive: true, force: true });
-      for (const file of gone)
+      const gone = await removeInside(live.workdir, path, this.trialAside);
+      (gone ? done.deleted : done.refused).push(path);
+      for (const file of gone ?? [])
         live.channel.push({ type: "file", change: { path: file, kind: "delete", role: "made" } });
     }
+    return done;
   }
 
   private showCard(

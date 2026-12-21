@@ -38,6 +38,26 @@ function skillsRead(text: string, builtIns?: string): string[] {
   });
   return [...new Set(names)];
 }
+
+/**
+ * A part of a command that names files without reading what they say: a check such as `test -f` or `[ -f … ]`, a
+ * listing, a move or copy, or a message. Shell keywords such as `if` and `then` before it don't count.
+ */
+const NOT_READING =
+  /^[\s({]*(?:(?:if|then|else|elif|do|while|until|!)\s+)*(?:\w+=\S*\s+)*(?:test|\[\[?|ls|stat|find|file|tree|du|touch|mkdir|rm|rmdir|mv|cp|ln|chmod|echo|printf|cd|realpath|readlink|dirname|basename|test-path|get-item|get-childitem|new-item|remove-item|move-item|copy-item|write-output|write-host)(?=\s|$)/i;
+
+/**
+ * The skills a shell command reads, as skillsRead names them: those named in a part of the command that reads, and
+ * not as the file a redirection writes to. `cat a/SKILL.md && test -f b/SKILL.md` reads a only. A part that runs a
+ * command inside its arguments, as `printf "$(cat a/SKILL.md)"` does, counts as reading.
+ */
+function skillsInCommand(command: string, builtIns?: string): string[] {
+  const names = commandParts(command)
+    .filter((part) => !NOT_READING.test(part) || /\$\(|`/.test(part))
+    // A redirection's target is the file written to, so it's left out. It ends at the next shell operator.
+    .flatMap((part) => skillsRead(part.replace(/\d*>>?\s*(?:"[^"]*"|'[^']*'|[^\s<>|;&]+)/g, ""), builtIns));
+  return [...new Set(names)];
+}
 /**
  * Where Claude Code saves a command's output when it's too long to read at once, under the home Tost Work gives it
  * (agentHomes.ts): agents/claude/projects/<folder>/<session>/tool-results/b1x2y3z4w.txt. Reading it back is reading
@@ -54,7 +74,7 @@ const LISTS = /^(\s*(ls|find|tree|pwd|stat)\b[^;&|]*([;&|]+|$))+$/;
 const OFFICE_READS = /officecli\s+(view|get|query|validate|check|info)\b/;
 const OFFICE_WRITES = /officecli\s+(create|add|set|remove|move|merge|batch|import)\b/;
 
-/** A command split at ; && || and | outside quotes, so `grep 'a|b' file` stays one part. */
+/** A command split at ; && || | and new lines outside quotes, so `grep 'a|b' file` stays one part. */
 function commandParts(command: string): string[] {
   const parts: string[] = [];
   let part = "";
@@ -71,7 +91,7 @@ function commandParts(command: string): string[] {
     } else if (c === '"' || c === "'") {
       quote = c;
       part += c;
-    } else if (c === ";" || c === "|" || (c === "&" && next === "&")) {
+    } else if (c === ";" || c === "|" || c === "\n" || (c === "&" && next === "&")) {
       parts.push(part);
       part = "";
       if (next === c) i++;
@@ -90,7 +110,7 @@ function innerCommand(command: string): string {
 /** What a shell command is doing, in a word and a file: reading, writing a document, listing the folder, or running. */
 export function commandActivity(command: string, builtIns?: string): ActivityLine {
   const inner = innerCommand(command);
-  const [skill] = skillsRead(inner, builtIns);
+  const [skill] = skillsInCommand(inner, builtIns);
   if (skill) return { kind: "skill", target: skill };
   const reads = (part: string) => OFFICE_READS.test(part) || READS.test(` ${part}`);
   const read = reads(inner);
@@ -197,5 +217,5 @@ export function activitiesOf(name: string, input: unknown, builtIns?: string): A
   if (!line) return [];
   if (line.kind !== "skill" || (name !== "Bash" && name !== "command")) return [line];
   const command = String((input as { command?: unknown }).command ?? "");
-  return skillsRead(innerCommand(command), builtIns).map((target) => ({ kind: "skill", target }));
+  return skillsInCommand(innerCommand(command), builtIns).map((target) => ({ kind: "skill", target }));
 }

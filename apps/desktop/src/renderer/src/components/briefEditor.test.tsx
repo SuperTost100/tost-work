@@ -276,6 +276,27 @@ describe("wordLists", () => {
     expect(wordLists(item(1, "1.", "primo"))).not.toContain("start");
   });
 
+  it("keeps two lists Word put one after the other apart, each with its first number", () => {
+    const second = (mark: string, text: string) => item(1, mark, text).replace("lfo1", "lfo2");
+    const out = new DOMParser().parseFromString(
+      wordLists(`${item(1, "1.", "uno")}${item(1, "2.", "due")}${second("3.", "tre")}${second("4.", "quattro")}`),
+      "text/html",
+    );
+    const lists = [...out.querySelectorAll("ol")];
+    expect(lists.map((ol) => [ol.getAttribute("start"), ol.children.length])).toEqual([
+      [null, 2],
+      ["3", 2],
+    ]);
+  });
+
+  it("nests an item under the one before in an older copy of Word, which names the list without lfo", () => {
+    const first = item(1, "·", "uno").replace("mso-list:l0 level1 lfo1", "mso-list:l0 level1");
+    const second = item(2, "o", "due").replace("mso-list:l0 level2 lfo1", "mso-list: l0 level2");
+    const out = new DOMParser().parseFromString(wordLists(`${first}${second}`), "text/html");
+    expect(out.querySelectorAll("body > ul")).toHaveLength(1);
+    expect(out.querySelector("ul li ul li")?.textContent).toBe("due");
+  });
+
   it("nests no deeper than Word's nine levels, whatever level the pasted style says", () => {
     for (const level of ["40", "9".repeat(400)]) {
       const html = item(1, "·", "uno").replace("level1", `level${level}`);

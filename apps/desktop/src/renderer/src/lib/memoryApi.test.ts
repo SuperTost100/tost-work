@@ -56,4 +56,18 @@ describe("the memory API's skills", () => {
     const other = await api.projects.create({ name: "Other", folder: "/home/giulia/Other" });
     await expect(api.skills.setOn(rates.id, other.id, false)).rejects.toThrow();
   });
+
+  it("runs a task with a skill whose own project was removed, and not with one kept in another project", async () => {
+    const api = createMemoryApi();
+    const alpi = await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
+    const ferraris = await api.projects.create({ name: "Ferraris", folder: "/home/giulia/Ferraris" });
+    const terms = await api.skills.create("Alpi terms", alpi.id);
+    const rates = await api.skills.create("Ferraris rates", ferraris.id);
+    await api.projects.remove(alpi.id);
+    const kept = await api.tasks.start({ projectId: ferraris.id, brief: "Terms", skill: terms.id });
+    expect([kept.skill, kept.skillRun]).toEqual([terms.id, terms.id]);
+    const other = await api.projects.create({ name: "Other", folder: "/home/giulia/Other" });
+    const refused = await api.tasks.start({ projectId: other.id, brief: "Rates", skill: rates.id });
+    expect(refused.skillRun).toBeUndefined();
+  });
 });

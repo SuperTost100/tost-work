@@ -802,6 +802,27 @@ describe("a skill written by the AI", () => {
     await waitFor(async () => expect(await own(api)).toEqual([]));
   });
 
+  it("writes into a new skill when Write is clicked again while the failed one is being taken back", async () => {
+    const api = createMemoryApi();
+    await invited(api);
+    const removeIfBlank = api.skills.removeIfBlank;
+    let letRemove = () => {};
+    api.skills.removeIfBlank = (id, title) => new Promise((done) => (letRemove = () => done(removeIfBlank(id, title))));
+    await click("Write the skill");
+    await waitFor(() => expect(api.writes).toHaveLength(1));
+    await act(async () => nth(api, 0).fail("ChatGPT isn't reachable."));
+    // The skill it made is going, and the user asks again before it's gone.
+    await click("Write the skill");
+    await act(async () => letRemove());
+    api.skills.removeIfBlank = removeIfBlank;
+    await waitFor(() => expect(api.writes).toHaveLength(2));
+    await act(async () => nth(api, 1).done({ ...DRAFT, title: "Meeting minutes" }));
+    expect(((await screen.findByLabelText("Skill name")) as HTMLInputElement).value).toBe("Meeting minutes");
+    expect((await own(api)).map((s) => s.title)).toEqual(["New skill"]);
+    await click("Save");
+    await waitFor(async () => expect((await own(api)).map((s) => s.title)).toEqual(["Meeting minutes"]));
+  });
+
   it("keeps a skill the user made by hand when the AI is stopped", async () => {
     const api = await newSkill();
     await describeIt("Something");
@@ -919,6 +940,81 @@ describe("a trial of a skill's draft", () => {
     expect(trialRun(api, 1).input.draft.description).toBe("Something else.");
     // Nothing of it is a task.
     expect(await api.tasks.list()).toEqual([]);
+  });
+
+  /** A trial started from an open skill and ended, having made one file. */
+  const endedTrial = async (api: ReturnType<typeof createMemoryApi>, n: number) => {
+    await act(async () =>
+      trialRun(api, n).update({ status: "done", answer: "Done.", made: [`/tmp/t${n}/Proposta.docx`] }),
+    );
+    return screen.findByRole("complementary", { name: "Trial" });
+  };
+
+  it("takes the last file error away once the next try works", async () => {
+    const api = await opened();
+    await click("Try it");
+    await click("Start the trial");
+    const column = await endedTrial(api, 0);
+    const saveCopy = api.trials.saveCopy;
+    api.trials.saveCopy = async () => {
+      throw new Error("The Desktop is full.");
+    };
+    await click("Save a copy…");
+    expect((await within(column).findByRole("alert")).textContent).toContain("The Desktop is full.");
+    api.trials.saveCopy = saveCopy;
+    await click("Save a copy…");
+    expect(await within(column).findByText("Saved in /Users/giulia/Desktop")).toBeTruthy();
+    expect(within(column).queryByText("The Desktop is full.")).toBeNull();
+
+    // Opening a file starts without the error of the one before.
+    const open = api.trials.open;
+    api.trials.open = async () => {
+      throw new Error("No app opens it.");
+    };
+    await act(async () => {
+      fireEvent.click(within(column).getByRole("button", { name: "Open" }));
+    });
+    expect(await within(column).findByText("No app opens it.")).toBeTruthy();
+    api.trials.open = open;
+    await act(async () => {
+      fireEvent.click(within(column).getByRole("button", { name: "Open" }));
+    });
+    expect(within(column).queryByText("No app opens it.")).toBeNull();
+  });
+
+  it("doesn't show a save that finished after the next trial started as that trial's", async () => {
+    const api = await opened();
+    await click("Try it");
+    await click("Start the trial");
+    await endedTrial(api, 0);
+    const saveCopy = api.trials.saveCopy;
+    let finish = () => {};
+    api.trials.saveCopy = (id) => new Promise((done) => (finish = () => done(saveCopy(id))));
+    await click("Save a copy…");
+    await click("Try again");
+    const column = await endedTrial(api, 1);
+    await act(async () => finish());
+    expect(within(column).queryByText(/^Saved in/)).toBeNull();
+  });
+
+  it("frees Start when the user closes a trial that's still starting, and keeps a newer start waiting", async () => {
+    const api = await opened();
+    const start = api.trials.start;
+    const letStart: (() => void)[] = [];
+    api.trials.start = (input) => new Promise((done) => letStart.push(() => done(start(input))));
+    const startButton = () => screen.getByRole("button", { name: "Start the trial" });
+    await click("Try it");
+    await click("Start the trial");
+    await click("Close the trial");
+    await click("Try it");
+    expect(startButton().hasAttribute("disabled")).toBe(false);
+    await click("Start the trial");
+    // The closed trial's start answers now: the new one is still on its way.
+    await act(async () => letStart[0]?.());
+    expect(startButton().hasAttribute("disabled")).toBe(true);
+    await act(async () => letStart[1]?.());
+    api.trials.start = start;
+    expect(await screen.findByText("Starting the AI")).toBeTruthy();
   });
 
   it("says why a trial stopped, and ends it when the user closes the column or leaves the skill", async () => {

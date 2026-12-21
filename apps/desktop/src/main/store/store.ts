@@ -1,6 +1,5 @@
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { briefPlain } from "../../shared/briefText";
 import {
   DEFAULT_SETTINGS,
   type FileChange,
@@ -13,7 +12,7 @@ import {
   type Step,
   type Task,
 } from "../../shared/model";
-import { matchesWords, SEARCH_LIMIT, searchWords } from "../../shared/search";
+import { SEARCH_LIMIT, searchWords, taskMatches } from "../../shared/search";
 
 /** A task's steps, files and messages, which have tables of their own; the rest of the task is one JSON column. */
 type Parts = Pick<Task, "steps" | "files" | "messages">;
@@ -304,7 +303,7 @@ export class Store {
       )
       .all() as { id: string; title: string | null; brief: string | null }[];
     return rows
-      .filter((r) => matchesWords(`${r.title ?? ""}\n${briefPlain(r.brief ?? "")}`, words))
+      .filter((r) => taskMatches(r.title ?? "", r.brief ?? "", words))
       .slice(0, limit)
       .flatMap((r) => this.getTask(r.id) ?? []);
   }

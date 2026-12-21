@@ -51,7 +51,7 @@ import { choiceOf, limitChoices, type ModelPick, pickOn, SAMPLE_CHOICES } from "
 import { removalText } from "../../../shared/projectText";
 import { applyEvent, resume } from "../../../shared/reduce";
 import { nextRun } from "../../../shared/schedule";
-import { matchesWords, SEARCH_LIMIT, searchWords } from "../../../shared/search";
+import { SEARCH_LIMIT, searchWords, taskMatches } from "../../../shared/search";
 import type { SkillByAi, Trial, TrialInput, WritingProgress } from "../../../shared/skillAi";
 import { taskMenuItems } from "../../../shared/taskMenu";
 
@@ -321,7 +321,10 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
   const withSkillRun = ({ skillRun: _last, ...t }: Task): Task => {
     if (!t.skill) return t;
     const run = { ...t, skillRun: t.skill };
-    const given = skills.some((s) => s.id === t.skill && skillOn(s, t.projectId));
+    // A skill whose own project was removed is on everywhere, as the list shows it.
+    const given = livePlaces(skills, new Set(projects.map((p) => p.id))).some(
+      (s) => s.id === t.skill && skillOn(s, t.projectId),
+    );
     return applyEvent(run, { type: given ? "chosen" : "skillOff", skill: t.skill }, t.updatedAt);
   };
   // The short script every task runs: two steps, then one question that `answer` finishes.
@@ -667,7 +670,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       search: async (query) => {
         const words = searchWords(query);
         return [...tasks.values()]
-          .filter((t) => matchesWords(`${t.title}\n${briefPlain(t.brief)}`, words))
+          .filter((t) => taskMatches(t.title, t.brief, words))
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
           .slice(0, SEARCH_LIMIT);
       },

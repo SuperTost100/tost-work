@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { messageHtml, messagePlain, typingRate } from "./AgentMessage";
+import { messageHtml, messagePlain, typingRate, userMessageHtml } from "./AgentMessage";
+
+describe("userMessageHtml", () => {
+  it("shows HTML the user typed as text, a line of it and a whole block alike, and still reads Markdown", () => {
+    expect(userMessageHtml("Replace <name> with **the account**")).toBe(
+      "<p>Replace &lt;name&gt; with <strong>the account</strong></p>\n",
+    );
+    expect(userMessageHtml("<div>ciao</div>\n<script>x</script>")).toBe(
+      "<p>&lt;div&gt;ciao&lt;/div&gt;<br>&lt;script&gt;x&lt;/script&gt;</p>\n",
+    );
+    expect(userMessageHtml("- uno <i>\n- *due*")).toBe("<ul>\n<li>uno &lt;i&gt;</li>\n<li><em>due</em></li>\n</ul>\n");
+  });
+});
 
 describe("messageHtml", () => {
   it("keeps paragraphs, line breaks, lists and bold", () => {

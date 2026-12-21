@@ -1,4 +1,4 @@
-import { rm } from "node:fs/promises";
+import { lstat, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, sep } from "node:path";
 import type { AppResetDone, JobChange, ProjectResetDone } from "../shared/api";
@@ -109,8 +109,9 @@ export class Reset {
       const { store, folders, logs } = this.deps;
       await this.deps.runner.startsSettled();
       await this.deps.runner.stopEverything();
-      // No trial starts while `busy` is true (held), and a start already on its way checks again before it runs.
-      await this.deps.trials.reset();
+      // No trial starts while `busy` is true (held), and a start already on its way checks again before it runs. A
+      // trial that can't be stopped stops the reset here; its files that can't be deleted are listed with the others.
+      const trialsLeft = await this.deps.trials.reset();
       const jobs = store.listJobs();
       store.resetAll();
       for (const job of jobs) this.deps.jobChanged({ id: job.id, removed: true });
@@ -118,6 +119,17 @@ export class Reset {
       // edits' folder holds only copies the app made: each goes whole.
       const leftOver = await this.removeAll([folders.kept, folders.pasted, folders.quick, ...folders.databaseCopies]);
       leftOver.push(...(await logs.removeAll()));
+      // A trial's log that couldn't be deleted with the trials may have gone with the other logs just now.
+      for (const path of trialsLeft)
+        if (
+          !leftOver.includes(path) &&
+          // Only a path that's known to be gone drops out: one that can't be checked may still be there.
+          (await lstat(path).then(
+            () => true,
+            (err: NodeJS.ErrnoException) => err.code !== "ENOENT",
+          ))
+        )
+          leftOver.push(path);
       const settings = store.getSettings();
       this.deps.settingsSaved(settings);
       const compactFailed = !this.compact();
