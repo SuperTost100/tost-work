@@ -144,7 +144,9 @@ export function Skills({
   const trialSeen = useRef(new Map<string, Trial>());
   const closeTrial = useCallback(() => {
     const id = trialId.current;
+    // A start still on its way belongs to the session that closes: Start is free again at once.
     trialSession.current++;
+    setTrialStarting(false);
     trialId.current = null;
     trialFor.current = null;
     trialSeen.current.clear();
@@ -279,11 +281,23 @@ export function Skills({
       show(saved);
     }).finally(() => setSaving(false));
   };
+  // The take-back on its way, if any, and the skill it's for.
+  const takingBack = useRef<{ id: string; done: Promise<void> } | null>(null);
   /**
    * The skill the invitation made, taken back when its attempt ends with no draft: nothing is kept until Save. Only while
    * it's still as it was made, so a file added to it meanwhile keeps it.
    */
-  const takeBack = async (made: Skill) => {
+  const takeBack = (made: Skill): Promise<void> => {
+    // A failure shows here, so the promise never rejects: a write asked for meanwhile waits for it, then writes into
+    // this skill if it stayed, or into a new one.
+    const done = removeBlank(made).catch((err: unknown) => setError(errorText(err)));
+    const going = { id: made.id, done };
+    takingBack.current = going;
+    return done.finally(() => {
+      if (takingBack.current === going) takingBack.current = null;
+    });
+  };
+  const removeBlank = async (made: Skill) => {
     // The AI was asked again on it in the meantime: that attempt decides.
     if (writingNow.current && current.current.openId === made.id) return;
     // The main process checks it's still as it was made, after any save or file addition already on its way.
@@ -361,6 +375,15 @@ export function Skills({
       let drafted = false;
       try {
         let target = open;
+        const going = takingBack.current;
+        if (target && going?.id === target.id) {
+          // The skill a failed write made is being taken back: once that's done, it's the one to write into only if it
+          // stayed.
+          await going.done;
+          if (writingNow.current !== runId) return;
+          const stayed = current.current.openId === going.id;
+          target = stayed ? (current.current.skills?.find((s) => s.id === going.id) ?? target) : null;
+        }
         if (!target) {
           made = target = await api.skills.create(t("skills.untitled"));
           adopt(made);
@@ -394,7 +417,7 @@ export function Skills({
         setWriting(null);
         setMakeError(errorText(err));
       } finally {
-        if (made && !drafted) await takeBack(made).catch((err: unknown) => setError(errorText(err)));
+        if (made && !drafted) await takeBack(made);
       }
     })();
   };
@@ -442,7 +465,8 @@ export function Skills({
         },
         (err: unknown) => trialSession.current === session && setTrialError(errorText(err)),
       )
-      .finally(() => setTrialStarting(false));
+      // Only for its own session: a closed one's start that ends late leaves a newer one's start alone.
+      .finally(() => trialSession.current === session && setTrialStarting(false));
   };
   const toggleTrial = () => {
     if (trialOpen) return closeTrial();
