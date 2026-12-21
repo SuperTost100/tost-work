@@ -48,6 +48,8 @@ describe("overwrite approvals", () => {
     expect(final.kept).toHaveLength(1);
     expect(final.kept?.[0]?.reason).toBe("overwrite");
     expect(await readFile(final.kept?.[0]?.copy ?? "", "utf8")).toBe("old");
+    // The wait on the card is kept, so it doesn't count as work.
+    expect(final.waited).toHaveLength(1);
   });
 
   it("saves under a new name when refused, and leaves the file alone", async () => {

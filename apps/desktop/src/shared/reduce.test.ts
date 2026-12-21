@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_ACTIVITY, type Task } from "./model";
-import { applyEvent } from "./reduce";
+import { applyEvent, resume } from "./reduce";
 
 const waiting = {
   status: "needs-you",
@@ -17,6 +17,25 @@ describe("applyEvent withdrawn", () => {
 
   it("leaves a newer question alone", () => {
     expect(applyEvent(waiting, { type: "withdrawn", id: "q1" }, "t")).toBe(waiting);
+  });
+});
+
+describe("approval cards", () => {
+  it("records how long the task waited on the card, from when it showed to the decision", () => {
+    const running = { status: "running", question: null, approval: null } as unknown as Task;
+    const asked = applyEvent(
+      running,
+      { type: "approval", approval: { id: "a1", action: "overwrite", paths: ["/w/Quote.docx"] } },
+      "2026-12-20T10:00:20.000Z",
+    );
+    expect(asked.status).toBe("needs-you");
+    const decided = resume(asked, "2026-12-20T10:05:20.000Z");
+    expect(decided.approval).toBeNull();
+    expect(decided.waited).toEqual([{ from: "2026-12-20T10:00:20.000Z", to: "2026-12-20T10:05:20.000Z" }]);
+  });
+
+  it("records nothing when a question is answered, whose wait the messages already show", () => {
+    expect(resume(waiting, "t").waited).toBeUndefined();
   });
 });
 

@@ -141,6 +141,20 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   const [projectFiles, setProjectFiles] = useState<string[]>([]);
   // undefined until the user picks: then Home offers the project used last. null is "No project", picked on purpose.
   const [projectId, setProjectId] = useState<string | null | undefined>(undefined);
+  // The menu bar's quick edit puts the box on "No project" for that one task. This is the pick from before, which comes
+  // back once the quick edit starts or is saved for later. A pick made in the box meanwhile replaces it.
+  const beforeQuick = useRef<{ id: string | null | undefined } | null>(null);
+  const pickProject = (id: string | null) => {
+    beforeQuick.current = null;
+    setProjectId(id);
+  };
+  const quickSent = () => {
+    if (!beforeQuick.current) return;
+    const { id } = beforeQuick.current;
+    // Removing a project clears it here, but a removal while the file picker was open lands before it's set.
+    setProjectId(id && !projects.some((p) => p.id === id) ? undefined : id);
+    beforeQuick.current = null;
+  };
   const [dialogOpen, setDialogOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -239,6 +253,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       removeProject(id, taskIds);
       setOverviews(({ [id]: _removed, ...rest }) => rest);
       setProjectId((picked) => (picked === id ? undefined : picked));
+      if (beforeQuick.current?.id === id) beforeQuick.current = { id: undefined };
       setJobFor((job) => (job === id ? null : job));
       setRoute((r) =>
         (r.name === "project" && r.id === id) || (r.name === "task" && taskIds.includes(r.id)) ? { name: "home" } : r,
@@ -547,6 +562,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       void api.files.pick().then((picked) => {
         if (!picked.length) return;
         setFiles(picked.slice(0, ATTACH_MAX));
+        beforeQuick.current ??= { id: projectId };
         setProjectId(null);
         setRoute({ name: "home" });
         focusComposer();
@@ -647,7 +663,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         brief={brief}
         onBriefChange={setBrief}
         projectId={homeProjectId}
-        onProjectChange={setProjectId}
+        onProjectChange={pickProject}
         allowNoProject={quickEdit}
         projects={projects}
         tasks={tasks}
@@ -657,6 +673,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
             : void start(brief, homeProjectId, files, () => {
                 setBrief("");
                 setFiles([]);
+                quickSent();
               })
         }
         onSaveLater={
@@ -667,6 +684,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
                   : void saveLater(brief, homeProjectId, files, () => {
                       setBrief("");
                       setFiles([]);
+                      quickSent();
                     })
             : undefined
         }
@@ -1054,7 +1072,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           onOpenChange={setDialogOpen}
           onCreated={(p) => {
             addProject(p);
-            setProjectId(p.id);
+            pickProject(p.id);
           }}
         />
       )}

@@ -3333,8 +3333,9 @@ ins {
 }
 .skills {
   display: grid;
-  /* The editor keeps most of the room in a small window: the list and the side column give way first. */
-  grid-template-columns: clamp(170px, 20vw, 240px) minmax(0, 1fr) clamp(190px, 21vw, 260px);
+  /* The editor keeps most of the room in a small window: the list and the side column give way first. At 1024 px the
+     side column still fits "Tieni solo in un progetto…" on one line. */
+  grid-template-columns: clamp(170px, 20vw, 240px) minmax(0, 1fr) clamp(190px, 23vw, 260px);
   flex: 1;
   min-height: 0;
 }
@@ -3860,7 +3861,7 @@ ol.editable li::before {
 .smeta {
   border-left: 1px solid var(--line-2);
   overflow: auto;
-  padding: 18px 16px;
+  padding: 18px 14px;
 }
 .smeta h3:first-child {
   margin-top: 0;
@@ -6655,7 +6656,8 @@ progress.upbar::-webkit-progress-value {
 .smeta .where-acts {
   margin-top: 10px;
 }
-/* The side column's buttons stay in the column: in a narrow window a long label goes on to a second line. */
+/* The side column's buttons stay in the column: with large text in a narrow window, a long label goes on to a second
+   line. */
 .smeta .btn {
   max-width: 100%;
   height: auto;

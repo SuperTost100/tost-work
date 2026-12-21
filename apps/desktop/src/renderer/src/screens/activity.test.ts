@@ -52,6 +52,33 @@ describe("turns", () => {
     expect(workedMs(messages, activity, 0, 3)).toBe(75_000);
   });
 
+  it("leaves out the time an approval card waited for the user's decision", () => {
+    const messages = [
+      { from: "user", at: at(0), followUp: true },
+      { from: "agent", at: at(340) },
+    ];
+    // The card showed at 20 s and the user allowed the overwrite at 320 s: 40 s of work, not 5 min 40 s.
+    const activity = [[], [{ at: at(10) }, { at: at(20) }, { at: at(330) }]];
+    expect(workedMs(messages, activity, 0, 1, [{ from: at(20), to: at(320) }])).toBe(40_000);
+  });
+
+  it("counts a wait once when it overlaps a question's, and only the part inside the turn", () => {
+    const messages = [
+      { from: "user", at: at(100) },
+      { from: "agent", at: at(120) },
+      { from: "user", at: at(200), answers: [] },
+      { from: "agent", at: at(260) },
+    ];
+    const activity = [[], [], [{ at: at(130) }], [{ at: at(250) }]];
+    // The question waited from 130 s to 200 s; a card from 150 s to 220 s adds only 20 s of waiting to it. A wait from
+    // an earlier turn, before 100 s, doesn't touch this one.
+    const waited = [
+      { from: at(40), to: at(90) },
+      { from: at(150), to: at(220) },
+    ];
+    expect(workedMs(messages, activity, 0, 3, waited)).toBe(70_000);
+  });
+
   it("says how long in seconds, minutes and hours", () => {
     expect(duration(45_400)).toBe("45 s");
     expect(duration(155_000)).toBe("2 min 35 s");

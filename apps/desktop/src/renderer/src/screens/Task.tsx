@@ -772,15 +772,17 @@ export function turnAnswer(messages: { from: string; answers?: unknown }[], star
 
 /**
  * How long the agent worked on a turn, from its first message to its last answer, without the time it waited for
- * the user's answers: each wait runs from the agent's last sign of work to the answers.
+ * the user: each wait for answers runs from the agent's last sign of work to the answers, and `waited` gives the
+ * stretches it waited on an approval card.
  */
 export function workedMs(
   messages: { from: string; at: string; answers?: unknown }[],
   activity: { at: string }[][],
   start: number,
   last: number,
+  waited: { from: string; to: string }[] = [],
 ): number {
-  let total = 0;
+  const stretches: [number, number][] = [];
   let from = Date.parse(messages[start]?.at ?? "");
   let seen = from;
   for (let i = start + 1; i <= last; i++) {
@@ -792,11 +794,25 @@ export function workedMs(
       continue;
     }
     // The user answered: the work up to the agent's last sign counts, and the next stretch starts with the answers.
-    total += Math.max(0, seen - from);
+    stretches.push([from, seen]);
     from = Date.parse(m.at);
     seen = from;
   }
-  total += Math.max(0, seen - from);
+  stretches.push([from, seen]);
+  const cards = waited.map((w): [number, number] => [Date.parse(w.from), Date.parse(w.to)]);
+  // Each stretch less the parts of it a card waited, counted once where cards overlap.
+  let total = 0;
+  for (const [a, b] of stretches) {
+    if (!(b > a)) continue;
+    let waits = 0;
+    let reached = a;
+    for (const [c, d] of cards.filter(([c, d]) => d > a && c < b).sort((x, y) => x[0] - y[0])) {
+      const end = Math.min(d, b);
+      waits += Math.max(0, end - Math.max(c, reached));
+      reached = Math.max(reached, end);
+    }
+    total += b - a - waits;
+  }
   return Number.isFinite(total) ? total : 0;
 }
 
@@ -1285,7 +1301,7 @@ export function Task({
     const folded = last > 0 && !(latest && live) && (last > start + 1 || (before[last]?.length ?? 0) > 0 || latest);
     if (!folded) return [latest && stepsBlock, ...range(start + 1, to)];
     return [
-      <WorkedLine key={`worked-${start}`} ms={workedMs(task.messages, before, start, last)}>
+      <WorkedLine key={`worked-${start}`} ms={workedMs(task.messages, before, start, last, task.waited)}>
         {latest && stepsBlock}
         {range(start + 1, last)}
         {(before[last]?.length ?? 0) > 0 && (
