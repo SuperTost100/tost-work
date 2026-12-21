@@ -806,6 +806,31 @@ describe("the list's skill titles", () => {
     expect(guide?.title).toBeTruthy();
     expect(with_.startsWith(guide?.title ?? "-")).toBe(true);
   });
+
+  it("with Skills off, are read only while the board is open", async () => {
+    const api = createMemoryApi({ ...intermediate, sections: { skills: false } });
+    const list = vi.spyOn(api.skills, "list");
+    render(<Root api={api} />);
+    await screen.findByRole("button", { name: "Start task" });
+    await click(button("Projects"));
+    await screen.findByRole("heading", { level: 1, name: "Projects" });
+    expect(list).not.toHaveBeenCalled();
+    await click(button("Board"));
+    await screen.findByRole("heading", { level: 1, name: "Board" });
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it("with Skills off, fall back to the folder names without an error when the list can't be read", async () => {
+    const api = createMemoryApi({ ...intermediate, sections: { skills: false } });
+    const made = await api.tasks.start({ projectId: null, brief: "Write the offer" });
+    api.emit(made.id, { type: "activity", kind: "skill", target: "@word" });
+    await api.tasks.answer(made.id, ["Yes"]);
+    api.skills.list = () => Promise.reject(new Error("The skills folder can't be read."));
+    await openBoard(api);
+    const with_ = (await row("Write the offer")).parentElement?.querySelector(".bwith")?.textContent ?? "";
+    expect(with_.startsWith("word")).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });
 
 describe("a row's answer line", () => {
@@ -833,6 +858,14 @@ describe("a row's answer line", () => {
     expect(says("Brief", "Open `__init__.py` and ~~delete~~ keep it\n~~~\nok\n~~~")).toBe(
       "Open __init__.py and delete keep it ok",
     );
+  });
+
+  it("keeps the text in code as it is", () => {
+    expect(says("Brief", "Put `=A2*B2+C2*D2` in E2, then `**kwargs`")).toBe("Put =A2*B2+C2*D2 in E2, then **kwargs");
+  });
+
+  it("is empty when the last message is the user's, so a follow-up never shows the answer before it", () => {
+    expect(says("Brief", "Wrote the offer", "Make it shorter")).toBe("");
   });
 
   it("is empty before the AI says anything, and keeps at most 300 characters", () => {

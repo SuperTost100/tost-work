@@ -1,6 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
 import { type DragEvent, type MouseEvent, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { messageHtml } from "@/components/AgentMessage";
 import { approvalTitle } from "@/components/Approval";
 import { FileLine, fileName, Thumb } from "@/components/FileLine";
 import { TaskTag } from "@/components/TaskTag";
@@ -428,24 +429,20 @@ const madeFiles = (task: Task) => task.files.filter((f) => f.role === "made" && 
 const ANSWER_MAX = 300;
 
 /**
- * What the AI said last, as one line of plain text for a row: the answer a finished task ends on, without the marks of
- * its Markdown (lists, quotes, bold, code and links). Headings are left out, because a heading such as "Done" would run
- * into the sentence after it. Empty when the AI hasn't said anything.
+ * The AI's answer that ends a task, as one line of plain text for a row. The conversation's own Markdown parser reads
+ * it, so the marks are left out and text in code stays as written. Headings are left out too, because a heading such
+ * as "Done" would run into the sentence after it. Empty when the last message is the user's, as when the AI finished a
+ * follow-up without writing anything, so the row never shows an earlier turn's answer as this one's.
  */
 export function answerLine(task: Pick<Task, "messages">): string {
-  const text = task.messages.findLast((m) => m.from === "agent")?.text ?? "";
-  return (
-    text
-      .replace(/^\s*(?:```|~~~|#{1,6}\s).*$/gm, "")
-      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-      .replace(/^\s*(?:>\s?|[-*+]\s+|\d+[.)]\s+)/gm, "")
-      // Bold only as **: AIs write it that way, and __ would take the underscores out of a name such as __init__.py.
-      .replace(/\*\*|~~|`/g, "")
-      .replace(/\*(\S[^*\n]*?)\*/g, "$1")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, ANSWER_MAX)
-  );
+  const last = task.messages.at(-1);
+  if (last?.from !== "agent") return "";
+  const box = document.createElement("div");
+  box.innerHTML = messageHtml(last.text);
+  for (const heading of Array.from(box.querySelectorAll("h1, h2, h3, h4"))) heading.remove();
+  // A space after each block and line break, so its words don't run into the next block's.
+  for (const block of Array.from(box.querySelectorAll("p, li, pre, td, th, br"))) block.after(" ");
+  return (box.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, ANSWER_MAX);
 }
 
 /** What the task is doing, in one line under its name. With its status tag beside it, the line leaves out what the tag
