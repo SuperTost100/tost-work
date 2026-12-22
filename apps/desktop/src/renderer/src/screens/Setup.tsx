@@ -241,8 +241,9 @@ export function Setup({
                   onChange={(notifications) => void save({ notifications }).catch((e: Error) => setError(e.message))}
                 />
               </div>
-              {/* Starting at login is for jobs, so it's asked only of levels that have them. */}
-              {sectionOn(settings, "jobs") && (
+              {/* Starting at login is for jobs, so it's asked only of levels that have them, and only in the profile
+                  that manages it. */}
+              {sectionOn(settings, "jobs") && api.loginItem && (
                 <div className="srow">
                   <div className="lbl">
                     <b>{t("settings.openAtLogin")}</b>

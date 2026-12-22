@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type { JobChange, MenuAction, SignInEvent, UpdateState, WindowQuestion } from "../shared/api";
-import { IPC, type TostWorkApi } from "../shared/api";
+import { IPC, OTHER_PROFILE, type TostWorkApi } from "../shared/api";
 import { type AgentProvider, ATTACH_MAX, PASTED_MAX_BYTES, type Settings, type Task } from "../shared/model";
 import { claudeUnconfined } from "../shared/sandbox";
 import type { Trial, WritingProgress } from "../shared/skillAi";
@@ -25,6 +25,7 @@ function deliverQuestion(question: WindowQuestion): void {
 
 const api: TostWorkApi = {
   platform: process.platform as TostWorkApi["platform"],
+  loginItem: !process.argv.includes(OTHER_PROFILE),
   claudeUnconfined: claudeUnconfined(process.platform),
   versions: { app: __APP_VERSION__, electron: process.versions.electron ?? "" },
   settings: {

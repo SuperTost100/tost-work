@@ -368,6 +368,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
   };
   const api: MemoryApi = {
     platform: "linux",
+    loginItem: true,
     claudeUnconfined: false,
     sandbox: {
       check: async () => ({ ready: true, missing: [], distro: null, appArmorRestrictsUserns: null }),

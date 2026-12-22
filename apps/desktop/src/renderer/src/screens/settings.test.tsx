@@ -238,6 +238,18 @@ describe("settings", () => {
     await click("Stay in the notification area when you close the window", "switch");
     expect(await api.settings.get()).toMatchObject({ notifications: false, openAtLogin: true, stayInMenuBar: false });
   });
+
+  it("leaves starting at login out of a profile other than the default one, which can't manage it", async () => {
+    const api = createMemoryApi();
+    api.loginItem = false;
+    await api.settings.update({ openAtLogin: true });
+    render(<Root api={api} />);
+    await click("Settings");
+    await click("Notifications and startup");
+    expect(await screen.findByRole("switch", { name: "Stay in the notification area when you close the window" }));
+    expect(screen.queryByRole("switch", { name: "Open Tost Work when you log in" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "At login, show" })).toBeNull();
+  });
 });
 
 describe("an AI whose sign-in expired", () => {

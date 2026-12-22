@@ -15,7 +15,14 @@ import {
   shell,
   Tray,
 } from "electron";
-import { IPC, type MenuAction, type MenuState, type QuestionAnswer, type WindowQuestion } from "../shared/api";
+import {
+  IPC,
+  type MenuAction,
+  type MenuState,
+  OTHER_PROFILE,
+  type QuestionAnswer,
+  type WindowQuestion,
+} from "../shared/api";
 import { languageFrom, type MessageKey, translate } from "../shared/i18n";
 import { CLI_NAME } from "../shared/install";
 import { type AgentProvider, livePlaces, type Settings } from "../shared/model";
@@ -39,7 +46,7 @@ import { findInstalledCodex, Installer } from "./installer";
 import { aisInUse, registerIpc } from "./ipc";
 import { Jobs, startJobRun } from "./jobs";
 import { KeyStore } from "./keys";
-import { AT_LOGIN, setOpenAtLogin } from "./loginItem";
+import { AT_LOGIN, managesLoginItem, setOpenAtLogin } from "./loginItem";
 import { applyLook } from "./look";
 import { ToolServer } from "./mcp/server";
 import { confirmsNotifications, Notifier } from "./notify";
@@ -76,6 +83,9 @@ const isMac = process.platform === "darwin";
 // the second one. Electron ties the lock to the data folder, so a test run with its own --user-data-dir still starts
 // next to an installed copy.
 const launch: SecondLaunch = { atLogin: process.argv.includes(AT_LOGIN) };
+// Only the default profile manages starting at login. The windows of any other profile hear so and hide the switch.
+const ownsLoginItem = managesLoginItem(app.getPath("userData"), app.getPath("appData"), app.getName());
+const windowArgs = ownsLoginItem ? [] : [OTHER_PROFILE];
 const firstCopy = app.requestSingleInstanceLock(launch);
 if (!firstCopy) app.exit(0);
 // Set once the app is ready. A second launch before then is remembered, and the window shows once the app can show it.
@@ -150,7 +160,13 @@ function createPanel(width: number, height: number): BrowserWindow {
     ...(isMac
       ? { transparent: true, vibrancy: "popover" as const, visualEffectState: "active" as const }
       : { backgroundColor: nativeTheme.shouldUseDarkColors ? "#22201D" : "#FAF8F4" }),
-    webPreferences: { preload: PRELOAD(), contextIsolation: true, sandbox: true, nodeIntegration: false },
+    webPreferences: {
+      preload: PRELOAD(),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      additionalArguments: windowArgs,
+    },
   });
   // Without skipping it, this turns the whole app into a menu-bar app and back, which hides it for a moment: the first
   // click on the icon, with the window open, left the app without its menu and deaf to clicks until the Dock icon
@@ -182,6 +198,7 @@ function createWindow(store: Store): BrowserWindow {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      additionalArguments: windowArgs,
     },
   });
 
@@ -443,8 +460,8 @@ app.whenReady().then(async () => {
     note.on("close", () => shown.delete(note));
     note.show();
   };
-  // Starting at login, set again at each start so it follows the app if it moved. Only an installed app does it:
-  // a development run would register Electron itself.
+  // Starting at login, set again at each start so it follows the app if it moved. Only an installed app does it, since
+  // a development run would register Electron itself, and only in the default profile (managesLoginItem).
   const loginDeps = {
     platform: process.platform,
     setLoginItemSettings: (s: { openAtLogin: boolean; args?: string[] }) => app.setLoginItemSettings(s),
@@ -456,7 +473,7 @@ app.whenReady().then(async () => {
   // One change at a time, so turning it on then off quickly can't end with the entry written after its removal.
   let loginQueue: Promise<void> = Promise.resolve();
   const applyLogin = (on: boolean) => {
-    if (!app.isPackaged) return;
+    if (!app.isPackaged || !ownsLoginItem) return;
     loginQueue = loginQueue
       .then(() => setOpenAtLogin(on, loginDeps))
       .catch((err: unknown) => {

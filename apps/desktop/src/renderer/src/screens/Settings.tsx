@@ -482,18 +482,21 @@ export function Settings({
                     <p className="t3 note">{t("settings.notify.quiet.d")}</p>
                   </>
                 )}
-                <div className="srow">
-                  <div className="lbl">
-                    <b>{t("settings.openAtLogin")}</b>
-                    <span>{t("settings.openAtLogin.d")}</span>
+                {/* Only the default profile manages starting at login: the entry is one per user account. */}
+                {api.loginItem && (
+                  <div className="srow">
+                    <div className="lbl">
+                      <b>{t("settings.openAtLogin")}</b>
+                      <span>{t("settings.openAtLogin.d")}</span>
+                    </div>
+                    <Switch
+                      label={t("settings.openAtLogin")}
+                      on={settings.openAtLogin}
+                      onChange={(openAtLogin) => save({ openAtLogin })}
+                    />
                   </div>
-                  <Switch
-                    label={t("settings.openAtLogin")}
-                    on={settings.openAtLogin}
-                    onChange={(openAtLogin) => save({ openAtLogin })}
-                  />
-                </div>
-                {settings.openAtLogin && (
+                )}
+                {api.loginItem && settings.openAtLogin && (
                   <div className="srow sub">
                     <div className="lbl">
                       <b>{t("settings.loginOpens")}</b>
