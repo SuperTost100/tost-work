@@ -23,13 +23,8 @@ export interface ToolHandler {
   gate(taskId: string, step: unknown): Promise<HookAnswer>;
 }
 
-const absolute = z
-  .string()
-  .min(1)
-  .max(4096)
-  .refine((p) => p.startsWith("/") || /^[A-Za-z]:[\\/]/.test(p), {
-    message: "Use the file's absolute path",
-  });
+// GPT models often give a path relative to the task's folder, so the engine takes it from there.
+const filePath = z.string().min(1).max(4096).describe("The file's absolute path, or its path in the task's folder");
 const item = z.object({ text: z.string().min(1).max(300), detail: z.string().max(300).optional() });
 const text = (value: string) => ({ content: [{ type: "text" as const, text: value }] });
 
@@ -97,7 +92,7 @@ function toolsFor(session: Session, handler: ToolHandler): McpServer {
     {
       description:
         "Ask before replacing or deleting existing files. Then end your turn: the decision arrives as your next message.",
-      inputSchema: { action: z.enum(["overwrite", "delete"]), paths: z.array(absolute).min(1).max(50) },
+      inputSchema: { action: z.enum(["overwrite", "delete"]), paths: z.array(filePath).min(1).max(50) },
     },
     async ({ action, paths }) => text(await handler.approve(taskId, action, paths)),
   );
@@ -105,7 +100,7 @@ function toolsFor(session: Session, handler: ToolHandler): McpServer {
     "report_file",
     {
       description: "Report each file you made, changed or deleted, so the user sees it in the task.",
-      inputSchema: { path: absolute, kind: z.enum(["add", "update", "delete"]) },
+      inputSchema: { path: filePath, kind: z.enum(["add", "update", "delete"]) },
     },
     async ({ path, kind }) => {
       await handler.reportFile(taskId, { path, kind });
@@ -117,7 +112,7 @@ function toolsFor(session: Session, handler: ToolHandler): McpServer {
     {
       description:
         "Make a PDF of a Word, Excel or PowerPoint file in the task's folder. Tost Work saves it next to the file, with the same name, adds it to the task and returns its path.",
-      inputSchema: { path: absolute },
+      inputSchema: { path: filePath },
     },
     async ({ path }) => text(await handler.makePdf(taskId, path)),
   );

@@ -1700,10 +1700,12 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
 
   /**
    * The agent's own request before it replaces or deletes files. A file this task made, or one the user already let it
-   * replace in this run, needs no card: the agent hears so at once, and only the other files go on the card.
+   * replace in this run, needs no card: the agent hears so at once, and only the other files go on the card. A relative
+   * path is taken from the task's folder, so the card names the file in full.
    */
   async approve(taskId: string, action: "overwrite" | "delete", paths: string[]): Promise<string> {
     const live = this.mustLive(taskId);
+    paths = paths.map((path) => resolve(live.workdir, path));
     if (live.trial) {
       const away: string[] = [];
       for (const path of paths) if (await outside(live.workdir, path)) away.push(path);
@@ -1724,10 +1726,14 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   /**
    * Lists a file the agent made, changed or deleted. A file it says it made or changed that isn't there isn't listed:
    * the agent named the wrong path, as when it counted on a cd from an earlier command. It hears so, and where a file
-   * of that name is at the top of the task's folder, but the choice of path stays with it.
+   * of that name is at the top of the task's folder, but the choice of path stays with it. A relative path is taken
+   * from the task's folder, and a file outside the folder isn't listed, since the task may change only what's inside.
    */
-  async reportFile(taskId: string, change: { path: string; kind: "add" | "update" | "delete" }): Promise<void> {
+  async reportFile(taskId: string, report: { path: string; kind: "add" | "update" | "delete" }): Promise<void> {
     const live = this.mustLive(taskId);
+    const change = { ...report, path: resolve(live.workdir, report.path) };
+    if (await outside(live.workdir, change.path))
+      throw new Error(`${change.path} is outside the task's folder, so it isn't listed. Work only inside it.`);
     if (change.kind !== "delete" && !(await exists(change.path))) {
       const top = join(live.workdir, basename(change.path));
       const there = top !== change.path && (await exists(top));
@@ -1742,7 +1748,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   async makePdf(taskId: string, path: string): Promise<string> {
     const live = this.mustLive(taskId);
     if (!this.documents) throw new Error("This build of Tost Work can't make PDFs");
-    const source = await realpath(path);
+    const source = await realpath(resolve(live.workdir, path));
     if (!inside(await realpath(live.workdir), source)) throw new UserError("error.fileOutside");
     const target = await freeName(dirname(source), `${basename(source, extname(source))}.pdf`);
     await this.documents.makePdf(source, target);
