@@ -590,6 +590,8 @@ const en = {
   "task.failed": "Something went wrong: {error}",
   "task.offline": "Tost Work can't reach {ai}. Check your internet connection, then send the task again.",
   "task.signInExpired": "Your sign-in to {ai} has expired. Sign in again in Settings, then send the task again.",
+  "task.notSignedIn":
+    "You aren't signed in to {ai} in Tost Work yet. Sign in under Settings > AI accounts, then send the task again.",
   "task.limitReached": "Your {ai} plan has reached its usage limit. Send the task again once it resets.",
   "task.limitUntil": "Your {ai} plan has reached its usage limit, which resets {when}. Send the task again after that.",
   "task.needsCredits":
@@ -598,6 +600,8 @@ const en = {
   "task.limitDay": "on {day} at {time}",
   "once.offline": "Tost Work can't reach {ai}. Check your internet connection, then try again.",
   "once.signInExpired": "Your sign-in to {ai} has expired. Sign in again in Settings, then try again.",
+  "once.notSignedIn":
+    "You aren't signed in to {ai} in Tost Work yet. Sign in under Settings > AI accounts, then try again.",
   "once.limitReached": "Your {ai} plan has reached its usage limit. Try again once it resets.",
   "once.limitUntil": "Your {ai} plan has reached its usage limit, which resets {when}. Try again after that.",
   "once.needsCredits":
@@ -1678,6 +1682,8 @@ const it: Record<MessageKey, string> = {
     "Tost Work non riesce a raggiungere {ai}. Controlla la connessione a internet, poi invia di nuovo l'attività.",
   "task.signInExpired":
     "Il tuo accesso a {ai} è scaduto. Accedi di nuovo nelle Impostazioni, poi invia ancora l'attività.",
+  "task.notSignedIn":
+    "Non hai ancora fatto l'accesso a {ai} in Tost Work. Accedi in Impostazioni > Account AI, poi invia di nuovo l'attività.",
   "task.limitReached":
     "Il tuo piano {ai} ha raggiunto il limite di utilizzo. Invia di nuovo l'attività quando si azzera.",
   "task.limitUntil":
@@ -1688,6 +1694,8 @@ const it: Record<MessageKey, string> = {
   "task.limitDay": "{day} alle {time}",
   "once.offline": "Tost Work non riesce a raggiungere {ai}. Controlla la connessione a internet, poi riprova.",
   "once.signInExpired": "Il tuo accesso a {ai} è scaduto. Accedi di nuovo nelle Impostazioni, poi riprova.",
+  "once.notSignedIn":
+    "Non hai ancora fatto l'accesso a {ai} in Tost Work. Accedi in Impostazioni > Account AI, poi riprova.",
   "once.limitReached": "Il tuo piano {ai} ha raggiunto il limite di utilizzo. Riprova quando si azzera.",
   "once.limitUntil": "Il tuo piano {ai} ha raggiunto il limite di utilizzo, che si azzera {when}. Poi riprova.",
   "once.needsCredits":

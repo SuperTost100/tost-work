@@ -351,6 +351,7 @@ app.whenReady().then(async () => {
       taskLog: (taskId, secrets) => debugLogs.forTask(taskId, secrets),
       copies: guard,
       signIn: (provider, works) => (works ? accounts[provider].signInWorked() : accounts[provider].signInRefused()),
+      signedIn,
       // Outside the trials' folder, which is emptied at every start, and on the same disk, since an entry is renamed there.
       trialAside: { folder: join(app.getPath("userData"), "trial-recovered"), log },
     });

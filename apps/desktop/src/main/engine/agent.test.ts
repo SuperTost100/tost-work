@@ -1657,6 +1657,47 @@ describe("deletesFiles", () => {
     expect(heard).toEqual([["claude", true]]);
   });
 
+  it("says the AI isn't signed in yet, without marking it expired, when it has no sign-in to expire", async () => {
+    const heard: [string, boolean][] = [];
+    const engineFor = (signedIn: boolean | null, language: "en" | "it" = "en") => {
+      const { funnel } = fakeFunnel(async () => {
+        throw Object.assign(new Error("codex exited (1) without a result. Not logged in"), { code: "not-logged-in" });
+      });
+      const engine = new AgentEngine(funnel, () => language, {
+        ...PASSES,
+        signIn: (provider, works) => heard.push([provider, works]),
+        signedIn: async () => signedIn,
+      });
+      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+      return engine;
+    };
+    const runOn = async (engine: AgentEngine) => {
+      const events: EngineEvent[] = [];
+      const signal = new AbortController().signal;
+      for await (const e of engine.run({ task: task(), project: null, workdir: "/w", followUp: null, signal }))
+        events.push(e);
+      return events.at(-1);
+    };
+    expect(await runOn(engineFor(false))).toEqual({
+      type: "failed",
+      error:
+        "You aren't signed in to ChatGPT in Tost Work yet. Sign in under Settings > AI accounts, then send the task again.",
+      signIn: "codex",
+    });
+    expect(await runOn(engineFor(false, "it"))).toMatchObject({
+      error:
+        "Non hai ancora fatto l'accesso a ChatGPT in Tost Work. Accedi in Impostazioni > Account AI, poi invia di nuovo l'attività.",
+    });
+    expect(heard).toEqual([]);
+    // A stored login that a run refuses has expired, and a check that fails proves nothing, so both say so as before.
+    for (const signedIn of [true, null])
+      expect(await runOn(engineFor(signedIn))).toMatchObject({ error: expect.stringMatching(/has expired/) });
+    expect(heard).toEqual([
+      ["codex", false],
+      ["codex", false],
+    ]);
+  });
+
   it("tells a plan's usage limit from the rest, by the CLIs' own words", () => {
     for (const message of [
       // Codex 0.166.0, with the curly apostrophe it prints and the straight one.

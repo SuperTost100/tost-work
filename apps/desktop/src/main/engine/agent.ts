@@ -84,6 +84,7 @@ import { type AppLog, OVERWRITE_NOTE, withFiles } from "./runner";
 const TASK_WORDS = {
   offline: "task.offline",
   signIn: "task.signInExpired",
+  notSignedIn: "task.notSignedIn",
   limit: "task.limitReached",
   limitUntil: "task.limitUntil",
   credits: "task.needsCredits",
@@ -93,6 +94,7 @@ type FailureWords = Record<keyof typeof TASK_WORDS, MessageKey>;
 const ONCE_WORDS: FailureWords = {
   offline: "once.offline",
   signIn: "once.signInExpired",
+  notSignedIn: "once.notSignedIn",
   limit: "once.limitReached",
   limitUntil: "once.limitUntil",
   credits: "once.needsCredits",
@@ -999,6 +1001,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   private leavesFolderOut: (provider: AgentProvider) => Promise<boolean>;
   private copies: Copies | null;
   private signIn: (provider: AgentProvider, works: boolean) => void;
+  private signedIn: (provider: AgentProvider) => Promise<boolean | null>;
   private trialAside: PutAside;
 
   constructor(
@@ -1067,6 +1070,11 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
        */
       signIn?: (provider: AgentProvider, works: boolean) => void;
       /**
+       * Whether the AI's CLI has a stored login in this profile, null when it couldn't be asked. A sign-in error with no
+       * login says the user isn't signed in yet, instead of saying the sign-in expired. Unknown when not given.
+       */
+      signedIn?: (provider: AgentProvider) => Promise<boolean | null>;
+      /**
        * Where a trial's deletion keeps an entry that came from outside the trial's folder, and the app's log that names
        * it (removeInside). A folder in the system's temporary folder, and no log, when not given.
        */
@@ -1098,6 +1106,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     this.copies = options.copies ?? null;
     this.trialAside = options.trialAside ?? { folder: join(tmpdir(), "tost-work-trial-recovered"), log: () => {} };
     this.signIn = options.signIn ?? (() => {});
+    this.signedIn = options.signedIn ?? (async () => null);
   }
 
   /** Why the task can't reach its AI, in the user's language. */
@@ -1539,7 +1548,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
           const message = err instanceof Error ? err.message : String(err);
           const code = (err as { code?: unknown } | null)?.code;
           log.write({ type: "run.failed", message, ...(code !== undefined ? { code } : {}) });
-          channel.push({ type: "failed", ...this.failure(err, provider, onAccount, limits, resetAt) });
+          channel.push({ type: "failed", ...(await this.failure(err, provider, onAccount, limits, resetAt)) });
         }
       } finally {
         // A step still waiting on a card ends with the turn. Its card stays, and the decision starts the next run.
@@ -1570,17 +1579,20 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
    * `limits` are the words of each limit cli-funnel reported during the run, and `resetAt` the latest reset time any
    * of them gave.
    */
-  private failure(
+  private async failure(
     err: unknown,
     provider: AgentProvider,
     onAccount: boolean,
     limits: Set<string>,
     resetAt: string | undefined,
     words: FailureWords = TASK_WORDS,
-  ): { error: string; signIn?: AgentProvider } {
+  ): Promise<{ error: string; signIn?: AgentProvider }> {
     const message = err instanceof Error ? err.message : String(err);
     const code = (err as { code?: unknown } | null)?.code;
     if (onAccount && isSignInError(message, typeof code === "string" ? code : undefined)) {
+      // With no stored login there was nothing to expire: this profile never signed in to the AI, or signed out.
+      if ((await this.signedIn(provider)) === false)
+        return { error: translate(this.language(), words.notSignedIn, { ai: AI_NAME[provider] }), signIn: provider };
       this.signIn(provider, false);
       return { error: this.signInExpired(provider, words), signIn: provider };
     }
@@ -1658,7 +1670,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     } catch (err) {
       if (signal.aborted) return null;
       if (err instanceof UserError) throw err;
-      throw new Error(this.failure(err, provider, onAccount, limits, resetAt, ONCE_WORDS).error);
+      throw new Error((await this.failure(err, provider, onAccount, limits, resetAt, ONCE_WORDS)).error);
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
