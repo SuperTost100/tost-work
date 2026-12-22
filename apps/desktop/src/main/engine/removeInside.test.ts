@@ -146,6 +146,17 @@ describe.skipIf(process.platform === "win32")("deleting inside a trial's folder"
     expect(logged).toEqual([["error", expect.stringContaining("couldn't make"), expect.anything()]]);
   });
 
+  it("refuses a path with .. in it, which past a link names another file than its text says", async () => {
+    await mkdir(join(folder, "sub", "nested"), { recursive: true });
+    await symlink(join(folder, "sub", "nested"), join(folder, "link"));
+    await writeFile(join(folder, "uno.txt"), "the one the text names");
+    await writeFile(join(folder, "sub", "uno.txt"), "the one the system names");
+    expect(await remove("link/../uno.txt")).toBeNull();
+    expect(await remove(`${folder}/link/../uno.txt`)).toBeNull();
+    expect(await readFile(join(folder, "uno.txt"), "utf8")).toBe("the one the text names");
+    expect(await readFile(join(folder, "sub", "uno.txt"), "utf8")).toBe("the one the system names");
+  });
+
   it("refuses a path through a link, even one that leads inside", async () => {
     await symlink(join(folder, "out"), join(folder, "link"));
     expect(await remove("link/a.txt")).toBeNull();

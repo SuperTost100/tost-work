@@ -172,13 +172,16 @@ const deleteWith = (trial: boolean) =>
     ? "request_approval with action delete: in a trial Tost Work deletes them at once, without asking anyone, so carry on with the work after it."
     : `request_approval with action delete, and Tost Work moves them to the ${trashName(process.platform)}.`;
 
+/** Whether a path has a ".." in it. */
+const climbs = (path: string) => path.split(/[\\/]/).includes("..");
+
 /**
  * A path the agent gave, a relative one taken from the task's folder. A ".." in it stays: past a link it leads where the
  * file system says, so tidying it away could name another file.
  */
 const fromFolder = (workdir: string, path: string) => {
   if (isAbsolute(path)) return path;
-  return path.split(/[\\/]/).includes("..") ? `${workdir}${sep}${path}` : join(workdir, path);
+  return climbs(path) ? `${workdir}${sep}${path}` : join(workdir, path);
 };
 
 /** What request_approval tells the agent: the card asks, so the agent's last words don't need to. */
@@ -651,7 +654,7 @@ export interface PutAside {
 /**
  * Deletes a file or folder inside `folder`, a trial's, and returns what went, named under `resolve(folder, path)`, or
  * an empty list when nothing was there. It deletes nothing, and returns null, when the path is outside the folder, is
- * the folder itself, or goes through a link on the way, even one that leads back inside.
+ * the folder itself, has a ".." in it, or goes through a link on the way, even one that leads back inside.
  *
  * The AI's commands keep running meanwhile and can swap a folder on the way for a link to somewhere else, so the entry
  * isn't deleted where it is. What goes is listed first, from the path, and then one rename moves the entry into a new
@@ -669,6 +672,8 @@ export interface PutAside {
  * the trial's sandbox; do that if trials ever run where nothing confines their commands.
  */
 export async function removeInside(folder: string, path: string, aside: PutAside): Promise<string[] | null> {
+  // Past a link, ".." leads elsewhere than the text says, and the text is what names the entry below.
+  if (climbs(path)) return null;
   const real = await realpath(folder);
   const target = resolve(folder, path);
   // The path from the folder as given or, as on a Mac where /var is /private/var, from its real path.
