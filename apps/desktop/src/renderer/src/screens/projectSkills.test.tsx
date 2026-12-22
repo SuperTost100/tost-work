@@ -102,7 +102,7 @@ describe("a project's skills", () => {
     expect(
       await screen.findByText('Only in the project Alpi. A task reads it when the work matches "When to use it".'),
     ).toBeTruthy();
-    expect((await api.skills.list()).find((s) => s.title === "New skill")?.only).toBe(alpi.id);
+    expect((await api.skills.list()).find((s) => s.title === "New skill")?.only).toEqual([alpi.id]);
     // The page's row counts it.
     await click(button(/^Projects$/));
     await click(button(/^Alpi/));
@@ -203,14 +203,53 @@ describe("where a skill is on, in Skills", () => {
     await click(button(/^Skills$/));
     await click(button(/^Meeting minutes/));
     expect(await screen.findByText(/Available in every project/)).toBeTruthy();
-    await click(button("Keep in one project only…"));
-    await click(screen.findByRole("menuitem", { name: "Ferraris" }));
+    await click(button("Choose the projects…"));
+    await click(screen.findByRole("menuitemcheckbox", { name: "Ferraris" }));
     const group = await screen.findByRole("region", { name: "Only in Ferraris" });
     expect(within(group).getByRole("button", { name: /^Meeting minutes/ })).toBeTruthy();
-    expect((await api.skills.list()).find((s) => s.title === "Meeting minutes")?.only).toBe(ferraris.id);
-    await click(button("Use in every project"));
+    expect((await api.skills.list()).find((s) => s.title === "Meeting minutes")?.only).toEqual([ferraris.id]);
+    // The menu stays open. The last project can't be unticked: "Every project" is the way back.
+    expect(screen.getByRole("menuitemcheckbox", { name: "Ferraris" }).getAttribute("aria-disabled")).toBe("true");
+    await click(screen.findByRole("menuitemcheckbox", { name: "Every project" }));
     await waitFor(() => expect(screen.queryByRole("region", { name: "Only in Ferraris" })).toBeNull());
     expect((await api.skills.list()).find((s) => s.title === "Meeting minutes")?.only).toBeUndefined();
+  });
+
+  it("keeps a skill in several projects ticked one after the other, and shows it on each one's page", async () => {
+    const { api, alpi, ferraris } = await setup();
+    await api.projects.create({ name: "Marittime", folder: "/home/giulia/Marittime" });
+    const minutes = async () => (await api.skills.list()).find((s) => s.title === "Meeting minutes");
+    await click(button(/^Skills$/));
+    await click(button(/^Meeting minutes/));
+    await click(button("Choose the projects…"));
+    // The second tick comes before the first is saved.
+    const [first, second] = await Promise.all(
+      ["Ferraris", "Alpi"].map((name) => screen.findByRole("menuitemcheckbox", { name })),
+    );
+    fireEvent.click(first as HTMLElement);
+    await click(second as HTMLElement);
+    await waitFor(async () => expect((await minutes())?.only).toEqual([ferraris.id, alpi.id]));
+    const group = await screen.findByRole("region", { name: "In some projects" });
+    expect(within(group).getByRole("button", { name: /^Meeting minutes/ })).toBeTruthy();
+    expect(screen.getByText(/^Only in the projects Alpi and Ferraris/, { selector: ".smeta p" })).toBeTruthy();
+    fireEvent.keyDown(first as HTMLElement, { key: "Escape" });
+    await click(button(/^Projects$/));
+    await click(button(/^Alpi/));
+    await click(row());
+    const dialog = await card();
+    expect(within(dialog).getByText("This project's own")).toBeTruthy();
+    expect(within(dialog).getByRole("switch", { name: "Meeting minutes: use in this project" })).toBeTruthy();
+  });
+
+  it("puts a skill back where it was when keeping it in a project fails", async () => {
+    const { api } = await setup();
+    api.skills.keepIn = () => Promise.reject(new Error("The disk is full"));
+    await click(button(/^Skills$/));
+    await click(button(/^Meeting minutes/));
+    await click(button("Choose the projects…"));
+    await click(screen.findByRole("menuitemcheckbox", { name: "Ferraris" }));
+    expect(await screen.findByText(/The disk is full/)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Only in Ferraris" })).toBeNull());
   });
 
   it("names the projects a skill is off in", async () => {
@@ -225,11 +264,11 @@ describe("where a skill is on, in Skills", () => {
     ).toBeTruthy();
   });
 
-  it("offers no move to one project at Beginner", async () => {
+  it("offers no choice of projects at Beginner", async () => {
     await setup("beginner");
     await click(button(/^Skills$/));
     await click(button(/^Meeting minutes/));
     expect(await screen.findByText(/Available in every project/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Keep in one project only…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Choose the projects…" })).toBeNull();
   });
 });

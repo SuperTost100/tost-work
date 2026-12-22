@@ -5,9 +5,9 @@ import type { SkillPlace } from "../shared/model";
 import { UserError } from "./userError";
 
 /**
- * Where each skill is on, by skill id (its folder's name, or @ and a guide's): the project a skill of one project
- * belongs to, and the projects it's switched off in. Kept in Tost Work's own data, like the versions, so a skill's
- * folder stays a plain SKILL.md folder, and a project-only skill stays out of the project's folder, where the AI works.
+ * Where each skill is on, by skill id (its folder's name, or @ and a guide's): the projects a skill of some
+ * projects belongs to, and the projects it's switched off in. Kept in Tost Work's own data, like the versions, so a skill's
+ * folder stays a plain SKILL.md folder, and a project's own skill stays out of its folder, where the AI works.
  * A skill missing here is on in every project, as a new skill is. A file that's there but can't be read isn't taken for
  * none: that would hand a project's own skill to every project, and a change saved over it would lose all the others.
  */
@@ -39,7 +39,7 @@ export class SkillPlaces {
   async set(id: string, place: SkillPlace): Promise<void> {
     const all = await this.all();
     const next = clean(place);
-    if (next.only || next.off?.length) all[id] = next;
+    if (next.only?.length || next.off?.length) all[id] = next;
     else delete all[id];
     await this.write(all);
   }
@@ -66,9 +66,15 @@ export class SkillPlaces {
   }
 }
 
-/** Only the two fields, with project ids that are strings, each once. */
-function clean(place: SkillPlace | null | undefined): SkillPlace {
-  const only = typeof place?.only === "string" && place.only ? place.only : undefined;
-  const off = Array.isArray(place?.off) ? [...new Set(place.off.filter((p) => typeof p === "string" && p))] : [];
-  return { ...(only ? { only } : {}), ...(off.length ? { off } : {}) };
+/**
+ * Only the two fields, with project ids that are strings, each once. Until 0.1.5-dev a skill belonged to one project at
+ * most, saved as its id alone.
+ */
+function clean(place: { only?: unknown; off?: unknown } | null | undefined): SkillPlace {
+  const only = ids(typeof place?.only === "string" ? [place.only] : place?.only);
+  const off = ids(place?.off);
+  return { ...(only.length ? { only } : {}), ...(off.length ? { off } : {}) };
 }
+
+const ids = (value: unknown): string[] =>
+  Array.isArray(value) ? [...new Set(value.filter((p): p is string => typeof p === "string" && p !== ""))] : [];

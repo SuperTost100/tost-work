@@ -595,9 +595,11 @@ export function registerIpc(
     const projects = new Set(store.listProjects().map((p) => p.id));
     return skills.setOn(skillId(id), projectOf(projectId).id, on, projects);
   });
-  handle(IPC.skillsKeepIn, (_e, id: unknown, projectId: unknown) =>
-    skills.keepIn(skillId(id), projectId == null ? null : projectOf(projectId).id),
-  );
+  handle(IPC.skillsKeepIn, (_e, id: unknown, projectIds: unknown) => {
+    if (projectIds != null && (!Array.isArray(projectIds) || projectIds.length === 0))
+      throw new Error("projectIds must be a list of projects, or null for every project");
+    return skills.keepIn(skillId(id), projectIds == null ? null : projectIds.map((p) => projectOf(p).id));
+  });
   handle(IPC.skillsSave, (_e, id: unknown, value: unknown, note: unknown) =>
     skills.save(skillId(id), draft(value), note == null ? "" : text(note, "note", 200)),
   );

@@ -917,7 +917,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         const saved = id === WORD_GUIDE.id ? placeOf(id) : (({ only, off }) => ({ only, off }))(mustSkill(id));
         // As the app: a skill of a removed project is on everywhere, so any project can switch it off.
         const [place = {}] = livePlaces([saved], new Set(projects.map((p) => p.id)));
-        if (place.only && place.only !== projectId) throw new Error("That isn't a skill");
+        if (place.only && !place.only.includes(projectId)) throw new Error("That isn't a skill");
         const rest = (place.off ?? []).filter((p) => p !== projectId);
         const off = on ? rest : [...rest, projectId];
         const next: SkillPlace = { ...(place.only ? { only: place.only } : {}), ...(off.length ? { off } : {}) };
@@ -925,11 +925,12 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         else skills = skills.map((s) => (s.id === id ? { ...withoutPlace(s), ...next } : s));
         return next;
       },
-      keepIn: async (id, projectId) => {
-        mustSkill(id);
-        if (projectId && !projects.some((p) => p.id === projectId))
+      keepIn: async (id, projectIds) => {
+        const before = mustSkill(id);
+        if (projectIds?.some((id) => !projects.some((p) => p.id === id)))
           throw new Error("That project isn't there any more");
-        const next: SkillPlace = projectId ? { only: projectId } : {};
+        const off = (before.off ?? []).filter((p) => before.only?.includes(p) && projectIds?.includes(p));
+        const next: SkillPlace = projectIds ? { only: projectIds, ...(off.length ? { off } : {}) } : {};
         skills = skills.map((s) => (s.id === id ? { ...withoutPlace(s), ...next } : s));
         return next;
       },
@@ -945,7 +946,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
           files: [],
           folder: `/Users/giulia/Documents/Tost Work/Skills/${id}`,
           updatedAt: now(),
-          ...(projectId ? { only: projectId } : {}),
+          ...(projectId ? { only: [projectId] } : {}),
         };
         // As the app: a blank skill isn't a version yet, so its first save is version 1.
         skills = [...skills, skill];

@@ -45,6 +45,15 @@ const same = (a: SkillDraft, b: SkillDraft) =>
 const sameFiles = (a: string[], b: string[]) => a.length === b.length && a.every((name) => b.includes(name));
 const byTitle = (a: Skill, b: Skill) => a.title.localeCompare(b.title);
 
+/** The box beside a project in the menu, ticked while the skill is kept there. */
+const Tick = () => (
+  <span className="mtick" aria-hidden="true">
+    <Menu.CheckboxItemIndicator className="mtick-on">
+      <Icon name="check" />
+    </Menu.CheckboxItemIndicator>
+  </span>
+);
+
 /** The name a task records when it reads a skill: its id, the folder's name, or @ and the folder's for a guide. */
 export const usedName = (s: Skill) => s.id;
 
@@ -52,7 +61,7 @@ export const usedName = (s: Skill) => s.id;
  * Skills, as in the mockup: the list, the open skill's editor and a side column. A skill is a SKILL.md folder in
  * Documents/Tost Work/Skills; "When to use it" is its description, which the agent reads to pick it. The guides Tost
  * Work comes with are listed under them, read-only, and Duplicate makes an editable copy. The skills of one project
- * have a group of their own, under the project's name.
+ * have a group of their own, under the project's name, and the ones of several projects share another.
  */
 export function Skills({
   api,
@@ -66,7 +75,7 @@ export function Skills({
   api: TostWorkApi;
   tasks?: Task[];
   projects?: Project[];
-  /** The level, for the Markdown view and, from Intermediate, keeping a skill in one project only. */
+  /** The level, for the Markdown view and, from Intermediate, keeping a skill in some projects only. */
   settings?: Pick<Settings, "level" | "skillView">;
   onSettings?: (settings: Settings) => void;
   /** The skill to open first, such as one just made from a project's skills card. */
@@ -88,8 +97,9 @@ export function Skills({
   const guides = (skills ?? []).filter((s) => s.builtIn);
   // The projects that have skills of their own, in the order the projects are listed.
   const ownGroups = projects
-    .map((p) => ({ project: p, skills: mine.filter((s) => s.only === p.id) }))
+    .map((p) => ({ project: p, skills: mine.filter((s) => s.only?.length === 1 && s.only[0] === p.id) }))
     .filter((g) => g.skills.length > 0);
+  const inSome = mine.filter((s) => (s.only?.length ?? 0) > 1);
   const open = skills?.find((s) => s.id === openId) ?? null;
   const dirty = open !== null && !open.builtIn && draft !== null && !same(draft, draftOf(open));
   // "What to do" formatted or as its Markdown, the same draft either way. Beginner has the formatted view only. The
@@ -646,9 +656,23 @@ export function Skills({
   // Where a skill is on: a short line under its name, and the sentence in the side column.
   const nameOf = (id: string) => projects.find((p) => p.id === id)?.name ?? "";
   const where = (skill: Skill): { line: string; body: string } => {
-    if (skill.only) {
-      const name = nameOf(skill.only);
-      return skill.off?.includes(skill.only)
+    const listed = (ids: string[]) =>
+      new Intl.ListFormat(lang, { type: "conjunction" }).format(
+        projects.filter((p) => ids.includes(p.id)).map((p) => p.name),
+      );
+    if (skill.only && skill.only.length > 1) {
+      const names = listed(skill.only);
+      const off = skill.only.filter((id) => skill.off?.includes(id));
+      const body = t("skills.whereOnlySome", { names });
+      return {
+        line: t("skills.onlyInProjects", { names }),
+        body: off.length ? `${body} ${t("skills.whereOnlySomeOff", { names: listed(off) })}` : body,
+      };
+    }
+    const [one] = skill.only ?? [];
+    if (one) {
+      const name = nameOf(one);
+      return skill.off?.includes(one)
         ? { line: t("skills.onlyInProjectOff", { name }), body: t("skills.whereOnlyOff", { name }) }
         : { line: t("skills.onlyInProject", { name }), body: t("skills.whereOnly", { name }) };
     }
@@ -660,10 +684,9 @@ export function Skills({
         ? t("skills.oneProject", { n: String(projects.length) })
         : t("skills.someProjects", { on: String(on), n: String(projects.length) });
     if (on === 0) return { line, body: t("skills.whereNowhere") };
-    const names = new Intl.ListFormat(lang, { type: "conjunction" }).format(offIn.map((p) => p.name));
-    return { line, body: t("skills.whereExcept", { names }) };
+    return { line, body: t("skills.whereExcept", { names: listed(offIn.map((p) => p.id)) }) };
   };
-  const canKeepInOne = LEVELS.indexOf(settings.level) >= LEVELS.indexOf("intermediate") && projects.length > 0;
+  const canPickProjects = LEVELS.indexOf(settings.level) >= LEVELS.indexOf("intermediate") && projects.length > 0;
   // A new place, on the skill in the list, without touching what's typed in the editor.
   const placed = (id: string, place: SkillPlace) =>
     setSkills((list) =>
@@ -673,8 +696,30 @@ export function Skills({
         return { ...rest, ...place };
       }),
     );
-  const keepIn = (skill: Skill, projectId: string | null) =>
-    void run(async () => placed(skill.id, await api.skills.keepIn(skill.id, projectId)));
+  // Shown at once, so a second project ticked right after the first adds to it. The saves go one at a time, and once
+  // none is left the skill shows its place as last saved, so a failed one leaves no trace.
+  const keeping = useRef(new Map<string, { left: number; saved: SkillPlace; done: Promise<void> }>());
+  const keepIn = (skill: Skill, projectIds: string[] | null) => {
+    const going = keeping.current.get(skill.id) ?? {
+      left: 0,
+      saved: { only: skill.only, off: skill.off },
+      done: Promise.resolve(),
+    };
+    keeping.current.set(skill.id, going);
+    going.left++;
+    placed(skill.id, projectIds ? { only: projectIds } : {});
+    going.done = going.done
+      .then(() =>
+        run(async () => {
+          going.saved = await api.skills.keepIn(skill.id, projectIds);
+        }),
+      )
+      .then(() => {
+        if (--going.left > 0) return;
+        keeping.current.delete(skill.id);
+        placed(skill.id, going.saved);
+      });
+  };
   const date = (at: string) => new Date(at).toLocaleDateString(lang, { day: "numeric", month: "short" });
 
   const row = (s: Skill) => (
@@ -796,6 +841,12 @@ export function Skills({
                 {g.skills.map(row)}
               </section>
             ))}
+            {inSome.length > 0 && (
+              <section aria-label={t("skills.onlyInSome")}>
+                <h4 className="sgroup">{t("skills.onlyInSome")}</h4>
+                {inSome.map(row)}
+              </section>
+            )}
             {guides.length > 0 && (
               <>
                 <h4 className="sgroup">{t("skills.builtIn")}</h4>
@@ -809,7 +860,7 @@ export function Skills({
             </button>
           </nav>
           {open && draft ? (
-            <div className="editor">
+            <div className={open.builtIn ? "editor" : "editor own"}>
               <div className="row">
                 <input
                   // A new field for each skill, so Rename from the menu can focus it as it appears.
@@ -1013,25 +1064,42 @@ export function Skills({
             <aside className="smeta">
               <h3>{t("skills.whereOn")}</h3>
               <p>{open ? where(open).body : t("skills.whereOnBody")}</p>
-              {open && !open.builtIn && open.only && (
-                <div className="where-acts">
-                  <button type="button" className="btn" onClick={() => keepIn(open, null)}>
-                    {t("skills.useEverywhere")}
-                  </button>
-                </div>
-              )}
-              {open && !open.builtIn && !open.only && canKeepInOne && (
+              {open && !open.builtIn && (canPickProjects || open.only) && (
                 <div className="where-acts">
                   <Menu.Root>
-                    <Menu.Trigger className="btn">{t("skills.keepInOne")}</Menu.Trigger>
+                    <Menu.Trigger className="btn">{t("skills.pickProjects")}</Menu.Trigger>
                     <Menu.Portal>
                       <Menu.Positioner sideOffset={6} align="start">
-                        <Menu.Popup className="menu">
-                          {projects.map((p) => (
-                            <Menu.Item key={p.id} className="menu-item" onClick={() => keepIn(open, p.id)}>
-                              {p.name}
-                            </Menu.Item>
-                          ))}
+                        {/* It stays open, so several projects can be ticked in one go. */}
+                        <Menu.Popup className="menu pick-menu">
+                          <Menu.CheckboxItem
+                            className="menu-item"
+                            checked={!open.only}
+                            // Unticked by ticking a project: on nowhere isn't a choice here.
+                            disabled={!open.only}
+                            onCheckedChange={() => keepIn(open, null)}
+                          >
+                            <Tick />
+                            <span className="name">{t("skills.allProjects")}</span>
+                          </Menu.CheckboxItem>
+                          <div className="menu-sep" />
+                          {projects.map((p) => {
+                            const on = open.only?.includes(p.id) ?? false;
+                            const rest = (open.only ?? []).filter((id) => id !== p.id);
+                            return (
+                              <Menu.CheckboxItem
+                                key={p.id}
+                                className="menu-item"
+                                checked={on}
+                                // The last one stays: "Every project" is the way back.
+                                disabled={on && rest.length === 0}
+                                onCheckedChange={() => keepIn(open, on ? rest : [...rest, p.id])}
+                              >
+                                <Tick />
+                                <span className="name">{p.name}</span>
+                              </Menu.CheckboxItem>
+                            );
+                          })}
                         </Menu.Popup>
                       </Menu.Positioner>
                     </Menu.Portal>
