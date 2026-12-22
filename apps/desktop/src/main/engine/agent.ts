@@ -172,6 +172,12 @@ const deleteWith = (trial: boolean) =>
     ? "request_approval with action delete: in a trial Tost Work deletes them at once, without asking anyone, so carry on with the work after it."
     : `request_approval with action delete, and Tost Work moves them to the ${trashName(process.platform)}.`;
 
+/**
+ * A path the agent gave a tool: a relative one is taken from the task's folder. An absolute one stays as given, since
+ * tidying its ".." away could name another file when a folder before it is a link.
+ */
+const fromFolder = (workdir: string, path: string) => (isAbsolute(path) ? path : join(workdir, path));
+
 /** What request_approval tells the agent: the card asks, so the agent's last words don't need to. */
 const APPROVAL_END = `${END_TURN} The card already asks for their decision, so don't write that you need their approval.`;
 
@@ -1548,7 +1554,9 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
           const message = err instanceof Error ? err.message : String(err);
           const code = (err as { code?: unknown } | null)?.code;
           log.write({ type: "run.failed", message, ...(code !== undefined ? { code } : {}) });
-          channel.push({ type: "failed", ...(await this.failure(err, provider, onAccount, limits, resetAt)) });
+          const failed = await this.failure(err, provider, onAccount, limits, resetAt);
+          // Stop can come while the AI's CLI is asked about its login.
+          channel.push(signal.aborted ? { type: "stopped" } : { type: "failed", ...failed });
         }
       } finally {
         // A step still waiting on a card ends with the turn. Its card stays, and the decision starts the next run.
@@ -1670,7 +1678,10 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     } catch (err) {
       if (signal.aborted) return null;
       if (err instanceof UserError) throw err;
-      throw new Error((await this.failure(err, provider, onAccount, limits, resetAt, ONCE_WORDS)).error);
+      const failed = await this.failure(err, provider, onAccount, limits, resetAt, ONCE_WORDS);
+      // Stop can come while the AI's CLI is asked about its login.
+      if (signal.aborted) return null;
+      throw new Error(failed.error);
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
@@ -1717,7 +1728,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
    */
   async approve(taskId: string, action: "overwrite" | "delete", paths: string[]): Promise<string> {
     const live = this.mustLive(taskId);
-    paths = paths.map((path) => resolve(live.workdir, path));
+    paths = paths.map((path) => fromFolder(live.workdir, path));
     if (live.trial) {
       const away: string[] = [];
       for (const path of paths) if (await outside(live.workdir, path)) away.push(path);
@@ -1743,7 +1754,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
    */
   async reportFile(taskId: string, report: { path: string; kind: "add" | "update" | "delete" }): Promise<void> {
     const live = this.mustLive(taskId);
-    const change = { ...report, path: resolve(live.workdir, report.path) };
+    const change = { ...report, path: fromFolder(live.workdir, report.path) };
     if (await outside(live.workdir, change.path))
       throw new Error(`${change.path} is outside the task's folder, so it isn't listed. Work only inside it.`);
     if (change.kind !== "delete" && !(await exists(change.path))) {
@@ -1760,7 +1771,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   async makePdf(taskId: string, path: string): Promise<string> {
     const live = this.mustLive(taskId);
     if (!this.documents) throw new Error("This build of Tost Work can't make PDFs");
-    const source = await realpath(resolve(live.workdir, path));
+    const source = await realpath(fromFolder(live.workdir, path));
     if (!inside(await realpath(live.workdir), source)) throw new UserError("error.fileOutside");
     const target = await freeName(dirname(source), `${basename(source, extname(source))}.pdf`);
     await this.documents.makePdf(source, target);

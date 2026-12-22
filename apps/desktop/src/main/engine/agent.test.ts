@@ -482,7 +482,8 @@ describe("AgentEngine", () => {
       await report("../fuori.txt");
       await report(join("link", "fuori.txt"));
       await report(join(elsewhere, "fuori.txt"));
-      await engine.approve("t1", "overwrite", ["uno.txt"]);
+      // An absolute path stays as given: past a link, its ".." leads where the file system says, not where the text does.
+      await engine.approve("t1", "overwrite", ["uno.txt", `${work}/link/../uno.txt`]);
       return { text: "" };
     });
     const engine = new AgentEngine(funnel, () => "en", PASSES);
@@ -504,7 +505,7 @@ describe("AgentEngine", () => {
     for (const error of errors) expect(error).toMatch(/outside the task's folder/);
     // The card names the file the user knows, by its full path.
     expect(seen.find((e) => e.type === "approval")).toMatchObject({
-      approval: { action: "overwrite", paths: [join(work, "uno.txt")] },
+      approval: { action: "overwrite", paths: [join(work, "uno.txt"), `${work}/link/../uno.txt`] },
     });
   });
 
@@ -1698,6 +1699,31 @@ describe("deletesFiles", () => {
     ]);
   });
 
+  it("counts as stopped, not failed, when Stop comes while the CLI is asked about its login", async () => {
+    const stop = new AbortController();
+    const { funnel } = fakeFunnel(async () => {
+      throw Object.assign(new Error("Not logged in"), { code: "not-logged-in" });
+    });
+    const engine = new AgentEngine(funnel, () => "en", {
+      ...PASSES,
+      signedIn: async () => {
+        stop.abort();
+        return false;
+      },
+    });
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    const events: EngineEvent[] = [];
+    for await (const e of engine.run({
+      task: task(),
+      project: null,
+      workdir: "/w",
+      followUp: null,
+      signal: stop.signal,
+    }))
+      events.push(e);
+    expect(events.at(-1)).toEqual({ type: "stopped" });
+  });
+
   it("tells a plan's usage limit from the rest, by the CLIs' own words", () => {
     for (const message of [
       // Codex 0.166.0, with the curly apostrophe it prints and the straight one.
@@ -2887,6 +2913,21 @@ describe("a one-off answer, as a skill being written", () => {
     });
     return { answer, started };
   };
+
+  it("gives null when it's stopped while the CLI is asked about its login", async () => {
+    const stop = new AbortController();
+    const { funnel } = fakeFunnel(async () => {
+      throw Object.assign(new Error("Not logged in"), { code: "not-logged-in" });
+    });
+    const engine = new AgentEngine(funnel, () => "en", {
+      ...PASSES,
+      signedIn: async () => {
+        stop.abort();
+        return false;
+      },
+    });
+    expect(await ask(engine, { signal: stop.signal }).answer).toBeNull();
+  });
 
   it("runs with no tools, keeps no session, passes the schema, and streams the text", async () => {
     const { funnel, inputs } = fakeFunnel(async (_input, emit) => {
