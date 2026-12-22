@@ -173,10 +173,13 @@ const deleteWith = (trial: boolean) =>
     : `request_approval with action delete, and Tost Work moves them to the ${trashName(process.platform)}.`;
 
 /**
- * A path the agent gave a tool: a relative one is taken from the task's folder. An absolute one stays as given, since
- * tidying its ".." away could name another file when a folder before it is a link.
+ * A path the agent gave, a relative one taken from the task's folder. A ".." in it stays: past a link it leads where the
+ * file system says, so tidying it away could name another file.
  */
-const fromFolder = (workdir: string, path: string) => (isAbsolute(path) ? path : join(workdir, path));
+const fromFolder = (workdir: string, path: string) => {
+  if (isAbsolute(path)) return path;
+  return path.split(/[\\/]/).includes("..") ? `${workdir}${sep}${path}` : join(workdir, path);
+};
 
 /** What request_approval tells the agent: the card asks, so the agent's last words don't need to. */
 const APPROVAL_END = `${END_TURN} The card already asks for their decision, so don't write that you need their approval.`;
@@ -772,7 +775,7 @@ async function keepAside(bin: string, from: string, aside: PutAside): Promise<vo
  */
 export async function outside(workdir: string, path: string): Promise<boolean> {
   const folder = await realTarget(workdir);
-  const target = await realTarget(resolve(workdir, path));
+  const target = await realTarget(fromFolder(workdir, path));
   return !folder || !target || !inside(folder, target);
 }
 

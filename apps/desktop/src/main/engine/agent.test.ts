@@ -482,6 +482,9 @@ describe("AgentEngine", () => {
       await report("../fuori.txt");
       await report(join("link", "fuori.txt"));
       await report(join(elsewhere, "fuori.txt"));
+      // Past the link, ".." is the folder that holds `elsewhere`, whether the path is relative or absolute.
+      await report("link/../uno.txt");
+      await report(`${work}/link/../uno.txt`);
       // An absolute path stays as given: past a link, its ".." leads where the file system says, not where the text does.
       await engine.approve("t1", "overwrite", ["uno.txt", `${work}/link/../uno.txt`]);
       return { text: "" };
@@ -501,7 +504,7 @@ describe("AgentEngine", () => {
       join(work, "uno.txt"),
       join(work, "sub", "due.txt"),
     ]);
-    expect(errors).toHaveLength(3);
+    expect(errors).toHaveLength(5);
     for (const error of errors) expect(error).toMatch(/outside the task's folder/);
     // The card names the file the user knows, by its full path.
     expect(seen.find((e) => e.type === "approval")).toMatchObject({
