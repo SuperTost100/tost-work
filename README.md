@@ -90,7 +90,7 @@ Download the file for your computer from the [releases page](https://github.com/
 - **Debian and Ubuntu:** install the package with `sudo apt install ./tost-work_*_amd64.deb`. It also adds Tost Work's apt source, so new versions arrive with the system's updates. The AIs' sandbox needs `bubblewrap` and `socat`, and apt installs them with the package.
 - **Other Linux:** make the file executable (`chmod +x Tost.Work-*.AppImage`) and open it. AppImages need FUSE 2, which Ubuntu 24.04 and later don't install by default: `sudo apt install libfuse2t64`. The AIs run their commands in a sandbox that needs `bubblewrap`, and `socat` for Claude Code. When something is missing, the app shows the commands to install it.
 
-From 0.2.0-alpha on, Tost Work downloads new versions by itself and asks you to restart when one is ready, and Settings > Updates and reset shows your version and checks for a new one. The `.deb` is updated by apt instead. 0.1.0-alpha doesn't update itself, so download the next version from the releases page once ([#149](https://github.com/SuperTost100/tost-work/issues/149)).
+Tost Work downloads new versions by itself and asks you to restart when one is ready, and Settings > Updates and reset shows your version and checks for a new one. The `.deb` is updated by apt instead. Versions before 0.1.3-dev, 0.1.0-alpha included, don't update themselves, so download the next one from the releases page once ([#149](https://github.com/SuperTost100/tost-work/issues/149)).
 
 ### First launch
 
