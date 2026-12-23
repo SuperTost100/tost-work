@@ -188,6 +188,55 @@ describe("skills", () => {
     expect(await api.skills.unsaved()).toBeNull();
   });
 
+  it("takes a file off the new skill before it's saved", async () => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true });
+    await api.skills.create("Old one");
+    render(<Root api={api} />);
+    await click("Skills");
+    await newSkill();
+    fireEvent.click(screen.getByRole("radio", { name: "Write it yourself" }));
+    await click("Add a file");
+    expect(await screen.findByText("letter-bank.docx")).toBeTruthy();
+    await click("Remove letter-bank.docx");
+    expect(screen.queryByText("letter-bank.docx")).toBeNull();
+    fireEvent.change(field("Skill name"), { target: { value: "Reminders" } });
+    await click("Save");
+    expect((await api.skills.list()).find((s) => s.title === "Reminders")?.files).toEqual([]);
+  });
+
+  it("saves the new skill once, and keeps what's typed or opened while it's being saved", async () => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true });
+    await api.skills.create("Old one");
+    render(<Root api={api} />);
+    await click("Skills");
+    await newSkill();
+    fireEvent.click(screen.getByRole("radio", { name: "Write it yourself" }));
+    fireEvent.change(field("Skill name"), { target: { value: "Reminders" } });
+    const create = api.skills.create;
+    let answer = () => {};
+    const asked = vi.spyOn(api.skills, "create").mockImplementation(async (...args) => {
+      await new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      return create(...args);
+    });
+    await click("Save");
+    fireEvent.change(field("When to use it"), { target: { value: "Typed meanwhile." } });
+    expect(screen.getByRole("button", { name: "Delete the draft" }).hasAttribute("disabled")).toBe(true);
+    // Leaving Skills and coming back finds the save still on its way.
+    await click("New task");
+    await click("Skills");
+    expect((await screen.findByRole("button", { name: "Save" })).hasAttribute("disabled")).toBe(true);
+    await act(async () => answer());
+    await waitFor(() => expect(screen.queryByText("Draft")).toBeNull());
+    expect(asked).toHaveBeenCalledTimes(1);
+    // It's the saved skill now, in the list, with the text typed meanwhile as a change to save.
+    expect(await screen.findByRole("button", { name: /^Reminders/ })).toBeTruthy();
+    expect(field("Skill name").value).toBe("Reminders");
+    expect(field("When to use it").value).toBe("Typed meanwhile.");
+    expect(screen.getByRole("img", { name: "Unsaved changes" })).toBeTruthy();
+  });
+
   it("keeps the draft when saving it fails", async () => {
     const api = createMemoryApi({ name: "Giulia", setupDone: true });
     await api.skills.create("Old one");

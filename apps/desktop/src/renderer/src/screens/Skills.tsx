@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { Clipped } from "@/components/Clipped";
+import { fileName } from "@/components/FileLine";
 import { MarkdownEditor } from "@/components/MarkdownEditor";
 import { ModelPicker } from "@/components/ModelPicker";
 import { DraftNote, MakeBox, Skeleton } from "@/components/SkillAi";
@@ -36,7 +37,7 @@ import {
   trimSteps,
 } from "../../../shared/model";
 import type { ModelPick } from "../../../shared/modelChoice";
-import { atLeast, type Trial } from "../../../shared/skillAi";
+import { atLeast, SKILL_FILES_MAX, type Trial } from "../../../shared/skillAi";
 
 const sameFiles = (a: string[], b: string[]) => a.length === b.length && a.every((name) => b.includes(name));
 const byTitle = (a: Skill, b: Skill) => a.title.localeCompare(b.title);
@@ -88,7 +89,6 @@ export function Skills({
   const [skills, setSkills] = useState<Skill[] | null>(null);
   const [versions, setVersions] = useState<SkillVersion[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
   const { openId } = edits;
   // A project removed meanwhile no longer counts for the new skill, as for the saved ones.
   const [fresh = null] = edits.fresh ? livePlaces([edits.fresh], new Set(projects.map((p) => p.id))) : [];
@@ -213,7 +213,8 @@ export function Skills({
     },
     [show],
   );
-  useEffect(() => {
+  /** Reads the list and opens a skill from it. Returns what drops the answer when it's no longer wanted. */
+  const load = useCallback(() => {
     let alive = true;
     const mine = ++listing.current;
     api.skills.list().then(
@@ -228,6 +229,10 @@ export function Skills({
       alive = false;
     };
   }, [api, settle]);
+  useEffect(load, [load]);
+  // A save that ended after Skills was left and opened again: the open skill isn't in the list read before it.
+  const missing = !!skills && !!openId && openId !== NEW_SKILL && !skills.some((s) => s.id === openId);
+  useEffect(() => (missing ? load() : undefined), [missing, load]);
 
   // The versions of the open skill, again after each save or restore.
   const version = open?.version ?? 0;
@@ -277,27 +282,26 @@ export function Skills({
     return edits.start({ way, describe });
   };
   const save = () => {
-    if (!open || !draft?.title.trim()) return;
+    if (!open || !draft?.title.trim() || edits.saving) return;
     const { id, files, only } = open;
-    setSaving(true);
     void run(async () => {
-      const saved =
+      const saved = await edits.save(open, draft, () =>
         id === NEW_SKILL
-          ? await api.skills.create(draft.title, {
+          ? api.skills.create(draft.title, {
               description: draft.description,
               steps: draft.steps,
               files,
               ...(only ? { only } : {}),
             })
-          : await api.skills.save(id, draft);
-      const here = edits.openNow() === id;
+          : api.skills.save(id, draft),
+      );
       put(saved, id);
-      // A new name moves the skill to a new folder: its trial goes with it.
-      if (trialFor.current === id) trialFor.current = saved.id;
-      edits.drop(id);
-      // The user may have opened another skill while it was saving.
-      if (here) show(saved);
-    }).finally(() => setSaving(false));
+      // A new name moves the skill to a new folder: its trial goes with it, and the files it ran with are the copies now.
+      if (trialFor.current === id) {
+        trialFor.current = saved.id;
+        setTrialRan((ran) => ran && (sameFiles(ran.files, files) ? { ...ran, files: saved.files } : ran));
+      }
+    });
   };
   const deleteNew = () =>
     void run(async () => {
@@ -446,7 +450,7 @@ export function Skills({
     void run(async () => {
       if (isNew) {
         const picked = await api.files.pick();
-        edits.setFresh({ files: [...new Set([...open.files, ...picked])] });
+        edits.setFresh({ files: [...new Set([...open.files, ...picked])].slice(0, SKILL_FILES_MAX) });
       } else put(await api.skills.addFiles(open.id));
     });
   // The list and the open skill as they are now, for work that finishes after the user moved on.
@@ -803,7 +807,7 @@ export function Skills({
                   <button
                     type="button"
                     className="btn dark"
-                    disabled={!dirty || saving || !draft.title.trim() || here !== null}
+                    disabled={!dirty || edits.saving !== null || !draft.title.trim() || here !== null}
                     onClick={save}
                   >
                     {t("skills.save")}
@@ -971,13 +975,25 @@ export function Skills({
                           <span className="out" key={name}>
                             <Icon name="file" />
                             {/* A new skill's files are still where they were picked. */}
-                            {isNew ? (name.split(/[\\/]/).at(-1) ?? name) : name}
+                            {isNew ? fileName(name) : name}
+                            {isNew && (
+                              <button
+                                type="button"
+                                aria-label={t("skills.removeFile", { name: fileName(name) })}
+                                title={t("skills.removeFile", { name: fileName(name) })}
+                                onClick={() => edits.setFresh({ files: open.files.filter((f) => f !== name) })}
+                              >
+                                <Icon name="close" />
+                              </button>
+                            )}
                           </span>
                         ))}
-                        <button type="button" className="tbtn" onClick={addFiles}>
-                          <Icon name="add" />
-                          {t("skills.addFile")}
-                        </button>
+                        {!(isNew && open.files.length >= SKILL_FILES_MAX) && (
+                          <button type="button" className="tbtn" onClick={addFiles}>
+                            <Icon name="add" />
+                            {t("skills.addFile")}
+                          </button>
+                        )}
                       </div>
                     </>
                   )}
@@ -1105,7 +1121,13 @@ export function Skills({
                 <>
                   <h3>{t("skills.draft")}</h3>
                   <p>{t("skills.draftBody")}</p>
-                  <button type="button" className="btn" style={{ marginTop: 10 }} onClick={deleteNew}>
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ marginTop: 10 }}
+                    disabled={edits.saving !== null}
+                    onClick={deleteNew}
+                  >
                     {t("skills.newDeleteButton")}
                   </button>
                 </>

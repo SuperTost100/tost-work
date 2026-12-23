@@ -128,15 +128,23 @@ describe("a skill's trial", () => {
         throw new Error("a new skill isn't in the folder");
       },
     });
+    // Named like the skill's text: it gets another name, as when the skill is saved.
+    const alike = join(dir, "SKILL.md");
+    await writeFile(alike, "Not the skill");
     const started = await all.start({
       skillId: null,
-      skillFiles: [template],
+      skillFiles: [template, alike],
       draft: DRAFT,
       files: [],
       ask: "Try it.",
     });
     const folder = runs[0]?.trial?.skill.folder ?? "";
-    expect((await readdir(folder)).sort()).toEqual(["SKILL.md", "template.docx"]);
+    expect((await readdir(folder)).filter((name) => /\.docx$|^SKILL\.md$/.test(name)).sort()).toEqual([
+      "SKILL.md",
+      "template.docx",
+    ]);
+    expect(await readdir(folder)).toHaveLength(3);
+    expect(await readFile(join(folder, "SKILL.md"), "utf8")).not.toContain("Not the skill");
     expect((await ended(started.id)).status).toBe("done");
   });
 

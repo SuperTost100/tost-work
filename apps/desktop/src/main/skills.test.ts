@@ -498,6 +498,29 @@ describe("SkillFolder", () => {
     expect(await readdir(root)).toEqual([]);
   });
 
+  it("leaves no folder when keeping a new skill's first version fails, so saving again makes one skill", async () => {
+    const base = await mkdtemp(join(tmpdir(), "tw-skills-"));
+    const root = join(base, "Skills");
+    const versions = new SkillVersions(join(base, "versions"));
+    const record = versions.record.bind(versions);
+    versions.record = async () => {
+      throw new Error("disk full");
+    };
+    const skills = new SkillFolder(root, async () => {}, { versions });
+    await expect(skills.create("Reminders", "An invoice is late.", "Write.")).rejects.toThrow(/disk full/);
+    expect(await readdir(root)).toEqual([]);
+    versions.record = record;
+    expect((await skills.create("Reminders", "An invoice is late.", "Write.")).id).toBe("reminders");
+  });
+
+  it("gives a file named like the skill's text another name, and keeps the text the user wrote", async () => {
+    const { base, root, skills } = await folder();
+    await writeFile(join(base, "SKILL.md"), "---\nname: x\ndescription: Not this one.\nextra: kept\n---\nNot this");
+    const made = await skills.create("Reminders", "An invoice is late.", "Write.", { files: [join(base, "SKILL.md")] });
+    expect(made).toMatchObject({ description: "An invoice is late.", steps: "Write.", files: ["SKILL (2).md"] });
+    expect(await readFile(join(root, "reminders", "SKILL.md"), "utf8")).not.toContain("extra");
+  });
+
   it("keeps an older skill's history when setting it aside fails during an import", async () => {
     const base = await mkdtemp(join(tmpdir(), "tw-skills-"));
     const versions = new SkillVersions(join(base, "versions"));

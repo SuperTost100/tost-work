@@ -119,9 +119,10 @@ export class Trials {
       // The skill as on screen, unsaved changes included, with the files the saved one brings.
       for (const name of saved?.files ?? [])
         await cp(join(saved?.folder ?? "", name), join(skillDir, name), { recursive: true });
-      await copyInto(input.skillFiles ?? [], skillDir);
       const body = `# ${input.draft.title.trim()}\n\n${trimSteps(input.draft.steps)}`;
       await writeFile(join(skillDir, "SKILL.md"), formatSkill(skillId, input.draft.description, body));
+      // After the text, so a file of the user's named like it gets another name, as when the skill is saved.
+      await copyInto(input.skillFiles ?? [], skillDir);
       copies = await copyInto(input.files, workdir);
       // A reset or an update's restart that began while the files were copied, or an update of this AI, stops it here.
       // From here to the run's start nothing waits, so none can begin in between.

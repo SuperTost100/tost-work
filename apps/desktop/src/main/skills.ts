@@ -317,16 +317,17 @@ export class SkillFolder {
     const folder = join(this.root, id);
     await mkdir(folder);
     try {
-      await this.copyFiles(folder, files);
+      // The text first, so a file of the user's named like it, in any case, gets another name.
       await this.write(id, { title, description, steps });
+      await this.copyFiles(folder, files);
+      await this.versions?.setAside(id, this.now());
+      // An empty skill is a blank page, not a version: the first save of what the user writes is version 1.
+      if (description.trim() || steps.trim()) await this.keep(id);
+      return (await this.read(id)) as Skill;
     } catch (err) {
       await rm(folder, { recursive: true, force: true });
       throw err;
     }
-    await this.versions?.setAside(id, this.now());
-    // An empty skill is a blank page, not a version: the first save of what the user writes is version 1.
-    if (description.trim() || steps.trim()) await this.keep(id);
-    return (await this.read(id)) as Skill;
   }
 
   /**

@@ -110,6 +110,8 @@ export function useSkillEdits(api: TostWorkApi | undefined, untitled: string) {
   }, [api, restored, state]);
 
   const [already, setAlready] = useState(false);
+  /** The skill a save is on its way for. It lives here, so leaving Skills and coming back can't save it twice. */
+  const [saving, setSaving] = useState<string | null>(null);
   const of = (skill: Skill): SkillEdit => state.byId[skill.id] ?? editOf(skill);
   const change = (skill: Skill, patch: (edit: SkillEdit) => Partial<SkillEdit>) => {
     const edit = now.current.byId[skill.id] ?? editOf(skill);
@@ -170,6 +172,29 @@ export function useSkillEdits(api: TostWorkApi | undefined, untitled: string) {
     /** The new skill's files and projects, which wait for Save too. */
     setFresh: (patch: Pick<Partial<Skill>, "files" | "only">) => {
       if (now.current.fresh) set({ fresh: { ...now.current.fresh, ...patch } });
+    },
+    saving,
+    /**
+     * Saves a skill, one at a time, and moves to it what goes on in this place: what the user typed while it was being
+     * saved stays, as a change that isn't saved. Resolves with the saved skill.
+     */
+    save: async (skill: Skill, draft: SkillDraft, run: () => Promise<Skill>): Promise<Skill> => {
+      setSaving(skill.id);
+      try {
+        const saved = await run();
+        const { [skill.id]: edit, ...rest } = now.current.byId;
+        const newer = edit && !sameDraft(edit.draft, draft);
+        if (writingNow.current?.id === skill.id) stop();
+        set({
+          byId: newer ? { ...rest, [saved.id]: edit } : rest,
+          ...(skill.id === NEW_SKILL ? { fresh: null } : {}),
+          ...(now.current.openId === skill.id ? { openId: saved.id } : {}),
+        });
+        if (skill.id === NEW_SKILL) setAlready(false);
+        return saved;
+      } finally {
+        setSaving(null);
+      }
     },
     already,
     clearAlready: useCallback(() => setAlready(false), []),

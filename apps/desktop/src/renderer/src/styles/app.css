@@ -1593,6 +1593,18 @@ textarea {
   color: var(--t2);
   background: var(--paper);
 }
+/* Takes a file off, on a chip the user can still change. */
+.out > button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: -5px;
+  border-radius: 5px;
+}
+.out > button:hover {
+  background: var(--hover);
+}
 
 /* ===== Task ===== */
 .task {
