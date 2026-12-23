@@ -198,6 +198,17 @@ test("after a lost connection it starts again by itself, but not for ever", () =
   expect(heldResearch({ ...running(), retries: 5 }, { why: "offline" }, AT).hold?.auto).toBeUndefined();
 });
 
+test("only something new counts as progress between tries", () => {
+  const url = "https://example.org/a";
+  const working: ResearchChange = { kind: "question", question: 1, status: "working" };
+  const tried = { ...all(running(), page(url), working), retries: 3 };
+  // The same again, as a run that starts over sends it, changes nothing.
+  expect(applyResearch(tried, working, AT)).toBe(tried);
+  expect(applyResearch(tried, page(url), AT)).toBe(tried);
+  expect(all(tried, { ...working, status: "done", text: "Dearer" }).retries).toBeUndefined();
+  expect(all(tried, page("https://example.org/b")).retries).toBeUndefined();
+});
+
 test("the report's numbers are found one by one, and a number with no source stays text", () => {
   expect(citedNumbers("Dearer [1]. Range [2, 4–6], in 2026 [x] [1234].")).toEqual([1, 2, 4, 5, 6]);
   expect(citedParts("A [1, 9] b", (n) => n === 1)).toEqual([{ text: "A [" }, { n: 1 }, { text: ", 9] b" }]);

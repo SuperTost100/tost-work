@@ -37,6 +37,7 @@ const NETWORK = [
   /\b(?:Invoke-WebRequest|Invoke-RestMethod|Start-BitsTransfer|iwr|irm)\b/i,
   /\bNet\.(?:WebClient|Http|Sockets)\b/i,
   /\b(?:urllib\.request|urllib3|http\.client|httpx|aiohttp|requests\.(?:get|post|put|request|Session)|socket\.(?:socket|create_connection))\b/,
+  /\b(?:from|import)\s+(?:[\w.]+\s*(?:as\s+\w+\s*)?,\s*)*(?:socket|requests|httpx|aiohttp|urllib3|urllib\.request|http\.client)\b/,
   /\bfetch\s*\(|\brequire\(\s*['"](?:node:)?(?:https?|net|tls)['"]\s*\)/,
 ];
 
@@ -67,7 +68,20 @@ export function privateAddress(address: string): boolean {
   );
 }
 
-const PLAN_FIRST =
+/**
+ * Whether code writes the file called `name`: opens it to write, or names it first in a call that saves. It sees only a
+ * name written in the call itself. One in a variable is left to the copy each run keeps of the files a command names.
+ */
+export function writesInCode(code: string, name: string): boolean {
+  const file = `r?["'](?:[^"'\\n]*[\\\\/])?${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["']`;
+  return [
+    `\\bopen\\(\\s*${file}\\s*,(?:[^()]*\\bmode\\s*=)?\\s*["'][rbt]*[wax+]`,
+    `\\b(?:to_|save|write|dump|ExcelWriter)\\w*\\(\\s*${file}`,
+    `\\bPath\\(\\s*${file}\\s*\\)\\.(?:write_|open\\(\\s*["'][rbt]*[wax+])`,
+  ].some((pattern) => new RegExp(pattern, "i").test(code));
+}
+
+export const PLAN_FIRST =
   "The research hasn't started: the user reads the plan first and presses the button on its card. Until then you can only read files in the folder, ask with ask_user and call propose_research_plan. Then end your turn.";
 const NO_MORE_SEARCHES =
   "The user asked for the report with what's there, so there's no more searching. Write it from the sources you have.";

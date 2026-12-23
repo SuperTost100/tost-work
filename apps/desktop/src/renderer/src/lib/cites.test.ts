@@ -24,6 +24,13 @@ it("turns the numbers that have a source into buttons, once, and leaves links an
   expect(open).toHaveBeenCalledExactlyOnceWith(2, buttons[1]);
 });
 
+it("gives the numbers already drawn the source's new name", () => {
+  const root = drawn("<p>Dearer [1]</p>");
+  linkCites(root, cites());
+  linkCites(root, { ...cites(), label: (n) => `Fonte ${n}: Prezzi` });
+  expect(root.querySelector("button")?.getAttribute("aria-label")).toBe("Fonte 1: Prezzi");
+});
+
 it("finds where a number is on a PDF's page", () => {
   const viewport = {
     scale: 2,

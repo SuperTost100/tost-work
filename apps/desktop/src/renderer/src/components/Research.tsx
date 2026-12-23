@@ -137,12 +137,20 @@ export function usePlanDraft(api: TostWorkApi, task: Task, onError: (err: unknow
       await api.research.savePlan(task.id, plan);
       return true;
     } catch (err) {
+      // The next save tries it again, unless something newer waits.
+      unsaved.current ??= plan;
       onError(err);
       return false;
     }
   };
   const latest = useRef(flush);
   latest.current = flush;
+  // A plan given up, started or changed by the AI takes with it what wasn't saved of the one before.
+  useEffect(() => {
+    if (sent.current.has(savedText)) return;
+    clearTimeout(timer.current);
+    unsaved.current = null;
+  }, [savedText]);
   // Leaving the task saves what was typed last.
   useEffect(() => () => void latest.current(), []);
   if (!saved || !draft.plan) return null;
@@ -670,6 +678,15 @@ export function ResearchCard({
   const kind = researchCard(task);
   const other = useOtherAi(api, task, kind === "limit");
   const { research } = task;
+  // At the reset the card offers to go on at once. A little later, since a timer can come a moment early.
+  const until = research?.hold?.until;
+  const [, setReset] = useState("");
+  useEffect(() => {
+    const wait = until ? Date.parse(until) - Date.now() : 0;
+    if (!until || wait <= 0) return;
+    const reset = setTimeout(() => setReset(until), wait + 100);
+    return () => clearTimeout(reset);
+  }, [until]);
   // The other AI's button and the line on resuming by itself come in after the card.
   const lines = kind && `${kind} ${other} ${research?.hold?.auto}`;
   useLayoutEffect(() => {

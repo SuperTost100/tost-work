@@ -273,6 +273,8 @@ export function applyResearch(research: Research, change: ResearchChange, at: st
         ...(doubt ? { doubt } : {}),
         sources: [...new Set(change.sources ?? before.sources)].filter((n) => good.has(n)),
       };
+      // The same again, as a run that starts over sends it, is no progress.
+      if (JSON.stringify(finding) === JSON.stringify(before)) return research;
       const { retries: _again, ...rest } = research;
       return { ...rest, found: research.found.map((f, j) => (j === i ? finding : f)) };
     }
@@ -294,6 +296,7 @@ export function applyResearch(research: Research, change: ResearchChange, at: st
         ...(question ? { question } : {}),
         at: before?.at ?? at,
       };
+      if (JSON.stringify(source) === JSON.stringify(before)) return research;
       const { retries: _again, ...rest } = research;
       return {
         ...rest,

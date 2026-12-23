@@ -162,6 +162,22 @@ it("at the limit offers to wait for the reset or to go on with the other AI", as
   expect(screen.getByText("paused")).toBeTruthy();
   await act(async () => void fireEvent.click(within(card).getByRole("button", { name: /^Resume by itself/ })));
   expect(api.researchActs).toEqual(["auto"]);
+  await click("Don't resume by itself");
+  expect(await screen.findByRole("button", { name: /^Resume by itself/ })).toBeTruthy();
+});
+
+it("offers to go on at once when the limit resets with the task open", async () => {
+  const { api, id } = await started();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const until = new Date(Date.now() + 3_600_000).toISOString();
+    await emit(api, id, ...FOUND, { type: "failed", error: "Limit", hold: { why: "limit", until } });
+    expect(screen.queryByRole("button", { name: "Resume the research" })).toBeNull();
+    await act(async () => void vi.advanceTimersByTime(3_600_200));
+    expect(screen.getByRole("button", { name: "Resume the research" })).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("after a stop writes the report from what's there, resumes or leaves it", async () => {
@@ -175,6 +191,26 @@ it("after a stop writes the report from what's there, resumes or leaves it", asy
   ).toEqual(["Write the report with what's there", "Resume the research", "Leave it"]);
   await click("Write the report with what's there");
   expect(api.researchActs).toEqual(["writeNow"]);
+});
+
+it("tries again a change to the plan that couldn't be saved, before anything uses the plan", async () => {
+  const { api } = await planned();
+  const save = vi.spyOn(api.research, "savePlan").mockRejectedValueOnce(new Error("The disk is full"));
+  const start = vi.spyOn(api.research, "start");
+  await write(questions()[0] as HTMLElement, "Prices in 2027");
+  await screen.findByText(/The disk is full/);
+  await click("Start the research");
+  await waitFor(() => expect(start).toHaveBeenCalledOnce());
+  expect(save).toHaveBeenCalledTimes(2);
+});
+
+it("doesn't save a change to a plan the user has just given up", async () => {
+  const { api } = await planned();
+  const save = vi.spyOn(api.research, "savePlan");
+  await write(questions()[0] as HTMLElement, "Prices in 2027");
+  await click("Cancel");
+  await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+  expect(save).not.toHaveBeenCalled();
 });
 
 it("gives up the plan, and the box is an ordinary one again", async () => {

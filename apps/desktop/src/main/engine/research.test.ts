@@ -1,25 +1,25 @@
 /** @vitest-environment node */
-import { mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ApprovalRequest, FunnelEvent } from "cli-funnel";
 import JSZip from "jszip";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { newResearch, planFrom, type Research, type ResearchChange, startedResearch } from "../../shared/research";
-import { privateAddress, ResearchRun, usesNetwork, wordText } from "./research";
+import { privateAddress, ResearchRun, usesNetwork, wordText, writesInCode } from "./research";
 import { researchPart } from "./researchText";
 
+let root = "";
 let folder = "";
 beforeAll(async () => {
-  folder = await realpath(await mkdtemp(join(tmpdir(), "tw-research-")));
+  root = await realpath(await mkdtemp(join(tmpdir(), "tw-research-")));
+  folder = join(root, "work");
+  await mkdir(folder);
   await writeFile(join(folder, "costs.csv"), "a");
-  await writeFile(join(folder, "..", "tw-secret.txt"), "a");
-  await symlink(join(folder, "..", "tw-secret.txt"), join(folder, "link.txt"));
+  await writeFile(join(root, "tw-secret.txt"), "a");
+  await symlink(join(root, "tw-secret.txt"), join(folder, "link.txt"));
 });
-afterAll(async () => {
-  await rm(folder, { recursive: true });
-  await rm(join(folder, "..", "tw-secret.txt"));
-});
+afterAll(() => rm(root, { recursive: true }));
 
 const plan = planFrom({ questions: ["Prices", "Range"] });
 if (!plan) throw new Error("no plan");
@@ -43,6 +43,28 @@ const docx = async (name: string, text: string) => {
   await writeFile(path, await zip.generateAsync({ type: "nodebuffer" }));
   return path;
 };
+
+it("tells code that writes a file from code that reads it or writes another", () => {
+  for (const code of [
+    `python3 -c "open('costs.csv', 'w').write('b')"`,
+    `python3 -c "open('/w/costs.csv', mode='a')"`,
+    `open("costs.csv", encoding="utf-8", mode="r+")`,
+    `Path('costs.csv').write_text('b')`,
+    `df.to_csv('costs.csv', index=False)`,
+    `fs.writeFileSync("./costs.csv", rows)`,
+    `with pd.ExcelWriter(r'data\\costs.csv') as w:`,
+  ])
+    expect(writesInCode(code, "costs.csv"), code).toBe(true);
+  for (const code of [
+    `print(open('costs.csv').read())`,
+    `open('costs.csv', 'rb')`,
+    `open('costs.csv', encoding='latin-1')`,
+    `pd.read_csv('costs.csv').to_csv('summary.csv')`,
+    `open('old-costs.csv', 'w')`,
+    `rows = open('costs.csv').read(); open('out.txt', 'w').write(rows)`,
+  ])
+    expect(writesInCode(code, "costs.csv"), code).toBe(false);
+});
 
 it("reads a Word report's words only, without what was deleted or what makes a field", async () => {
   const zip = new JSZip();
@@ -164,7 +186,19 @@ it("tells a command that goes to the network from one that doesn't", () => {
     "node -e \"fetch('https://example.org')\"",
   ])
     expect(usesNetwork(command), command).toBe(true);
-  for (const command of ["python3 report.py", "grep curling notes.txt", "ls links/", "cat prefetch.md"])
+  for (const command of [
+    `python -c "from socket import create_connection; create_connection(('127.0.0.1',80))"`,
+    `python -c "import json, requests as r; r.get('https://example.org')"`,
+    `python -c "from urllib.request import urlopen"`,
+  ])
+    expect(usesNetwork(command), command).toBe(true);
+  for (const command of [
+    "python3 report.py",
+    "grep curling notes.txt",
+    "ls links/",
+    "cat prefetch.md",
+    `python -c "from urllib.parse import quote; import json"`,
+  ])
     expect(usesNetwork(command), command).toBe(false);
 });
 

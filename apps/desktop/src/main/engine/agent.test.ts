@@ -3842,7 +3842,8 @@ describe("a deep research", () => {
     ]);
     const claudeAnswers: unknown[] = [];
     const ask = (tool: string, input: unknown) => ({ id: tool, tool, input, reason: "" }) as unknown as ApprovalRequest;
-    const { run } = setup(async (input) => {
+    const { run, engine } = setup(async (input) => {
+      expect(await engine.makePdf("t1", "Offer.docx")).toContain("hasn't started");
       claudeAnswers.push(await input.onApproval?.(ask("WebFetch", { url: "https://example.org/" })));
       claudeAnswers.push(await input.onApproval?.(ask("Agent", { prompt: "Search" })));
       return { text: "" };
@@ -3880,7 +3881,21 @@ describe("a deep research", () => {
       const during = of(running);
       await during.run(task({ workdir: dir, research: running }), null, dir);
       expect(during.seen.some((e) => e.type === "approval")).toBe(false);
-      expect(answers[0]).toEqual({ decision: "deny", reason: expect.stringContaining("none of the user's files") });
+      const kept = { decision: "deny", reason: expect.stringContaining("none of the user's files") };
+      expect(answers[0]).toEqual(kept);
+      // Code that writes one is refused too, and code that reads it into a new file of its own runs.
+      const code: unknown[] = [];
+      const coding = setup(async () => {
+        for (const python of [
+          "open('costs.csv', 'w').write('b')",
+          "open('sum.txt', 'w').write(open('costs.csv').read())",
+        ])
+          code.push(await coding.engine.gate("t1", step("Bash", { command: `python3 -c "${python}"` }, dir)));
+        return { text: "" };
+      });
+      await coding.run(task({ workdir: dir, research: running }), null, dir);
+      expect(code[0]).toEqual(kept);
+      expect(code[1]).not.toMatchObject({ decision: "deny" });
       // After it the task is like any other: replacing a file asks first.
       const ended: Research = { ...running, phase: "ended" };
       const after = of(ended);
