@@ -8,7 +8,7 @@ Quando un'attività non riesce diventa **non riuscita**, e in fondo alla convers
 
 2. **Sistema quello che manca**
 
-   Se c'è un pulsante accanto al messaggio, porta al posto giusto nelle Impostazioni.
+   Se accanto al messaggio c'è **Apri Impostazioni** o **Apri Account AI**, premilo: porta al posto giusto.
 
 3. **Scrivi un messaggio per riprovare**
 

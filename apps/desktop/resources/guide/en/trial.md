@@ -40,7 +40,7 @@ A trial shows you how a skill works before you use it for real, even while you'r
 
 ## When it can't be done {#cant}
 
-- {windows} **A trial with Claude isn't available on Windows**, because there Claude isn't limited to the trial's folder. Under **AI accounts**, choose ChatGPT as the default AI.
+- {windows} **A trial with Claude isn't available**, because on this system Claude isn't limited to the trial's folder. Under **AI accounts**, choose ChatGPT as the default AI.
 - **The AI is still writing the skill.** Wait for it to finish.
 - **It's a skill that comes with Tost Work.** Press **Duplicate to edit**, and try the copy.
 

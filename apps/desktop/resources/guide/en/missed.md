@@ -7,7 +7,7 @@ A job starts only if the computer is on and Tost Work is open, even without its 
 - **Run when it's back on**: the job starts as soon as the computer and Tost Work are up again. If it missed several runs in the meantime, it runs only once.
 - **Wait for the next time**: that run doesn't happen. **Last run** says **skipped, computer off**.
 
-A new job has the first one. To change it:
+A job you create starts with **Run when it's back on** chosen. To change it:
 
 1. **Open the job**
 

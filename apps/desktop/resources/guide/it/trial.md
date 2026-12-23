@@ -40,7 +40,7 @@ Una prova ti fa vedere come lavora una skill prima di usarla davvero, anche ment
 
 ## Quando non si può {#cant}
 
-- {windows} **La prova con Claude non è disponibile su Windows**, perché lì Claude non è limitato alla cartella della prova. In **Account AI** scegli ChatGPT come AI predefinita.
+- {windows} **La prova con Claude non è disponibile**, perché su questo sistema Claude non è limitato alla cartella della prova. In **Account AI** scegli ChatGPT come AI predefinita.
 - **L'AI sta ancora scrivendo la skill.** Aspetta che finisca.
 - **È una skill inclusa in Tost Work.** Premi **Duplica per modificarla**, e prova la copia.
 

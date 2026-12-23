@@ -8,7 +8,7 @@ When a task doesn't work it turns **failed**, and the end of the conversation sa
 
 2. **Fix what's missing**
 
-   If there's a button beside the message, it takes you to the right place in Settings.
+   If **Open Settings** or **Open AI accounts** is beside the message, press it: it takes you to the right place.
 
 3. **Write a message to try again**
 

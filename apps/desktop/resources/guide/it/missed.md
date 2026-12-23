@@ -7,7 +7,7 @@ Un lavoro pianificato parte solo se il computer è acceso e Tost Work è aperto,
 - **Esegui alla riaccensione**: il lavoro parte appena il computer e Tost Work sono di nuovo attivi. Se nel frattempo ha saltato più volte, parte una volta sola.
 - **Aspetta la volta dopo**: quella volta non parte. In **Ultima esecuzione** c'è scritto **saltato, computer spento**.
 
-Un lavoro nuovo ha la prima. Per cambiarla:
+Quando crei un lavoro è scelta **Esegui alla riaccensione**. Per cambiarla:
 
 1. **Apri il lavoro**
 

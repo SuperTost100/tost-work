@@ -30,11 +30,11 @@ Before it replaces a file that was already there, or deletes one, it stops and w
 
 For ChatGPT the limit on writing holds on Mac, Windows and Linux. For Claude it holds on Mac and Linux, but not on Windows.
 
-{windows} Anthropic hasn't turned on the protection that keeps Claude's commands in the folder on Windows yet. When it edits files itself, Claude works only there and asks before it changes or deletes one. The other commands it runs could read or write elsewhere on your PC, or change a file without asking. For delicate documents, use ChatGPT.
+{windows} Anthropic hasn't turned on the protection that keeps Claude's commands from writing outside the folder yet. When it edits files itself, Claude works only there and asks before it changes or deletes one. The other commands it runs could change a file without asking, also elsewhere on your PC. For delicate documents, use ChatGPT.
 
 {linux} The sandbox needs bubblewrap, and for Claude socat too. The package for Debian and Ubuntu installs them by itself. With the AppImage, if something is missing tasks don't start and Tost Work shows the commands to run.
 
-{mac} You don't have to install anything else.
+{mac} The sandbox is part of the system, so you don't have to install anything.
 
 ## Read next {#next}
 

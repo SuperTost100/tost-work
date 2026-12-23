@@ -32,7 +32,7 @@ Serve un'AI collegata. Se durante la configurazione hai saltato quel passo, comi
 
    ![Il confronto con la richiesta, sotto l'anteprima del file.](figure:review)
 
-> **Consiglio:** di' subito il formato del file, la lunghezza e il tono che vuoi. Sono le cose che l'AI altrimenti decide da sola, e che poi trovi sotto **Cosa ha deciso da solo**.
+> **Consiglio:** di' subito il formato del file, la lunghezza e il tono che vuoi. Sono le cose che l'AI altrimenti decide da sola, e che poi trovi sotto **Cosa ha deciso da sola**.
 
 ## E dopo {#after}
 
