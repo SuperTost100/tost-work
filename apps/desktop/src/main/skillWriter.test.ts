@@ -327,6 +327,27 @@ describe("a skill from a task", () => {
     quiet.mockRestore();
   });
 
+  it("ends as a stop when Stop makes the second request fail", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    let asked = 0;
+    const writer = new SkillWriter(
+      {
+        answerOnce: async (request: OnceRequest): Promise<OnceAnswer | null> => {
+          if (asked++) {
+            writer.stop("w");
+            throw new Error("no models");
+          }
+          request.onStart?.("claude");
+          return { text: answer("- Per Ferraris Trasporti."), provider: "claude", model: "m", effort: "high" };
+        },
+      },
+      () => "it",
+      () => "intermediate",
+    );
+    expect(await writer.fromTask("w", { task: TASK, keep: "", skills: async () => [] }, () => {})).toBeNull();
+    quiet.mockRestore();
+  });
+
   it("puts what the user wants to keep first, and leaves in a name they asked for", async () => {
     const { writer, asked } = answering([answer("- Per Ferraris Trasporti, tre opzioni.")]);
     const keep = "Solo per Ferraris Trasporti";

@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import JSZip from "jszip";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { livePlaces, skillOn } from "../shared/model";
 import { SkillPlaces } from "./skillPlaces";
 import { formatSkill, IMPORT_LIMITS, parseSkill, SkillFolder, skillName } from "./skills";
@@ -765,6 +765,17 @@ describe("a skill and the tasks it comes from", () => {
     expect(saved).toMatchObject({ steps: UPDATED.steps, updatedFrom: ["t1"] });
     expect((await skills.history("sales-proposals")).map((v) => v.n)).toEqual([2, 1]);
     expect((await skills.restore("sales-proposals", 1)).steps).toBe(DRAFT.steps);
+  });
+
+  it("leaves the skill as it was when the link to the task can't be saved, so Save works the next time", async () => {
+    const { skills } = await folder();
+    const was = await base(skills);
+    const broken = vi.spyOn(SkillPlaces.prototype, "set").mockRejectedValueOnce(new Error("read-only"));
+    const save = () => skills.save("sales-proposals", UPDATED, "", { task: "t1", base: was });
+    await expect(save()).rejects.toThrow("read-only");
+    expect((await skills.list()).find((s) => s.id === "sales-proposals")?.steps).toBe(DRAFT.steps);
+    broken.mockRestore();
+    expect(await save()).toMatchObject({ steps: UPDATED.steps, updatedFrom: ["t1"] });
   });
 
   it("refuses changes from a task over a skill that changed or went meanwhile", async () => {

@@ -30,7 +30,12 @@ const RULE = /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/;
 export const lineKey = (text: string): string =>
   text
     .replace(/\]\([^)]*\)/g, "]")
-    .replace(/&#x?[0-9a-f]+;/gi, " ")
+    .replace(/&#(?:x([0-9a-f]+)|(\d+));/gi, (_, hex?: string, dec?: string) => {
+      const code = hex ? Number.parseInt(hex, 16) : Number(dec);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : " ";
+    })
+    // The named ones that stand for a sign, which counts for nothing here.
+    .replace(/&(?:amp|lt|gt|quot|apos|nbsp);/g, " ")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "");
 

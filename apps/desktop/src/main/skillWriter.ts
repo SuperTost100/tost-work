@@ -308,7 +308,7 @@ export class SkillWriter {
     const closed = () => controller.abort();
     page?.once("destroyed", closed);
     try {
-      return await work(async ({ fields: read, cleaning, ...request }) => {
+      const result = await work(async ({ fields: read, cleaning, ...request }) => {
         // Stopped before the AI was even asked.
         if (controller.signal.aborted) return null;
         let ai = "";
@@ -338,6 +338,8 @@ export class SkillWriter {
         });
         return controller.signal.aborted ? null : answer;
       });
+      // A stop that made a later request fail, which `work` can do without, is still a stop.
+      return controller.signal.aborted ? null : result;
     } catch (err) {
       // Stopped while the AI was being picked, a failure that comes after the Stop still ends as a stop.
       if (controller.signal.aborted) return null;

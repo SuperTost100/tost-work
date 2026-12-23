@@ -30,6 +30,7 @@ describe("the lines of a draft", () => {
     expect(keysOf("- Se manca, l'**assicurazione** la paga [il cliente](https://a.example).")).toEqual(
       keysOf("Se manca, l'assicurazione la paga il cliente."),
     );
+    expect(keysOf("- Usa il modello caf&#233; &amp; bar&#x20;blu")).toEqual(keysOf("Usa il modello café & bar blu"));
     expect(blocksOf(TEXT).map((b) => b.kind)).toEqual(["heading", "item", "item", "heading", "item", "item"]);
   });
 

@@ -648,11 +648,15 @@ export function registerIpc(
     if (!Array.isArray(ids) || ids.length === 0) throw new Error("A skill is kept in at least one project");
     return ids.map((id) => projectOf(id).id);
   };
-  const draft = (value: unknown) => {
+  /** A skill's fields within the editor's limits. `base` is the saved skill, whose own longer text may stay. */
+  const draft = (value: unknown, base?: SkillDraft | null) => {
     const d = (value ?? {}) as Record<string, unknown>;
     const title = text(d.title, "title", 200).trim();
     if (!title) throw new UserError("error.skillName");
-    return { title, description: text(d.description, "description", 1024), steps: text(d.steps, "steps", BRIEF_MAX) };
+    const long = Math.max(1024, base?.description.length ?? 0);
+    // A long skill still has room for the new lines.
+    const steps = Math.max(BRIEF_MAX, base ? base.steps.length + BRIEF_MAX : 0);
+    return { title, description: text(d.description, "description", long), steps: text(d.steps, "steps", steps) };
   };
   handle(IPC.jobsList, () => jobs.list());
   handle(IPC.jobsCreate, (_e, draft: unknown) => jobs.create(jobDraft(draft)));
@@ -704,11 +708,13 @@ export function registerIpc(
   };
   handle(IPC.skillsSave, (_e, id: unknown, value: unknown, note: unknown, update: unknown) => {
     const from = update as { task?: unknown; base?: unknown } | null | undefined;
+    const base = from == null ? null : asItIs(from.base);
     return skills.save(
       skillId(id),
-      draft(value),
+      // The AI's changes to a skill made elsewhere can be saved as long as they leave its longer text as it was.
+      draft(value, base),
       note == null ? "" : text(note, "note", 200),
-      from == null ? undefined : { task: text(from.task, "task", 100), base: asItIs(from.base) },
+      from == null || !base ? undefined : { task: text(from.task, "task", 100), base },
     );
   });
   handle(IPC.skillsDuplicate, (_e, id: unknown) =>

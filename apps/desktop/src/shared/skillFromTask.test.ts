@@ -77,6 +77,15 @@ describe("what was left out", () => {
     });
   });
 
+  it("sees a name through its formatting, and a short amount of money", () => {
+    const listed = [...entries, { what: "l'acconto", values: ["600 €"] }, { what: "i giorni", values: ["30"] }];
+    const text = draft("- Per Ferraris **Trasporti** chiedi 600 € entro 30 giorni");
+    expect(checkLeftOut(text, listed, `${task} Acconto di 600 € entro 30 giorni`, [], "")).toEqual({
+      leftOut: ["gli importi", "i giorni"],
+      slips: ["Ferraris Trasporti", "600 €"],
+    });
+  });
+
   it("doesn't take a word inside another, or one the user asked to keep, for a slip", () => {
     expect(checkLeftOut(draft("- Prepara la ferraristrasporti"), entries, task, [], "").slips).toEqual([]);
     expect(
@@ -181,6 +190,11 @@ Alla fine rileggi.`);
 
   it("doesn't add what the skill already says", () => {
     expect(addLines(SKILL, [add("L5", "**Senza** IVA")], ids)).toEqual({ steps: SKILL, marks: [] });
+  });
+
+  it("adds a line that differs only in a number", () => {
+    const { steps } = addLines("- Sconto del 10%.", [add("L1", "Sconto del 1.0%.")], ids);
+    expect(steps).toBe("- Sconto del 10%.\n- Sconto del 1.0%.");
   });
 
   it("starts from nothing when the skill has no steps", () => {

@@ -9,9 +9,9 @@ import { type AgentProvider, busyStatus, type SkillDraft, type Task } from "./mo
 import { type SkillWritten, skillWritten } from "./skillAi";
 
 /**
- * Whether a skill can be made from a task: finished, checked, stopped or failed, as long as something was said after
- * the request, since the request alone teaches nothing about how to do the work. While it works it's "busy", and a
- * task saved for later has none.
+ * Whether a skill can be made from a task: finished, checked, stopped or failed, as long as the AI answered or the user
+ * wrote again, since the request alone teaches nothing about how to do the work. A task with no correction gives a
+ * draft without marks. While it works it's "busy", and a task saved for later has none.
  */
 export function skillFrom(task: Pick<Task, "status" | "messages">): "ready" | "busy" | "none" {
   if (task.status === "draft") return "none";
@@ -172,7 +172,14 @@ export function takeMarks(raw: string, ids: Set<string>): { steps: string; marks
   };
 }
 
-const plain = (s: string) => s.normalize("NFC").replace(/[’‘]/g, "'").replace(/\s+/g, " ").toLowerCase();
+/** Read as the eye does, so bold or a code mark inside a name doesn't hide it. */
+const plain = (s: string) =>
+  s
+    .normalize("NFC")
+    .replace(/[’‘]/g, "'")
+    .replace(/[*_`~]+/g, "")
+    .replace(/\s+/g, " ")
+    .toLowerCase();
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Whether `text` has these words, as whole words: "Alpi" isn't in "Alpine". */
@@ -181,8 +188,10 @@ export function holds(text: string, words: string): boolean {
   return looked !== "" && new RegExp(`(?<![\\p{L}\\p{N}])${escaped(looked)}(?![\\p{L}\\p{N}])`, "u").test(plain(text));
 }
 
-/** Too short to tell from an ordinary word or number, such as "30" or "Re". */
+const MONEY = /[€$£¥]|\b(?:eur|euro|usd|gbp|chf)\b/i;
+/** Too short to tell from an ordinary word or number, such as "30" or "Re". An amount of money says what it is. */
 const telling = (value: string) => {
+  if (MONEY.test(value) && /\d/.test(value)) return true;
   const bare = value.replace(/[^\p{L}\p{N}]/gu, "");
   return bare.length >= (/^\d+$/.test(bare) ? 4 : 3);
 };
@@ -288,6 +297,9 @@ export function readUpdate(value: unknown): { additions: Addition[]; against: st
   };
 }
 
+/** A line's words and its numbers as written, so "1.0%" isn't taken for "10%". */
+const saysKey = (text: string) => `${lineKey(text)} ${(text.match(/\d+(?:[.,:/]\d+)*/g) ?? []).join(" ")}`;
+
 const indentOf = (line: string) => /^\s*/.exec(line)?.[0].length ?? 0;
 
 /**
@@ -303,13 +315,14 @@ export function addLines(
 ): { steps: string; marks: DraftMark[] } {
   const lines = steps.trimEnd().split("\n");
   const blocks = blocksOf(lines.join("\n"));
-  const have = new Set(blocks.map((b) => b.key));
+  const have = new Set(blocks.map((b) => saysKey(lines.slice(b.start, b.end).join(" ").replace(ITEM, ""))));
   /** For each block, the lines to put after it. */
   const after = new Map<number, Addition[]>();
   for (const add of additions) {
     const text = add.text.replace(/\s*\n\s*/g, " ");
-    const key = lineKey(text.replace(ITEM, ""));
-    if (!key || have.has(key)) continue;
+    const words = text.replace(ITEM, "");
+    const key = saysKey(words);
+    if (!lineKey(words) || have.has(key)) continue;
     have.add(key);
     // A line the AI points at nowhere goes at the end.
     const id = Number(/^L(\d+)$/i.exec(add.after)?.[1] ?? Number.NaN) - 1;

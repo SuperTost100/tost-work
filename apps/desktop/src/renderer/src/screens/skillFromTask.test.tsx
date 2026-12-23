@@ -282,6 +282,41 @@ describe("a similar skill", () => {
     expect((await api.skills.history(skill.id)).map((v) => v.n)).toEqual([2, 1]);
   });
 
+  it("says which version Save makes after going back to an earlier one, and names that job's words", async () => {
+    const { api, id } = await finished({ skills: true });
+    const [skill] = await own(api);
+    if (!skill) throw new Error("No skill");
+    const { title, description, steps } = skill;
+    await api.skills.save(skill.id, { title, description, steps: `${steps}\n- More` });
+    await api.skills.restore(skill.id, 1);
+    await writeIt();
+    await act(async () => nth(api, 0).done({ ...DRAFT, similar: skill.id, stillIn: ["three options"] }));
+    await click('Update "Sales proposals"');
+    await act(async () => nth(api, 1).done(UPDATE));
+    const versions = (await api.skills.history(skill.id)).map((v) => v.n);
+    expect(await screen.findByText(new RegExp(`version ${Math.max(...versions) + 1}\\b`))).toBeTruthy();
+    expect(screen.getByText(/Check these words.*three options/)).toBeTruthy();
+    expect(id).toBeTruthy();
+  });
+
+  it("doesn't start the update once the user keeps the draft as new", async () => {
+    const { api } = await similar();
+    const list = api.skills.list;
+    const waiting: (() => void)[] = [];
+    api.skills.list = async () => {
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      return list();
+    };
+    await click('Update "Sales proposals"');
+    await click("Keep it as a new skill");
+    expect(waiting.length).toBeGreaterThan(0);
+    await act(async () => {
+      for (const go of waiting) go();
+    });
+    // Only the draft's own writing.
+    expect(api.taskWrites).toHaveLength(1);
+  });
+
   it("goes back to the draft when the changes are discarded", async () => {
     const { api, skill } = await similar();
     await click('Update "Sales proposals"');

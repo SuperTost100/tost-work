@@ -378,6 +378,8 @@ export function Skills({
       setSkills(list);
       const into = list.find((s) => s.id === id);
       if (!into) throw new Error(t("error.skillGone"));
+      // Meanwhile the user may have kept the draft as a new skill, or deleted it.
+      if (edits.similarNow() !== id) return;
       const done = await edits.update(into, {
         nothing: t("fromTask.nothingNew", { name: into.title }),
         pending: t("fromTask.pending"),
@@ -973,10 +975,14 @@ export function Skills({
                   decided={edit.note.decided}
                   // The Markdown view has no marks to click.
                   marked={markedLines(view === "markdown" ? [] : keysOf(draft.steps), edit.marks, from.sources)}
-                  stillIn={from.stillIn.filter((words) =>
-                    holds(`${draft.title}\n${draft.description}\n${draft.steps}`, words),
+                  stillIn={from.stillIn.filter(
+                    (words) =>
+                      holds(`${draft.title}\n${draft.description}\n${draft.steps}`, words) &&
+                      // Words an updated skill had already aren't that job's.
+                      !(from.update && holds(Object.values(from.update.base).join("\n"), words)),
                   )}
                   version={version}
+                  latest={versions[0]?.n ?? version}
                   busy={here !== null || edits.saving === open.id}
                   onOpenTask={openTaskOf && (() => openTaskOf())}
                   onRewrite={() => edits.change(open, () => ({ redo: true, error: null }))}
