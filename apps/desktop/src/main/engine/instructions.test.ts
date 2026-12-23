@@ -284,7 +284,7 @@ describe("the folder's CLAUDE.md and AGENTS.md", () => {
     folder = await mkdtemp(join(tmpdir(), "tw-folder-md-"));
     for (const [name, text] of Object.entries(files)) await writeFile(join(folder, name), text);
     lines.length = 0;
-    return folderInstructions(folder, log);
+    return (await folderInstructions(folder, log)).files;
   }
   const names = (files: FolderFile[]) => files.map((f) => f.name);
 
@@ -312,7 +312,7 @@ describe("the folder's CLAUDE.md and AGENTS.md", () => {
     folder = await mkdtemp(join(tmpdir(), "tw-folder-md-"));
     await writeFile(join(folder, "AGENTS.md"), "Write in Italian.");
     await symlink(join(folder, "AGENTS.md"), join(folder, "CLAUDE.md"));
-    expect(names(await folderInstructions(folder, log))).toEqual(["CLAUDE.md"]);
+    expect(names((await folderInstructions(folder, log)).files)).toEqual(["CLAUDE.md"]);
   });
 
   it("cuts a file over the limit at a whole character, and the AI is told", async () => {
@@ -334,7 +334,9 @@ describe("the folder's CLAUDE.md and AGENTS.md", () => {
     await symlink(join(folder, "CLAUDE.md"), join(folder, "CLAUDE.md"));
     await writeFile(join(folder, "AGENTS.md"), "Write in Italian.");
     lines.length = 0;
-    expect(names(await folderInstructions(folder, log))).toEqual(["AGENTS.md"]);
+    const { files, whole } = await folderInstructions(folder, log);
+    expect(names(files)).toEqual(["AGENTS.md"]);
+    expect(whole).toBe(false);
     expect(lines).toContainEqual(
       expect.objectContaining({ type: "instructions.unreadable", path: join(folder, "CLAUDE.md") }),
     );
@@ -350,7 +352,8 @@ describe("the folder's CLAUDE.md and AGENTS.md", () => {
     await symlink(join(outside, "private.txt"), join(folder, "CLAUDE.md"));
     lines.length = 0;
     try {
-      const files = await folderInstructions(folder, log);
+      const { files, whole } = await folderInstructions(folder, log);
+      expect(whole).toBe(true);
       expect(files).toEqual([{ name: "AGENTS.md", text: "Write in Italian.", cut: false }]);
       expect(JSON.stringify(files)).not.toContain("SECRET");
       expect(lines).toContainEqual(
@@ -359,7 +362,7 @@ describe("the folder's CLAUDE.md and AGENTS.md", () => {
       // A link that leads nowhere is no file, so it isn't logged as one that couldn't be read.
       await rm(join(outside, "private.txt"));
       lines.length = 0;
-      expect(names(await folderInstructions(folder, log))).toEqual(["AGENTS.md"]);
+      expect(names((await folderInstructions(folder, log)).files)).toEqual(["AGENTS.md"]);
       expect(lines).not.toContainEqual(expect.objectContaining({ type: "instructions.unreadable" }));
     } finally {
       await rm(outside, { recursive: true, force: true });
@@ -371,7 +374,7 @@ describe("the folder's CLAUDE.md and AGENTS.md", () => {
     folder = await mkdtemp(join(tmpdir(), "tw-folder-md-"));
     execFileSync("mkfifo", [join(folder, "CLAUDE.md")]);
     await writeFile(join(folder, "AGENTS.md"), "Write in Italian.");
-    expect(names(await folderInstructions(folder, log))).toEqual(["AGENTS.md"]);
+    expect(names((await folderInstructions(folder, log)).files)).toEqual(["AGENTS.md"]);
   });
 
   it("comes after Tost Work's rules and before the project's instructions, as the owner's words", () => {

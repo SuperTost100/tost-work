@@ -45,6 +45,15 @@ describe("startAgain", () => {
     expect(opened()).toBe(2);
   });
 
+  it("doesn't start it again when the user presses Stop in the pause", async () => {
+    const { open, opened } = runs({ fails: EXITED }, { events: [session] });
+    const stop = new AbortController();
+    const reading = read(startAgain(open, stop.signal, 60_000));
+    setTimeout(() => stop.abort(), 10);
+    await expect(reading).rejects.toThrow("exited early");
+    expect(opened()).toBe(1);
+  });
+
   it("never repeats a run that had begun, failed for another reason or was stopped", async () => {
     const stopped = AbortSignal.abort();
     for (const [script, signal] of [

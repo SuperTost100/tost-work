@@ -1317,7 +1317,10 @@ describe("AgentEngine with the document tools", () => {
     const listed = [skill("proposals"), skill("minutes", { off: ["p1"] })];
     const project = { id: "p1", name: "Alpi", description: "", folder: work, instructions: "", createdAt: "" };
     const runOn = async (provider: "codex" | "claude", chosen: string) => {
-      const { funnel, inputs } = fakeFunnel(async () => ({ text: "" }));
+      const { funnel, inputs } = fakeFunnel(async (_input, emit) => {
+        emit({ type: "session", sessionId: "s1" } as FunnelEvent);
+        return { text: "" };
+      });
       const engine = new AgentEngine(funnel, () => "en", { ...PASSES, documents, skills: async () => listed });
       engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
       const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
@@ -1366,7 +1369,10 @@ describe("AgentEngine with the document tools", () => {
       over: Partial<Task>,
       followUp: string | null,
     ) => {
-      const { funnel, inputs } = fakeFunnel(async () => ({ text: "" }));
+      const { funnel, inputs } = fakeFunnel(async (_input, emit) => {
+        emit({ type: "session", sessionId: "s1" } as FunnelEvent);
+        return { text: "" };
+      });
       const engine = new AgentEngine(funnel, () => "en", {
         ...PASSES,
         documents,
@@ -1516,13 +1522,40 @@ describe("AgentEngine with the document tools", () => {
       unreadable = true;
       expect(await send("And rice", "lists")).toBe("And rice");
       unreadable = false;
+      // Nor does the chosen skill alone, when its file can't be read: its folder is still there.
+      const all = listed;
+      listed = listed.slice(1);
+      expect(await send("And tea", "lists")).toBe("And tea");
+      expect(current.skillTold?.id).toBe("lists");
+      listed = all;
+      expect(await send("And jam", "lists")).toBe("And jam");
       listed = [skill("lists", "- Alphabetical.", "2"), ...listed.slice(1)];
       expect(await send("Again", "lists")).toContain("<skill>\n- Alphabetical.\n</skill>");
       expect(await send("Now a letter", "letters")).toContain("- Sign with the full name.");
       expect(await send("One more")).toContain("the user gave the choice of skill back to you");
       expect(await send("Last")).toBe("Last");
+      // The note about a skill switched off names that one, so it doesn't stand in for giving back another.
+      expect(await send("Again a letter", "letters")).toContain("- Sign with the full name.");
+      listed = listed.map((s) => (s.id === "lists" ? { ...s, only: ["p2"] } : s));
+      const back = await send("Done");
+      expect(back).toContain("the user gave the choice of skill back to you");
     },
   );
+
+  it("doesn't put a chosen skill on the task when the run fails before the conversation has it", async () => {
+    const work = await mkdtemp(join(tmpdir(), "tw-undelivered-"));
+    const { funnel } = fakeFunnel(async () => {
+      throw new Error("offline");
+    });
+    const lists = { id: "lists", name: "lists", title: "Lists", description: "", steps: "- By aisle.", files: [] };
+    const skills = async (): Promise<Skill[]> => [{ ...lists, folder: "/Docs/Skills/lists", updatedAt: "1" }];
+    const engine = new AgentEngine(funnel, () => "en", { ...PASSES, skills });
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    const run = { task: task({ workdir: work, skill: "lists" }), project: null, workdir: work, followUp: null };
+    const seen: string[] = [];
+    for await (const e of engine.run({ ...run, signal: new AbortController().signal })) seen.push(e.type);
+    expect(seen).not.toContain("chosen");
+  });
 
   it.each(["codex", "claude"] as const)(
     "tells %s in a follow-up when the project's own instructions changed, once",
@@ -1552,6 +1585,15 @@ describe("AgentEngine with the document tools", () => {
       expect(await send("Shorter still")).toBe("Shorter still");
       await writeFile(join(work, "CLAUDE.md"), "Codeword: heron.\n");
       expect(await send("One more")).toContain("Codeword: heron.");
+      // A file that can't be read for now isn't one the user removed. A link to itself fails for whoever runs the test.
+      if (process.platform !== "win32") {
+        await rm(join(work, "CLAUDE.md"));
+        await symlink(join(work, "CLAUDE.md"), join(work, "CLAUDE.md"));
+        expect(await send("Two more")).toBe("Two more");
+        await rm(join(work, "CLAUDE.md"));
+        await writeFile(join(work, "CLAUDE.md"), "Codeword: heron.\n");
+        expect(await send("Three more")).toBe("Three more");
+      }
       await rm(join(work, "CLAUDE.md"));
       project = { ...project, instructions: "" };
       expect(await send("Go on")).toContain("the user removed the project's instructions");
