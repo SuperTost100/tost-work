@@ -12,7 +12,7 @@ L'AI può sbagliare un numero, un nome o il senso di una frase, e scriverlo con 
 
 3. **Leggi Confrontalo con la tua richiesta**
 
-   Ha tre parti. **Cosa hai chiesto** elenca le tue richieste, **Cosa ha deciso da solo** le scelte che non avevi indicato tu, e **Da controllare** i punti che l'AI ti consiglia di verificare.
+   Ha tre parti. **Cosa hai chiesto** elenca le tue richieste, **Cosa ha deciso da sola** le scelte che non avevi indicato tu, e **Da controllare** i punti che l'AI ti consiglia di verificare.
 
    ![Le tre parti del confronto con la richiesta.](figure:review)
 

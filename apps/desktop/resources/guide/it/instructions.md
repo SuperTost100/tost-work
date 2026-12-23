@@ -18,7 +18,7 @@ Le istruzioni sono quello che l'AI deve sapere ogni volta che lavora in un proge
 
 4. **Premi Salva**
 
-   Valgono per le attività che avvii da quel momento. In una già iniziata, scrivi la regola nuova in un messaggio.
+   Valgono per le attività che avvii da quel momento. In una già iniziata l'AI le riceve con il tuo prossimo messaggio.
 
 ## Cosa metterci e cosa no {#what}
 

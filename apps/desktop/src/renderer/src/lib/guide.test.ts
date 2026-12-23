@@ -45,13 +45,11 @@ describe("the guide's list", () => {
     }
   });
 
-  // Make this one strict once every article is written: `expect(missing).toEqual([])`.
-  it("says which articles aren't written yet", ({ annotate }) => {
+  it("has every article in both languages", () => {
     const missing = ENTRIES.flatMap(({ id }) =>
       LANGUAGES.filter((lang) => GUIDE_SOURCES[lang][id] === undefined).map((lang) => `${lang}/${id}.md`),
     );
-    if (missing.length) void annotate(`Missing from resources/guide: ${missing.join(", ")}`);
-    expect(missing.length).toBeLessThan(ENTRIES.length * LANGUAGES.length);
+    expect(missing).toEqual([]);
   });
 
   it("has every file in the list", () => {

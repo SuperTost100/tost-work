@@ -18,7 +18,7 @@ Instructions are what the AI should know every time it works in a project: who t
 
 4. **Press Save**
 
-   They apply to the tasks you start from then on. In one that has already started, write the new rule in a message.
+   They apply to the tasks you start from then on. In one that has already started, the AI gets them with your next message.
 
 ## What to put in and what to leave out {#what}
 

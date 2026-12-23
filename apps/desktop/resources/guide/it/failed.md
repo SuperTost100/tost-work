@@ -22,7 +22,7 @@ Quando un'attività non riesce diventa **non riuscita**, e in fondo alla convers
 - **La cartella non c'è più, o non risponde.** Leggi [La cartella di un progetto non si trova più](folder.md).
 - **Il programma dell'AI è troppo vecchio.** Premi **Apri Account AI**, poi **Aggiorna**.
 - **La chiave del corso non c'è più.** Incollala di nuovo in **Account AI**.
-- {linux} **Il sandbox non è pronto.** Esegui nel terminale i comandi che vedi nell'attività, poi premi **Controlla e riprova**.
+- {linux} **La sandbox non è pronta.** Esegui nel terminale i comandi che vedi nell'attività, poi premi **Controlla e riprova**.
 
 [Apri Account AI](app:settings-accounts)
 
