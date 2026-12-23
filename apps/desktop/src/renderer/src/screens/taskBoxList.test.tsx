@@ -5,6 +5,7 @@ import { clearListings } from "@/lib/boxList";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { clearUnsent } from "@/lib/useUnsent";
 import { Root } from "@/Root";
+import type { Settings } from "../../../shared/model";
 
 const FOLDER = "/home/giulia/Ferraris";
 
@@ -55,8 +56,8 @@ const list = () => screen.queryByRole("listbox");
 const rows = () => screen.queryAllByRole("option").map((row) => row.textContent);
 const text = async () => (await box()).el.textContent;
 
-const setup = async (project = true) => {
-  const api = createMemoryApi({ name: "Giulia", setupDone: true, welcomed: __APP_VERSION__ });
+const setup = async (project = true, settings: Partial<Settings> = {}) => {
+  const api = createMemoryApi({ name: "Giulia", setupDone: true, welcomed: __APP_VERSION__, ...settings });
   if (project) await api.projects.create({ name: "Ferraris", folder: FOLDER });
   const proposals = await api.skills.create("Sales proposals");
   await api.skills.create("Meeting minutes");
@@ -248,6 +249,26 @@ describe("the list in the task box", () => {
     await press("Enter");
     expect(start).toHaveBeenCalledWith(expect.objectContaining({ brief: "chiedi a @zz domani" }));
   });
+
+  it.each(["beginner", "expert"] as const)(
+    "starts a deep research at %s, only from here, and takes it back",
+    async (level) => {
+      const { start } = await setup(true, { level });
+      expect(screen.queryByText("Deep research")).toBeNull();
+      const pick = async () => {
+        await type("/deep");
+        expect(rows()).toEqual(["Deep research…"]);
+        await press("Enter");
+      };
+      await pick();
+      await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Remove deep research" })));
+      expect(screen.queryByRole("button", { name: "Remove deep research" })).toBeNull();
+      await pick();
+      await type("Electric vans");
+      await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Prepare the research plan" })));
+      expect(start).toHaveBeenCalledWith(expect.objectContaining({ brief: "Electric vans", research: true }));
+    },
+  );
 
   it("is a combobox while it lists something, with the row Enter takes, and a named text field otherwise", async () => {
     await setup();

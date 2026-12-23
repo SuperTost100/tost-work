@@ -1634,7 +1634,7 @@ describe("editing a task saved for later", () => {
     expect(store.getTask(saved.id)).toEqual(edited);
 
     // With no files left, the message has none either.
-    const bare = runner.updateDraft(saved.id, { ...edited, attachments: [] });
+    const bare = runner.updateDraft(saved.id, { ...edited, research: false, attachments: [] });
     expect(bare.messages[0]?.attachments).toBeUndefined();
   });
 

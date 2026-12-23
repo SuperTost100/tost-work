@@ -43,6 +43,11 @@ export class CliTooOld extends UserError {
   }
 }
 
+/** A run that couldn't start for lack of a connection, already in the user's words. A deep research waits for it. */
+export class Offline extends Error {
+  override name = "Offline";
+}
+
 const MISSING_KEYS: Record<SandboxMissing, MessageKey> = {
   bwrap: "sandbox.missing.bwrap",
   socat: "sandbox.missing.socat",

@@ -40,7 +40,7 @@ export function TaskTag({ task }: { task: Task }) {
     case "stopped":
       return <span className="tag">{t("tag.stopped")}</span>;
     case "failed":
-      return <span className="tag">{t("tag.failed")}</span>;
+      return <span className="tag">{t(task.research?.hold ? "research.tag" : "tag.failed")}</span>;
   }
 }
 
@@ -52,7 +52,7 @@ export function statusWord(task: Task, t: (key: MessageKey) => string): string |
   if (task.status === "done") return t("tag.done");
   if (task.status === "draft") return t("tag.draft");
   if (task.status === "stopped") return t("tag.stopped");
-  if (task.status === "failed") return t("tag.failed");
+  if (task.status === "failed") return t(task.research?.hold ? "research.tag" : "tag.failed");
   return null;
 }
 
@@ -78,8 +78,8 @@ export function TaskStatusIcon({ task }: { task: Task }) {
                 <circle cx="8" cy="8" r="6" strokeDasharray="3.2 2.2" />
               </svg>,
             ]
-          : task.status === "stopped"
-            ? ["stopped", <Icon key="i" name="stop" />]
+          : task.status === "stopped" || task.research?.hold
+            ? ["stopped", <Icon key="i" name={task.research?.hold ? "time" : "stop"} />]
             : task.status === "failed"
               ? ["failed", <Icon key="i" name="alert" />]
               : toReview(task)

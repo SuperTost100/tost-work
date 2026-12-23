@@ -6,6 +6,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { z } from "zod";
 import type { SuggestedSection } from "../../shared/guideAi";
 import { MAX_MANY_OPTIONS, MAX_QUESTIONS, type QuestionItem, type Review } from "../../shared/model";
+import { type ResearchCall, researchTools } from "./research";
 
 /** The answer to Codex's hook before one step: run it, or refuse it with the reason the agent reads. */
 export type HookAnswer = { decision: "allow" } | { decision: "deny"; reason: string };
@@ -16,12 +17,15 @@ export interface ToolHandler {
   ask(taskId: string, questions: QuestionItem[]): Promise<string>;
   /** Puts the approval on the task and resolves at once, like `ask`. */
   approve(taskId: string, action: "overwrite" | "delete", paths: string[]): Promise<string>;
-  reportFile(taskId: string, change: { path: string; kind: "add" | "update" | "delete" }): Promise<void>;
+  /** Resolves with what the agent has to fix in the file, if anything. */
+  reportFile(taskId: string, change: { path: string; kind: "add" | "update" | "delete" }): Promise<string | null>;
   /** Makes a PDF of a Word, Excel or PowerPoint file and resolves with what to tell the agent. */
   makePdf(taskId: string, path: string): Promise<string>;
   review(taskId: string, review: Review): Promise<void>;
   /** The section the agent names with its review. Never fails the review: words that don't fit are only left out. */
   suggest(taskId: string, suggestion: { section: SuggestedSection; ask: string; how: string }): void;
+  /** Something the agent says about its deep research (#124). Resolves with what to tell it. */
+  research(taskId: string, call: ResearchCall): Promise<string>;
   /** Decides one step Codex is about to take, sent by its hook as Codex's own JSON. May wait for the user. */
   gate(taskId: string, step: unknown): Promise<HookAnswer>;
 }
@@ -73,6 +77,8 @@ function suggestionField(sections: SectionToSuggest[]) {
 interface Session {
   taskId: string;
   sections: SectionToSuggest[];
+  /** The run is one of a deep research, so it has that one's tools too. */
+  research: boolean;
   mcp?: { server: McpServer; transport: StreamableHTTPServerTransport };
 }
 
@@ -144,10 +150,7 @@ function toolsFor(session: Session, handler: ToolHandler): McpServer {
       description: "Report each file you made, changed or deleted, so the user sees it in the task.",
       inputSchema: { path: filePath, kind: z.enum(["add", "update", "delete"]) },
     },
-    async ({ path, kind }) => {
-      await handler.reportFile(taskId, { path, kind });
-      return text("noted");
-    },
+    async ({ path, kind }) => text((await handler.reportFile(taskId, { path, kind })) ?? "noted"),
   );
   server.registerTool(
     "make_pdf",
@@ -176,6 +179,7 @@ function toolsFor(session: Session, handler: ToolHandler): McpServer {
       return text("noted");
     },
   );
+  if (session.research) researchTools(server, (call) => handler.research(taskId, call));
   return server;
 }
 
@@ -227,12 +231,12 @@ export class ToolServer {
 
   /**
    * A URL and token for one agent session of a task. Close it when the session ends. `sections` are the ones the agent
-   * may suggest with its review, none when not given.
+   * may suggest with its review, none when not given. `research` adds the deep research's tools.
    */
-  open(taskId: string, sections: SectionToSuggest[] = []): { url: string; token: string } {
+  open(taskId: string, sections: SectionToSuggest[] = [], research = false): { url: string; token: string } {
     if (!this.http) throw new Error("The tool server isn't running");
     const token = randomBytes(32).toString("base64url");
-    this.sessions.set(token, { taskId, sections });
+    this.sessions.set(token, { taskId, sections, research });
     return { url: `http://127.0.0.1:${this.port}/mcp`, token };
   }
 

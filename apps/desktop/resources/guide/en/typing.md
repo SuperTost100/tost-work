@@ -25,6 +25,7 @@ The AI reads the file where it is, without making a copy. In the message you sen
 `/` lists **Your skills**, then the **Actions**.
 
 - A skill: the AI follows it in this task. **Automatic** gives the choice back to the AI, as [Choose the skill for a task](pickskill.md) explains.
+- **Deep research…** has the AI read many sources and write a report, as [Have the AI do deep research](research.md) explains.
 - **Attach files…** does the same as the **+** button.
 - **Choose the project…** and **Choose the model…** open the same menus as under the box. In a task that has started there's **Change the model…**.
 - **Make a skill from this task** shows once the task has stopped.

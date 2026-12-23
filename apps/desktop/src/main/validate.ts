@@ -107,11 +107,11 @@ export async function movedFolder(project: Project, v: unknown): Promise<string>
 }
 
 /**
- * A new task's brief, project and files, and the skill chosen for it, checked the same way whether it starts now or is
- * saved for later.
+ * A new task's brief, project and files, the skill chosen for it and whether it's a deep research, checked the same way
+ * whether it starts now or is saved for later.
  */
 export type PlacedInput = Required<Pick<NewTaskInput, "brief" | "projectId" | "attachments">> &
-  Pick<NewTaskInput, "skill">;
+  Pick<NewTaskInput, "skill" | "research">;
 
 /**
  * The skill chosen for a task: one of the user's, by folder name, or undefined to let the AI choose. A built-in guide
@@ -149,7 +149,13 @@ export const taskInput = (v: unknown): PlacedInput => {
   if (!brief && !attachments.length) throw new UserError("error.briefNeeded");
   const projectId = input.projectId == null ? null : text(input.projectId, "projectId", 100);
   const skill = skillInput(input.skill);
-  return { brief, projectId, attachments, ...(skill ? { skill } : {}) };
+  return {
+    brief,
+    projectId,
+    attachments,
+    ...(skill ? { skill } : {}),
+    ...(input.research === true ? { research: true } : {}),
+  };
 };
 
 /**
@@ -161,10 +167,10 @@ export const placedTask = (
   projectOf: (id: string) => Project | undefined,
   quickFolder: () => string,
 ): PlacedInput & { workdir: string } => {
-  const { brief, projectId, attachments, skill } = taskInput(v);
-  const project = projectId ? projectOf(projectId) : undefined;
-  if (projectId && !project) throw new UserError("error.noProject");
-  return { brief, projectId, attachments, ...(skill ? { skill } : {}), workdir: project?.folder ?? quickFolder() };
+  const input = taskInput(v);
+  const project = input.projectId ? projectOf(input.projectId) : undefined;
+  if (input.projectId && !project) throw new UserError("error.noProject");
+  return { ...input, workdir: project?.folder ?? quickFolder() };
 };
 
 /** Only the known settings, each with the right type. Anything else is refused rather than stored. */

@@ -300,6 +300,14 @@ export class Store {
     return this.tasksOf(rows);
   }
 
+  /** Deep researches held up by a limit or a lost connection that start again by themselves (#124). */
+  listHeldResearch(): Task[] {
+    const rows = this.db
+      .prepare("select data from tasks where status = 'failed' and json_extract(data, '$.research.hold.auto') = 1")
+      .all() as { data: string }[];
+    return this.tasksOf(rows);
+  }
+
   /** Tasks whose title or brief holds every word of the query, ignoring case and accents. Newest first. */
   searchTasks(query: string, limit = SEARCH_LIMIT): Task[] {
     const words = searchWords(query);

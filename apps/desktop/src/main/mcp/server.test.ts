@@ -21,6 +21,11 @@ const handler: ToolHandler = {
   },
   reportFile: async (taskId, change) => {
     calls.push({ taskId, tool: "file", args: change });
+    return change.path.includes("wrong numbers") ? "The report cites 9, and no source has that number." : null;
+  },
+  research: async (taskId, call) => {
+    calls.push({ taskId, tool: "research", args: call });
+    return `research: ${call.tool}`;
   },
   review: async (taskId, review) => {
     calls.push({ taskId, tool: "review", args: review });
@@ -79,6 +84,39 @@ const post = (url: string, headers: Record<string, string>, body: string, method
 const textOf = (result: unknown) => (result as { content: { text: string }[] }).content[0]?.text;
 
 describe("ToolServer", () => {
+  it("gives the deep research's tools only to a run of one, and passes on what they say", async () => {
+    const names = async (client: Client) => (await client.listTools()).tools.map((t) => t.name);
+    const own = ["propose_research_plan", "update_question", "add_source", "discard_page"];
+    expect((await names(await connect(server.open("task-1")))).filter((n) => own.includes(n))).toEqual([]);
+    const client = await connect(server.open("task-2", [], true));
+    expect(await names(client)).toEqual(expect.arrayContaining(own));
+    const said = async (name: string, args: Record<string, unknown>) =>
+      textOf(await client.callTool({ name, arguments: args }));
+    expect(await said("propose_research_plan", { questions: ["Prices"], file_names: ["costs.csv"] })).toBe(
+      "research: plan",
+    );
+    await said("update_question", { question: 1, status: "done", found: "Dearer", sources: [1] });
+    expect(calls).toEqual([
+      {
+        taskId: "task-2",
+        tool: "research",
+        args: { tool: "plan", plan: { questions: ["Prices"], fileNames: ["costs.csv"] } },
+      },
+      {
+        taskId: "task-2",
+        tool: "research",
+        args: { tool: "question", question: 1, status: "done", text: "Dearer", sources: [1] },
+      },
+    ]);
+  });
+
+  it("tells the agent what to fix in a report whose numbers lead nowhere", async () => {
+    const client = await connect(server.open("task-1", [], true));
+    const report = (path: string) => client.callTool({ name: "report_file", arguments: { path, kind: "add" } });
+    expect(textOf(await report("/w/wrong numbers.docx"))).toContain("cites 9");
+    expect(textOf(await report("/w/fine.docx"))).toBe("noted");
+  });
+
   it("lists the five Tost Work tools", async () => {
     const client = await connect(server.open("task-1"));
     const { tools } = await client.listTools();

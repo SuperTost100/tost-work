@@ -25,6 +25,7 @@ export function Home({
   modelPicker,
   skillPicker,
   offers,
+  research,
   allowNoProject = true,
   now = new Date(),
   line,
@@ -50,6 +51,8 @@ export function Home({
   skillPicker?: React.ReactNode;
   /** What "/" and "@" list in the box. */
   offers?: BoxOffers;
+  /** The task about to start is a deep research (#124). */
+  research?: { onRemove: () => void } | null;
   /** Whether "No project" (a quick edit) is on offer. */
   allowNoProject?: boolean;
   now?: Date;
@@ -82,6 +85,7 @@ export function Home({
             onSubmit={onStart}
             label={t("composer.placeholder")}
             offers={offers}
+            research={research}
             attach={attach}
             sendLabel={t("composer.start")}
             onSaveLater={onSaveLater}
