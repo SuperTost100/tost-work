@@ -8604,6 +8604,140 @@ progress.upbar::-webkit-progress-value {
   outline-offset: -2px;
 }
 /* A section that fits the finished work: one line, with a way to its article and a way to be rid of it. */
+/* Where the AI summarised the conversation: the folded line of a round of answers, with what it opens onto. */
+.answered.ctx {
+  margin-top: 18px;
+}
+.ctx > button {
+  text-align: left;
+}
+.ctx > button .n {
+  flex: none;
+  margin-left: 4px;
+  font:
+    500 12px / 1 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
+  white-space: nowrap;
+  color: var(--t3);
+}
+.ctx-body {
+  margin: 8px 0 0 7px;
+  padding: 2px 0 4px 19px;
+  border-left: 2px solid var(--line);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--t2);
+}
+.ctx-body > p {
+  max-width: 600px;
+  margin: 0;
+  text-wrap: pretty;
+}
+.ctx-body > .last {
+  margin-top: 12px;
+}
+.ctx-body h4 {
+  margin: 14px 0 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t3);
+}
+.ctx-body ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kp {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 3px 0;
+}
+.kp > .ic {
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--t3);
+}
+.kp.keep > .ic {
+  color: var(--ink);
+}
+.kp b {
+  font-weight: 500;
+  color: var(--ink);
+}
+.kp .sub {
+  display: block;
+  font-size: 13px;
+  color: var(--t3);
+}
+.ctx-body .nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+/* How full it is and how often it was summarised are both worth reading, so they wrap instead of being cut. */
+.conversation-row .v {
+  white-space: normal;
+}
+/* The suggestion of a new task, once, under the work. */
+.hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 20px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--t2);
+}
+.hint > .ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--t3);
+}
+.hint b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.hint .iconbtn {
+  flex: none;
+  margin-top: -5px;
+}
+.hint-act {
+  display: block;
+  margin-top: 10px;
+}
+.hint-act .btn {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13.5px;
+}
+/* A conversation too long to go on: why, and at Expert what the AI's program said. */
+.failure .why {
+  display: block;
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--t2);
+}
+.failure code {
+  display: block;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--panel);
+  font:
+    500 12px / 1.5 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
+  color: var(--t2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .suggestion {
   display: flex;
   align-items: center;

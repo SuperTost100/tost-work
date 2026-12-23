@@ -36,8 +36,8 @@
             "en": "What's in the window"
           },
           "find": {
-            "it": "barra laterale sezioni schermata pannello",
-            "en": "sidebar sections screen panel layout"
+            "it": "barra laterale sezioni schermata pannello conversazione riassunta riassunto",
+            "en": "sidebar sections screen panel layout conversation summarised summary"
           }
         }
       ]
@@ -333,8 +333,8 @@
             "en": "A task didn't work"
           },
           "find": {
-            "it": "errore non riuscita fallita internet connessione accesso scaduto",
-            "en": "error failed didn't work internet connection sign-in expired"
+            "it": "errore non riuscita fallita internet connessione accesso scaduto conversazione troppo lunga",
+            "en": "error failed didn't work internet connection sign-in expired conversation too long"
           }
         },
         {

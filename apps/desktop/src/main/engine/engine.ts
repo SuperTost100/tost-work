@@ -1,5 +1,6 @@
 import type { AgentProvider, Decision, EngineEvent, Project, Skill, Task } from "../../shared/model";
 import type { ModelChoices, ModelPick } from "../../shared/modelChoice";
+import type { SummaryOutcome } from "../../shared/summaries";
 
 export interface RunContext {
   task: Task;
@@ -59,6 +60,8 @@ export interface Engine {
    * the runner keeps their copies until a run has sent one.
    */
   run(ctx: RunContext): AsyncIterable<EngineEvent>;
+  /** Shortens the task's conversation to a summary now. `tell` gets what changes on the task. */
+  summarise?(task: Task, signal: AbortSignal, tell: (event: EngineEvent) => void): Promise<SummaryOutcome>;
   /**
    * The user picked an answer, or wrote one, for the question the engine asked. Returns false when no run is waiting
    * for it, because the agent ended its turn to wait: then the runner sends the answer as the next message.

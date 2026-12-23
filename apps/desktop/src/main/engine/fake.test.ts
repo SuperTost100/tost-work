@@ -25,7 +25,7 @@ async function folders() {
 /** Runs the fake to the end, refusing every approval it asks for. */
 const run = async (engine: FakeEngine, work: string, controller = new AbortController()) => {
   const events: EngineEvent[] = [];
-  const task = { id: "t", files: [], attachments: [] } as unknown as Task;
+  const task = { id: "t", brief: "Write", messages: [], files: [], attachments: [] } as unknown as Task;
   for await (const e of engine.run({ task, project: null, workdir: work, followUp: null, signal: controller.signal })) {
     events.push(e);
     if (e.type === "approval") engine.decide(task.id, e.approval.id, "refuse");
@@ -52,7 +52,7 @@ describe("FakeEngine samples", () => {
     const controller = new AbortController();
     const engine = new FakeEngine(script, 50, samples);
     const events: EngineEvent[] = [];
-    const task = { id: "t", files: [], attachments: [] } as unknown as Task;
+    const task = { id: "t", brief: "Write", messages: [], files: [], attachments: [] } as unknown as Task;
     for await (const e of engine.run({
       task,
       project: null,
@@ -74,7 +74,7 @@ describe("FakeEngine samples", () => {
     const controller = new AbortController();
     const engine = new FakeEngine(remove, 50, samples);
     const events: EngineEvent[] = [];
-    const task = { id: "t", files: [], attachments: [] } as unknown as Task;
+    const task = { id: "t", brief: "Write", messages: [], files: [], attachments: [] } as unknown as Task;
     for await (const e of engine.run({
       task,
       project: null,

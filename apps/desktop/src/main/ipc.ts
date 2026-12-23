@@ -363,6 +363,12 @@ export function registerIpc(
     const taskId = text(id, "id", 100);
     return runner.resume(taskId, await runner.modelSettled(taskId));
   });
+  handle(IPC.tasksSummarise, (_e, id: unknown) => runner.summarise(text(id, "id", 100)));
+  handle(IPC.tasksRetryShorter, (_e, id: unknown) => runner.retryShorter(text(id, "id", 100)));
+  handle(IPC.tasksContinueInNew, (_e, id: unknown) =>
+    runner.continueInNew(text(id, "id", 100), () => join(folders().quick, randomUUID())),
+  );
+  handle(IPC.tasksCloseSummaryHint, (_e, id: unknown) => runner.closeSummaryHint(text(id, "id", 100)));
   handle(IPC.tasksDecide, (_e, id: unknown, decision: unknown) => {
     if (!DECISIONS.includes(decision as Decision)) throw new Error(`decision must be one of ${DECISIONS.join(", ")}`);
     return runner.decide(text(id, "id", 100), decision as Decision);

@@ -4,7 +4,7 @@ When a task doesn't work it turns **failed**, and the end of the conversation sa
 
 1. **Read the reason**
 
-   It's after the words **Something went wrong**. The most common cases are below.
+   It's usually after the words **Something went wrong**. The most common cases are below.
 
 2. **Fix what's missing**
 
@@ -21,10 +21,20 @@ When a task doesn't work it turns **failed**, and the end of the conversation sa
 - **The plan has reached its usage limit.** Read [When your plan reaches its limit](limits.md).
 - **The folder isn't there any more, or doesn't answer.** Read [A project's folder is missing](folder.md).
 - **The AI's program is too old.** Press **Open AI accounts**, then **Update**.
+- **The conversation got too long.** Read [below](failed.md#long) how to go on.
 - **The course key isn't there any more.** Paste it again under **AI accounts**.
 - {linux} **The sandbox isn't ready.** Run the commands you see in the task in a terminal, then press **Check and try again**.
 
 [Open AI accounts](app:settings-accounts)
+
+## If the conversation is too long {#long}
+
+Tost Work normally goes on even in a long task, because the AI [summarises the conversation](window.md#summary) when it needs to. It stops if even that doesn't fit, which mostly happens with one very large file. What it did so far is safe, and there are two buttons:
+
+- **Continue in a new task** opens one with your request in the box. The AI also gets the messages you wrote each other and the list of the files made so far, and the old task stays as it is. You can change the request, and then press **Start**.
+- **Try again here** summarises the conversation again and goes on in the same task.
+
+If a file is the problem, it's best to split it, or to ask the AI to read it a part at a time.
 
 ## If it's stopped {#stopped}
 

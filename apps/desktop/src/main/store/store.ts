@@ -396,8 +396,15 @@ export class Store {
     return overviews;
   }
 
-  /** Tasks that were running when the app quit can't continue, so they are marked stopped on the next start. */
+  /**
+   * Tasks that were running when the app quit can't continue, so they are marked stopped on the next start. One whose
+   * conversation was being summarised keeps its status: the summary never came, and the conversation is as it was.
+   */
   stopInterrupted(at: string): number {
+    const cut = this.db.prepare("select data from tasks where json_extract(data, '$.summarising')").all() as {
+      data: string;
+    }[];
+    for (const { summarising: _cut, ...task } of this.tasksOf(cut)) this.saveTask(task);
     // A task waiting for the user isn't cut off: its agent ended its turn, and the answer starts the next one.
     const rows = this.db.prepare("select data from tasks where status = 'running'").all() as {
       data: string;

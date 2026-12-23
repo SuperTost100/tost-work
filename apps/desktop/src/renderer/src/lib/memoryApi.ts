@@ -880,6 +880,41 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         const { sandboxNotReady: _fixed, ...rest } = t;
         return save(onNext({ ...rest, status: "running", error: null, interrupted: undefined }));
       },
+      summarise: async (id) => {
+        emit(id, { type: "summary", summary: { trigger: "manual", provider: "codex", words: "all" } });
+        return "done";
+      },
+      retryShorter: async (id) => {
+        emit(id, { type: "summary", summary: { trigger: "manual", provider: "codex", words: "all" } });
+        const t = tasks.get(id);
+        if (!t) throw new Error("That task doesn't exist");
+        const { contextFull: _shorter, ...rest } = t;
+        save({ ...rest, status: "running", error: null });
+        return "done";
+      },
+      continueInNew: async (id) => {
+        const t = tasks.get(id);
+        if (!t) throw new Error("That task doesn't exist");
+        save({ ...t, summaryHintClosed: true });
+        const { sessionId: _own, summaries: _there, contextFull: _too, ...rest } = t;
+        return save({
+          ...rest,
+          id: `${id}-next`,
+          status: "draft",
+          error: null,
+          messages: t.messages.slice(0, 1),
+          activity: [],
+          steps: [],
+          files: [],
+          review: null,
+          continues: { task: id, title: t.title, record: "", made: [] },
+        });
+      },
+      closeSummaryHint: async (id) => {
+        const t = tasks.get(id);
+        if (!t) throw new Error("That task doesn't exist");
+        return save({ ...t, summaryHintClosed: true });
+      },
       // Only what the real menu offers the task as it is now: a pick it wouldn't show comes back as nothing.
       menu: async (id) => {
         const t = tasks.get(id);

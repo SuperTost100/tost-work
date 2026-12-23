@@ -23,6 +23,7 @@ import type { ModelChoices, ModelPick } from "./modelChoice";
 import type { SandboxReadiness } from "./sandbox";
 import type { SkillByAi, Trial, TrialInput, WritingProgress } from "./skillAi";
 import type { SkillFromTask, SkillUpdate, SkillUpdateInput } from "./skillFromTask";
+import type { SummaryOutcome } from "./summaries";
 
 export interface NewProjectInput {
   name: string;
@@ -402,6 +403,14 @@ export interface TostWorkApi {
      * that failed because its AI's sandbox couldn't start (`sandboxNotReady`), with the message that didn't run.
      */
     resume(id: string): Promise<Task>;
+    /** Has the AI summarise the conversation now (#168). Resolves with how it ended, once it has. */
+    summarise(id: string): Promise<SummaryOutcome>;
+    /** For a task whose conversation got too long: summarises it once more, then the AI goes on. */
+    retryShorter(id: string): Promise<SummaryOutcome>;
+    /** Makes the task that carries on from this one, saved for later, for the user to look at and start. */
+    continueInNew(id: string): Promise<Task>;
+    /** Closes the suggestion to go on in a new task, for good on this task. */
+    closeSummaryHint(id: string): Promise<Task>;
     /** Shows the task's menu where the pointer is, and resolves with what the user picked, or null. */
     menu(id: string): Promise<TaskMenuAction | null>;
     rename(id: string, title: string): Promise<Task>;
@@ -741,6 +750,10 @@ export const IPC = {
   tasksAnswer: "tasks:answer",
   tasksStop: "tasks:stop",
   tasksResume: "tasks:resume",
+  tasksSummarise: "tasks:summarise",
+  tasksRetryShorter: "tasks:retry-shorter",
+  tasksContinueInNew: "tasks:continue-in-new",
+  tasksCloseSummaryHint: "tasks:close-summary-hint",
   tasksDecide: "tasks:decide",
   tasksFollowUp: "tasks:follow-up",
   tasksSaveCopy: "tasks:save-copy",
