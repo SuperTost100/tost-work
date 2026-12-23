@@ -1,1 +1,1 @@
-Sample files the fake engine copies into a task's folder, so previews have real files to show during development. Made with python-docx and openpyxl for this repo.
+Sample files the fake engine copies into a task's folder, so previews have real files to show during development. Made with python-docx and openpyxl for this repo. The reports of a deep research (research-*) are made up: their figures aren't real, and no site can have their addresses.

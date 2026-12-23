@@ -6,7 +6,7 @@ ChatGPT and Claude subscriptions have a usage limit, set by OpenAI and Anthropic
 
 1. **Wait for the time it gives**
 
-   Tost Work can't raise the limit or try again by itself.
+   Tost Work can't raise the limit or try again by itself. The exception is [deep research](research.md#stops), which can resume by itself if you ask it to.
 
 2. **Open the task**
 
@@ -26,7 +26,7 @@ If you've connected both ChatGPT and Claude, the other one can finish the work. 
 - Remember that jobs, trials of skills and skills the AI writes for you count too.
 - Turn off the [jobs](jobs.md#manage) you no longer need.
 
-Tost Work doesn't show how much you have left. You find it in your ChatGPT or Claude account.
+Tost Work shows how much you've used only in [deep research](research.md#plan), in its plan and while it runs. Otherwise you find it in your ChatGPT or Claude account.
 
 ## Other messages like this {#credits}
 

@@ -45,7 +45,7 @@ beforeAll(async () => {
     ...([nothing, nothing] as const),
     { app: () => {} } as never,
     async () => "no",
-    ...([nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing] as const),
+    ...([nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing] as const),
   );
   const frame = { url: appPageUrl() };
   list = async (of) => handlers.get(IPC.filesInFolder)?.({ sender: { mainFrame: frame }, senderFrame: frame }, of);

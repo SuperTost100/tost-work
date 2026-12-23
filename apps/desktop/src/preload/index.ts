@@ -151,7 +151,8 @@ const api: TostWorkApi = {
     stop: (id) => ipcRenderer.invoke(IPC.tasksStop, id),
     resume: (id) => ipcRenderer.invoke(IPC.tasksResume, id),
     decide: (id, decision) => ipcRenderer.invoke(IPC.tasksDecide, id, decision),
-    followUp: (id, text, attachments) => ipcRenderer.invoke(IPC.tasksFollowUp, id, text, attachments),
+    followUp: (id, text, attachments, research) =>
+      ipcRenderer.invoke(IPC.tasksFollowUp, id, text, attachments, research),
     saveCopy: (id) => ipcRenderer.invoke(IPC.tasksSaveCopy, id),
     menu: (id) => ipcRenderer.invoke(IPC.tasksMenu, id),
     rename: (id, title) => ipcRenderer.invoke(IPC.tasksRename, id, title),
@@ -175,6 +176,12 @@ const api: TostWorkApi = {
       ipcRenderer.on(IPC.taskText, handler);
       return () => ipcRenderer.removeListener(IPC.taskText, handler);
     },
+  },
+  research: {
+    savePlan: (id, plan) => ipcRenderer.invoke(IPC.researchSavePlan, id, plan),
+    start: (id, plan) => ipcRenderer.invoke(IPC.researchStart, id, plan),
+    act: (id, action) => ipcRenderer.invoke(IPC.researchAct, id, action),
+    use: (id) => ipcRenderer.invoke(IPC.researchUse, id),
   },
   files: {
     pick: () => ipcRenderer.invoke(IPC.filesPick),

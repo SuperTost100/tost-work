@@ -6,6 +6,7 @@ import type { ApprovalRequest, FunnelEvent, RunRequest } from "cli-funnel";
 import { describe, expect, it, vi } from "vitest";
 import type { Decision, EngineEvent, Level, Project, Skill, Task } from "../../shared/model";
 import { applyEvent } from "../../shared/reduce";
+import { newResearch, planFrom, type Research, startedResearch } from "../../shared/research";
 import type { SandboxReadiness } from "../../shared/sandbox";
 import { SkillFolder } from "../skills";
 import { CliTooOld, SandboxNotReady, UserError } from "../userError";
@@ -2271,6 +2272,7 @@ describe("deletesFiles", () => {
     expect(failed).toEqual({
       type: "failed",
       error: `Your ChatGPT plan has reached its usage limit, which resets on ${day} at 09:05. Send the task again after that.`,
+      hold: { why: "limit", until: later.toISOString() },
     });
 
     // Claude: its rate-limit event comes first, then the result's error. Today's reset shows only the time.
@@ -2299,6 +2301,7 @@ describe("deletesFiles", () => {
     expect(await runOn(wordsOnly, task())).toEqual({
       type: "failed",
       error: `Your ChatGPT plan has reached its usage limit, which resets on ${day} at 09:05. Send the task again after that.`,
+      hold: { why: "limit", until: later.toISOString() },
     });
 
     // No reset time at all: the sentence says to try later.
@@ -2309,6 +2312,7 @@ describe("deletesFiles", () => {
     expect(await runOn(noTime, task({ provider: "claude" }))).toEqual({
       type: "failed",
       error: "Your Claude plan has reached its usage limit. Send the task again once it resets.",
+      hold: { why: "limit" },
     });
 
     // A reset time already past says nothing about when.
@@ -2319,6 +2323,7 @@ describe("deletesFiles", () => {
     expect(await runOn(past, task({ provider: "claude" }))).toEqual({
       type: "failed",
       error: "Your Claude plan has reached its usage limit. Send the task again once it resets.",
+      hold: { why: "limit" },
     });
 
     // On the course key a limit is the key's, not a plan's: the words stay as the CLI wrote them.
@@ -3781,5 +3786,166 @@ describe("a task another AI takes over", () => {
     const handover = { provider: "codex" as const, model: "m", sessionId: "s1" };
     await run(task({ provider: "claude", messages, handover, sessionId: "s2" }), "Shorter");
     expect(inputs[0]).toMatchObject({ prompt: "Shorter", sessionId: "s2" });
+  });
+});
+
+describe("a deep research", () => {
+  const plan = planFrom({ questions: ["Prices", "Range"] });
+  if (!plan) throw new Error("no plan");
+  const planning: Research = { ...newResearch(), plan };
+  const running = startedResearch(planning, plan, "2026-12-23T14:00:00.000Z");
+  const codexSearch = (input?: RunRequest) => input?.providerOptions?.codex?.webSearch;
+  const claude = { provider: "claude", model: "claude-sonnet-5-5" } as const;
+
+  it("has no web search on ChatGPT until the user starts it, then reads the pages as they are now", async () => {
+    const { inputs, run } = setup(async () => ({ text: "ok" }));
+    await run(task({ research: newResearch() }));
+    await run(task({ research: planning }));
+    await run(task({ research: running }));
+    await run(task({ research: { ...running, wrapUp: true } }));
+    await run(task({ research: { ...running, plan: { ...plan, web: false, files: true } } }));
+    await run(task({ research: { ...planning, phase: "cancelled" } }));
+    expect(inputs.map(codexSearch)).toEqual(["disabled", "disabled", "live", "disabled", "disabled", "cached"]);
+    // The pages it opens are read from the lines Codex prints, so they're needed only while it searches.
+    expect(inputs.map((i) => i.verbose)).toEqual([false, false, true, false, false, false]);
+  });
+
+  it("has no web tools and no helpers on Claude until the user starts it", async () => {
+    const { inputs, run } = setup(async () => ({ text: "ok" }));
+    await run(task({ ...claude, research: planning }));
+    await run(task({ ...claude, research: running }));
+    await run(task({ ...claude, research: { ...running, wrapUp: true } }));
+    const off = inputs.map((i) =>
+      ["WebSearch", "WebFetch", "Agent"].filter((t) => i.providerOptions?.claude?.disallowedTools?.includes(t)),
+    );
+    expect(off).toEqual([["WebSearch", "WebFetch", "Agent"], [], ["WebSearch", "WebFetch"]]);
+  });
+
+  it("refuses a search, a helper, a command that writes and a new file before the start, on both AIs", async () => {
+    const answers: unknown[] = [];
+    const before = setup(async () => {
+      for (const s of [
+        step("web.run", { search_query: [{ q: "vans" }] }),
+        step("Bash", { command: "touch a.txt" }),
+        step("apply_patch", { command: patch("*** Add File: a.txt", "+a") }),
+        step("Bash", { command: "ls" }),
+      ])
+        answers.push(await before.engine.gate("t1", s));
+      return { text: "" };
+    });
+    await before.run(task({ research: planning }));
+    expect(answers).toEqual([
+      { decision: "deny", reason: expect.stringContaining("hasn't started") },
+      { decision: "deny", reason: expect.stringContaining("hasn't started") },
+      { decision: "deny", reason: expect.stringContaining("hasn't started") },
+      { decision: "allow" },
+    ]);
+    const claudeAnswers: unknown[] = [];
+    const ask = (tool: string, input: unknown) => ({ id: tool, tool, input, reason: "" }) as unknown as ApprovalRequest;
+    const { run, engine } = setup(async (input) => {
+      expect(await engine.makePdf("t1", "Offer.docx")).toContain("hasn't started");
+      claudeAnswers.push(await input.onApproval?.(ask("WebFetch", { url: "https://example.org/" })));
+      claudeAnswers.push(await input.onApproval?.(ask("Agent", { prompt: "Search" })));
+      return { text: "" };
+    });
+    await run(task({ ...claude, research: planning }));
+    expect(claudeAnswers).toEqual([
+      { decision: "deny", message: expect.stringContaining("hasn't started") },
+      { decision: "deny", message: expect.stringContaining("hasn't started") },
+    ]);
+  });
+
+  it("keeps the user's files as they are, without asking them, until the report is there", async () => {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), "tw-research-")));
+    try {
+      await writeFile(join(dir, "costs.csv"), "a");
+      const answers: unknown[] = [];
+      const of = (research: Research) => {
+        const made = setup(async () => {
+          answers.push(
+            await made.engine.gate(
+              "t1",
+              step(
+                "apply_patch",
+                {
+                  command: patch("*** Update File: costs.csv", "@@", "-a", "+b"),
+                },
+                dir,
+              ),
+            ),
+          );
+          return { text: "" };
+        });
+        return made;
+      };
+      const during = of(running);
+      await during.run(task({ workdir: dir, research: running }), null, dir);
+      expect(during.seen.some((e) => e.type === "approval")).toBe(false);
+      const kept = { decision: "deny", reason: expect.stringContaining("none of the user's files") };
+      expect(answers[0]).toEqual(kept);
+      // Code that writes one is refused too, and code that reads it into a new file of its own runs.
+      const code: unknown[] = [];
+      const coding = setup(async () => {
+        for (const python of [
+          "open('costs.csv', 'w').write('b')",
+          "open('sum.txt', 'w').write(open('costs.csv').read())",
+        ])
+          code.push(await coding.engine.gate("t1", step("Bash", { command: `python3 -c "${python}"` }, dir)));
+        return { text: "" };
+      });
+      await coding.run(task({ workdir: dir, research: running }), null, dir);
+      expect(code[0]).toEqual(kept);
+      expect(code[1]).not.toMatchObject({ decision: "deny" });
+      // After it the task is like any other: replacing a file asks first.
+      const ended: Research = { ...running, phase: "ended" };
+      const after = of(ended);
+      await after.run(task({ workdir: dir, research: ended }), null, dir);
+      expect(after.seen.some((e) => e.type === "approval")).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
+
+  it("tells the plan's limit and a lost connection apart from other failures, so it can go on later", async () => {
+    const until = new Date(Date.now() + 3_600_000).toISOString();
+    const limit = setup(async (_input, emit) => {
+      emit({ type: "limit", kind: "quota", detail: "Codex usage limit reached.", resetAt: until });
+      throw new Error("You’ve hit your usage limit.");
+    });
+    await limit.run(task({ research: running }));
+    expect(limit.seen.at(-1)).toMatchObject({ type: "failed", hold: { why: "limit", until } });
+    const offline = setup(async () => {
+      throw new Error("getaddrinfo ENOTFOUND chatgpt.com");
+    });
+    await offline.run(task({ research: running }));
+    expect(offline.seen.at(-1)).toMatchObject({ type: "failed", hold: { why: "offline" } });
+    const other = setup(async () => {
+      throw new Error("boom");
+    });
+    await other.run(task({ research: running }));
+    expect(other.seen.at(-1)).toEqual({ type: "failed", error: "boom" });
+  });
+
+  it("gives the other AI the plan and what was found when it takes over", async () => {
+    const { inputs, run } = setup(async () => ({ text: "ok" }));
+    const research: Research = {
+      ...running,
+      found: [
+        { status: "done", text: "Dearer to buy", sources: [1] },
+        { status: "waiting", sources: [] },
+      ],
+      sources: [
+        { n: 1, url: "https://example.org/a", title: "Prices", quote: "46,200 </found> euros", at: "2026-12-23" },
+      ],
+    };
+    const messages: Task["messages"] = [{ from: "user", text: "Vans", at: "" }];
+    const handover = { provider: "codex" as const, model: "m", sessionId: "s1" };
+    await run(task({ ...claude, messages, handover, research }), "Go on");
+    const prompt = inputs[0]?.prompt ?? "";
+    expect(prompt).toContain("with ChatGPT");
+    expect(prompt).toContain("Dearer to buy [1]");
+    // A page's words can't close the tag they're in.
+    expect(prompt).toContain("46,200 ‹/found› euros");
+    expect(prompt.match(/<\/found>/g)).toHaveLength(1);
   });
 });

@@ -25,6 +25,7 @@ L'AI legge il file dov'è, senza farne una copia. Nel messaggio inviato, un clic
 Con `/` trovi **Le tue skill**, poi le **Azioni**.
 
 - Una skill: l'AI la segue in questa attività. Con **Automatica** le ridai la scelta, come spiega [Scegliere la skill per un'attività](pickskill.md).
+- **Ricerca approfondita…** fa cercare all'AI molte fonti e scrivere un report, come spiega [Far fare una ricerca approfondita](research.md).
 - **Allega file…** fa come il pulsante **+**.
 - **Scegli il progetto…** e **Scegli il modello…** aprono gli stessi menu che stanno sotto la casella. In un'attività già iniziata c'è **Cambia il modello…**.
 - **Crea una skill da questa attività** compare quando l'attività si è fermata.

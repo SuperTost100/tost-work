@@ -2,6 +2,7 @@ import { constants } from "node:fs";
 import { copyFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { type Funnel, FunnelError } from "cli-funnel";
+import type { Language } from "../../shared/i18n";
 import type { ActivityKind, Decision, EngineEvent, Level, Review } from "../../shared/model";
 import { DEFAULT_PICK, limitChoices, type ModelPick, pickOn, SAMPLE_CHOICES } from "../../shared/modelChoice";
 import { FROM_TASK_SCHEMA, UPDATE_SCHEMA } from "../../shared/skillFromTask";
@@ -9,6 +10,7 @@ import type { TaskLog } from "../debugLog";
 import { freeName } from "../files";
 import type { ReportFunnel } from "../reportResult";
 import type { AnswersOnce, Engine, OnceAnswer, OnceRequest, RunContext } from "./engine";
+import { fakeResearch } from "./fakeResearch";
 
 /** A scripted run, for building the interface before the real engine is wired. */
 export interface FakeScript {
@@ -281,6 +283,8 @@ export class FakeEngine implements Engine, AnswersOnce {
     private taskLog: (taskId: string) => TaskLog = () => ({ write: () => {} }),
     /** The user's level, as the real engine reads it: below Expert, the sample models offer no "max" level. */
     private level: () => Level = () => "expert",
+    /** The language a deep research is written in. */
+    private language: () => Language = () => "en",
   ) {}
 
   async defaults(pick: ModelPick = DEFAULT_PICK) {
@@ -302,7 +306,8 @@ export class FakeEngine implements Engine, AnswersOnce {
     return Promise.race([replied, stopped]).finally(() => this.waiting.delete(id));
   }
 
-  async *run({ task, workdir, followUp, signal, trial }: RunContext): AsyncIterable<EngineEvent> {
+  async *run(context: RunContext): AsyncIterable<EngineEvent> {
+    const { task, workdir, followUp, signal, trial } = context;
     const quickEdit = task.projectId === null && task.attachments.length > 0;
     const s = trial ? TRIAL_SCRIPT : followUp ? FOLLOW_UP_SCRIPT : quickEdit ? EDIT_SCRIPT : this.script;
     if (trial && task.brief.includes("[fail]")) throw new Error("The fake engine fails when the request asks it to.");
@@ -322,6 +327,13 @@ export class FakeEngine implements Engine, AnswersOnce {
     log.write({ type: "session", sessionId });
     // As the real engine does when the AI's conversation starts: the task has a result to report from here on.
     yield { type: "session", sessionId };
+    if (task.research && task.research.phase !== "cancelled" && !trial)
+      return yield* fakeResearch(context, {
+        lang: this.language(),
+        step: (share = 1) => sleep(this.stepMs * share, signal),
+        reply: (id) => this.reply(id, signal),
+        samples: this.samples,
+      });
     for (let i = 0; i < steps.length; i++) {
       if (signal.aborted) return yield { type: "stopped" };
       if (s.question && s.question.beforeStep === i) {

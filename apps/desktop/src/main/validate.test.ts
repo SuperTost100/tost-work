@@ -33,6 +33,8 @@ describe("taskInput", () => {
   it("takes the skill chosen for the task, one of the user's by folder name", () => {
     expect(taskInput({ brief: "Sum up", skill: "proposals" }).skill).toBe("proposals");
     expect(taskInput({ brief: "Sum up", skill: null })).not.toHaveProperty("skill");
+    expect(taskInput({ brief: "Sum up", research: true }).research).toBe(true);
+    expect(taskInput({ brief: "Sum up", research: "yes" })).not.toHaveProperty("research");
     for (const skill of ["@word", "../proposals", "a/b", ".hidden", "", 3])
       expect(() => taskInput({ brief: "Sum up", skill })).toThrow();
     // Any name a folder can have, up to 255 characters.

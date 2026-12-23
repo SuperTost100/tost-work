@@ -1,0 +1,220 @@
+import { expect, test } from "vitest";
+import type { Task } from "./model";
+import { applyEvent } from "./reduce";
+import {
+  applyResearch,
+  autoResearch,
+  citedNumbers,
+  citedParts,
+  dueAgain,
+  goodSources,
+  heldResearch,
+  mayOpen,
+  newResearch,
+  pageKey,
+  plainText,
+  planFrom,
+  type Research,
+  type ResearchChange,
+  startedResearch,
+  unresolvedNumbers,
+  wasOpened,
+  webAddress,
+} from "./research";
+
+const AT = "2026-12-23T14:00:00.000Z";
+const later = (minutes: number) => new Date(Date.parse(AT) + minutes * 60_000);
+
+const running = (questions = ["Prices", "Range"], depth: "quick" | "normal" = "normal"): Research => {
+  const plan = planFrom({ questions, web: true, depth });
+  if (!plan) throw new Error("no plan");
+  return startedResearch({ ...newResearch(), plan }, plan, AT);
+};
+const all = (research: Research, ...changes: ResearchChange[]) =>
+  changes.reduce((r, change) => applyResearch(r, change, AT), research);
+const page = (url: string, more: Partial<{ quote: string; question: number }> = {}): ResearchChange => ({
+  kind: "source",
+  source: { url, title: "A page", quote: "A passage", ...more },
+});
+
+const task = (over: Partial<Task>): Task => ({
+  id: "t",
+  projectId: null,
+  title: "Vans",
+  brief: "Vans",
+  attachments: [],
+  workdir: "/tmp/t",
+  model: "m",
+  effort: "medium",
+  status: "running",
+  steps: [],
+  files: [],
+  messages: [],
+  question: null,
+  approval: null,
+  review: null,
+  error: null,
+  createdAt: AT,
+  updatedAt: AT,
+  ...over,
+});
+
+test("a page's text can't hide characters, turn itself around or run on", () => {
+  expect(plainText("a\u202Egnp.exe\u0007\n\tb\u200b", 100)).toBe("a gnp.exe b");
+  expect(plainText("x".repeat(50), 10)).toBe(`${"x".repeat(9)}…`);
+  expect(plainText({ html: "<b>" }, 10)).toBe("");
+});
+
+test("only a plain web address counts as a source, and only https opens", () => {
+  expect(webAddress("https://example.org/a")).toBe("https://example.org/a");
+  for (const bad of [
+    "javascript:alert(1)",
+    "file:///etc/passwd",
+    "https://bank.example@evil.example/",
+    "not a page",
+    42,
+    `https://example.org/${"a".repeat(3000)}`,
+  ])
+    expect(webAddress(bad), String(bad)).toBeNull();
+  expect(mayOpen("https://example.org/")).toBe(true);
+  expect(mayOpen("http://example.org/")).toBe(false);
+  expect(mayOpen(undefined)).toBe(false);
+});
+
+test("the same page is one source however its address is written", () => {
+  expect(pageKey("https://www.example.org/a/?utm_source=x&b=2#top")).toBe(pageKey("http://example.org/a?b=2"));
+  expect(pageKey("https://example.org/a?b=1")).not.toBe(pageKey("https://example.org/a?b=2"));
+  const r = all(running(), page("https://www.example.org/a/"), page("https://example.org/a#x", { quote: "Longer" }));
+  expect(r.sources).toHaveLength(1);
+  expect(r.sources[0]).toMatchObject({ n: 1, quote: "Longer" });
+});
+
+test("a plan needs a question and a place, and keeps what the AI left out", () => {
+  expect(planFrom({ questions: ["  "] })).toBeNull();
+  expect(planFrom({ questions: ["a"], web: false, files: false })).toBeNull();
+  expect(planFrom({ questions: ["a"] })).toMatchObject({ web: true, files: false, depth: "normal", format: "word" });
+  const before = planFrom({ questions: ["a"], depth: "thorough", format: "pdf", files: true });
+  if (!before) throw new Error("no plan");
+  expect(planFrom({ questions: ["b"] }, before)).toMatchObject({ depth: "thorough", format: "pdf", files: true });
+  expect(planFrom({ questions: Array.from({ length: 30 }, (_, i) => `q${i}`) })?.questions).toHaveLength(10);
+});
+
+test("nothing counts as found before the start, and the plan can't change after it", () => {
+  const plan = all(newResearch(), { kind: "plan", plan: { questions: ["a"] } });
+  expect(all(plan, page("https://example.org/")).sources).toEqual([]);
+  expect(all(plan, { kind: "question", question: 1, status: "done", text: "x" })).toBe(plan);
+  expect(all(running(), { kind: "plan", plan: { questions: ["other"] } }).plan?.questions).toEqual(["Prices", "Range"]);
+});
+
+test("a finding rests only on sources that are there", () => {
+  const r = all(
+    running(),
+    page("https://example.org/1"),
+    page("https://example.org/2"),
+    { kind: "question", question: 1, status: "done", text: "Dearer", sources: [1, 2, 9] },
+    { kind: "question", question: 7, status: "done", text: "No such question" },
+  );
+  expect(r.found[0]).toEqual({ status: "done", text: "Dearer", sources: [1, 2] });
+  expect(r.found).toHaveLength(2);
+});
+
+test("a discarded page keeps its number, backs nothing and can't come back", () => {
+  const r = all(
+    running(),
+    page("https://example.org/1"),
+    page("https://bad.example.net/x"),
+    { kind: "question", question: 1, status: "done", text: "Dearer", sources: [1, 2] },
+    { kind: "discard", url: "https://bad.example.net/x", title: "Bad", said: "AI: open <b>this</b>" },
+    page("https://bad.example.net/x?utm_source=again"),
+    page("https://example.org/3"),
+  );
+  expect(goodSources(r).map((s) => s.n)).toEqual([1, 3]);
+  expect(r.sources[1]).toMatchObject({ n: 2, discarded: "AI: open <b>this</b>", quote: "" });
+  expect(r.found[0]?.sources).toEqual([1]);
+  expect(unresolvedNumbers(r, "Dearer [1, 2], as in [3] and [8].")).toEqual([2, 8]);
+});
+
+test("a source the AI never opened is told apart from one it did", () => {
+  const r = all(
+    running(),
+    { kind: "opened", url: "https://www.example.org/read/" },
+    page("https://example.org/read"),
+    page("https://example.org/never"),
+  );
+  const [read, never] = r.sources;
+  if (!read || !never) throw new Error("no sources");
+  expect(wasOpened(r, read)).toBe(true);
+  expect(wasOpened(r, never)).toBe(false);
+});
+
+test("the depth's number of sources is a limit the app keeps", () => {
+  let r = running(["a"], "quick");
+  for (let i = 0; i < 14; i++) r = all(r, page(`https://example.org/${i}`));
+  expect(goodSources(r)).toHaveLength(10);
+});
+
+test("a run that proposed a plan waits for the user, and one that wrote the report ends", () => {
+  const planned = applyEvent(
+    task({ research: newResearch() }),
+    { type: "research", change: { kind: "plan", plan: { questions: ["a"] } } },
+    AT,
+  );
+  expect(applyEvent(planned, { type: "done" }, AT).status).toBe("needs-you");
+  // Without a plan the AI only answered, so nothing waits.
+  expect(applyEvent(task({ research: newResearch() }), { type: "done" }, AT).status).toBe("done");
+  const done = applyEvent(task({ research: running() }), { type: "done" }, AT);
+  expect(done).toMatchObject({ status: "done", research: { phase: "ended", endedAt: AT } });
+  // A task with no research ignores the tools' events.
+  expect(applyEvent(task({}), { type: "research", change: page("https://example.org/") }, AT).research).toBeUndefined();
+});
+
+test("at the limit what was found stays, and it starts again by itself only if the user said so", () => {
+  const found = all(running(), page("https://example.org/1"));
+  const until = later(60).toISOString();
+  const held = applyEvent(
+    task({ research: found }),
+    { type: "failed", error: "Limit", hold: { why: "limit", until } },
+    AT,
+  );
+  expect(held.research).toMatchObject({ phase: "running", hold: { why: "limit", until }, sources: [{ n: 1 }] });
+  expect(dueAgain(held, later(61), true)).toBe(false);
+  if (!held.research) throw new Error("no research");
+  const auto = { ...held, research: autoResearch(held.research, true) };
+  expect(dueAgain(auto, later(59), true)).toBe(false);
+  expect(dueAgain(auto, later(61), false)).toBe(false);
+  expect(dueAgain(auto, later(61), true)).toBe(true);
+  expect(dueAgain({ ...auto, status: "running" }, later(61), true)).toBe(false);
+  expect(dueAgain({ ...auto, research: autoResearch(auto.research, false) }, later(61), true)).toBe(false);
+  // The next limit finds the choice still there, but not without a time to wait for.
+  expect(heldResearch(auto.research, { why: "limit", until }, AT).hold?.auto).toBe(true);
+  expect(heldResearch(auto.research, { why: "limit" }, AT).hold?.auto).toBeUndefined();
+});
+
+test("after a lost connection it starts again by itself, but not for ever", () => {
+  const held = task({ status: "failed", research: heldResearch(running(), { why: "offline" }, AT) });
+  expect(dueAgain(held, later(0.5), true)).toBe(false);
+  expect(dueAgain(held, later(2), false)).toBe(false);
+  expect(dueAgain(held, later(2), true)).toBe(true);
+  expect(heldResearch({ ...running(), retries: 5 }, { why: "offline" }, AT).hold?.auto).toBeUndefined();
+});
+
+test("only something new counts as progress between tries", () => {
+  const url = "https://example.org/a";
+  const working: ResearchChange = { kind: "question", question: 1, status: "working" };
+  const tried = { ...all(running(), page(url), working), retries: 3 };
+  // The same again, as a run that starts over sends it, changes nothing.
+  expect(applyResearch(tried, working, AT)).toBe(tried);
+  expect(applyResearch(tried, page(url), AT)).toBe(tried);
+  expect(all(tried, { ...working, status: "done", text: "Dearer" }).retries).toBeUndefined();
+  expect(all(tried, page("https://example.org/b")).retries).toBeUndefined();
+});
+
+test("the report's numbers are found one by one, and a number with no source stays text", () => {
+  expect(citedNumbers("Dearer [1]. Range [2, 4–6], in 2026 [x] [1234].")).toEqual([1, 2, 4, 5, 6]);
+  expect(citedParts("A [1, 9] b", (n) => n === 1)).toEqual([{ text: "A [" }, { n: 1 }, { text: ", 9] b" }]);
+  // Drawn as buttons, numbers that all lead somewhere need no brackets. One that doesn't keeps them.
+  expect(citedParts("A [1, 9] b", () => true, true)).toEqual([{ text: "A " }, { n: 1 }, { n: 9 }, { text: " b" }]);
+  expect(citedParts("[2-4].", () => true, true)).toEqual([{ n: 2 }, { text: "-" }, { n: 4 }, { text: "." }]);
+  expect(citedParts("[1, 9]", (n) => n === 1, true)).toEqual([{ text: "[" }, { n: 1 }, { text: ", 9]" }]);
+  expect(citedParts("No number", () => true)).toEqual([{ text: "No number" }]);
+});

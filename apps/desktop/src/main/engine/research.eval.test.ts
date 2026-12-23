@@ -1,0 +1,199 @@
+/** @vitest-environment node */
+import { writeFileSync } from "node:fs";
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, delimiter, join } from "node:path";
+import { createFunnel } from "cli-funnel";
+import { afterAll, describe, it } from "vitest";
+import type { Language } from "../../shared/i18n";
+import { type AiId, DEFAULT_SETTINGS, questionItems, type Task } from "../../shared/model";
+import { DEPTHS, type Depth, goodSources, type PlanUse, wasOpened } from "../../shared/research";
+import { codexConfig } from "../agentHomes";
+import { leavesFolderOut } from "../claudeFolder";
+import { codexHookCheck, writeCodexHook } from "../codexHook";
+import { fileGuard } from "../guard";
+import { ToolServer } from "../mcp/server";
+import { ResearchDesk } from "../research";
+import { Store } from "../store/store";
+import { AgentEngine } from "./agent";
+import { TaskRunner } from "./runner";
+
+/*
+ * How much of the plan's five hours a deep research takes (#124), and how good its report is, on the real Codex and
+ * Claude Code at the balanced choice. It runs whole researches, which can take a large part of the limit, so it runs
+ * only when asked:
+ *
+ *   TOST_WORK_EVAL=<label> TOST_WORK_EVAL_OUT=<folder> [TOST_WORK_EVAL_AI=chatgpt|claude]
+ *     [TOST_WORK_EVAL_DEPTHS=quick,normal,thorough] [TOST_WORK_EVAL_RUNS=1]
+ *     pnpm vitest run src/main/engine/research.eval.test.ts
+ *
+ * One after the other, because the plan's use counts everything the account does: leave it alone meanwhile. The AIs
+ * give the use in whole percents, so a small one is off by up to a point. A run that hits the limit, or whose window
+ * resets on the way, doesn't count. At the end it prints the lines for RESEARCH_USE in shared/research.ts, one for each
+ * depth. Each run leaves its report and a <depth>-<case>-<n>.json in <folder>/<label>, for a person to read: nothing
+ * here passes or fails on the report's quality. The homes are as in instructions.eval.test.ts.
+ */
+
+const label = process.env.TOST_WORK_EVAL ?? "";
+const out = process.env.TOST_WORK_EVAL_OUT ?? "";
+const ai = (process.env.TOST_WORK_EVAL_AI ?? "chatgpt") as AiId;
+const provider = ai === "claude" ? "claude" : "codex";
+const depths = (process.env.TOST_WORK_EVAL_DEPTHS ?? DEPTHS.join(",")).split(",") as Depth[];
+const runs = Number(process.env.TOST_WORK_EVAL_RUNS ?? "1");
+
+const APP = join(import.meta.dirname, "../../..");
+const bin = join(APP, "resources/bin", `${process.platform === "darwin" ? "mac" : process.platform}-${process.arch}`);
+const documents = {
+  skills: join(APP, "resources/skills"),
+  env: {
+    PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`,
+    OFFICECLI_SKIP_UPDATE: "1",
+    OFFICECLI_NO_AUTO_RESIDENT: "1",
+    OFFICECLI_NO_STAMP: "1",
+  },
+  makePdf: async () => {
+    throw new Error("No PDFs in the eval");
+  },
+};
+
+const CASES: { id: string; language: Language; brief: string }[] = [
+  {
+    id: "vans",
+    language: "it",
+    brief:
+      "Ho una piccola ditta di consegne in Piemonte con sei furgoni diesel. Conviene passare all'elettrico nel 2027? Mi servono costi, incentivi e autonomia reale.",
+  },
+  {
+    id: "week",
+    language: "en",
+    brief:
+      "What does the evidence say about the four-day working week in small companies: productivity, staff turnover and costs? I run a studio of twelve people.",
+  },
+];
+
+const funnel = createFunnel();
+const used = new Map<Depth, number[]>();
+afterAll(async () => {
+  await funnel.close();
+  if (!used.size) return;
+  const lines = [...used].map(([d, all]) => `    ${d}: { low: ${Math.min(...all)}, high: ${Math.max(...all)} },`);
+  console.log(`RESEARCH_USE, measured on ${ai}:\n  ${provider}: {\n${lines.join("\n")}\n  },`);
+});
+const codexHome = process.env.CODEX_HOME;
+const codexHook = codexHookCheck(
+  codexHome && label && out ? writeCodexHook(codexHome, configIn(codexHome), process.platform, process.execPath) : null,
+  () => funnel.providers.codex.detect(),
+);
+
+/** Writes the app's config.toml into a Codex home, as the app does at each start, and returns it. */
+function configIn(home: string): string {
+  const config = codexConfig();
+  writeFileSync(join(home, "config.toml"), config);
+  return config;
+}
+
+const readUse = async (): Promise<PlanUse | null> => {
+  const window = (await funnel.rateLimits(provider)).primary;
+  return window ? { percent: window.usedPercent, resetsAt: window.resetsAt, minutes: window.windowMinutes } : null;
+};
+
+async function measure({ id: name, language, brief }: (typeof CASES)[number], depth: Depth, n: number): Promise<void> {
+  const root = await mkdtemp(join(tmpdir(), `tw-research-eval-${name}-`));
+  const workdir = join(root, "Lavoro");
+  await mkdir(workdir);
+  const lines: unknown[] = [];
+  const engine = new AgentEngine(funnel, () => language, {
+    codexHook,
+    ai: async () => ai,
+    documents,
+    leavesFolderOut: (p) => leavesFolderOut(funnel.providers[p]),
+    user: () => ({ name: "Giulia", work: DEFAULT_SETTINGS.work, notes: "" }),
+    taskLog: () => ({ write: (line) => lines.push(line) }),
+  });
+  const tools = new ToolServer(engine);
+  await tools.start();
+  engine.attachTools(tools);
+  const store = new Store(":memory:");
+  const runner = new TaskRunner(
+    store,
+    engine,
+    () => {},
+    undefined,
+    fileGuard(join(root, "kept"), async () => {}),
+  );
+  const desk = new ResearchDesk({ store, runner, use: readUse, online: () => true, log: console.warn });
+  const on = await engine.defaults({ preset: "balanced" });
+  const { id } = runner.create({ projectId: null, workdir, ...on, brief, attachments: [], research: true });
+  const got = (): Task => {
+    const task = store.getTask(id);
+    if (!task) throw new Error("The task is gone");
+    return task;
+  };
+  // Plays the user until the run is over: the first option of every question.
+  const settle = async () => {
+    for (let answered = ""; ; await new Promise((r) => setTimeout(r, 500))) {
+      const { question } = got();
+      if (question && question.id !== answered) {
+        answered = question.id;
+        runner.answer(
+          id,
+          questionItems(question).map((q) => q.options[0] ?? "Decide yourself"),
+        );
+      } else if (!question && !runner.isRunning(id)) return got();
+    }
+  };
+  try {
+    runner.launch(id);
+    const planned = await settle();
+    const plan = planned.research?.plan;
+    if (!plan) throw new Error(`No plan: ${planned.error ?? planned.messages.at(-1)?.text}`);
+    // The plan is part of what a research takes, but the card shows its estimate after it.
+    const before = await readUse();
+    const started = Date.now();
+    await desk.start(id, { ...plan, depth });
+    const task = await settle();
+    const after = await readUse();
+    // The reset time moves by some seconds between readings, and by hours when the window is a new one.
+    const same = Math.abs(Date.parse(before?.resetsAt ?? "") - Date.parse(after?.resetsAt ?? "")) < 30 * 60_000;
+    const took = before && after && same && task.status === "done" ? after.percent - before.percent : null;
+    if (took !== null) used.set(depth, [...(used.get(depth) ?? []), took]);
+    const { research } = task;
+    const result = {
+      depth,
+      brief,
+      model: on.model,
+      status: task.status,
+      error: task.error,
+      minutes: Math.round((Date.now() - started) / 60_000),
+      before,
+      after,
+      took,
+      plan: research?.plan,
+      found: research?.found,
+      sources: research?.sources,
+      notOpened: research && goodSources(research).flatMap((s) => (wasOpened(research, s) ? [] : [s.n])),
+      unresolved: research?.unresolved ?? [],
+      answer: task.messages.at(-1)?.text,
+      review: task.review,
+      log: lines,
+    };
+    const folder = join(out, label);
+    await mkdir(folder, { recursive: true });
+    const file = `${depth}-${name}-${n}`;
+    await writeFile(join(folder, `${file}.json`), `${JSON.stringify(result, null, 2)}\n`);
+    for (const { path, role, kind } of task.files)
+      if (role === "made" && kind !== "delete") await copyFile(path, join(folder, `${file}-${basename(path)}`));
+    console.log(`${file}: ${took === null ? "not counted" : `${took}%`}, ${result.minutes} min, ${task.status}`);
+  } finally {
+    await tools.stop();
+    store.close();
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+describe.runIf(label && out)(`a deep research on ${ai}`, () => {
+  for (const depth of depths)
+    for (const c of CASES)
+      for (let n = 1; n <= runs; n++)
+        it(`${c.id}, ${depth}, ${n}`, { timeout: 90 * 60_000 }, () => measure(c, depth, n));
+});

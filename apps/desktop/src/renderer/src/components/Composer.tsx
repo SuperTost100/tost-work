@@ -101,7 +101,9 @@ export function Composer({
   beforeSend,
   plain = false,
   offers,
+  hint,
   skill,
+  research,
 }: {
   value: string;
   onChange: (text: string) => void;
@@ -132,8 +134,12 @@ export function Composer({
   plain?: boolean;
   /** What "/" and "@" list in a formatted box. */
   offers?: BoxOffers;
+  /** What an empty formatted box says, in place of the keys that open its list. */
+  hint?: string;
   /** The skill chosen for the next message, as a chip, where no button under the box shows it. */
   skill?: { title: string; onRemove: () => void } | null;
+  /** The message asks for a deep research (#124): its chip, and how to take it off. */
+  research?: { onRemove: () => void } | null;
 }) {
   const t = useT();
   const tooLong = value.length > BRIEF_MAX;
@@ -215,7 +221,7 @@ export function Composer({
             value={value}
             onChange={onChange}
             label={label}
-            placeholder={offers && t(boxHint(offers))}
+            placeholder={research ? t("research.ask") : (hint ?? (offers && t(boxHint(offers))))}
             list={source}
             onListOpened={onOpened}
             readOnly={disabled}
@@ -238,6 +244,21 @@ export function Composer({
           <Icon name="add" />
         </button>
         <span className="atts">
+          {research && (
+            <span className="attached skill-chip" title={t("research.chip")}>
+              <Icon name="world-2" />
+              <span className="truncate">{t("research.name")}</span>
+              <button
+                type="button"
+                className="x"
+                title={t("research.off")}
+                aria-label={t("research.off")}
+                onClick={research.onRemove}
+              >
+                <Icon name="close" />
+              </button>
+            </span>
+          )}
           {skill && (
             <span className="attached skill-chip" title={t("box.skillChip")}>
               <Icon name="magic-2" />
@@ -282,8 +303,8 @@ export function Composer({
           type="button"
           className="send"
           // The box no longer says it in its own text, so the button does: a message waits until the AI stops.
-          title={sendOff ? label : withShortcut(sendLabel, "Enter")}
-          aria-label={sendLabel}
+          title={sendOff ? label : withShortcut(research ? t("research.prepare") : sendLabel, "Enter")}
+          aria-label={research ? t("research.prepare") : sendLabel}
           disabled={!canSend}
           onClick={onSubmit}
         >

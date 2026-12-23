@@ -42,6 +42,7 @@ import {
 } from "../shared/model";
 import { choiceOf, type RunsOn } from "../shared/modelChoice";
 import { removalText } from "../shared/projectText";
+import type { ResearchAction } from "../shared/research";
 import { DESCRIBE_MAX, SKILL_FILES_MAX, TRIAL_ASK_MAX, TRIAL_FILES_MAX, type WritingProgress } from "../shared/skillAi";
 import { KEEP_MAX, skillFrom } from "../shared/skillFromTask";
 import { type MenuItem, taskMenuItems } from "../shared/taskMenu";
@@ -70,6 +71,7 @@ import { type Jobs, jobDraft } from "./jobs";
 import type { KeyStore } from "./keys";
 import { chipsSinceMove, type QuickEditMoves } from "./moveQuickEdit";
 import type { ResultReports } from "./reportResult";
+import { planInput, type ResearchDesk } from "./research";
 import { dataFolders, type Reset } from "./reset";
 import { checkSandbox, type SandboxSystem } from "./sandbox";
 import type { GuideText, SkillFolder } from "./skills";
@@ -145,6 +147,8 @@ export function registerIpc(
   moves: QuickEditMoves,
   /** The earlier versions of files (#32). */
   versions: Versions,
+  /** Deep researches (#124). */
+  research: ResearchDesk,
 ): void {
   // Every channel answers only the app's own page (see appIpc). A handler that fails goes to the app's debug log too,
   // and on to the window as before.
@@ -280,7 +284,7 @@ export function registerIpc(
   const pickIn = (projectId: string | null) =>
     (projectId ? store.getProject(projectId)?.modelPick : undefined) ?? store.getSettings().modelPick;
   handle(IPC.tasksStart, async (_e, input: unknown) => {
-    const { brief, projectId, attachments: given, workdir, skill } = newTask(input);
+    const { brief, projectId, attachments: given, workdir, skill, research } = newTask(input);
     const pick = pickInput(input) ?? pickIn(projectId);
     const task = await runner.prepareStart(
       async () => {
@@ -302,6 +306,7 @@ export function registerIpc(
           effort,
           choice,
           skill,
+          research,
         });
       },
     );
@@ -367,7 +372,7 @@ export function registerIpc(
     if (!DECISIONS.includes(decision as Decision)) throw new Error(`decision must be one of ${DECISIONS.join(", ")}`);
     return runner.decide(text(id, "id", 100), decision as Decision);
   });
-  handle(IPC.tasksFollowUp, (_e, id: unknown, message: unknown, files?: unknown) => {
+  handle(IPC.tasksFollowUp, (_e, id: unknown, message: unknown, files?: unknown, asResearch?: unknown) => {
     const taskId = text(id, "id", 100);
     const body = text(message, "message", BRIEF_MAX).trim();
     if (!body && !paths(files, "attachments").length) throw new UserError("error.changeFirst");
@@ -376,11 +381,20 @@ export function registerIpc(
       const now = store.getTask(taskId);
       const words = now ? chipsSinceMove(now, body) : body;
       const placed = placeMentions(words, now?.workdir ?? "", wentTo(given, attached));
-      const task = runner.followUp(taskId, placed, attached);
+      const task = runner.followUp(taskId, placed, attached, asResearch === true);
       runner.launch(taskId, withFiles(placed, attached), change);
       return task;
     });
   });
+
+  handle(IPC.researchSavePlan, (_e, id: unknown, plan: unknown) =>
+    research.savePlan(text(id, "id", 100), planInput(plan)),
+  );
+  handle(IPC.researchStart, (_e, id: unknown, plan: unknown) => research.start(text(id, "id", 100), planInput(plan)));
+  handle(IPC.researchAct, (_e, id: unknown, action: unknown) =>
+    research.act(text(id, "id", 100), action as ResearchAction),
+  );
+  handle(IPC.researchUse, (_e, id: unknown) => research.use(text(id, "id", 100)));
 
   handle(IPC.tasksSaveCopy, async (_e, id: unknown): Promise<SaveResult | null> => {
     const task = store.getTask(text(id, "id", 100));
