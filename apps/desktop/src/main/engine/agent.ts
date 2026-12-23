@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   chmod,
   lstat,
@@ -79,6 +79,8 @@ import {
   GUIDES,
   instructionsFor,
   movedNote,
+  projectNote,
+  projectPart,
 } from "./instructions";
 import { type Listed, listFolder, pathKey, sameStamp, stampOf, takesLong, untilStop } from "./listing";
 import { type AppLog, OVERWRITE_NOTE, withFiles } from "./runner";
@@ -1431,6 +1433,11 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     // The CLAUDE.md and AGENTS.md of a project's folder, read again for each run so an edit shows in the next one.
     // Neither CLI loads them in a Tost Work task (agentHomes.ts and "ignore"), so they come with the instructions.
     const folderFiles = (project && (await untilStop(folderInstructions(workdir, log), signal))) || [];
+    // The same for the project's own instructions, by their hash. A task from before doesn't say what it was told, so its
+    // next run only records it.
+    const ofProject = projectPart(project, folderFiles);
+    const projectTold = ofProject && createHash("sha256").update(ofProject).digest("hex");
+    const tellProject = resumed && task.projectTold !== undefined && projectTold !== task.projectTold;
     // Given a signal that's already aborted, cli-funnel still starts the CLI before it ends it.
     if (signal.aborted) {
       release();
@@ -1493,6 +1500,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       ...(resumed && tellSkill && !movedNow.length && (chosen || !off.some((s) => s.chosen))
         ? [chosenSkillNote(chosen)]
         : []),
+      ...(tellProject && !movedNow.length ? [projectNote(ofProject)] : []),
       ...(resumed && fewerQuestions !== !!task.fewerQuestions ? [fewerQuestionsNote(fewerQuestions)] : []),
     ].join("\n\n");
     const request: RunRequest = {
@@ -1579,6 +1587,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
             // Once the conversation is there to have been told.
             if (fewerQuestions !== !!task.fewerQuestions) channel.push({ type: "fewerQuestions", on: fewerQuestions });
             if (tellSkill) channel.push({ type: "skillTold", skill: skillTold });
+            if (project && projectTold !== task.projectTold) channel.push({ type: "projectTold", hash: projectTold });
           } else if (event.type === "text.delta") {
             said += event.text;
             channel.push({ type: "text", text: event.text });

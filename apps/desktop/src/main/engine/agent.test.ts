@@ -1524,6 +1524,46 @@ describe("AgentEngine with the document tools", () => {
     },
   );
 
+  it.each(["codex", "claude"] as const)(
+    "tells %s in a follow-up when the project's own instructions changed, once",
+    async (provider) => {
+      const work = await mkdtemp(join(tmpdir(), "tw-project-told-"));
+      const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
+      const { funnel, inputs } = fakeFunnel(async (_input, emit) => {
+        emit({ type: "session", sessionId: "s1" } as FunnelEvent);
+        return { text: "" };
+      });
+      const engine = new AgentEngine(funnel, () => "en", { ...PASSES, leavesFolderOut: async () => true });
+      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+      let project = { id: "p1", name: "Alpi", description: "", folder: work, instructions: "No VAT.", createdAt: "" };
+      let current: Task = task({ workdir: work, projectId: "p1", provider, model });
+      const send = async (followUp: string | null) => {
+        const signal = new AbortController().signal;
+        for await (const e of engine.run({ task: current, project, workdir: work, followUp, signal }))
+          current = applyEvent(current, e, "2026-12-23T10:00:00.000Z");
+        return inputs.at(-1)?.prompt ?? "";
+      };
+      await send(null);
+      expect(await send("Shorter")).toBe("Shorter");
+      project = { ...project, instructions: "With VAT." };
+      const changed = await send("Again");
+      expect(changed).toContain("the user changed the project's instructions");
+      expect(changed).toContain("The project's instructions:\nWith VAT.");
+      expect(await send("Shorter still")).toBe("Shorter still");
+      await writeFile(join(work, "CLAUDE.md"), "Codeword: heron.\n");
+      expect(await send("One more")).toContain("Codeword: heron.");
+      await rm(join(work, "CLAUDE.md"));
+      project = { ...project, instructions: "" };
+      expect(await send("Go on")).toContain("the user removed the project's instructions");
+      // A task from before doesn't say what it was told, so its next run only records it.
+      const { projectTold: _unknown, ...before } = current;
+      current = before;
+      project = { ...project, instructions: "New." };
+      expect(await send("From before")).toBe("From before");
+      expect(current.projectTold).toBeTruthy();
+    },
+  );
+
   it("names in a follow-up each skill one command read, when one of them is off now", async () => {
     const work = await mkdtemp(join(tmpdir(), "tw-off-"));
     const skill = (id: string, place: Partial<Skill> = {}): Skill => ({

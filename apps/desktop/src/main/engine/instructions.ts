@@ -204,6 +204,22 @@ function folderPart(files: FolderFile[]): string {
   ].join("\n\n");
 }
 
+/** The user's own instructions for the project: the folder's files, then the ones written in Tost Work. */
+export const projectPart = (project: Pick<Project, "instructions"> | null, folderFiles: FolderFile[]): string =>
+  [
+    ...(folderFiles.length ? [folderPart(folderFiles)] : []),
+    ...(project?.instructions.trim() ? [`The project's instructions:\n${project.instructions.trim()}`] : []),
+  ].join("\n\n");
+
+/**
+ * What a follow-up adds when the project's own instructions changed since the conversation was told them, because a
+ * resumed conversation keeps the ones it began with. `part` is what projectPart gives now.
+ */
+export const projectNote = (part: string): string =>
+  part
+    ? `Note from Tost Work: the user changed the project's instructions. From this message on these apply, in place of the earlier ones.\n${part}`
+    : "Note from Tost Work: the user removed the project's instructions. From this message on the earlier ones no longer apply.";
+
 /**
  * The skill the user chose, with its text, because an AI told only to read the file sometimes doesn't, the fast models
  * above all. A skill with no text, or with more than SKILL_TEXT_MAX of it, is left for the AI to read.
@@ -335,8 +351,8 @@ export function instructionsFor(
       }),
     );
   }
-  if (folderFiles.length) parts.push(folderPart(folderFiles));
-  if (project?.instructions.trim()) parts.push(`The project's instructions:\n${project.instructions.trim()}`);
+  const ofProject = projectPart(project, folderFiles);
+  if (ofProject) parts.push(ofProject);
   if (task.attachments.length)
     parts.push(`Files the user attached:\n${task.attachments.map((p) => `- ${p}`).join("\n")}`);
   return parts.join("\n\n");
