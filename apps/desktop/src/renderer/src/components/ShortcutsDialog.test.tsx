@@ -62,4 +62,12 @@ describe("ShortcutsDialog", () => {
     await screen.findByRole("dialog", { name: "Search" });
     await waitFor(() => expect(card()).toBeNull());
   });
+
+  it("closes when Ctrl+B hides the sidebar, so the change is seen", async () => {
+    render(<App api={createMemoryApi()} />);
+    fireEvent.keyDown(document.body, slash);
+    const open = await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
+    fireEvent.keyDown(open, { key: "b", ctrlKey: true });
+    await waitFor(() => expect(card()).toBeNull());
+  });
 });
