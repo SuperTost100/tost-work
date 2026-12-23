@@ -193,7 +193,28 @@ Per il PDF di un file che l'utente ti ha dato, chiama \`make_pdf\` direttamente 
    officecli set "Proposta Alpi Logistica.docx" / --prop author="Giulia Rossi" --prop lastModifiedBy="Giulia Rossi" --prop title="Proposta per Alpi Logistica"
    \`\`\`
 
-4. Con \`set\` sull'elemento, regola ciò che il Markdown non sa esprimere, per esempio \`--prop align=center\`, \`--prop pageBreakBefore=true\` su un titolo che deve aprire una pagina, o \`--prop bold=true\` su un run di testo.
+4. Dai respiro al testo, perché il file nuovo non ha spazio tra i paragrafi, e fai risaltare la riga di intestazione di ogni tabella. \`tr[1]\` è quella riga, e ogni sua cella vuole una riga a sé:
+
+   \`\`\`bash
+   officecli batch "Proposta Alpi Logistica.docx" <<'JSON'
+   [
+     {"command":"set","path":"/styles/Normal","props":{"spaceBefore":"4pt","spaceAfter":"4pt"}},
+     {"command":"set","path":"/styles/Heading2","props":{"spaceBefore":"14pt","spaceAfter":"4pt"}},
+     {"command":"set","path":"/body/tbl[1]/tr[1]/tc[1]","props":{"bold":"true","fill":"DEEAF6"}},
+     {"command":"set","path":"/body/tbl[1]/tr[1]/tc[2]","props":{"bold":"true","fill":"DEEAF6"}},
+     {"command":"set","path":"/body/tbl[1]/tr[1]/tc[3]","props":{"bold":"true","fill":"DEEAF6"}}
+   ]
+   JSON
+   \`\`\`
+
+   Se una riga fallisce, non ne viene applicata nessuna: nomina solo stili, tabelle e celle che ci sono. Quando ci sono titoli \`###\`, dai a \`Heading3\` 10pt prima e 3pt dopo. Salta questo passaggio per una pagina con un'impaginazione tutta sua, come un invito o un avviso.
+5. Un indirizzo scritto in Markdown resta testo semplice, e un link in Markdown perde l'indirizzo. Per un link che si apre, lascia l'indirizzo fuori dal Markdown e aggiungilo alla fine del suo paragrafo, tutti in un solo \`batch\` quando sono più di uno:
+
+   \`\`\`bash
+   officecli add "Proposta Alpi Logistica.docx" "/body/p[12]" --type hyperlink --prop url="https://example.com/listino" --prop text="https://example.com/listino"
+   \`\`\`
+
+6. Con \`set\` sull'elemento, regola ciò che il Markdown non sa esprimere, per esempio \`--prop align=center\`, \`--prop pageBreakBefore=true\` su un titolo che deve aprire una pagina, o \`--prop bold=true\` su un run di testo.
 
 ## Modificare un documento già esistente
 
