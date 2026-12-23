@@ -35,7 +35,7 @@ import { newWork, SNAPSHOT, type SnapshotDeps, Snapshots, Watch, whose } from ".
 vi.setConfig({ testTimeout: 60_000 });
 const SOON = { timeout: 20_000 };
 
-const sh = promisify(execFile);
+const run = promisify(execFile);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** How far off the disk's times may be here: this disk keeps them well, so the tests needn't wait for seconds. */
 const SLACK = 60;
@@ -124,7 +124,7 @@ async function* command(run: () => Promise<unknown>): AsyncGenerator<EngineEvent
   await run();
   yield { type: "command", on: false, at: Date.now() };
 }
-const shell = (line: string) => command(() => sh("/bin/sh", ["-c", line], { cwd: work }));
+const program = (file: string, ...args: string[]) => command(() => run(file, args, { cwd: work }));
 const made = (name: string, kind: "add" | "update" | "delete" = "add"): EngineEvent => ({
   type: "file",
   change: { path: join(work, name), kind, role: "made" },
@@ -159,10 +159,9 @@ describe("putting the whole folder back (#31)", () => {
   it("gives back a file a command deleted that nothing recognised as a deletion", async () => {
     await put("prices.xlsx", "the only copy");
     await put("clean.cjs", 'require("node:fs").rmSync("prices.xlsx")');
-    const line = `${process.execPath} clean.cjs`;
-    expect(deletesFiles(line)).toBe(false);
+    expect(deletesFiles("node clean.cjs")).toBe(false);
     script = async function* () {
-      yield* shell(line);
+      yield* program(process.execPath, "clean.cjs");
       yield done;
     };
     const { runner } = app();
@@ -773,7 +772,7 @@ describe("the copy before each message", () => {
   it("counts the copies a restore makes for its undo, and lets them go once undone", async () => {
     await put("list.txt", "short");
     script = async function* () {
-      yield* shell("printf 'a much longer list' > list.txt");
+      yield* program("/bin/sh", "-c", "printf 'a much longer list' > list.txt");
       yield done;
     };
     const { runner } = app();
