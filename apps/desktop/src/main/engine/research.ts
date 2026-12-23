@@ -85,8 +85,9 @@ const strings = (value: unknown): string[] =>
 export async function wordText(path: string): Promise<string | null> {
   if ((await stat(path)).size > 50 * 1024 * 1024) return null;
   const xml = await (await JSZip.loadAsync(await readFile(path))).file("word/document.xml")?.async("string");
-  // A number can be cut across runs, as when only part of it is formatted, so the tags go without a space.
-  return xml?.replace(/<\/w:p>/g, "\n").replace(/<[^>]+>/g, "") ?? null;
+  if (xml === undefined) return null;
+  // A number can be cut across runs, as when only part of it is formatted, so they're joined without a space.
+  return [...xml.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<\/w:p>/g)].map((m) => m[1] ?? "\n").join("");
 }
 
 /**

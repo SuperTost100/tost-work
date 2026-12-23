@@ -6,7 +6,7 @@ import type { ApprovalRequest, FunnelEvent } from "cli-funnel";
 import JSZip from "jszip";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { newResearch, planFrom, type Research, type ResearchChange, startedResearch } from "../../shared/research";
-import { privateAddress, ResearchRun, usesNetwork } from "./research";
+import { privateAddress, ResearchRun, usesNetwork, wordText } from "./research";
 import { researchPart } from "./researchText";
 
 let folder = "";
@@ -38,11 +38,22 @@ const source = (url: string) => ({
 const docx = async (name: string, text: string) => {
   const zip = new JSZip();
   // Word cuts a number across runs when only part of it is formatted.
-  zip.file("word/document.xml", `<w:p><w:r><w:t>${text.replace("[", "[</w:t></w:r><w:r><w:t>")}</w:t></w:r></w:p>`);
+  zip.file("word/document.xml", `<w:p><w:r><w:t>${text.replaceAll("[", "[</w:t></w:r><w:r><w:t>")}</w:t></w:r></w:p>`);
   const path = join(folder, name);
   await writeFile(path, await zip.generateAsync({ type: "nodebuffer" }));
   return path;
 };
+
+it("reads a Word report's words only, without what was deleted or what makes a field", async () => {
+  const zip = new JSZip();
+  const runs =
+    '<w:r><w:t xml:space="preserve">Dearer </w:t></w:r><w:r><w:t>[1]</w:t></w:r>' +
+    "<w:del><w:r><w:delText>[8]</w:delText></w:r></w:del><w:r><w:instrText>REF [9]</w:instrText></w:r><w:r><w:tab/></w:r>";
+  zip.file("word/document.xml", `<w:p>${runs}</w:p><w:p><w:r><w:t>Range</w:t></w:r></w:p>`);
+  const path = join(folder, "Fields.docx");
+  await writeFile(path, await zip.generateAsync({ type: "nodebuffer" }));
+  expect(await wordText(path)).toBe("Dearer [1]\nRange\n");
+});
 
 it("tells the AI when it cites a page Tost Work never saw it open", async () => {
   const { run } = start();
