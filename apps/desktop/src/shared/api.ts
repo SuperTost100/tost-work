@@ -49,6 +49,18 @@ export interface NewTaskInput {
   skill?: string;
 }
 
+/** The files of a project's or a task's folder that "@" in the task box lists. */
+export interface FolderFiles {
+  /** The folder, as a whole path. */
+  folder: string;
+  /** The files' paths from the folder, with "/" between the parts, the last changed first. */
+  files: string[];
+  /** The folder holds more than the list does. */
+  cut: boolean;
+}
+/** Whose folder to list: only a project or a task the app knows, never a path. */
+export type FolderOf = { project: string } | { task: string };
+
 export interface FileContent {
   name: string;
   /** Lower-case extension without the dot, for example "docx". */
@@ -433,9 +445,11 @@ export interface TostWorkApi {
      * screenshot, is saved first. Fails on a folder.
      */
     take(files: File[]): Promise<string[]>;
+    /** The files in the folder, for "@" in the task box. Reads the folder each time, and can take a few seconds. */
+    inFolder(of: FolderOf): Promise<FolderFiles>;
     /** Reads a file the task made, used or was given, for a preview. Null when the file isn't there. */
     read(taskId: string, path: string): Promise<FileContent | null>;
-    /** Opens the file in its usual app, for example Word. */
+    /** Opens the file in its usual app, for example Word: one of the task's, or one a message of the user's points to. */
     open(taskId: string, path: string): Promise<void>;
     /** Shows the file in Finder or Explorer. */
     reveal(taskId: string, path: string): Promise<void>;
@@ -727,6 +741,7 @@ export const IPC = {
   tasksDraft: "tasks:draft",
   filesPick: "files:pick",
   filesTake: "files:take",
+  filesInFolder: "files:in-folder",
   filesRead: "files:read",
   filesOpen: "files:open",
   filesReveal: "files:reveal",

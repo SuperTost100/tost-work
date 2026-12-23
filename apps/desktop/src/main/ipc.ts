@@ -23,6 +23,7 @@ import {
 } from "../shared/api";
 import { LICENSES_DIR, LICENSES_FILE } from "../shared/credits";
 import { guideText, languageFrom, type MessageKey, translate } from "../shared/i18n";
+import { placeMentions } from "../shared/mention";
 import {
   type AgentProvider,
   BRIEF_MAX,
@@ -43,7 +44,7 @@ import type { Accounts } from "./accounts";
 import { appIpc } from "./appPage";
 import type { CliUpdates } from "./cliUpdate";
 import type { DebugLogs } from "./debugLog";
-import { folderThere } from "./engine/listing";
+import { filesIn, folderThere } from "./engine/listing";
 import { type TaskRunner, withFiles } from "./engine/runner";
 import type { EventLog } from "./eventLog";
 import { buildInfo, logsZip, logsZipName, within } from "./exportLogs";
@@ -61,7 +62,7 @@ import {
 import type { Installer } from "./installer";
 import { type Jobs, jobDraft } from "./jobs";
 import type { KeyStore } from "./keys";
-import type { QuickEditMoves } from "./moveQuickEdit";
+import { chipsSinceMove, type QuickEditMoves } from "./moveQuickEdit";
 import type { ResultReports } from "./reportResult";
 import { dataFolders, type Reset } from "./reset";
 import { checkSandbox, type SandboxSystem } from "./sandbox";
@@ -261,6 +262,9 @@ export function registerIpc(
     await mkdir(workdir, { recursive: true });
     return copyInto(given, workdir);
   };
+  // Where each file given went, for the chips that name it: a quick edit's is a copy in its folder.
+  const wentTo = (given: string[], files: string[]) =>
+    given.map((path, i): [string, string] => [path, files[i] ?? path]);
   // What a new task starts on when the window names nothing: its project's AI, or else the last pick.
   const pickIn = (projectId: string | null) =>
     (projectId ? store.getProject(projectId)?.modelPick : undefined) ?? store.getSettings().modelPick;
@@ -275,7 +279,19 @@ export function registerIpc(
       },
       ({ provider, auth, model, effort, attachments }) => {
         const choice = choiceOf(pick, { provider, auth, model });
-        return runner.create({ projectId, brief, workdir, attachments, provider, auth, model, effort, choice, skill });
+        const placed = placeMentions(brief, workdir, wentTo(given, attachments));
+        return runner.create({
+          projectId,
+          brief: placed,
+          workdir,
+          attachments,
+          provider,
+          auth,
+          model,
+          effort,
+          choice,
+          skill,
+        });
       },
     );
     runner.launch(task.id);
@@ -304,7 +320,7 @@ export function registerIpc(
   const withAttached = async <T>(
     taskId: string,
     given: unknown,
-    use: (files: string[], change: RunsOn | null) => T,
+    use: (files: string[], change: RunsOn | null, given: string[]) => T,
   ): Promise<T> => {
     const files = paths(given, "attachments");
     const change = await runner.modelSettled(taskId);
@@ -319,7 +335,7 @@ export function registerIpc(
       copies = null;
     }
     try {
-      return use(copies ?? files, change);
+      return use(copies ?? files, change, files);
     } catch (err) {
       if (copies) await removeCopies(copies);
       throw err;
@@ -344,9 +360,13 @@ export function registerIpc(
     const taskId = text(id, "id", 100);
     const body = text(message, "message", BRIEF_MAX).trim();
     if (!body && !paths(files, "attachments").length) throw new UserError("error.changeFirst");
-    return withAttached(taskId, files, (attached, change) => {
-      const task = runner.followUp(taskId, body, attached);
-      runner.launch(taskId, withFiles(body, attached), change);
+    return withAttached(taskId, files, (attached, change, given) => {
+      // The folder as it is now: the task may have moved into a project while its files were copied.
+      const now = store.getTask(taskId);
+      const words = now ? chipsSinceMove(now, body) : body;
+      const placed = placeMentions(words, now?.workdir ?? "", wentTo(given, attached));
+      const task = runner.followUp(taskId, placed, attached);
+      runner.launch(taskId, withFiles(placed, attached), change);
       return task;
     });
   });
@@ -803,6 +823,16 @@ export function registerIpc(
   // back to them later still finds them.
   // shortcut: they stay until the user removes the app's data; clean them up with their tasks if they pile up.
   handle(IPC.filesTake, (_e, items: unknown) => takeDropped(droppedInput(items), join(folders().pasted, randomUUID())));
+
+  // Only the folder of a project or a task in the store: the window never names a path.
+  handle(IPC.filesInFolder, async (_e, of: unknown) => {
+    const { project, task } = (typeof of === "object" && of !== null ? of : {}) as {
+      project?: unknown;
+      task?: unknown;
+    };
+    const folder = task === undefined ? projectOf(project).folder : taskOf(task).workdir;
+    return { folder, ...(await filesIn(folder)) };
+  });
 
   const fileOf = async (taskId: unknown, path: unknown, limitSize = true) => {
     const task = store.getTask(text(taskId, "taskId", 100));

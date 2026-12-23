@@ -1,6 +1,7 @@
 /**
  * The program that reads a folder for `listFolder`, checks one for `folderThere` and compares files with their copies
- * for `sameAsCopies` (listing.ts), in a process of its own. It imports nothing of the app's, so that the build keeps it
+ * for `sameAsCopies` (listing.ts), in a process of its own. It also names a folder's files for the task box
+ * (`filesIn`). It imports nothing of the app's, so that the build keeps it
  * in a file of its own and the tests can run it as it is.
  */
 import { constants } from "node:fs";
@@ -9,10 +10,20 @@ import { isAbsolute, join, relative } from "node:path";
 
 /**
  * What to list, and the most entries to read; or the path to check; or the files to compare with their copies, and
- * the folder they must be in.
+ * the folder they must be in; or the folder whose files to name, within its limits.
  */
 export type Question =
-  { folder: string; max: number } | { there: string } | { same: [file: string, copy: string][]; inside: string };
+  | { folder: string; max: number }
+  | { there: string }
+  | { same: [file: string, copy: string][]; inside: string }
+  | ({ filesOf: string } & Limits);
+
+/** The most files to name, the most entries to look at, and the time after which what's found so far is enough. */
+export interface Limits {
+  files: number;
+  entries: number;
+  ms: number;
+}
 
 /** One entry: its path inside the folder, and for a file its modification time and size. */
 export type Entry = [name: string, mtimeMs?: number, size?: number];
@@ -20,13 +31,14 @@ export type Entry = [name: string, mtimeMs?: number, size?: number];
 /**
  * For a listing, first the folder's real path and how many entries follow, then the entries, some at a time. More
  * than `max`: none. For a check, whether the path is a folder. For a comparison, whether each file still holds its
- * copy's bytes, in the order asked.
+ * copy's bytes, in the order asked. For a folder's files, their paths from it, and whether a limit left some out.
  */
 export type Answer =
   | { real: string; total: number }
   | { entries: Entry[] }
   | { there: boolean }
   | { same: boolean[] }
+  | { files: string[]; cut: boolean }
   | { failed: string };
 
 /** How many reads are asked for together, and how many entries go in one message. */
@@ -41,7 +53,9 @@ process.on("message", (question: Question) => {
       ? there(question.there)
       : "same" in question
         ? same(question.same, question.inside)
-        : list(question.folder, question.max);
+        : "filesOf" in question
+          ? files(question.filesOf, question)
+          : list(question.folder, question.max);
   work.catch((err) => send({ failed: err instanceof Error ? err.message : String(err) }));
 });
 
@@ -111,6 +125,63 @@ async function sameAsCopy(file: string, copy: string, folder: string): Promise<b
   } finally {
     await Promise.all([one?.close(), two?.close()]);
   }
+}
+
+/** Folders and files that programs keep for themselves, besides hidden ones, whose names start with a dot. */
+const OWN = new Set([
+  ...["node_modules", "__pycache__", "$RECYCLE.BIN", "System Volume Information"],
+  ...["Thumbs.db", "desktop.ini"],
+]);
+/** Whether the user would look for it by name. "~$" starts the file Office keeps beside a document that's open. */
+const shows = (name: string) =>
+  !name.startsWith(".") && !name.startsWith("~$") && !OWN.has(name) && !/\p{Cc}/u.test(name);
+
+/**
+ * The files in the folder and its subfolders that the user can point to, by their path from the folder with "/" between
+ * its parts, the last changed first. A link is left out, to a file or to a folder, since it can lead out of the folder,
+ * and so is a subfolder that can't be read. Folders are read a level at a time, so a limit leaves out the deepest files.
+ * Once the folder itself has answered, the list goes when `ms` is up with what's there by then, whatever a subfolder on
+ * a slow drive still has to say.
+ */
+async function files(folder: string, { files: max, entries, ms }: Limits): Promise<void> {
+  const root = await readdir(await realpath(folder), { withFileTypes: true });
+  const found: { path: string; at: number }[] = [];
+  let seen = 0;
+  let cut = false;
+  let looking = true;
+  const answer = () => {
+    // Newest first, and those whose time didn't come in time by name after them.
+    found.sort((a, b) => b.at - a.at || (a.path < b.path ? -1 : 1));
+    send({ files: found.slice(0, max).map((f) => f.path), cut: cut || looking || found.length > max });
+  };
+  const timer = setTimeout(answer, ms);
+  let level = [""];
+  const read = (dir: string) => (dir ? readdir(join(folder, dir), { withFileTypes: true }).catch(() => []) : root);
+  while (level.length && !cut) {
+    const below: string[] = [];
+    for await (const _ of inBatches(level, async (dir) => {
+      for (const entry of await read(dir)) {
+        if (cut) return;
+        cut = ++seen > entries || found.length > max;
+        if (!shows(entry.name)) continue;
+        // On a Mac or Linux a backslash is a letter of the name, so the parts are joined here and not by `join`.
+        const path = dir ? `${dir}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) below.push(path);
+        else if (entry.isFile()) found.push({ path, at: 0 });
+      }
+    }))
+      if (cut) break;
+    level = below;
+  }
+  looking = false;
+  for await (const _ of inBatches(found.slice(0, max), async (file) => {
+    file.at = await lstat(join(folder, file.path)).then(
+      (now) => now.mtimeMs,
+      () => 0,
+    );
+  }));
+  clearTimeout(timer);
+  answer();
 }
 
 async function list(folder: string, max: number): Promise<void> {

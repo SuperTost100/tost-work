@@ -1,9 +1,10 @@
 import DOMPurify from "dompurify";
-import { Marked, type TokenizerExtension, type Tokens } from "marked";
+import { Marked, type TokenizerAndRendererExtension, type TokenizerExtension, type Tokens } from "marked";
 import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/lib/Icon";
 import { LanguageContext, useT } from "@/lib/useT";
 import { sentText } from "../../../shared/jobText";
+import { eachMention, mentionAt, mentionName, mentionText, wholePath } from "../../../shared/mention";
 
 /** The `[text](` that opens a link. Its two alternatives never match the same character, so it can't backtrack. */
 const LINK_OPEN = /^\[((?:\\.|[^[\]\\\n])+)\]\(/;
@@ -94,12 +95,25 @@ const escapeHtml = (text: string) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string,
   );
 
+/** A file the user pointed to with "@": its name, marked with its path, for the page to draw and a paste to read. */
+const fileChip: TokenizerAndRendererExtension = {
+  name: "fileChip",
+  level: "inline",
+  start: (src) => src.indexOf("["),
+  tokenizer(src) {
+    const chip = mentionAt(src);
+    return chip ? { type: "fileChip", ...chip } : undefined;
+  },
+  renderer: ({ path }) =>
+    `<span data-tw-file="${escapeHtml(String(path))}">${escapeHtml(mentionName(String(path)))}</span>`,
+};
+
 /**
  * The user's own messages read Markdown but not HTML: the task box never writes HTML, and a brief from before it wrote
  * Markdown, or a job's request, is plain text, where "Replace <name> with the account name" means the angle brackets.
  * HTML in them shows as the text it is, a whole block of it as a paragraph with its line breaks.
  */
-const userMarked = new Marked({ async: false, gfm: true, breaks: true, extensions: [spacedLink] }).use({
+const userMarked = new Marked({ async: false, gfm: true, breaks: true, extensions: [spacedLink, fileChip] }).use({
   renderer: {
     html({ text, block }) {
       const escaped = escapeHtml(text);
@@ -127,13 +141,17 @@ export function messageHtml(text: string): string {
   return safeHtml(messageMarked.parse(text) as string);
 }
 
-/** As messageHtml, for a message the user wrote: HTML in it shows as text (see userMarked). */
-export function userMessageHtml(text: string): string {
-  return safeHtml(userMarked.parse(text) as string);
+/**
+ * As messageHtml, for a message the user wrote: HTML in it shows as text (see userMarked), and the files it points to
+ * carry their whole path, from `folder` for those in the task's folder.
+ */
+export function userMessageHtml(text: string, folder = ""): string {
+  const whole = eachMention(text, (path) => mentionText(wholePath(path, folder)));
+  return safeHtml(userMarked.parse(whole) as string, true);
 }
 
-function safeHtml(html: string): string {
-  // Only text formatting, and no attributes but a numbered list's first number: nothing in a message can load a
+function safeHtml(html: string, chips = false): string {
+  // Only text formatting, and no attributes but a numbered list's first number and a chip's path: nothing in a message can load a
   // resource or style itself. DOMPurify keeps data- and aria- attributes unless told not to, whatever ALLOWED_ATTR says.
   return messagePurifier().sanitize(html, {
     ALLOWED_TAGS: [
@@ -162,8 +180,11 @@ function safeHtml(html: string): string {
       "tr",
       "th",
       "td",
+      ...(chips ? ["span"] : []),
     ],
-    ALLOWED_ATTR: ["start"],
+    // A chip's path isn't an address the page follows, and "C:/…" would be refused as one.
+    ALLOWED_ATTR: ["start", ...(chips ? ["data-tw-file"] : [])],
+    ADD_URI_SAFE_ATTR: ["data-tw-file"],
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
   });

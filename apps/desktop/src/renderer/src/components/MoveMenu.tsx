@@ -1,4 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
+import { useBoxMenu } from "@/lib/boxMenus";
 import { Icon } from "@/lib/Icon";
 import { useT } from "@/lib/useT";
 import type { Project } from "../../../shared/model";
@@ -17,15 +18,16 @@ export function MoveMenu({
   onNewProject: () => void;
 }) {
   const t = useT();
+  const { open, onOpenChange, finalFocus } = useBoxMenu(disabled ? undefined : "move");
   return (
-    <Menu.Root disabled={disabled}>
+    <Menu.Root disabled={disabled} open={open} onOpenChange={onOpenChange}>
       <Menu.Trigger className="tbtn move" title={disabled ? t("move.later") : undefined}>
         <Icon name="folder" />
         <span className="lbl">{t("move.button")}</span>
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner sideOffset={6} align="end">
-          <Menu.Popup className="menu">
+          <Menu.Popup className="menu" finalFocus={finalFocus}>
             {projects.map((p) => (
               <Menu.Item key={p.id} className="menu-item" onClick={() => onMove(p)}>
                 {p.name}

@@ -402,7 +402,7 @@ describe("TaskRunner when a project's folder is gone", () => {
     const elsewhere = join(root, "price list.pdf");
     const saved = runner.create({
       projectId: "p",
-      brief: "Check the totals",
+      brief: `Check the totals of [may.xlsx](<${folder}/quotes/may.xlsx>) and [price list.pdf](<${elsewhere}>)`,
       workdir: folder,
       attachments: [join(folder, "quotes", "may.xlsx"), elsewhere],
     });
@@ -414,6 +414,9 @@ describe("TaskRunner when a project's folder is gone", () => {
     const files = [join(moved, "quotes", "may.xlsx"), elsewhere];
     expect(store.getTask(saved.id)).toMatchObject({ status: "draft", workdir: moved, attachments: files });
     expect(store.getTask(saved.id)?.messages[0]?.attachments).toEqual(files);
+    expect(store.getTask(saved.id)?.brief).toBe(
+      `Check the totals of [may.xlsx](<${moved}/quotes/may.xlsx>) and [price list.pdf](<${elsewhere}>)`,
+    );
     expect(store.getTask(ran.id)?.workdir).toBe(folder);
     const project = store.getProject("p");
     if (!project) throw new Error("The project is gone");
@@ -421,6 +424,9 @@ describe("TaskRunner when a project's folder is gone", () => {
     await runner.startSaved(saved.id, async (t) => t.attachments);
     await waitFor(() => store.getTask(saved.id)?.status === "done");
     expect(runs).toEqual([ran.id, saved.id]);
+    // The AI and the conversation get the file by its path from the folder it works in.
+    const sent = `Check the totals of [may.xlsx](<./quotes/may.xlsx>) and [price list.pdf](<${elsewhere}>)`;
+    expect(store.getTask(saved.id)).toMatchObject({ brief: sent, messages: [{ text: sent }] });
   });
 
   it("points at the project's page while the project's own folder is gone too", async () => {
@@ -1489,7 +1495,7 @@ describe("tasks saved for later", () => {
     const { store, runner, runs, setDefaults } = counting();
     const saved = runner.create({
       projectId: null,
-      brief: "Sort the invoices",
+      brief: "Sort the invoices in [a.pdf](</a.pdf>)",
       workdir: "/tmp/q",
       attachments: ["/a.pdf"],
     });
@@ -1504,6 +1510,7 @@ describe("tasks saved for later", () => {
     expect(started).toMatchObject({ status: "running", provider: "claude", auth: "key", model: "opus", effort: "low" });
     // The files are the ones prepared for the run, such as a quick edit's copies.
     expect(started.attachments).toEqual(["/tmp/q/a.pdf"]);
+    expect(started.brief).toBe("Sort the invoices in [a.pdf](<./a.pdf>)");
     // The brief counts as sent when it starts.
     expect((started.messages[0]?.at ?? "") > saved.createdAt).toBe(true);
     await waitFor(() => store.getTask(saved.id)?.status === "done");
