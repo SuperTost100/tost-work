@@ -203,10 +203,10 @@ export function Skills({
         edits.drop(NEW_SKILL);
         made = null;
       }
-      // The skill asked for, else the one that was open, else the user's own first; with none yet, the page invites them
-      // to make one.
+      // The skill asked for, else the one that was open, else the user's own first, saved or new; with none yet, the page
+      // invites them to make one.
       const find = (wanted: string | null) => (wanted === NEW_SKILL ? made : list.find((s) => s.id === wanted));
-      const next = find(id) ?? find(edits.openNow()) ?? list.find((s) => !s.builtIn) ?? null;
+      const next = find(id) ?? find(edits.openNow()) ?? list.find((s) => !s.builtIn) ?? made;
       // The new skill already on screen keeps the line that says there's one already.
       if (next?.id !== NEW_SKILL || edits.openNow() !== NEW_SKILL) show(next);
       if (id) done?.();
