@@ -1,6 +1,7 @@
 import { lstat, mkdir, open, readdir, realpath, rm, rmdir, stat } from "node:fs/promises";
 import { basename, extname, join, relative, sep } from "node:path";
 import type { MovePlan } from "../shared/api";
+import { eachMention, mentionText, placeMentions, wholePath } from "../shared/mention";
 import type { FileStamp, Moving, Project, Task } from "../shared/model";
 import { folderThere, pathKey, sameStamp, stampOf } from "./engine/listing";
 import type { AppLog } from "./engine/runner";
@@ -457,6 +458,14 @@ function movedTask(
   const { moving: _done, unkept, own: _own, ownSeen: _seen, sandboxRun, ...rest } = task;
   const to = (path: string) => (places.has(path) ? (places.get(path) ?? null) : path);
   const still = (paths: string[]) => paths.flatMap((path) => to(path) ?? []);
+  // A chip of the user's keeps naming its file: from the project's folder now, or where it was when it stayed there.
+  const chips = [...places].flatMap(([from, now]): [string, string][] => (now ? [[from, now]] : []));
+  const pointed = (words: string) =>
+    placeMentions(
+      eachMention(words, (path) => mentionText(wholePath(path, task.workdir))),
+      project.folder,
+      chips,
+    );
   // Two paths of one file, one of them through a link, are one file now: the later line stays.
   const files = new Map<string, Task["files"][number]>();
   for (const file of task.files) {
@@ -470,17 +479,20 @@ function movedTask(
   const renamed = [...places].filter(([from, now]) => now && now !== from).sort(([a], [b]) => b.length - a.length);
   const followUp = renamed.reduce<string | null>(
     (words, [from, now]) => words?.replaceAll(from, () => now ?? from) ?? null,
-    sandboxRun?.followUp ?? null,
+    sandboxRun?.followUp ? pointed(sandboxRun.followUp) : null,
   );
   return {
     ...rest,
     projectId: project.id,
+    brief: pointed(task.brief),
     workdir: project.folder,
     attachments: still(task.attachments),
     files: [...files.values()],
-    messages: task.messages.map((m) =>
-      m.attachments ? { ...m, attachments: m.attachments.map((path) => to(path) ?? path) } : m,
-    ),
+    messages: task.messages.map((m) => ({
+      ...m,
+      ...(m.from === "user" ? { text: pointed(m.text) } : {}),
+      ...(m.attachments ? { attachments: m.attachments.map((path) => to(path) ?? path) } : {}),
+    })),
     ...(task.kept ? { kept: task.kept.map((k) => ({ ...k, path: to(k.path) ?? k.path })) } : {}),
     ...(left?.length ? { unkept: left } : {}),
     ...(sandboxRun ? { sandboxRun: { followUp } } : {}),

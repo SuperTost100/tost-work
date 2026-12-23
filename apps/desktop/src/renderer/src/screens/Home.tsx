@@ -2,6 +2,7 @@ import { useContext, useState } from "react";
 import { approvalTitle } from "@/components/Approval";
 import { type Attachments, Composer } from "@/components/Composer";
 import { ProjectPicker } from "@/components/ProjectPicker";
+import type { BoxOffers } from "@/lib/boxList";
 import { Icon } from "@/lib/Icon";
 import { LanguageContext, useT } from "@/lib/useT";
 import { greeting, homeLine } from "../../../shared/i18n";
@@ -23,6 +24,7 @@ export function Home({
   onNewProject,
   modelPicker,
   skillPicker,
+  offers,
   allowNoProject = true,
   now = new Date(),
   line,
@@ -46,6 +48,8 @@ export function Home({
   modelPicker?: React.ReactNode;
   /** The skill the task about to start follows, beside the project picker, since what it offers depends on the project. */
   skillPicker?: React.ReactNode;
+  /** What "/" and "@" list in the box. */
+  offers?: BoxOffers;
   /** Whether "No project" (a quick edit) is on offer. */
   allowNoProject?: boolean;
   now?: Date;
@@ -76,7 +80,8 @@ export function Home({
             value={brief}
             onChange={onBriefChange}
             onSubmit={onStart}
-            placeholder={t("composer.placeholder")}
+            label={t("composer.placeholder")}
+            offers={offers}
             attach={attach}
             sendLabel={t("composer.start")}
             onSaveLater={onSaveLater}

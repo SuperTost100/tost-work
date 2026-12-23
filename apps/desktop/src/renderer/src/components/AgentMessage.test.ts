@@ -121,6 +121,21 @@ describe("messageHtml", () => {
   });
 });
 
+describe("a file's chip in a message", () => {
+  it("shows its name and carries its whole path, on Windows too, and copies as the name", () => {
+    const html = userMessageHtml("Leggi [a \\[1\\].pdf](<./Clienti/a [1].pdf>)", "C:\\Lavoro\\Alpi");
+    expect(html).toBe('<p>Leggi <span data-tw-file="C:/Lavoro/Alpi/Clienti/a [1].pdf">a [1].pdf</span></p>\n');
+    expect(messagePlain(html)).toBe("Leggi a [1].pdf");
+  });
+
+  it("is only a file's own link in a user's message: any other link, and the AI's, stay text", () => {
+    expect(userMessageHtml("[listino](<./a.pdf>)", "/w")).not.toContain("data-tw-file");
+    expect(messageHtml("[a.pdf](<./a.pdf>)")).not.toContain("data-tw-file");
+    expect(messageHtml('<span data-tw-file="/a.pdf">a.pdf</span>')).toBe("<p>a.pdf</p>\n");
+    expect(userMessageHtml('[a"b.pdf](<./a"b.pdf>)', "/w")).toContain('data-tw-file="/w/a&quot;b.pdf"');
+  });
+});
+
 describe("messagePlain", () => {
   it("keeps paragraphs apart and list items on their lines, without Markdown marks", () => {
     const html = messageHtml(

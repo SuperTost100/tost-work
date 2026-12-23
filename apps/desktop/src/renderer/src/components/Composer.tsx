@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { type BoxOffers, boxHint, useBoxList } from "@/lib/boxList";
 import { Icon } from "@/lib/Icon";
 import { withShortcut } from "@/lib/shortcut";
 import { useT } from "@/lib/useT";
@@ -74,15 +75,18 @@ export function acceptDroppedFiles(doc: Document): void {
   });
 }
 
+/** For a box without attachments, one list for every drawing. */
+const NO_FILES: string[] = [];
+
 /**
  * The quiet box from the mockups: text, attach, send. Settings go underneath, never inside. The text takes bold,
- * italic and lists, and goes out as Markdown.
+ * italic and lists, and goes out as Markdown. "/" and "@" in it list the skills, a few actions and the files.
  */
 export function Composer({
   value,
   onChange,
   onSubmit,
-  placeholder,
+  label,
   sendLabel,
   disabled = false,
   sendOff = false,
@@ -96,11 +100,14 @@ export function Composer({
   laterDisabled = false,
   beforeSend,
   plain = false,
+  offers,
+  skill,
 }: {
   value: string;
   onChange: (text: string) => void;
   onSubmit: () => void;
-  placeholder: string;
+  /** What the box is for, as a screen reader says it. A plain box shows it too while it's empty. */
+  label: string;
   sendLabel: string;
   disabled?: boolean;
   /** Writing and attaching stay open, but nothing goes until it's off again, for example while the AI works. */
@@ -123,6 +130,10 @@ export function Composer({
   beforeSend?: ReactNode;
   /** A plain text field without formatting, for answers to the AI's questions, which show as plain text. */
   plain?: boolean;
+  /** What "/" and "@" list in a formatted box. */
+  offers?: BoxOffers;
+  /** The skill chosen for the next message, as a chip, where no button under the box shows it. */
+  skill?: { title: string; onRemove: () => void } | null;
 }) {
   const t = useT();
   const tooLong = value.length > BRIEF_MAX;
@@ -171,14 +182,15 @@ export function Composer({
     e.preventDefault();
     take.current(files);
   };
+  const { source, onOpened } = useBoxList(t, offers, attach?.onAdd, attach?.files ?? NO_FILES);
   const classes = ["composer", className, over && "dropping"].filter(Boolean).join(" ");
   return (
     <div className={classes} {...drop}>
       {children}
       {plain ? (
         <textarea
-          aria-label={placeholder}
-          placeholder={placeholder}
+          aria-label={label}
+          placeholder={label}
           value={value}
           disabled={disabled}
           style={minHeight ? { minHeight } : undefined}
@@ -202,8 +214,10 @@ export function Composer({
             brief
             value={value}
             onChange={onChange}
-            label={placeholder}
-            placeholder={placeholder}
+            label={label}
+            placeholder={offers && t(boxHint(offers))}
+            list={source}
+            onListOpened={onOpened}
             readOnly={disabled}
             onEnter={() => {
               if (canSend) onSubmit();
@@ -224,6 +238,22 @@ export function Composer({
           <Icon name="add" />
         </button>
         <span className="atts">
+          {skill && (
+            <span className="attached skill-chip" title={t("box.skillChip")}>
+              <Icon name="magic-2" />
+              <span className="sr-only">{t("box.skillChip")}: </span>
+              <span className="truncate">{skill.title}</span>
+              <button
+                type="button"
+                className="x"
+                title={t("box.skillBack")}
+                aria-label={t("box.skillBack")}
+                onClick={skill.onRemove}
+              >
+                <Icon name="close" />
+              </button>
+            </span>
+          )}
           {attach?.files.map((path) => {
             const name = path.split(/[\\/]/).pop() ?? path;
             return (
@@ -251,7 +281,8 @@ export function Composer({
         <button
           type="button"
           className="send"
-          title={withShortcut(sendLabel, "Enter")}
+          // The box no longer says it in its own text, so the button does: a message waits until the AI stops.
+          title={sendOff ? label : withShortcut(sendLabel, "Enter")}
           aria-label={sendLabel}
           disabled={!canSend}
           onClick={onSubmit}
