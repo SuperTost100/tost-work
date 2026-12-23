@@ -25,6 +25,9 @@ const handler: ToolHandler = {
   review: async (taskId, review) => {
     calls.push({ taskId, tool: "review", args: review });
   },
+  suggest: (taskId, suggestion) => {
+    calls.push({ taskId, tool: "suggest", args: suggestion });
+  },
   gate: async (taskId, step) => {
     calls.push({ taskId, tool: "gate", args: step });
     if ((step as { tool_name?: string }).tool_name === "boom") throw new Error("the policy broke");
@@ -122,6 +125,32 @@ describe("ToolServer", () => {
     expect(calls.map((c) => `${c.taskId}:${c.tool}`)).toEqual(["task-a:ask", "task-b:approve", "task-b:review"]);
     expect(calls[2]?.args).toEqual({ asked: [{ text: "A proposal" }], decided: [], checkYourself: [] });
     await Promise.all([a.close(), b.close()]);
+  });
+
+  it("lets the agent suggest a section only in a session that may, and only one of its own", async () => {
+    const review = { asked: [], decided: [], check_yourself: [] };
+    const schemaOf = async (client: Client) =>
+      (await client.listTools()).tools.find((x) => x.name === "submit_review")?.inputSchema.properties;
+    const none = await connect(server.open("task-n"));
+    expect(await schemaOf(none)).not.toHaveProperty("suggestion");
+    const some = await connect(server.open("task-s", [{ section: "jobs", name: "Lavori pianificati" }]));
+    const field = JSON.stringify((await schemaOf(some))?.suggestion);
+    expect(field).toContain('"enum":["jobs"]');
+    expect(field).toContain("Lavori pianificati");
+    const suggestion = { section: "jobs", ask: "Lo fai ogni mese?", how: "Con Lavori pianificati parte da solo." };
+    // Sent where it isn't offered, or with a section that isn't, it's dropped and the review still counts.
+    await none.callTool({ name: "submit_review", arguments: { ...review, suggestion } });
+    const odd = { name: "submit_review", arguments: { ...review, suggestion: { ...suggestion, section: "board" } } };
+    expect((await some.callTool(odd)).isError).toBeFalsy();
+    await some.callTool({ name: "submit_review", arguments: { ...review, suggestion } });
+    expect(calls.map((c) => `${c.taskId}:${c.tool}`)).toEqual([
+      "task-n:review",
+      "task-s:review",
+      "task-s:review",
+      "task-s:suggest",
+    ]);
+    expect(calls.at(-1)?.args).toEqual(suggestion);
+    await Promise.all([none.close(), some.close()]);
   });
 
   it("takes open questions, without options or with an empty list", async () => {

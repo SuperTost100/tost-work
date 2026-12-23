@@ -165,6 +165,7 @@ export function Settings({
   onChange,
   onAbout,
   onNews,
+  onGuide,
   onShortcuts,
   onReport,
   update = null,
@@ -182,6 +183,8 @@ export function Settings({
   onAbout: () => void;
   /** Opens What's new, from its own row just above About. */
   onNews: () => void;
+  /** Opens the guide. */
+  onGuide: () => void;
   /** Opens the card with the keyboard shortcuts, which the menu bar has too: Windows and Linux hide it until Alt. */
   onShortcuts: () => void;
   /** Opens the card that sends a problem to GitHub's bug form. */
@@ -240,7 +243,11 @@ export function Settings({
               <span className="sr">{t("settings.integrations.when")}</span>
             </span>
           </span>
-          {/* At the bottom of the list: two cards, then two pages of their own. */}
+          {/* At the bottom of the list: the guide, two cards, then two pages of their own. */}
+          <button type="button" className="guide-row" onClick={onGuide}>
+            <Icon name="book-2" />
+            {t("guide.title")}
+          </button>
           <button type="button" className="keys" onClick={onShortcuts}>
             <Icon name="keyboard" />
             {t("shortcuts.title")}
@@ -522,6 +529,17 @@ export function Settings({
                       label={t("settings.fewerQuestions")}
                       on={settings.fewerQuestions}
                       onChange={(fewerQuestions) => save({ fewerQuestions })}
+                    />
+                  </div>
+                  <div className="srow">
+                    <div className="lbl">
+                      <b>{t("settings.suggestions")}</b>
+                      <span>{t("settings.suggestions.d")}</span>
+                    </div>
+                    <Switch
+                      label={t("settings.suggestions")}
+                      on={settings.suggestions}
+                      onChange={(suggestions) => save({ suggestions })}
                     />
                   </div>
                 </div>

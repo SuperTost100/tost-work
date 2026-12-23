@@ -1,3 +1,4 @@
+import { GUIDE_IDS, NEWS } from "../../shared/guideAi";
 import type { ActivityKind } from "../../shared/model";
 
 /** One line of what the agent is doing, without the time: the runner stamps it. */
@@ -52,11 +53,17 @@ const NOT_READING =
  * command inside its arguments, as `printf "$(cat a/SKILL.md)"` does, counts as reading.
  */
 function skillsInCommand(command: string, builtIns?: string): string[] {
-  const names = commandParts(command)
-    .filter((part) => !NOT_READING.test(part) || /\$\(|`/.test(part))
-    // A redirection's target is the file written to, so it's left out. It ends at the next shell operator.
-    .flatMap((part) => skillsRead(part.replace(/\d*>>?\s*(?:"[^"]*"|'[^']*'|[^\s<>|;&]+)/g, ""), builtIns));
-  return [...new Set(names)];
+  return [...new Set(readingParts(command).flatMap((part) => skillsRead(part, builtIns)))];
+}
+
+/** The parts of a command that can read a file, without the files their redirections write to. */
+function readingParts(command: string): string[] {
+  return (
+    commandParts(command)
+      .filter((part) => !NOT_READING.test(part) || /\$\(|`/.test(part))
+      // A redirection's target is the file written to, so it's left out. It ends at the next shell operator.
+      .map((part) => part.replace(/\d*>>?\s*(?:"[^"]*"|'[^']*'|[^\s<>|;&]+)/g, ""))
+  );
 }
 /**
  * Where Claude Code saves a command's output when it's too long to read at once, under the home Tost Work gives it
@@ -208,14 +215,66 @@ export function activityOf(name: string, input: unknown, builtIns?: string): Act
   return null;
 }
 
+/** A path or a command with every separator as "/", spaces unescaped and case dropped, to look for a folder in it. */
+const slashed = (text: string) =>
+  text
+    .replace(/\\ /g, " ")
+    .replace(/[\\/]+/g, "/")
+    .toLowerCase();
+
+/** An article's file, or What's new's, by its name alone: `cd <guide>/en && cat restore.md` names no folder beside it. */
+const GUIDE_FILE = new RegExp(`(?<![\\w-])(${[...GUIDE_IDS, "news"].join("|")})\\.md\\b`, "g");
+/** Several at once, as bash writes them: {restore,where}.md */
+const GUIDE_FILES = /\{([\w,]+)\}\.md\b/g;
+/** A part of a command that only says where the next ones are: a change of folder, or a name given to one. */
+const GOES_TO = /^\s*(?:(?:cd|pushd|set-location)\s|[$\w:]+\s*=\s*(?:"[^"]*"|'[^']*'|(?:[^\s\\]|\\.)*)\s*$)/i;
+
+/**
+ * The lines for a tool call that opens the app's guide (#222), whose files are in `folders`, or null for any other
+ * call. One for each article read, or one with no target when it's the list of articles or a search through them.
+ */
+function guideActivity(name: string, input: unknown, folders: string[]): ActivityLine[] | null {
+  const i = (input ?? {}) as Record<string, unknown>;
+  const command = name === "Bash" || name === "PowerShell" || name === "command";
+  if (!command && name !== "Read" && name !== "Grep" && name !== "Glob") return null;
+  // The folder itself, not one whose name only starts the same.
+  const inGuide = (text: unknown) =>
+    typeof text === "string" &&
+    folders.some((folder) =>
+      slashed(text)
+        .split(slashed(folder).replace(/\/$/, ""))
+        .slice(1)
+        .some((after) => /^(?![\w.-])/.test(after)),
+    );
+  const inner = innerCommand(String(i.command ?? ""));
+  // Once the command is in the guide's folder, its other parts name the files without it.
+  const there = inGuide(i.cwd) || commandParts(inner).some((part) => GOES_TO.test(part) && inGuide(part));
+  const reading = command
+    ? readingParts(inner).filter((part) => !GOES_TO.test(part) && (there || inGuide(part)))
+    : [i.file_path ?? i.path].filter(inGuide);
+  if (!reading.length) return null;
+  const several = reading.join("\n").replace(GUIDE_FILES, (_, names: string) =>
+    names
+      .split(",")
+      .map((id) => `${id}.md`)
+      .join(" "),
+  );
+  const read = [...new Set([...several.matchAll(GUIDE_FILE)].map((match) => match[1] as string))];
+  if (!read.length) return [{ kind: "guide" }];
+  return read.map((id) => ({ kind: "guide", target: id === "news" ? NEWS : id }));
+}
+
 /**
  * The lines for a tool call: the one activityOf gives, or one line for each skill a command reads, so a command that
- * reads two skills puts both on the task and a later switch-off of either one can be told to the AI.
+ * reads two skills puts both on the task and a later switch-off of either one can be told to the AI. A call that opens
+ * the app's guide gives the guide's lines, by the folders its files are in, and those of any skill read with it.
  */
-export function activitiesOf(name: string, input: unknown, builtIns?: string): ActivityLine[] {
+export function activitiesOf(name: string, input: unknown, builtIns?: string, guide: string[] = []): ActivityLine[] {
+  const opened = guideActivity(name, input, guide);
   const line = activityOf(name, input, builtIns);
-  if (!line) return [];
-  if (line.kind !== "skill" || (name !== "Bash" && name !== "command")) return [line];
+  if (line?.kind !== "skill") return opened ?? (line ? [line] : []);
+  if (name !== "Bash" && name !== "command") return opened ?? [line];
   const command = String((input as { command?: unknown }).command ?? "");
-  return skillsInCommand(innerCommand(command), builtIns).map((target) => ({ kind: "skill", target }));
+  const skills = skillsInCommand(innerCommand(command), builtIns);
+  return [...(opened ?? []), ...skills.map((target) => ({ kind: "skill" as const, target }))];
 }

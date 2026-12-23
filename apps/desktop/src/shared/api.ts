@@ -117,6 +117,8 @@ export type MenuAction =
   | "report"
   /** Opens the card with the keyboard shortcuts. */
   | "shortcuts"
+  /** Opens the guide, where the user left it. */
+  | "guide"
   /** Opens Settings on the Updates row and checks for a new version. */
   | "updates";
 

@@ -15,6 +15,22 @@
   wait here until the release bumps the version.
 -->
 
+## 0.2.3-dev
+
+### en
+
+- **A guide inside the app:** open it from the Help menu, or with F1 on Windows and Linux. It has 26 short articles on how to do things, with the steps and drawings of what you see on screen, and buttons that open the right place in the app. You can search it, and the search of the whole app finds its articles too.
+- **Ask the AI about Tost Work:** ask in a task how to do something in the app, and the AI looks it up in the guide and in What's new before it answers. Under the answer you see which articles it read, and "Show me where" points to the place on screen. "Ask the AI", in the guide, opens a new task for your question.
+- **Help where you need it:** a small link opens the right article when a task fails, when a project's folder is missing, when a file can't be put back, and in the sections that are still empty.
+- **Sections that fit your work:** when a task looks like something you'll do again, the AI can suggest Jobs or Skills under its answer, at most once per task. If you'd rather not see it, turn it off in Settings, in Tasks and files.
+
+### it
+
+- **Una guida dentro l'app:** si apre dal menu Aiuto, o con F1 su Windows e Linux. Ha 26 articoli brevi su come fare le cose, con i passaggi, i disegni di quello che vedi sullo schermo e i pulsanti che aprono il punto giusto dell'app. Puoi cercarci dentro, e anche la ricerca di tutta l'app trova i suoi articoli.
+- **Chiedi all'AI come funziona Tost Work:** chiedi in un'attività come si fa una cosa nell'app, e l'AI la cerca nella guida e nelle Novità prima di risponderti. Sotto la risposta vedi quali articoli ha letto, e «Mostrami dov'è» ti indica il punto sullo schermo. «Chiedi all'AI», nella guida, apre una nuova attività per la tua domanda.
+- **Aiuto dove serve:** un piccolo collegamento apre l'articolo giusto quando un'attività non riesce, quando manca la cartella di un progetto, quando un file non si può rimettere com'era e nelle sezioni ancora vuote.
+- **Le sezioni adatte al tuo lavoro:** quando un'attività sembra una cosa che rifarai, l'AI può suggerirti Lavori pianificati o Skill sotto la risposta, al massimo una volta per attività. Se preferisci non vederlo, spegnilo nelle Impostazioni, in Attività e file.
+
 ## 0.2.2-dev
 
 ### en

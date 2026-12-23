@@ -1,4 +1,5 @@
 import { type MouseEvent, useContext } from "react";
+import { GuideHelp } from "@/components/GuideHelp";
 import { Icon } from "@/lib/Icon";
 import { LanguageContext, useT } from "@/lib/useT";
 import { RenameField } from "@/shell/Sidebar";
@@ -52,7 +53,12 @@ export function Projects({
               {t("projects.new")}
             </button>
           </div>
-          {projects.length === 0 && <p className="t2">{t("projects.empty")}</p>}
+          {projects.length === 0 && (
+            <>
+              <p className="t2">{t("projects.empty")}</p>
+              <GuideHelp on="projects" />
+            </>
+          )}
           <div className="pgrid" style={{ marginTop: 16 }}>
             {projects.map((p) => {
               const o = overviews[p.id];

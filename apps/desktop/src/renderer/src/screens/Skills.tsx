@@ -11,6 +11,7 @@ import {
 } from "react";
 import { Clipped } from "@/components/Clipped";
 import { fileName } from "@/components/FileLine";
+import { GuideHelp } from "@/components/GuideHelp";
 import { MarkdownEditor } from "@/components/MarkdownEditor";
 import { ModelPicker } from "@/components/ModelPicker";
 import { DraftNote, MakeBox, Skeleton } from "@/components/SkillAi";
@@ -754,6 +755,7 @@ export function Skills({
       <p className="t2" style={{ fontSize: 15 }}>
         {t("skills.emptyBody")}
       </p>
+      <GuideHelp on="skills" />
       <MakeBox
         text={invited}
         onText={setInvited}

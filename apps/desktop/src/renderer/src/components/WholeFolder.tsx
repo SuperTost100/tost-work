@@ -1,6 +1,7 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { useContext, useRef, useState } from "react";
 import { fileName } from "@/components/FileLine";
+import { GuideHelp } from "@/components/GuideHelp";
 import { errorText } from "@/lib/errorText";
 import { Icon, type IconName } from "@/lib/Icon";
 import { LanguageContext, useT } from "@/lib/useT";
@@ -47,6 +48,16 @@ export function folderRow(
   if (folder.changed === 0) return { say: "folder.same" };
   return { say: "folder.before", action: "restore" };
 }
+
+/** Why the folder has no copy to go back to. For these the guide says what can be done all the same. */
+const NO_COPY: readonly MessageKey[] = [
+  "folder.large",
+  "folder.many",
+  "folder.room",
+  "folder.failed",
+  "folder.old",
+  "folder.removed",
+];
 
 const ACTION = { restore: "folder.restore", undo: "folder.undo", details: "folder.details" } as const;
 
@@ -108,6 +119,7 @@ export function WholeFolder({
       <span className="grow">
         <span className="k">{t("folder.title")}</span>
         <span className="v">{text}</span>
+        {NO_COPY.includes(row.say) && <GuideHelp on="cantRestore" />}
       </span>
     </>
   );

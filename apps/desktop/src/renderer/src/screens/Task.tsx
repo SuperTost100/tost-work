@@ -1,8 +1,20 @@
-import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ApprovalCard } from "@/components/Approval";
 import { type Attachments, attachments, Composer } from "@/components/Composer";
 import { CallDetail, DebugStrip, useDebugLog } from "@/components/DebugDetails";
 import { FileLine, fileName } from "@/components/FileLine";
+import { GuideHelp } from "@/components/GuideHelp";
+import { FromGuide, SuggestionLine } from "@/components/GuideLines";
 import { TaskModel } from "@/components/ModelPicker";
 import { MoveMenu } from "@/components/MoveMenu";
 import { Preview } from "@/components/Preview";
@@ -18,11 +30,12 @@ import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
 import { keyed } from "@/lib/keys";
 import { withShortcut } from "@/lib/shortcut";
-import { useT } from "@/lib/useT";
+import { LanguageContext, useT } from "@/lib/useT";
 import { dropAll, dropSent, useUnsent } from "@/lib/useUnsent";
 import { editableTitle, RenameField } from "@/shell/Sidebar";
 import type { NewTaskInput, SaveResult, TostWorkApi } from "../../../shared/api";
 import type { DebugView } from "../../../shared/debug";
+import { guideTitle, NEWS } from "../../../shared/guideAi";
 import type { MessageKey } from "../../../shared/i18n";
 import { pointedIn, textBefore } from "../../../shared/mention";
 import {
@@ -42,8 +55,10 @@ import {
   type Project,
   type Question,
   questionItems,
+  type Review,
   type ReviewItem,
   type Skill,
+  type Suggestion,
   type Takeover,
   type Task as TaskT,
   toReview,
@@ -65,7 +80,7 @@ import { WorkingDots } from "../components/TaskTag";
  * button puts it back, or undoes that. For a file of the user's that changed in a way Tost Work couldn't see coming
  * (`unkept`), the line says there's no earlier version.
  */
-function MadeFile({
+export function MadeFile({
   task,
   path,
   unkept,
@@ -296,22 +311,31 @@ export const ACTIVITY_ICON: Record<ActivityKind, string> = {
   output: "terminal-box",
   work: "file",
   skill: "magic-2",
+  guide: "book-2",
   pdf: "file",
   helper: "group",
   "helper-wait": "time",
   note: "chat-3",
 };
 /** Kinds whose line names a file, search or site, and has a plainer line when it doesn't. */
-const HAS_TARGET = new Set<ActivityKind>(["read", "write", "edit", "web", "page", "work", "skill", "helper"]);
+const HAS_TARGET = new Set<ActivityKind>(["read", "write", "edit", "web", "page", "work", "skill", "guide", "helper"]);
 
 /** One line of activity in the user's language: "Leggo note.txt". */
 export function useActivityText() {
   const t = useT();
-  return (a: Activity) =>
+  const lang = useContext(LanguageContext);
+  const words = (a: Activity) =>
     HAS_TARGET.has(a.kind) && !a.target
       ? t(`activity.${a.kind}.any` as MessageKey)
       : // A built-in guide is recorded as @word; the line says word.
         t(`activity.${a.kind}` as MessageKey, { target: (a.target ?? "").replace(/^@/, "") });
+  // An article is recorded by its id, and its line says its title.
+  return (a: Activity) =>
+    a.kind !== "guide"
+      ? words(a)
+      : a.target === NEWS
+        ? t("activity.guide.news")
+        : words({ ...a, target: a.target && guideTitle(a.target, lang) });
 }
 
 /**
@@ -485,6 +509,23 @@ function Checks({ title, items, icon }: { title: string; items: ReviewItem[]; ic
           <span />
         </div>
       ))}
+    </>
+  );
+}
+
+/** The work against the brief: what was asked, what the AI decided and what to check. `children`: the button beside it. */
+export function BriefCheck({ review, children }: { review: Review; children?: ReactNode }) {
+  const t = useT();
+  return (
+    <>
+      <div className="check-h">
+        <b>{t("task.review")}</b>
+        <span className="grow" />
+        {children}
+      </div>
+      <Checks title={t("task.asked")} items={review.asked} icon="check" />
+      <Checks title={t("task.decided")} items={review.decided} icon="question" />
+      <Checks title={t("task.checkYourself")} items={review.checkYourself} icon="eye-2" />
     </>
   );
 }
@@ -1156,6 +1197,8 @@ export function Task({
   onResume,
   onStartSaved,
   onMarkReviewed,
+  suggestion = null,
+  onCloseSuggestion,
   onOpenProject,
   onOpenSettings,
   onError,
@@ -1199,6 +1242,10 @@ export function Task({
   onStartSaved: (projectId: string | null) => void;
   /** Marks the finished work as looked at, so it's no longer "to review". */
   onMarkReviewed: () => void;
+  /** The section to suggest under the finished work (#222), or null for none. */
+  suggestion?: Suggestion | null;
+  /** The user closed the line: that section is never suggested again. */
+  onCloseSuggestion?: () => void;
   onOpenProject: () => void;
   /**
    * Opens Settings at the AI accounts, for a task whose AI needs a new sign-in, or with `ai` at that AI's Update button,
@@ -1537,6 +1584,7 @@ export function Task({
         ) : (
           <AgentMessage text={m.text} at={m.at} />
         )}
+        {m.guide && <FromGuide ids={m.guide} />}
       </Fragment>
     );
   };
@@ -1838,22 +1886,19 @@ export function Task({
                       </div>
                     </div>
                   ) : (
-                    <p className="agent failure">{t("task.failed", { error: task.error ?? "" })}</p>
+                    <div className="agent">
+                      <p className="failure">{t("task.failed", { error: task.error ?? "" })}</p>
+                      <GuideHelp on="taskFailed" />
+                    </div>
                   ))}
                 {checked ? (
-                  <>
-                    <div className="check-h">
-                      <b>{t("task.review")}</b>
-                      <span className="grow" />
-                      {reviewButton}
-                    </div>
-                    <Checks title={t("task.asked")} items={checked.asked} icon="check" />
-                    <Checks title={t("task.decided")} items={checked.decided} icon="question" />
-                    <Checks title={t("task.checkYourself")} items={checked.checkYourself} icon="eye-2" />
-                  </>
+                  <BriefCheck review={checked}>{reviewButton}</BriefCheck>
                 ) : (
                   // Work with no check to read, such as an answer in the chat, is marked reviewed at its end.
                   reviewButton && <div className="agent row reviewed-row">{reviewButton}</div>
+                )}
+                {suggestion && onCloseSuggestion && (
+                  <SuggestionLine suggestion={suggestion} onClose={onCloseSuggestion} />
                 )}
               </div>
               {/* In the scroller, held at its bottom: the page scrolls under the composer, and so does the scrollbar. */}

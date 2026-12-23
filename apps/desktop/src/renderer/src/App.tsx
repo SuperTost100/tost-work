@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Attachments, attachments } from "@/components/Composer";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
+import { GuideContext } from "@/components/GuideHelp";
 import { focusTaskBox } from "@/components/MarkdownEditor";
 import { ModelPicker, ProjectAi } from "@/components/ModelPicker";
 import { MoveDialog } from "@/components/MoveDialog";
@@ -23,11 +24,13 @@ import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
 import { isSlash } from "@/lib/shortcut";
 import { useAsk, useConfirm } from "@/lib/useConfirm";
+import { useGuide } from "@/lib/useGuide";
 import { NEW_SKILL, useSkillEdits } from "@/lib/useSkillEdits";
-import { useT } from "@/lib/useT";
+import { LanguageContext, useT } from "@/lib/useT";
 import { useUpdates } from "@/lib/useUpdates";
 import { About, type AboutPage } from "@/screens/About";
 import { Board } from "@/screens/Board";
+import { Guide } from "@/screens/Guide";
 import { Home } from "@/screens/Home";
 import { Jobs } from "@/screens/Jobs";
 import { Profile } from "@/screens/Profile";
@@ -40,6 +43,8 @@ import { Task } from "@/screens/Task";
 import { RECENT, type ReadyUpdate, type Section, Sidebar, SidebarRail } from "@/shell/Sidebar";
 import { useData } from "@/state/useData";
 import type { MenuAction, ProjectMenuAction, TaskMenuAction, TostWorkApi } from "../../shared/api";
+import { type GuideEntry, type GuidePlace, guideEntry } from "../../shared/guide";
+import { NEWS, suggestionShown } from "../../shared/guideAi";
 import {
   type AgentProvider,
   ATTACH_MAX,
@@ -53,6 +58,16 @@ import {
 } from "../../shared/model";
 import type { ModelPick } from "../../shared/modelChoice";
 import { skillFrom } from "../../shared/skillFromTask";
+
+/** The page of Settings each of the guide's buttons opens. */
+const SETTINGS_PLACES = {
+  "settings-level": "level",
+  "settings-accounts": "accounts",
+  "settings-look": "look",
+  "settings-notify": "notify",
+  "settings-tasks": "tasks",
+  "settings-updates": "updates",
+} as const satisfies Record<Extract<GuidePlace, `settings-${string}`>, SettingsGroup>;
 
 /** The main process accepts up to 20 attachments per task. */
 
@@ -73,6 +88,8 @@ type Route =
    */
   | { name: "settings"; group?: SettingsGroup; visit?: number; ai?: AgentProvider }
   | { name: "about"; page: AboutPage }
+  /** The guide, on the article `useGuide` has open. `back` is the screen a link opened it from. */
+  | { name: "guide"; back?: Route }
   | { name: "soon"; section: "skills" | "jobs" | "board" };
 
 interface AppProps {
@@ -108,6 +125,7 @@ function MainQuestions({ api }: { api?: TostWorkApi }) {
 
 function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSettings }: AppProps) {
   const t = useT();
+  const lang = useContext(LanguageContext);
   const confirm = useConfirm();
   // Every run on Claude on Windows waits for the user's OK to the notice, the first time.
   const claudeGate = useClaudeGate(api);
@@ -133,6 +151,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     removeTask,
   } = useData(api);
   const [route, setRoute] = useState<Route>({ name: "home" });
+  const guide = useGuide();
+  const article = guide.spot.article;
   // While debug is on, the app log gets a line for each screen: its name and ids, never a title or a file.
   const debugOn = current.debug;
   useEffect(() => {
@@ -143,9 +163,11 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         ? { name: route.name, ...(route.group ? { group: route.group } : {}) }
         : route.name === "task"
           ? { name: route.name, id: route.id }
-          : route;
+          : route.name === "guide"
+            ? { name: route.name, ...(article ? { id: article } : {}) }
+            : route;
     api?.debug.screen({ name, ...ids });
-  }, [route, debugOn, api]);
+  }, [route, article, debugOn, api]);
   // The project whose "Add job" opened Jobs, so the builder starts in it.
   const [jobFor, setJobFor] = useState<string | null>(null);
   const clearJobFor = useCallback(() => setJobFor(null), []);
@@ -158,10 +180,10 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   const [projectId, setProjectIdState] = useState<string | null | undefined>(undefined);
   // The pick as it is now, for code that reads it after waiting: the value a callback captured may be stale by then.
   const projectIdNow = useRef(projectId);
-  const setProjectId = (id: string | null | undefined) => {
+  const setProjectId = useCallback((id: string | null | undefined) => {
     projectIdNow.current = id;
     setProjectIdState(id);
-  };
+  }, []);
   // The menu bar's quick edit puts the box on "No project" for that one task. This is the pick from before, which comes
   // back once the quick edit starts or is saved for later. A pick made in the box meanwhile replaces it. `quick` counts
   // the quick edits, so only the one in the box when the user sent it puts the pick back: an earlier one that finishes
@@ -170,6 +192,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   const quickCount = useRef(0);
   const pickProject = (id: string | null) => {
     beforeQuick.current = null;
+    if (id) setAsking(false);
     setProjectId(id);
   };
   /** The quick edit in the box now, for quickSent once what the user sent has started or been saved. */
@@ -179,6 +202,74 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     setProjectId(beforeQuick.current.id);
     beforeQuick.current = null;
   };
+  // The pick is read now, as a removal or another quick edit may have changed it while the file picker was open.
+  const withoutProject = () => {
+    beforeQuick.current = {
+      id: beforeQuick.current ? beforeQuick.current.id : projectIdNow.current,
+      quick: ++quickCount.current,
+    };
+    setProjectId(null);
+  };
+  // The skill the next new task follows, chosen under the task box; null while the AI chooses.
+  const [newSkill, setNewSkill] = useState<string | null>(null);
+  // Home's box holds a question from the guide, which has no project also with the quick edit off.
+  const [asking, setAsking] = useState(false);
+  // What waited in the box when the question took its place, and that question. `quick` is its number when it was a
+  // quick edit, and `skill` the one picked for it.
+  const asked = useRef<{
+    question: string;
+    brief: string;
+    files: string[];
+    skill: string | null;
+    quick?: number;
+  } | null>(null);
+  /** Gives the box back to what waited there, on the project it was on. */
+  const giveBack = useCallback(() => {
+    const waited = asked.current;
+    if (!waited) return;
+    asked.current = null;
+    setBrief(waited.brief);
+    setFiles(waited.files);
+    setNewSkill(waited.skill);
+    setAsking(false);
+    // The pick from before, or the one made in the box while the question was in it.
+    const id = beforeQuick.current ? beforeQuick.current.id : projectIdNow.current;
+    const { quick } = waited;
+    beforeQuick.current = quick === undefined ? null : { id, quick };
+    setProjectId(quick === undefined ? id : null);
+  }, [setProjectId]);
+  /**
+   * What to do once what's in Home's box now has started or been saved: the box empties, or goes back to what waited
+   * there. Until then the user may have left, which gave the box back already, or put a question in it.
+   */
+  const whenSent = () => {
+    const quick = quickNow();
+    const question = asked.current;
+    return () => {
+      if (question) {
+        if (asked.current === question) giveBack();
+      } else if (asked.current) {
+        const waited = asked.current;
+        asked.current = {
+          question: waited.question,
+          brief: "",
+          files: [],
+          skill: null,
+          ...(waited.quick !== quick ? { quick: waited.quick } : {}),
+        };
+      } else {
+        setBrief("");
+        setFiles([]);
+        quickSent(quick);
+      }
+    };
+  };
+  // A question left as it was, or emptied, gives the box back to what waited for it.
+  useEffect(() => {
+    if (route.name === "home" || !asked.current) return;
+    if (brief.trim() && brief !== asked.current.question) return;
+    giveBack();
+  }, [route, brief, giveBack]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -455,9 +546,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     const here = only.filter((s) => s.only?.length === 1).length;
     return here ? `${yours} · ${t("project.skillsOnlyHere", { n: String(here) })}` : yours;
   };
-  // The skill the next new task follows, chosen under the task box; null while the AI chooses. The button shows once
-  // the user has a skill of their own, at every level the Skills section is on at.
-  const [newSkill, setNewSkill] = useState<string | null>(null);
+  // The button for the next task's skill shows once the user has a skill of their own, at every level the Skills section
+  // is on at.
   const ownSkills = skillsOn && hasOwnSkill(skills) ? skills : undefined;
   // The choice counts in a project only where that skill is on: elsewhere the AI chooses.
   const skillIn = (projectId: string | null) =>
@@ -590,7 +680,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   // turned off, "No project" isn't on offer, so the composer always works in a project.
   const lastUsed =
     tasks.find((x) => x.projectId && projects.some((p) => p.id === x.projectId))?.projectId ?? projects[0]?.id ?? null;
-  const homeProjectId = projectId === undefined || (projectId === null && !quickEdit) ? lastUsed : projectId;
+  const noProject = quickEdit || asking;
+  const homeProjectId = projectId === undefined || (projectId === null && !noProject) ? lastUsed : projectId;
 
   // The menu bar's items. The handler is read through a ref, so the subscription doesn't change with every render.
   // On the next frame, once the page asked for is on screen: a task's own box, still there now, must not take it.
@@ -617,9 +708,77 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       },
     );
   };
+  // ----- The guide (#127): ways in, ways out, and the questions it passes to the AI.
+  const openArticle = (id: string, at?: string) => {
+    if (id === NEWS) return setRoute({ name: "about", page: "news" });
+    guide.open(id, at);
+    setRoute((r) => (r.name === "guide" ? r : { name: "guide", back: r }));
+  };
+  /** The screen the guide was opened from, by name. Null when it's gone since, or its section was turned off. */
+  const nameOf = (r: Route): string | null => {
+    switch (r.name) {
+      case "home":
+        return t("nav.newTask");
+      case "projects":
+        return t("nav.projects");
+      case "project":
+        return projects.find((p) => p.id === r.id)?.name ?? null;
+      case "task":
+        return tasks.find((x) => x.id === r.id)?.title ?? null;
+      case "soon":
+        return sectionOn(current, r.section) ? sectionTitle[r.section] : null;
+      case "settings":
+        return t("nav.settings");
+      case "about":
+        return t("about.crumb");
+      default:
+        return null;
+    }
+  };
+  const openFoundArticle = (id: string) => {
+    guide.open(id);
+    setRoute({ name: "guide" });
+  };
+  const cameFrom = route.name === "guide" ? route.back : undefined;
+  const cameFromName = cameFrom && nameOf(cameFrom);
+  // A place an article's button opened, and the way back to the article, which shows while that place is on screen.
+  const [shown, setShown] = useState<{ place: Route; from: Route; entry: GuideEntry } | null>(null);
+  const closeShown = useCallback(() => setShown(null), []);
+  const openPlace = (place: GuidePlace) => {
+    const to: Route =
+      place === "home" || place === "projects"
+        ? { name: place }
+        : place === "skills" || place === "jobs" || place === "board"
+          ? { name: "soon", section: place }
+          : { name: "settings", group: SETTINGS_PLACES[place] };
+    const entry = article ? guideEntry(article) : undefined;
+    setShown(entry ? { place: to, from: route, entry } : null);
+    setSavedId(null);
+    setMovedTo(null);
+    setRoute(to);
+    if (place === "home") focusComposer();
+  };
+  // A question starts as a new task without a project. What was in the box waits, and comes back once the question is
+  // sent, or when the user leaves without having changed it.
+  const askAi = (typed: string) => {
+    const question = typed || t("guide.ask.start");
+    asked.current = asked.current
+      ? { ...asked.current, question }
+      : { question, brief, files, skill: newSkill, quick: quickNow() };
+    setNewSkill(null);
+    setAsking(true);
+    setBrief(question);
+    setFiles([]);
+    withoutProject();
+    setRoute({ name: "home" });
+    focusComposer();
+  };
+
   // Never over a dialog that waits for an answer. The search doesn't, so it gives way.
+  const waits = () =>
+    document.querySelector(':is([role="dialog"], [role="alertdialog"]):not(.search-dlg, .shortcuts)') !== null;
   const openShortcuts = () => {
-    if (document.querySelector(':is([role="dialog"], [role="alertdialog"]):not(.search-dlg)')) return;
+    if (waits()) return;
     setSearchOpen(false);
     setShortcutsOpen(true);
   };
@@ -636,7 +795,11 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       focusComposer();
     } else if (action === "new-project") setDialogOpen(true);
     else if (action === "settings") setRoute({ name: "settings" });
-    else if (action === "about") setRoute({ name: "about", page: "home" });
+    else if (action === "guide") {
+      if (waits()) return;
+      setSearchOpen(false);
+      setRoute((r) => (r.name === "guide" ? r : { name: "guide" }));
+    } else if (action === "about") setRoute({ name: "about", page: "home" });
     else if (action === "updates") {
       setRoute((r) => ({
         name: "settings",
@@ -650,12 +813,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       void api.files.pick().then((picked) => {
         if (!picked.length) return;
         setFiles(picked.slice(0, ATTACH_MAX));
-        // The pick from now, which a removal or another quick edit may have changed while the picker was open.
-        beforeQuick.current = {
-          id: beforeQuick.current ? beforeQuick.current.id : projectIdNow.current,
-          quick: ++quickCount.current,
-        };
-        setProjectId(null);
+        withoutProject();
         setRoute({ name: "home" });
         focusComposer();
       }, report);
@@ -768,28 +926,18 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         onBriefChange={setBrief}
         projectId={homeProjectId}
         onProjectChange={pickProject}
-        allowNoProject={quickEdit}
+        allowNoProject={noProject}
         projects={projects}
         tasks={tasks}
         onStart={() => {
-          if (!quickEdit && homeProjectId === null) return setDialogOpen(true);
-          const quick = quickNow();
-          void start(brief, homeProjectId, files, () => {
-            setBrief("");
-            setFiles([]);
-            quickSent(quick);
-          });
+          if (!noProject && homeProjectId === null) return setDialogOpen(true);
+          void start(brief, homeProjectId, files, whenSent());
         }}
         onSaveLater={
           boardOn
             ? () => {
-                if (!quickEdit && homeProjectId === null) return setDialogOpen(true);
-                const quick = quickNow();
-                void saveLater(brief, homeProjectId, files, () => {
-                  setBrief("");
-                  setFiles([]);
-                  quickSent(quick);
-                });
+                if (!noProject && homeProjectId === null) return setDialogOpen(true);
+                void saveLater(brief, homeProjectId, files, whenSent());
               }
             : undefined
         }
@@ -947,6 +1095,14 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
             )
           }
           onMarkReviewed={() => void api.tasks.markReviewed(task.id).then(addTask, report)}
+          suggestion={suggestionShown(task, current)}
+          onCloseSuggestion={() => {
+            const section = task.suggestion?.section;
+            if (!section) return;
+            // The line goes, and the button with the focus in it: the focus goes on to the task's box.
+            focusComposer();
+            void api.settings.update({ suggestionsClosed: [section] }).then((next) => onSettings?.(next), report);
+          }}
           onOpenProject={() => project && setRoute({ name: "project", id: project.id })}
           onOpenSettings={(ai) => setRoute({ name: "settings", group: "accounts", ...(ai ? { ai } : {}) })}
           onError={report}
@@ -971,12 +1127,28 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         onChange={(next) => onSettings?.(next)}
         onAbout={() => setRoute({ name: "about", page: "home" })}
         onNews={() => setRoute({ name: "about", page: "news" })}
+        onGuide={() => setRoute({ name: "guide", back: route })}
         onShortcuts={openShortcuts}
         onReport={() => setReportOpen(true)}
         update={update}
         onRestart={restartForUpdate}
         onResetApp={() => setResetAppOpen(true)}
         onProjects={() => setRoute({ name: "projects" })}
+      />
+    ) : null;
+  } else if (route.name === "guide") {
+    screen = api ? (
+      <Guide
+        api={api}
+        guide={guide}
+        settings={current}
+        onSettings={(next) => onSettings?.(next)}
+        back={cameFrom && cameFromName ? { label: cameFromName, go: () => setRoute(cameFrom) } : undefined}
+        onPlace={openPlace}
+        onAsk={askAi}
+        onShortcuts={openShortcuts}
+        onNews={() => setRoute({ name: "about", page: "news" })}
+        onError={report}
       />
     ) : null;
   } else if (route.name === "about") {
@@ -1064,6 +1236,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           recent: tasks,
           onOpenTask: openFound,
           onOpenProject: (id) => setRoute({ name: "project", id }),
+          onOpenArticle: openFoundArticle,
         }
       }
       update={readyUpdate}
@@ -1087,7 +1260,9 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       ) : (
         sidebar(true)
       )}
-      {screen ?? <main className="main" />}
+      <GuideContext.Provider value={api ? openArticle : null}>
+        {screen ?? <main className="main" />}
+      </GuideContext.Provider>
       <div className="toasts">
         {error && (
           <div className="toast" role="alert">
@@ -1119,6 +1294,21 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
                 void api?.tasks.reveal(movedTo.taskId).catch(report);
               }}
               onClose={closeMoved}
+            />
+          )}
+          {shown && shown.place === route && (
+            <SavedToast
+              icon="book-2"
+              stays
+              text={t("guide.toast", { title: shown.entry.title[lang] })}
+              action={t("guide.toast.back")}
+              onOpen={() => {
+                setShown(null);
+                // Another article may have been opened since.
+                if (article !== shown.entry.id) guide.open(shown.entry.id);
+                setRoute(shown.from);
+              }}
+              onClose={closeShown}
             />
           )}
         </div>
@@ -1178,6 +1368,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           recent={tasks}
           onOpenTask={openFound}
           onOpenProject={(id) => setRoute({ name: "project", id })}
+          onOpenArticle={openFoundArticle}
         />
       )}
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} isMac={isMac} />

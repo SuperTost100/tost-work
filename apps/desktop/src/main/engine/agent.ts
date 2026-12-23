@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { ApprovalDecision, ApprovalRequest, Funnel, RunRequest } from "cli-funnel";
+import { SUGGESTED, type SuggestedSection, suggestionWords } from "../../shared/guideAi";
 import { type MessageKey, translate, trashName } from "../../shared/i18n";
 import type {
   AgentProvider,
@@ -28,6 +29,7 @@ import type {
   QuestionItem,
   Review,
   Skill,
+  Suggestion,
   Task,
 } from "../../shared/model";
 import { AI_NAME, KEY_PROVIDER, type Level, PROVIDER_OF, skillOn } from "../../shared/model";
@@ -48,9 +50,10 @@ import { CLAUDE_FOLDER_MIN_VERSION, checkClaudeFolder } from "../claudeFolder";
 import { HOOK_TOKEN_ENV, HOOK_URL_ENV } from "../codexHook";
 import type { TaskLog } from "../debugLog";
 import { freeName, inside } from "../files";
-import type { HookAnswer, ToolHandler } from "../mcp/server";
+import type { GuideForAi } from "../guide";
+import type { HookAnswer, SectionToSuggest, ToolHandler } from "../mcp/server";
 import { CliTooOld, SandboxNotReady, UserError } from "../userError";
-import { activitiesOf, noteText } from "./activity";
+import { type ActivityLine, activitiesOf, noteText } from "./activity";
 import { gateRequest, hookCall, opensShell, pathsFor } from "./codexGate";
 import {
   commandFolders,
@@ -77,6 +80,7 @@ import {
   fewerQuestionsNote,
   folderInstructions,
   GUIDES,
+  guideNote,
   instructionsFor,
   movedNote,
   projectNote,
@@ -483,7 +487,8 @@ interface Provisional {
 
 /** The tool server's session calls, so the engine can open one per run. */
 export interface ToolSessions {
-  open(taskId: string): { url: string; token: string };
+  /** `sections` are the ones the agent may suggest once the work is done. */
+  open(taskId: string, sections?: SectionToSuggest[]): { url: string; token: string };
   close(token: string): void;
 }
 
@@ -564,6 +569,12 @@ interface Live {
   trial: boolean;
   /** The trial's work is over and the run only gives its list of decisions, so no command runs and no file changes. */
   listOnly: boolean;
+  /** The sections the agent may suggest in this run (#222). */
+  sections: SectionToSuggest[];
+  /** The run opened the app's guide, or read a skill of the user's. */
+  read: { guide: boolean; skill: boolean };
+  /** The section the agent suggested with its review. It goes on the task only as the run ends. */
+  suggestion: Suggestion | null;
 }
 
 /** The paths, kinds and new paths of a file change, from Codex's item or from the hook's patch. */
@@ -1020,6 +1031,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   private verbose: () => boolean;
   private level: () => Level;
   private fewerQuestions: () => boolean;
+  private guide: () => Promise<GuideForAi | null>;
+  private suggested: () => SuggestedSection[];
   private platform: string;
   private sandboxReady: (provider: AgentProvider) => Promise<SandboxReadiness>;
   private codexHook: (workdir: string) => Promise<void>;
@@ -1065,6 +1078,13 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       level?: () => Level;
       /** Whether "Ask fewer questions" is on, read at each run. Off when not given. */
       fewerQuestions?: () => boolean;
+      /**
+       * Writes the list of the app's guide's articles for the user as they are now (guide.ts), for each run. Without it,
+       * or when it fails, the AI knows nothing of the guide and the task runs all the same.
+       */
+      guide?: () => Promise<GuideForAi | null>;
+      /** The sections the AI may suggest once the work is done, by the settings as they are now. None when not given. */
+      suggested?: () => SuggestedSection[];
       /** The task's debug log, which writes only while debug is on. `secrets` are masked in every line. */
       taskLog?: (taskId: string, secrets: (string | undefined)[]) => TaskLog;
       /** The system the CLIs run on, which decides whether Claude Code gets a sandbox. */
@@ -1122,6 +1142,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     this.verbose = options.verbose ?? (() => false);
     this.level = options.level ?? (() => "expert");
     this.fewerQuestions = options.fewerQuestions ?? (() => false);
+    this.guide = options.guide ?? (async () => null);
+    this.suggested = options.suggested ?? (() => []);
     this.taskLog = options.taskLog ?? (() => ({ write: () => {} }));
     this.platform = options.platform ?? process.platform;
     this.sandboxReady = options.sandboxReady ?? (async () => READY);
@@ -1314,7 +1336,9 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const replacing = new Set([...cleared].map(pathKey));
     this.cleared.delete(task.id);
     const tools = this.tools;
-    const session = tools.open(task.id);
+    // One suggestion for the whole task, and none where nobody is there to read it, as in a trial or a job's run.
+    const sections = trial || task.jobId || task.suggestion ? [] : this.sectionsFor(task);
+    const session = tools.open(task.id, sections);
     const release = () => {
       stopped.removeEventListener("abort", onStop);
       tools.close(session.token);
@@ -1387,6 +1411,9 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       log,
       trial: !!trial,
       listOnly: !!trial?.listOnly,
+      sections,
+      read: { guide: false, skill: false },
+      suggestion: null,
     };
     this.live.set(task.id, live);
     // What the task owns is saved on the task as it is: files the user saved since the last run are no longer in it.
@@ -1418,6 +1445,14 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const resumed = followUp !== null && !!task.sessionId;
     const off = resumed ? skillsOff(task, listed, knownGuidesOff ?? [], this.documents?.skills) : [];
     const fewerQuestions = !trial && this.fewerQuestions();
+    // A trial is about its skill alone. For any other task the guide is there: a task nobody watches can still be asked
+    // about the app later, in the same conversation.
+    const guide = trial
+      ? null
+      : await this.guide().catch((err: unknown) => {
+          log.write({ type: "guide.failed", error: err instanceof Error ? err.message : String(err) });
+          return null;
+        });
     // The chosen skill the run can't follow: off in the project, or gone. One left out of the list only because its
     // SKILL.md can't be read for now isn't known to be gone, so its choice stays.
     const choiceLost =
@@ -1494,6 +1529,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       folderFiles,
       !!trial,
       fewerQuestions,
+      guide?.index ?? null,
     );
     // Until the AI has taken in where its files went (applyEvent marks it), each message says so first.
     const { moved } = task;
@@ -1509,6 +1545,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
         : []),
       ...(tellProject && !movedNow.length ? [projectNote(ofProject)] : []),
       ...(resumed && fewerQuestions !== !!task.fewerQuestions ? [fewerQuestionsNote(fewerQuestions)] : []),
+      ...(resumed && guide && !task.guideTold && !movedNow.length ? [guideNote(guide.index)] : []),
     ].join("\n\n");
     const request: RunRequest = {
       selection: { provider, model: task.model, effort, cwd: workdir, access },
@@ -1571,6 +1608,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       await this.unseen(live, after);
       record(await this.ownAtEnd(live, after));
     };
+    // What each call that's still open reads of the guide. Only a read that worked can be named under the answer.
+    const opening = new Map<string, ActivityLine[]>();
     const pump = (async () => {
       try {
         for await (const event of stream) {
@@ -1595,18 +1634,27 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
             if (chosen) channel.push({ type: "chosen", skill: chosen.id });
             if (fewerQuestions !== !!task.fewerQuestions) channel.push({ type: "fewerQuestions", on: fewerQuestions });
             if (tellSkill) channel.push({ type: "skillTold", skill: skillTold });
+            if (guide && !task.guideTold) channel.push({ type: "guideTold" });
             if (newProject) channel.push({ type: "projectTold", hash: projectTold });
           } else if (event.type === "text.delta") {
             said += event.text;
             channel.push({ type: "text", text: event.text });
           } else if (event.type === "plan") channel.push({ type: "plan", steps: event.steps });
-          // A subagent's own calls show in the debug view under the line that hands it off, from the log.
-          else if (event.type === "tool.start" && !event.parentId) {
+          else if (event.type === "tool.start") {
+            const lines = activitiesOf(event.name, event.input, this.documents?.skills, guide?.folders);
+            const ofGuide = lines.filter((line) => line.kind === "guide");
+            if (ofGuide.length) {
+              opening.set(event.id, ofGuide);
+              live.read.guide = true;
+            }
+            if (lines.some((line) => line.kind === "skill" && !line.target?.startsWith("@"))) live.read.skill = true;
+            // A subagent's other calls show in the debug view under the line that hands it off, from the log.
+            if (event.parentId) continue;
             const note = noteText(said);
             said = "";
             if (note) channel.push({ type: "activity", kind: "note", target: note });
-            for (const line of activitiesOf(event.name, event.input, this.documents?.skills))
-              channel.push({ type: "activity", ...line, id: event.id });
+            for (const line of lines)
+              if (line.kind !== "guide") channel.push({ type: "activity", ...line, id: event.id });
           } else if (event.type === "subagent.text") {
             const note = noteText(event.text);
             if (note) channel.push({ type: "activity", kind: "note", target: note });
@@ -1618,8 +1666,14 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
             } else made.add(path);
             const from = event.movedTo ? { from: event.path } : {};
             channel.push({ type: "file", change: { path, kind: event.kind, role: "made" }, ...from });
-          } else if (event.type === "tool.end") await this.serial(live, () => this.settle(live, event.id));
-          else if (event.type === "limit") {
+          } else if (event.type === "tool.end") {
+            // A read that failed still says that the question was about the app, and names no article.
+            const read = opening.get(event.id) ?? [];
+            opening.delete(event.id);
+            const lines = event.error === undefined ? read : read.slice(0, 1).map(({ kind }) => ({ kind }));
+            for (const line of lines) channel.push({ type: "activity", ...line, id: event.id });
+            await this.serial(live, () => this.settle(live, event.id));
+          } else if (event.type === "limit") {
             limits.add(event.detail.trim());
             if (event.resetAt) resetAt = event.resetAt;
             else if (event.retryAfterMs !== undefined)
@@ -1635,6 +1689,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
           // The AI answered, so its sign-in works.
           if (onAccount) this.signIn(provider, true);
           if (result.text.trim()) channel.push({ type: "message", text: result.text.trim() });
+          const suggestion = this.suggestionAtEnd(live);
+          if (suggestion) channel.push({ type: "suggestion", suggestion });
           channel.push({ type: "done" });
         }
       } catch (err) {
@@ -1877,6 +1933,32 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
 
   async review(taskId: string, review: Review): Promise<void> {
     this.mustLive(taskId).channel.push({ type: "review", review });
+  }
+
+  /** The sections a run may suggest, named as the user's screen names them. Skills isn't one for work that followed one. */
+  private sectionsFor(task: Task): SectionToSuggest[] {
+    const followed = !!task.skill || (task.skillsUsed ?? []).some((id) => !id.startsWith("@"));
+    return this.suggested()
+      .filter((section) => section !== "skills" || !followed)
+      .map((section) => ({ section, name: translate(this.language(), SUGGESTED[section].name) }));
+  }
+
+  /** Keeps the section the agent suggested until the run ends. Words that don't fit the line are left out. */
+  suggest(taskId: string, given: { section: SuggestedSection; ask: string; how: string }): void {
+    const live = this.mustLive(taskId);
+    const section = live.sections.find((s) => s.section === given.section);
+    const words = section && suggestionWords(given, section.name);
+    live.log.write({ type: "suggestion", ...given, kept: !!words });
+    if (words) live.suggestion = { section: given.section, ...words };
+  }
+
+  /**
+   * The suggestion that goes on the task as its run ends, checked against the settings as they are by then. None after
+   * an answer about the app, which already names the articles that fit, nor one for Skills after work that followed one.
+   */
+  private suggestionAtEnd({ suggestion, read }: Live): Suggestion | null {
+    if (!suggestion || read.guide || (suggestion.section === "skills" && read.skill)) return null;
+    return this.suggested().includes(suggestion.section) ? suggestion : null;
   }
 
   /**

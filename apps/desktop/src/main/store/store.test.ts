@@ -200,6 +200,8 @@ describe("Store", () => {
       unconfinedAcknowledged: false,
       welcomed: null,
       fewerQuestions: false,
+      suggestions: true,
+      suggestionsClosed: [],
       versionsDays: 90,
       versionsGb: 5,
     });

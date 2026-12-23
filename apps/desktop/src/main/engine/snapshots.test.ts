@@ -549,6 +549,70 @@ describe("putting the whole folder back (#31)", () => {
   });
 });
 
+describe("a question about the app on checked work (#222)", () => {
+  const guide: EngineEvent = { type: "activity", kind: "guide", target: "restore" };
+  /** A task whose work was checked, then a question whose run does `then`. */
+  const asked = async (then: () => AsyncGenerator<EngineEvent>) => {
+    await put("prices.txt", "v1");
+    script = async function* () {
+      yield* command(() => writeFile(join(work, "prices.txt"), "v2, longer"));
+      yield done;
+    };
+    const { runner } = app();
+    const task = newTask(runner);
+    await runner.start(task.id);
+    runner.markReviewed(task.id);
+    script = then;
+    runner.followUp(task.id, "How do I put a file back?");
+    await runner.start(task.id, "How do I put a file back?");
+    return { runner, task };
+  };
+
+  it("leaves the task to check when only the folder's copy tells what the run changed", async () => {
+    const { task } = await asked(async function* () {
+      yield guide;
+      yield* command(() => rm(join(work, "prices.txt")));
+      yield done;
+    });
+    expect(saved(task).files).toEqual([{ path: join(work, "prices.txt"), kind: "delete", role: "made" }]);
+    expect(saved(task).reviewedAt).toBeUndefined();
+  });
+
+  it("leaves it to check when the run made a file nobody named", async () => {
+    const { task } = await asked(async function* () {
+      yield guide;
+      yield* command(() => put("new.txt", "new"));
+      yield done;
+    });
+    expect(saved(task).reviewedAt).toBeUndefined();
+  });
+
+  it("keeps it checked through a try that failed, unless that try changed something", async () => {
+    const answer = async (runner: TaskRunner, id: string) => {
+      script = async function* () {
+        yield guide;
+        yield done;
+      };
+      runner.followUp(id, "Again");
+      await runner.start(id, "Again");
+    };
+    const failed: EngineEvent = { type: "failed", error: "Offline" };
+    const offline = await asked(async function* () {
+      yield failed;
+    });
+    expect(saved(offline.task).status).toBe("failed");
+    await answer(offline.runner, offline.task.id);
+    expect(saved(offline.task).reviewedAt).toBeTruthy();
+
+    const changed = await asked(async function* () {
+      yield* command(() => put("prices.txt", "v3, much longer"));
+      yield failed;
+    });
+    await answer(changed.runner, changed.task.id);
+    expect(saved(changed.task).reviewedAt).toBeUndefined();
+  });
+});
+
 describe("when something goes wrong", () => {
   const change = async function* (): AsyncGenerator<EngineEvent> {
     yield* command(async () => {

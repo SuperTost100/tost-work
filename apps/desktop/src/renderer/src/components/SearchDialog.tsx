@@ -4,15 +4,18 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
+  useContext,
   useEffect,
   useId,
   useRef,
   useState,
 } from "react";
 import { TaskTag } from "@/components/TaskTag";
+import { findInGuide } from "@/lib/guide";
 import { Icon } from "@/lib/Icon";
-import { useT } from "@/lib/useT";
+import { LanguageContext, useT } from "@/lib/useT";
 import type { TostWorkApi } from "../../../shared/api";
+import { type GuideHit, guideSystem } from "../../../shared/guide";
 import type { Project, Task } from "../../../shared/model";
 import { matchesWords, searchWords } from "../../../shared/search";
 
@@ -20,8 +23,11 @@ import { matchesWords, searchWords } from "../../../shared/search";
 const RECENT_SHOWN = 6;
 /** How many projects show above the tasks. */
 const PROJECTS_SHOWN = 5;
+/** How many articles of the guide show under the tasks. */
+const ARTICLES_SHOWN = 5;
 
-type Hit = { kind: "project"; project: Project } | { kind: "task"; task: Task };
+type Hit =
+  { kind: "project"; project: Project } | { kind: "task"; task: Task } | { kind: "article"; article: GuideHit };
 
 type SearchProps = {
   api: TostWorkApi;
@@ -30,10 +36,11 @@ type SearchProps = {
   recent: Task[];
   onOpenTask: (id: string) => void;
   onOpenProject: (id: string) => void;
+  onOpenArticle: (id: string) => void;
 };
 
 /**
- * A search field over tasks and projects, with its results under it. The arrows move through the results and Enter
+ * A search field over tasks, projects and the guide, with its results under it. The arrows move through the results and Enter
  * opens one, while the typing stays in the field. In the dialog it lists the recent tasks before the user types; in the
  * sidebar the sidebar's own items stay until then, and the results take their place.
  */
@@ -43,6 +50,7 @@ export function SearchBox({
   recent,
   onOpenTask,
   onOpenProject,
+  onOpenArticle,
   onPicked,
   inputRef,
   end,
@@ -60,6 +68,7 @@ export function SearchBox({
   children?: ReactNode;
 }) {
   const t = useT();
+  const lang = useContext(LanguageContext);
   const id = useId();
   const ownInput = useRef<HTMLInputElement>(null);
   const input = inputRef ?? ownInput;
@@ -103,6 +112,16 @@ export function SearchBox({
             title: t("search.tasks"),
             hits: found.query === query ? found.tasks.map((task) => ({ kind: "task", task })) : [],
           },
+          // With the tasks, or they would push it down as they come.
+          {
+            title: t("guide.title"),
+            hits:
+              found.query === query
+                ? findInGuide(lang, guideSystem(api.platform), query, t)
+                    .slice(0, ARTICLES_SHOWN)
+                    .map((article) => ({ kind: "article", article }))
+                : [],
+          },
         ];
   const hits = groups.flatMap((g) => g.hits);
   const at = Math.min(active, hits.length - 1);
@@ -115,6 +134,7 @@ export function SearchBox({
       input.current?.blur();
     }
     if (hit.kind === "project") onOpenProject(hit.project.id);
+    else if (hit.kind === "article") onOpenArticle(hit.article.id);
     else onOpenTask(hit.task.id);
   };
   const key = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -183,17 +203,23 @@ export function SearchBox({
                 {g.hits.map((hit) => {
                   n += 1;
                   const index = n;
-                  const name = hit.kind === "project" ? hit.project.name : hit.task.title;
+                  const [key, name, icon] =
+                    hit.kind === "project"
+                      ? [hit.project.id, hit.project.name, "folder"]
+                      : hit.kind === "task"
+                        ? [hit.task.id, hit.task.title, "chat-3"]
+                        : [hit.article.id, hit.article.title, "book-2"];
+                  const article = hit.kind === "article";
                   // The sidebar is too narrow for the project's name beside the task's.
                   const where = hit.kind === "task" && !inSidebar ? projectName(hit.task) : undefined;
                   return (
                     <div
-                      key={`${hit.kind}-${hit.kind === "project" ? hit.project.id : hit.task.id}`}
+                      key={`${hit.kind}-${key}`}
                       id={optionId(index)}
                       role="option"
                       tabIndex={-1}
                       aria-selected={index === at}
-                      className={index === at ? "search-hit on" : "search-hit"}
+                      className={`search-hit${article ? " art" : ""}${index === at ? " on" : ""}`}
                       onPointerMove={() => index !== at && setActive(index)}
                       // Picked on press, which keeps the focus in the field, as the arrows and Enter do.
                       onMouseDown={(e) => {
@@ -201,8 +227,8 @@ export function SearchBox({
                         choose(hit);
                       }}
                     >
-                      <Icon name={hit.kind === "project" ? "folder" : "chat-3"} />
-                      <span className="grow truncate">{name}</span>
+                      <Icon name={icon} />
+                      <span className={article ? "grow" : "grow truncate"}>{name}</span>
                       {where && <span className="t3 truncate where">{where}</span>}
                       {hit.kind === "task" && <TaskTag task={hit.task} />}
                     </div>

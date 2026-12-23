@@ -1,5 +1,6 @@
 import { isAbsolute } from "node:path";
 import type { NewTaskInput } from "../shared/api";
+import { SUGGESTED_SECTIONS } from "../shared/guideAi";
 import {
   AIS,
   type AiId,
@@ -211,10 +212,15 @@ export const settingsPatch = (v: unknown): Partial<Settings> => {
       key === "stayInMenuBar" ||
       key === "sidebarHidden" ||
       key === "fewerQuestions" ||
+      key === "suggestions" ||
       key === "debug"
     ) {
       if (typeof value !== "boolean") throw new Error(`${key} must be true or false`);
       patch[key] = value;
+    } else if (key === "suggestionsClosed") {
+      if (!Array.isArray(value) || !value.every((section) => SUGGESTED_SECTIONS.includes(section)))
+        throw new Error("suggestionsClosed must list sections that can be suggested");
+      patch.suggestionsClosed = value;
     } else if (key === "versionsDays") {
       if (!VERSIONS_DAYS.includes(value as Settings["versionsDays"]))
         throw new Error("versionsDays must be 30, 90, 365 or null");
