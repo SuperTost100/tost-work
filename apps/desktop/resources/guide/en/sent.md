@@ -10,7 +10,7 @@ Tost Work has no account of its own and collects no data about you: tasks, proje
 - The name and the line **When to use it** of the skills that are on, and the text of the ones the AI follows.
 - The searches the AI makes on the web.
 
-The same goes for trying a skill or having the AI write one. If you [change AI halfway](switch.md), the second company receives the conversation too.
+The same goes for trying a skill or having the AI write one. If you [change AI halfway](switch.md), the second company receives the conversation too. A task that [carries on from another one](failed.md#long) also sends that one's messages and the list of its files.
 
 ## What stays on your computer {#stays}
 
