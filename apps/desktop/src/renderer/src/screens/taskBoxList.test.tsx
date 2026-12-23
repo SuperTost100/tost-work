@@ -270,6 +270,38 @@ describe("the list in the task box", () => {
     },
   );
 
+  it.each(["leaves it", "sends it"])(
+    "keeps the research picked for a draft out of a question from the guide, when the user %s",
+    async (what) => {
+      const { api, start } = await setup(true);
+      const button = async (name: string | RegExp) => {
+        const target = await screen.findByRole("button", { name });
+        await act(async () => void fireEvent.click(target));
+      };
+      await type("/deep");
+      await press("Enter");
+      await type("Electric vans");
+      await act(async () => api.pressMenu("guide"));
+      await button("Ask the AI, which reads the guide");
+      expect(screen.queryByRole("button", { name: "Remove deep research" })).toBeNull();
+      if (what === "sends it") {
+        // The user goes elsewhere before it has started.
+        const now = api.tasks.start;
+        let go = () => {};
+        api.tasks.start = (input) => new Promise((ok) => (go = () => ok(now(input))));
+        await button("Start task");
+        await button("Skills");
+        await act(async () => go());
+        api.tasks.start = now;
+        await waitFor(() => expect(start).toHaveBeenCalledOnce());
+        expect(start.mock.calls[0]?.[0]).not.toHaveProperty("research");
+      } else await button("Skills");
+      await button(/^New task/);
+      await button("Prepare the research plan");
+      expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ brief: "Electric vans", research: true }));
+    },
+  );
+
   it("is a combobox while it lists something, with the row Enter takes, and a named text field otherwise", async () => {
     await setup();
     const { el } = await box();

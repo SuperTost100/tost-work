@@ -211,11 +211,22 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     };
     setProjectId(null);
   };
+  // The skill the next new task follows, chosen under the task box; null while the AI chooses.
+  const [newSkill, setNewSkill] = useState<string | null>(null);
+  // The next new task is a deep research (#124), picked with "/".
+  const [newResearch, setNewResearch] = useState(false);
   // Home's box holds a question from the guide, which has no project also with the quick edit off.
   const [asking, setAsking] = useState(false);
   // What waited in the box when the question took its place, and that question. `quick` is its number when it was a
-  // quick edit.
-  const asked = useRef<{ question: string; brief: string; files: string[]; quick?: number } | null>(null);
+  // quick edit, and `skill` and `research` what was picked for it.
+  const asked = useRef<{
+    question: string;
+    brief: string;
+    files: string[];
+    skill: string | null;
+    research: boolean;
+    quick?: number;
+  } | null>(null);
   /** Gives the box back to what waited there, on the project it was on. */
   const giveBack = useCallback(() => {
     const waited = asked.current;
@@ -223,6 +234,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     asked.current = null;
     setBrief(waited.brief);
     setFiles(waited.files);
+    setNewSkill(waited.skill);
+    setNewResearch(waited.research);
     setAsking(false);
     // The pick from before, or the one made in the box while the question was in it.
     const id = beforeQuick.current ? beforeQuick.current.id : projectIdNow.current;
@@ -246,6 +259,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           question: waited.question,
           brief: "",
           files: [],
+          skill: null,
+          research: false,
           ...(waited.quick !== quick ? { quick: waited.quick } : {}),
         };
       } else {
@@ -537,12 +552,9 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     const here = only.filter((s) => s.only?.length === 1).length;
     return here ? `${yours} · ${t("project.skillsOnlyHere", { n: String(here) })}` : yours;
   };
-  // The skill the next new task follows, chosen under the task box; null while the AI chooses. The button shows once
-  // the user has a skill of their own, at every level the Skills section is on at.
-  const [newSkill, setNewSkill] = useState<string | null>(null);
-  // The next new task is a deep research (#124), picked with "/".
-  const [newResearch, setNewResearch] = useState(false);
   const researchChip = newResearch ? { onRemove: () => setNewResearch(false) } : null;
+  // The button for the next task's skill shows once the user has a skill of their own, at every level the Skills section
+  // is on at.
   const ownSkills = skillsOn && hasOwnSkill(skills) ? skills : undefined;
   // The choice counts in a project only where that skill is on: elsewhere the AI chooses.
   const skillIn = (projectId: string | null) =>
@@ -628,7 +640,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         }),
       );
       if (!task) return;
-      setNewResearch(false);
+      // The task may be a question from the guide, whose draft got its research back meanwhile.
+      if (newResearch) setNewResearch(false);
       // A one-off pick was for this task only, and so is the skill, unless the user chose another meanwhile.
       spent();
       setNewSkill((now) => (now === picked ? null : now));
@@ -657,7 +670,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           ...(newResearch ? { research: true } : {}),
         }),
       );
-      setNewResearch(false);
+      if (newResearch) setNewResearch(false);
       setNewSkill((now) => (now === picked ? null : now));
       clear();
     } catch (err) {
@@ -768,7 +781,11 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   // sent, or when the user leaves without having changed it.
   const askAi = (typed: string) => {
     const question = typed || t("guide.ask.start");
-    asked.current = asked.current ? { ...asked.current, question } : { question, brief, files, quick: quickNow() };
+    asked.current = asked.current
+      ? { ...asked.current, question }
+      : { question, brief, files, skill: newSkill, research: newResearch, quick: quickNow() };
+    setNewSkill(null);
+    setNewResearch(false);
     setAsking(true);
     setBrief(question);
     setFiles([]);
