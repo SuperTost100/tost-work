@@ -4709,8 +4709,8 @@ fieldset.fld > legend {
   flex-direction: column;
   gap: 2px;
 }
-/* Report a problem, What's new and About sit at the bottom of the list, apart from the settings themselves. */
-.snav .report {
+/* The shortcuts, Report a problem, What's new and About sit at the bottom of the list, apart from the settings themselves. */
+.snav .keys {
   margin-top: auto;
 }
 .snav a.on,
@@ -5440,6 +5440,87 @@ button.item {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 6px;
+}
+
+/* The keyboard shortcuts: a wide card with the groups in two columns, which scroll between the title and Close. */
+.dlg.shortcuts {
+  width: min(860px, calc(100vw - 48px));
+  max-height: calc(100vh - 40px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 20px 26px 18px;
+}
+.shortcuts-list {
+  overflow: auto;
+  /* Room for the scrollbar and the focus ring, so neither touches the text. */
+  margin: 0 -14px;
+  padding: 0 14px;
+}
+/* Inside the box that scrolls: columns limited in height would run on sideways instead. */
+.shortcuts-cols {
+  columns: 2;
+  column-gap: 44px;
+}
+.shortcuts-list section {
+  break-inside: avoid;
+  padding-bottom: 14px;
+}
+.shortcuts-list h3 {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t3);
+}
+.shortcuts-list dl {
+  margin: 0;
+}
+.shortcuts-list dl > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 31px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--line-2);
+  font-size: 14px;
+}
+.shortcuts-list dt {
+  flex: 1;
+  min-width: 0;
+}
+.shortcuts-list dd {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--t3);
+}
+.shortcuts-list dd span {
+  margin: 0 3px;
+}
+.shortcuts-list kbd {
+  min-width: 22px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--t2);
+  font:
+    500 12px / 1.2 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
+  text-align: center;
+}
+.shortcuts-foot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.shortcuts-foot p {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+  color: var(--t3);
 }
 
 /* The welcome card of a pre-release: a cover with the tilted document and the stage's stamp, and a note from Tost. */
