@@ -8,7 +8,7 @@ import type { Decision, EngineEvent, Level, Project, Skill, Task } from "../../s
 import { applyEvent } from "../../shared/reduce";
 import type { SandboxReadiness } from "../../shared/sandbox";
 import { SkillFolder } from "../skills";
-import { SandboxNotReady, UserError } from "../userError";
+import { CliTooOld, SandboxNotReady, UserError } from "../userError";
 import {
   AgentEngine,
   type AgentFunnel,
@@ -1013,12 +1013,12 @@ describe("AgentEngine", () => {
     const { funnel, inputs } = fakeFunnel(async () => ({ text: "" }));
     const engine = new AgentEngine(funnel, () => "it", options);
     engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
-    const run = async (t: Task, project: Project | null = null) => {
+    const run = async (t: Task, project: Project | null = null, followUp: string | null = null) => {
       for await (const _ of engine.run({
         task: t,
         project,
         workdir,
-        followUp: null,
+        followUp,
         signal: new AbortController().signal,
       }));
     };
@@ -1089,6 +1089,56 @@ describe("AgentEngine", () => {
     expect(runs[1]?.system).toContain("heron");
     expect(runs[1]?.system).toContain('<file name="AGENTS.md">\nCodeword: otter.\n</file>');
     expect(runs[2]?.system).not.toContain("heron");
+  });
+
+  it.each(["codex", "claude"] as const)(
+    "tells %s once that a quick edit moved into a project, with the project's instructions in the message",
+    async (provider) => {
+      const { workdir, inputs, run } = await folderWithSettings({ ...PASSES, leavesFolderOut: async () => true }, true);
+      await writeFile(join(workdir, "CLAUDE.md"), "Codeword: heron.\n");
+      const project = {
+        id: "p1",
+        name: "Alpi Logistica",
+        description: "",
+        folder: workdir,
+        instructions: "Prices without VAT.",
+        createdAt: "",
+      };
+      const moved = {
+        from: "/tmp/tost-work/quick/q1",
+        files: [{ from: "/tmp/tost-work/quick/q1/quote.docx", to: join(workdir, "quote 2.docx") }],
+      };
+      const t = task({ provider, workdir, sessionId: "s1", moved });
+      await run(t, project, "Make it shorter");
+      await run({ ...t, moved: { ...moved, told: true } }, project, "Shorter still");
+      // With no conversation to go on with, the run's own instructions say it all.
+      await run({ ...t, sessionId: undefined }, project, "Make it shorter");
+      const [first, second, fresh] = inputs;
+      // The CLIs keep the instructions a resumed conversation began with, so the new ones go in the message.
+      expect(first).toMatchObject({ sessionId: "s1", selection: { cwd: workdir } });
+      expect(first?.prompt).toContain('moved this task from a quick edit into the project "Alpi Logistica"');
+      expect(first?.prompt).toContain(`- ${moved.files[0]?.from} is now ${join(workdir, "quote 2.docx")}`);
+      expect(first?.prompt).toContain(`<instructions>\n${first?.system}\n</instructions>`);
+      for (const text of [`You work in the project "Alpi Logistica"`, "Prices without VAT.", "Codeword: heron."])
+        expect(first?.system).toContain(text);
+      expect(first?.prompt).toMatch(/<\/instructions>\n\nMake it shorter$/);
+      expect(second?.prompt).toBe("Shorter still");
+      expect(fresh?.prompt).not.toContain("moved this task");
+    },
+  );
+
+  it("asks for an update of a Claude Code too old to go on with a conversation in another folder", async () => {
+    const { workdir, inputs, run } = await folderWithSettings({ leavesFolderOut: async () => false }, true);
+    const moved = { from: "/tmp/tost-work/quick/q1", files: [], told: true };
+    const project = { id: "p1", name: "Alpi", description: "", folder: workdir, instructions: "", createdAt: "" };
+    const t = task({ provider: "claude", model: "claude-sonnet-5-5", workdir, sessionId: "s1", moved });
+    const failed = run(t, project, "Go on");
+    await expect(failed).rejects.toBeInstanceOf(CliTooOld);
+    await expect(failed).rejects.toMatchObject({ key: "error.claudeMoved" });
+    expect(inputs).toHaveLength(0);
+    // A task that has always been the project's goes on as before.
+    await run({ ...t, moved: undefined }, project, "Go on");
+    expect(inputs).toHaveLength(1);
   });
 
   it("keeps the AI's own settings in the task's folder as they are, however a tool names them", async () => {

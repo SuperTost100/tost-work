@@ -178,12 +178,16 @@ async function isPartOf(path: string, whole: string): Promise<boolean> {
  * Takes back what a move that didn't get to its end put in the project's folder. A file goes only when it's a regular
  * file holding what the quick edit's own file starts with, and that one is still there: anything else is somebody
  * else's, or the only copy left. A folder goes only when it's empty. Throws when the project's folder can't be read.
+ * `copies` are the files this very run of the app copied, with how each looked then: one that still looks so goes even
+ * when the quick edit's own was saved since. After a crash there are none.
  */
-async function takeBack(moving: Moving): Promise<void> {
+async function takeBack(moving: Moving, copies: Map<string, FileStamp>): Promise<void> {
   if (!(await folderThere(moving.folder))) throw new UserError("error.folderGone", { folder: moving.folder });
   for (const { from, to } of moving.files) {
     const there = await orGone(lstat(to));
-    if (there?.isFile() && (await orGone(stat(from))) && (await isPartOf(to, from))) await rm(to);
+    const copied = copies.get(to);
+    if (there?.isFile() && copied && sameStamp(copied, { mtimeMs: there.mtimeMs, size: there.size })) await rm(to);
+    else if (there?.isFile() && (await orGone(stat(from))) && (await isPartOf(to, from))) await rm(to);
   }
   for (const folder of [...moving.folders].reverse())
     await rmdir(folder).catch((err: unknown) => {
@@ -268,12 +272,13 @@ export class QuickEditMoves {
     // good, this one goes ahead without them.
     if (task.moving) await this.undo(task.id).catch((err: unknown) => this.leftBehind(task.id, err));
     const moving: Moving = { folder: project.folder, files: [], folders: [] };
+    const copies = new Map<string, FileStamp>();
     try {
-      return await this.copyAll(task, project, moving);
+      return await this.copyAll(task, project, moving, copies);
     } catch (err) {
       this.log("error", `Task ${task.id}: couldn't move its files into a project`, err);
       if (this.store.getTask(task.id)?.moving)
-        await this.undo(task.id).catch((undoErr: unknown) => this.leftBehind(task.id, undoErr));
+        await this.undo(task.id, copies).catch((undoErr: unknown) => this.leftBehind(task.id, undoErr));
       throw whyNot(err, project.folder);
     }
   }
@@ -296,10 +301,10 @@ export class QuickEditMoves {
     if (!(await folderThere(project.folder))) throw new UserError("error.moveNoFolder", { folder: project.folder });
   }
 
-  private async undo(taskId: string): Promise<void> {
+  private async undo(taskId: string, copies = new Map<string, FileStamp>()): Promise<void> {
     const moving = this.store.getTask(taskId)?.moving;
     if (!moving) return;
-    await takeBack(moving);
+    await takeBack(moving, copies);
     // Read again: the task may have been renamed meanwhile.
     const task = this.store.getTask(taskId);
     if (!task) return;
@@ -307,7 +312,7 @@ export class QuickEditMoves {
     this.store.saveTask(rest);
   }
 
-  private async copyAll(task: Task, project: Project, moving: Moving): Promise<Copied> {
+  private async copyAll(task: Task, project: Project, moving: Moving, copies: Map<string, FileStamp>): Promise<Copied> {
     const { folder } = project;
     const { root, items } = await look(task);
     const taken = new Set<string>();
@@ -316,6 +321,12 @@ export class QuickEditMoves {
     /** How each file looked when it was copied, by its old path. */
     const were = new Map<string, FileStamp>();
     const moved: { from: string; to: string }[] = [];
+    const copyOne = async (path: string, to: string) => {
+      const was = await this.copyFile(join(root ?? "", path), to);
+      were.set(path, was);
+      const is = await stampOf(to);
+      if (is) copies.set(to, is);
+    };
     const announce = (item: Item, name: string) => {
       const to = (path: string) => join(folder, name, relative(item.name, path));
       const latest = this.store.getTask(task.id);
@@ -336,7 +347,7 @@ export class QuickEditMoves {
         const [top = "", ...others] = item.folder ? item.folders : item.files;
         try {
           if (item.folder) await mkdir(to(top));
-          else were.set(top, await this.copyFile(join(root ?? "", top), to(top)));
+          else await copyOne(top, to(top));
         } catch (err) {
           // Someone took the name since it was looked up: the next free number, and what's there isn't touched.
           if (codeOf(err) === "EEXIST") continue;
@@ -345,7 +356,7 @@ export class QuickEditMoves {
         Object.assign(moving, next);
         if (item.folder) {
           for (const path of others) await mkdir(to(path));
-          for (const path of item.files) were.set(path, await this.copyFile(join(root ?? "", path), to(path)));
+          for (const path of item.files) await copyOne(path, to(path));
         }
         for (const path of [...item.folders, ...item.files]) placed.set(path, to(path));
         moved.push({ from: join(task.workdir, item.name), to: join(folder, name) });
@@ -376,12 +387,12 @@ export class QuickEditMoves {
       }
       places.set(path, to);
       const was = were.get(at);
-      if (to && was) stamps.set(path, { was, is: await stampOf(to) });
+      if (to && was) stamps.set(path, { was, is: copies.get(to) ?? null });
     }
     return {
       now: (path) => places.get(path) ?? (places.has(path) ? null : path),
       apply: (latest) => movedTask(latest, project, places, stamps, moved),
-      undo: () => this.undo(task.id).catch((err: unknown) => this.leftBehind(task.id, err)),
+      undo: () => this.undo(task.id, copies).catch((err: unknown) => this.leftBehind(task.id, err)),
       clean: async () => {
         // Never throws: a file the user has open, or one that changed since, stays where it is, and so does its folder.
         await this.clean(task, root, were).catch((err: unknown) =>

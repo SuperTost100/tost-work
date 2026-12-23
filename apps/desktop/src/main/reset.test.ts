@@ -176,6 +176,15 @@ describe("taskFolders", () => {
     ]);
   });
 
+  it("takes the temporary folder of a quick edit moved into a project, and only one the app made", () => {
+    const from = (path: string) => task("t", "alpi", "/home/g/Alpi", { moved: { from: path, files: [] } });
+    expect(taskFolders([from("/tmp/tost-work/quick/r1")], folders)).toEqual([
+      "/data/kept/t",
+      "/tmp/tost-work/quick/r1",
+    ]);
+    expect(taskFolders([from("/home/g/Documents")], folders)).toEqual(["/data/kept/t"]);
+  });
+
   it("leaves out a task id that would reach outside the kept copies' folder", () => {
     expect(taskFolders([task("../agents", "alpi", "/home/g/Alpi")], folders)).toEqual([]);
   });
