@@ -6,7 +6,7 @@ Gli abbonamenti ChatGPT e Claude hanno un limite di utilizzo, deciso da OpenAI e
 
 1. **Aspetta l'ora indicata**
 
-   Tost Work non può alzare il limite né riprovare da solo.
+   Tost Work non può alzare il limite né riprovare da solo. Fa eccezione una [ricerca approfondita](research.md#stops), che può riprendere da sola se glielo chiedi.
 
 2. **Apri l'attività**
 
@@ -26,7 +26,7 @@ Se hai collegato sia ChatGPT sia Claude, puoi far finire il lavoro all'altra. Co
 - Ricorda che contano anche i lavori pianificati, le prove delle skill e le skill che fai scrivere all'AI.
 - Spegni i [lavori pianificati](jobs.md#manage) che non ti servono più.
 
-Tost Work non mostra quanto ti resta. Lo trovi nel tuo account ChatGPT o Claude.
+Tost Work mostra quanto hai usato solo nella [ricerca approfondita](research.md#plan), nel piano e mentre lavora. Per il resto lo trovi nel tuo account ChatGPT o Claude.
 
 ## Altri messaggi simili {#credits}
 

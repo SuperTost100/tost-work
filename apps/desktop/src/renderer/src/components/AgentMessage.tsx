@@ -1,6 +1,7 @@
 import DOMPurify from "dompurify";
 import { Marked, type TokenizerAndRendererExtension, type TokenizerExtension, type Tokens } from "marked";
 import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useLinkedCites } from "@/lib/cites";
 import { Icon } from "@/lib/Icon";
 import { LanguageContext, useT } from "@/lib/useT";
 import { sentText } from "../../../shared/jobText";
@@ -379,6 +380,8 @@ export function AgentMessage({ text, at }: { text: string; at?: string }) {
   useEffect(() => {
     if (ref.current) ref.current.innerHTML = html;
   }, [html]);
+  // After the text is drawn: effects run in order.
+  useLinkedCites(ref, html);
   return (
     <div className="msg">
       <div className="agent" ref={ref} />

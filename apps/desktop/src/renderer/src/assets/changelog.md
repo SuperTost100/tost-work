@@ -15,6 +15,16 @@
   wait here until the release bumps the version.
 -->
 
+## 0.2.4-dev
+
+### en
+
+- **Deep research:** type "/" in the task box and choose it to have the AI search the web from several angles, read many pages and write a report in Word or PDF. First it shows you a plan with its questions, where it looks and how deep it goes, and it starts only when you press the button. Each number in the report leads to its source, and what's uncertain is listed under it. If your plan reaches its limit halfway, what was found stays, and the research can resume by itself or carry on with the other AI.
+
+### it
+
+- **Ricerca approfondita:** digita «/» nella casella dell'attività e sceglila, e l'AI cerca sul web da più punti di vista, legge molte pagine e scrive un report in Word o in PDF. Prima ti mostra un piano con le domande, dove cerca e quanto a fondo va, e parte solo quando premi il pulsante. Ogni numero nel report porta alla sua fonte, e sotto trovi quello che è rimasto incerto. Se il tuo abbonamento raggiunge il limite a metà, quello che ha trovato resta, e la ricerca può riprendere da sola o continuare con l'altra AI.
+
 ## 0.2.3-dev
 
 ### en

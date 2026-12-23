@@ -41,6 +41,7 @@ import { documentTools } from "./documents";
 import { AgentEngine } from "./engine/agent";
 import type { AnswersOnce, Engine } from "./engine/engine";
 import { FakeEngine, fakeFeedback } from "./engine/fake";
+import { fakeUse } from "./engine/fakeResearch";
 import { type AppLog, TaskRunner } from "./engine/runner";
 import { Snapshots } from "./engine/snapshots";
 import { EventLog } from "./eventLog";
@@ -58,6 +59,7 @@ import { confirmsNotifications, Notifier } from "./notify";
 import { pickAi, usableAis } from "./pickAi";
 import { WindowQuestions } from "./questions";
 import { ResultReports } from "./reportResult";
+import { ResearchDesk } from "./research";
 import { dataFolders, Reset } from "./reset";
 import { checkSandbox, systemFor } from "./sandbox";
 import { SkillPlaces } from "./skillPlaces";
@@ -336,6 +338,7 @@ app.whenReady().then(async () => {
       join(app.getAppPath(), "resources", "fake"),
       (taskId) => debugLogs.forTask(taskId),
       () => store.getSettings().level,
+      language,
     );
   } else {
     // A failed check is unknown (null), not signed out.
@@ -693,8 +696,21 @@ app.whenReady().then(async () => {
       appLog("error", "Jobs couldn't run", err);
       events.error("jobs", err);
     });
+    research.tick();
   };
   setInterval(lookAtJobs, 30_000);
+  // Deep researches (#124). The fake engine has no plan to read, so it gets a sample of one.
+  const research = new ResearchDesk({
+    store,
+    runner,
+    use: async (provider) => {
+      if (process.env.TOST_WORK_ENGINE === "fake") return fakeUse();
+      const window = (await funnel.rateLimits(provider)).primary;
+      return window ? { percent: window.usedPercent, resetsAt: window.resetsAt, minutes: window.windowMinutes } : null;
+    },
+    online: () => net.isOnline(),
+    log: (message, detail) => appLog("warn", message, detail),
+  });
   // The earlier versions past the limits in Settings (#32): once the start is over, then once a day. The hourly look
   // finds the day has passed on a computer that slept through it. A reset removes the whole folder, so it goes first.
   const versions = new Versions({ kept: folders.kept, store, runner, log });
@@ -888,6 +904,7 @@ app.whenReady().then(async () => {
     trials,
     moves,
     versions,
+    research,
   );
   // Quitting stops the tasks still working, so it asks first, in the window's card. They show as interrupted, with
   // Resume, next time. Quit again while the card is open only brings the window forward.
