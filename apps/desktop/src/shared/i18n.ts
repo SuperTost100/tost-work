@@ -773,7 +773,7 @@ const en = {
   "task.skillAuto": "Automatic: the AI picks them",
   "task.skillNext": "from your next message",
   "task.skillChange": "Change",
-  "task.tookOver": "From here {ai} answers. It read the conversation and the files in the folder.",
+  "task.tookOver": "From here {ai} answers, with the conversation so far and the files in the folder.",
   "skillPick.button": "Automatic skill",
   "skillPick.label": "Skill for this task",
   "skillPick.auto": "Automatic",
@@ -963,6 +963,8 @@ const en = {
   "error.reportMaybeSent":
     "{maker} didn't confirm the report in time. It may have arrived anyway, so send it again only if you don't mind {maker} getting it twice.",
   "error.reportSending": "The report for this task is still being sent.",
+  "error.reportMoved":
+    "Another AI has taken this task over in the meantime, so nothing was sent. This card is now about {ai}: check who gets the report, then send it.",
   "error.projectName": "A project needs a name",
   "error.changeFirst": "Write what to change first",
   "error.waitToSave": "Wait for the task to finish before saving",
@@ -1890,7 +1892,7 @@ const it: Record<MessageKey, string> = {
   "task.skillAuto": "Automatica: le sceglie l'AI",
   "task.skillNext": "dal prossimo messaggio",
   "task.skillChange": "Cambia",
-  "task.tookOver": "Da qui risponde {ai}. Ha letto la conversazione e i file della cartella.",
+  "task.tookOver": "Da qui risponde {ai}, con la conversazione fin qui e i file della cartella.",
   "skillPick.button": "Skill automatica",
   "skillPick.label": "Skill per questa attività",
   "skillPick.auto": "Automatica",
@@ -2081,6 +2083,8 @@ const it: Record<MessageKey, string> = {
   "error.reportMaybeSent":
     "{maker} non ha confermato in tempo la segnalazione. Potrebbe essere arrivata lo stesso: inviala di nuovo solo se non ti importa che {maker} la riceva due volte.",
   "error.reportSending": "La segnalazione di questa attività è ancora in invio.",
+  "error.reportMoved":
+    "Nel frattempo a questa attività è passata un'altra AI, quindi non è partito niente. Ora questa scheda riguarda {ai}: controlla chi riceve la segnalazione, poi inviala.",
   "error.projectName": "Dai un nome al progetto",
   "error.changeFirst": "Scrivi prima cosa cambiare",
   "error.waitToSave": "Aspetta che l'attività finisca prima di salvare",

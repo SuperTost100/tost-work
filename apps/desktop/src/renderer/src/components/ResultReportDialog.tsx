@@ -75,7 +75,8 @@ export function ResultReportDialog({
     setSending(true);
     setError(null);
     try {
-      const outcome = await api.tasks.reportResult(task.id, { kind, note, attach: card.how === "send" && attach });
+      const { ai, how } = card;
+      const outcome = await api.tasks.reportResult(task.id, { kind, note, attach: how === "send" && attach, ai, how });
       if (n !== opening.current) return;
       if (outcome.outcome === "sent") setSent(true);
       // The mail app has the report now, unless the user has another one: the card stays with the address and the text.
@@ -83,7 +84,11 @@ export function ResultReportDialog({
       else if (outcome.outcome === "email")
         setMail({ address: outcome.address, text: outcome.text, opened: outcome.opened });
     } catch (err) {
-      if (n === opening.current) setError(errorText(err));
+      if (n !== opening.current) return;
+      setError(errorText(err));
+      // Another AI may have taken the task over: the card then says who the next try goes to.
+      const now = await api.tasks.reportCard(task.id).catch(() => card);
+      if (n === opening.current) setCard(now);
     } finally {
       if (n === opening.current) setSending(false);
     }

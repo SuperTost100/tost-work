@@ -130,7 +130,13 @@ export function reportInput(value: unknown): ResultReportInput {
   if (!RESULT_KINDS.includes(input.kind as ResultKind))
     throw new Error(`kind must be one of ${RESULT_KINDS.join(", ")}`);
   if (typeof input.attach !== "boolean") throw new Error("attach must be true or false");
-  return { kind: input.kind as ResultKind, note: text(input.note, "note", REPORT_NOTE_MAX), attach: input.attach };
+  return {
+    kind: input.kind as ResultKind,
+    note: text(input.note, "note", REPORT_NOTE_MAX),
+    attach: input.attach,
+    ai: text(input.ai, "ai", 100),
+    how: text(input.how, "how", 100) as ResultReportInput["how"],
+  };
 }
 
 export interface ReportDeps {
@@ -173,6 +179,7 @@ export class ResultReports {
     const provider = reportProvider(task);
     const support = this.deps.feedback.feedbackSupport(provider);
     const card = cardFor(task, support);
+    if (input.ai !== card.ai || input.how !== card.how) throw new UserError("error.reportMoved", { ai: card.ai });
     const attached = card.how === "send" && input.attach;
     const detail = { taskId: task.id, provider, kind: input.kind, attached };
     if (card.how === "send") {

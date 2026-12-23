@@ -37,7 +37,7 @@ const toClaude = async () => {
   });
   await waitFor(async () => expect((await row()).textContent).toContain("from your next message"));
 };
-const LINE = /^From here (Claude|ChatGPT) answers\. It read the conversation and the files in the folder\.$/;
+const LINE = /^From here (Claude|ChatGPT) answers, with the conversation so far and the files in the folder\.$/;
 
 describe("changing the model of a started task", () => {
   it("counts from the next message, and the conversation says where the other AI took over", async () => {
@@ -74,6 +74,24 @@ describe("changing the model of a started task", () => {
     // It stands above the folded steps, so it's read without opening them.
     const last = [...document.querySelectorAll(".turn-note")].at(-1);
     expect(last?.nextElementSibling?.className).toContain("worked");
+  });
+
+  it("puts the line of an AI that took over halfway after the question it didn't ask", async () => {
+    const api = await started();
+    await toClaude();
+    await click(button(/We do/));
+    await screen.findByText(LINE);
+    const [task] = await api.tasks.list();
+    await act(async () => {
+      api.emit(task?.id ?? "", { type: "message", text: "Here it is" });
+      api.emit(task?.id ?? "", { type: "done" });
+    });
+    const fold = await waitFor(() => {
+      const found = document.querySelector(".worked");
+      if (!found) throw new Error("the turn isn't folded yet");
+      return found;
+    });
+    expect(fold.nextElementSibling?.textContent).toMatch(LINE);
   });
 
   it("asks about Claude's missing sandbox on Windows before the message that moves the task to it", async () => {

@@ -114,6 +114,13 @@ describe("what the AI that takes a task over reads", () => {
     expect(record.length).toBeLessThan(RECORD_MAX + 1000);
   });
 
+  it("counts the blank lines between many short messages", () => {
+    const messages = [user("The brief"), ...Array.from({ length: 1500 }, () => agent("x".repeat(40)))];
+    const { record } = parts(handoverPrompt(task(messages), "And now?"));
+    // The line that says how many were left out comes on top.
+    expect(record.length).toBeLessThan(RECORD_MAX + 100);
+  });
+
   it("cuts the middle of one very long message, never through an emoji", () => {
     const long = `START ${"😀".repeat(ENTRY_MAX)} END`;
     const { record } = parts(handoverPrompt(task([user("The brief"), agent(long)]), "And now?"));
@@ -144,5 +151,8 @@ describe("what the AI that takes a task over reads", () => {
       expect(record.endsWith("[User]\nShorter")).toBe(true);
       expect(after).toBe(RESUME_HANDED);
     }
+    // Even one that Tost Work's own sentence ends with.
+    const same = [user("Write a proposal"), agent("Done."), user("request.", { followUp: true })];
+    expect(parts(handoverPrompt(task(same), RESUME_HANDED)).record.endsWith("[User]\nrequest.")).toBe(true);
   });
 });

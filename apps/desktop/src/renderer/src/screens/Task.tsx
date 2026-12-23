@@ -1374,7 +1374,7 @@ export function Task({
         ...range(start + 1, to).flatMap((shown, k) => [shown, ...tookOver(start + k + 2, start + k + 2)]),
       ];
     return [
-      ...tookOver(start + 1, to),
+      ...tookOver(start + 1, start + 1),
       <WorkedLine key={`worked-${start}`} ms={workedMs(task.messages, before, start, last, task.waited)}>
         {latest && stepsBlock}
         {range(start + 1, last)}
@@ -1387,6 +1387,8 @@ export function Task({
           />
         )}
       </WorkedLine>,
+      // One that took over halfway comes after the question it didn't ask, and before its own answer.
+      ...tookOver(start + 2, to),
       note(last, false),
     ];
   };

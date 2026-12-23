@@ -26,7 +26,7 @@ import {
   type Project,
   type Settings,
 } from "../shared/model";
-import { choiceOf } from "../shared/modelChoice";
+import { choiceOf, type RunsOn } from "../shared/modelChoice";
 import { removalText } from "../shared/projectText";
 import { DESCRIBE_MAX, SKILL_FILES_MAX, TRIAL_ASK_MAX, TRIAL_FILES_MAX } from "../shared/skillAi";
 import { type MenuItem, taskMenuItems } from "../shared/taskMenu";
@@ -286,14 +286,18 @@ export function registerIpc(
 
   // Files attached after the first message: a quick edit works on copies, as it does with the first ones. If the task
   // then refuses the message, for example because it's working, the copies go again.
-  const withAttached = async <T>(taskId: string, given: unknown, use: (files: string[]) => T): Promise<T> => {
+  const withAttached = async <T>(
+    taskId: string,
+    given: unknown,
+    use: (files: string[], change: RunsOn | null) => T,
+  ): Promise<T> => {
     const files = paths(given, "attachments");
-    await runner.modelSettled(taskId);
+    const change = await runner.modelSettled(taskId);
     const task = store.getTask(taskId);
     if (!task) throw new UserError("error.noTask");
     const copies = task.projectId === null && files.length ? await copyInto(files, task.workdir) : null;
     try {
-      return use(copies ?? files);
+      return use(copies ?? files, change);
     } catch (err) {
       if (copies) await removeCopies(copies);
       throw err;
@@ -303,13 +307,12 @@ export function registerIpc(
     if (!Array.isArray(answers) || answers.length > MAX_QUESTIONS) throw new Error("Send one answer per question");
     const taskId = text(id, "id", 100);
     const given = answers.map(answerInput);
-    return withAttached(taskId, files, (attached) => runner.answer(taskId, given, attached));
+    return withAttached(taskId, files, (attached, change) => runner.answer(taskId, given, attached, change));
   });
   handle(IPC.tasksStop, (_e, id: unknown) => runner.stop(text(id, "id", 100)));
   handle(IPC.tasksResume, async (_e, id: unknown) => {
     const taskId = text(id, "id", 100);
-    await runner.modelSettled(taskId);
-    return runner.resume(taskId);
+    return runner.resume(taskId, await runner.modelSettled(taskId));
   });
   handle(IPC.tasksDecide, (_e, id: unknown, decision: unknown) => {
     if (!DECISIONS.includes(decision as Decision)) throw new Error(`decision must be one of ${DECISIONS.join(", ")}`);
@@ -319,9 +322,9 @@ export function registerIpc(
     const taskId = text(id, "id", 100);
     const body = text(message, "message", BRIEF_MAX).trim();
     if (!body && !paths(files, "attachments").length) throw new UserError("error.changeFirst");
-    return withAttached(taskId, files, (attached) => {
+    return withAttached(taskId, files, (attached, change) => {
       const task = runner.followUp(taskId, body, attached);
-      runner.launch(taskId, withFiles(body, attached));
+      runner.launch(taskId, withFiles(body, attached), change);
       return task;
     });
   });

@@ -2052,6 +2052,35 @@ describe("changing what a started task runs on", () => {
     expect(get(id).next).toMatchObject({ choice: "fast" });
   });
 
+  it("runs a message on the choice made before it, when another comes while it waits", async () => {
+    const { runner, runs, get, started, setChoices } = rig();
+    const id = await started();
+    const waits: (() => void)[] = [];
+    setChoices(() => new Promise((r) => waits.push(() => r(SAMPLE_CHOICES))));
+    const first = runner.setModel(id, CLAUDE);
+    const sending = runner.modelSettled(id);
+    const second = runner.setModel(id, { preset: "fast" });
+    waits[1]?.();
+    await second;
+    waits[0]?.();
+    await first;
+    runner.followUp(id, "Shorter");
+    await runner.start(id, "Shorter", await sending);
+    expect(runs[1]?.task).toMatchObject({ provider: "claude", model: CLAUDE.model });
+    expect(get(id).next).toMatchObject({ provider: "codex", choice: "fast" });
+  });
+
+  it("leaves a choice made while a message's files are copied for the message after it", async () => {
+    const { runner, runs, get, started } = rig();
+    const id = await started();
+    const change = await runner.modelSettled(id);
+    await runner.setModel(id, CLAUDE);
+    runner.followUp(id, "Shorter");
+    await runner.start(id, "Shorter", change);
+    expect(runs[1]?.task).toMatchObject({ provider: "codex" });
+    expect(get(id).next).toMatchObject({ provider: "claude" });
+  });
+
   it("doesn't bring back a task removed while the models were read", async () => {
     const { runner, store, started, setChoices } = rig();
     const id = await started();

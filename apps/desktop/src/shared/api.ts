@@ -118,8 +118,11 @@ export interface ResultReportCard {
   model: string;
 }
 
-/** What the user filled in on the card. `attach` sends the task's conversation too, where the AI can send it. */
-export interface ResultReportInput {
+/**
+ * What the user filled in on the card. `attach` sends the task's conversation too, where the AI can send it. `ai` and
+ * `how` are the card's own: a report goes only where the card said, even if another AI took the task over meanwhile.
+ */
+export interface ResultReportInput extends Pick<ResultReportCard, "ai" | "how"> {
   kind: ResultKind;
   note: string;
   attach: boolean;

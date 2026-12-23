@@ -45,7 +45,8 @@ function record(entries: string[]): string {
   const newest: string[] = [];
   let room = RECORD_MAX - first.length;
   for (const text of rest.toReversed()) {
-    room -= text.length;
+    // With the blank line before it.
+    room -= text.length + 2;
     if (room < 0) break;
     newest.unshift(text);
   }
@@ -66,6 +67,8 @@ export function handoverPrompt(task: Task, followUp: string | null): string {
   // The message this run starts with is on the task already, and goes after the record rather than in it.
   const now =
     followUp !== null &&
+    // This one is Tost Work's: the message before it hasn't been acted on, so it stays in the record.
+    followUp !== RESUME_HANDED &&
     last?.from === "user" &&
     task.messages.length > 1 &&
     followUp.endsWith(withFiles(last.text, last.attachments ?? []));

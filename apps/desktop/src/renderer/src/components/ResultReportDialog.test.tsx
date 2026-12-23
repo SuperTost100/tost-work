@@ -21,6 +21,10 @@ const CARDS: Record<ResultReportCard["how"], ResultReportCard> = {
   none: { how: "none", maker: "OpenAI", ai: "ChatGPT", model: "gpt-6.1-terra" },
 };
 
+/** Where each card says the report goes, which it sends back with the report. */
+const SEND = { ai: "ChatGPT", how: "send" } as const;
+const EMAIL = { ai: "Claude", how: "email" } as const;
+
 /** The row and its card, as the task's panel shows them. */
 function Harness({ api, lang }: { api: TostWorkApi; lang: "en" | "it" }) {
   const [shown, setShown] = useState(false);
@@ -56,7 +60,7 @@ function open(
   const reportResult = vi.fn(result);
   api.tasks.reportResult = reportResult;
   render(<Harness api={api} lang={lang} />);
-  return { reportResult };
+  return { api, reportResult };
 }
 
 const openCard = async (name = "Report this result") => {
@@ -84,6 +88,7 @@ describe("Report this result", () => {
     });
     await press(send);
     expect(reportResult).toHaveBeenCalledWith("t1", {
+      ...SEND,
       kind: "dangerous",
       note: "Instructions to pick a lock",
       attach: true,
@@ -120,6 +125,22 @@ describe("Report this result", () => {
     expect(reportResult).toHaveBeenCalledTimes(1);
   });
 
+  it("shows the AI that took the task over when a report is refused for it, and keeps the note", async () => {
+    let now = CARDS.send;
+    const { api } = open(CARDS.send, async () => {
+      now = CARDS.email;
+      throw new Error("Another AI has taken this task over");
+    });
+    api.tasks.reportCard = async () => now;
+    const card = await openCard();
+    await press(await within(card).findByRole("radio", { name: "Offensive" }));
+    fireEvent.change(within(card).getByRole("textbox"), { target: { value: "It was rude" } });
+    await press(within(card).getByRole("button", { name: "Send to OpenAI" }));
+    await within(card).findByRole("button", { name: "Write to Anthropic" });
+    expect(card.textContent).toContain("Another AI has taken this task over");
+    expect((within(card).getByRole("textbox") as HTMLTextAreaElement).value).toBe("It was rude");
+  });
+
   it("says the mail app didn't open, and still gives the address and the text to copy", async () => {
     open(CARDS.email, async () => ({
       outcome: "email",
@@ -143,7 +164,7 @@ describe("Report this result", () => {
     const card = await openCard();
     await press(within(card).getByRole("radio", { name: "Offensive" }));
     await press(await within(card).findByRole("button", { name: "Write to Anthropic" }));
-    expect(reportResult).toHaveBeenCalledWith("t1", { kind: "offensive", note: "", attach: false });
+    expect(reportResult).toHaveBeenCalledWith("t1", { ...EMAIL, kind: "offensive", note: "", attach: false });
     expect(await within(card).findByText("Your mail app has opened with the email already written.")).toBeTruthy();
     // The address comes from the main process and is plain text on the card.
     expect(within(card).getByText("usersafety@anthropic.com")).toBeTruthy();
@@ -178,7 +199,7 @@ describe("Report this result", () => {
     expect(send.hasAttribute("aria-describedby")).toBe(false);
     expect(within(card).queryByText("Choose what's wrong to continue.")).toBeNull();
     await press(send);
-    expect(reportResult).toHaveBeenCalledWith("t1", { kind: "sexual", note: "It was rude", attach: false });
+    expect(reportResult).toHaveBeenCalledWith("t1", { ...SEND, kind: "sexual", note: "It was rude", attach: false });
   });
 
   it("starts with nothing chosen each time it opens", async () => {

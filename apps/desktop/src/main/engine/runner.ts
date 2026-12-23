@@ -170,7 +170,7 @@ export class TaskRunner {
    */
   private queued = new Map<string, { prompt: string; change: RunsOn | null }>();
   /** The latest change of model asked for on each task, while the AIs' models are read for it. */
-  private choosing = new Map<string, { mark: symbol; settled: Promise<unknown> }>();
+  private choosing = new Map<string, { mark: symbol; change: Promise<RunsOn | null> }>();
   /** Tasks whose decision is being carried out, so a double click can't trash or copy twice. */
   private deciding = new Set<string>();
   /** Tasks with a restore under way, so a double click can't record two copies from one snapshot. */
@@ -564,9 +564,9 @@ export class TaskRunner {
 
   /**
    * Takes one answer per question in the round, and keeps each with its question for the task screen. Files attached
-   * to the answers join the task's, so the agent may read them.
+   * to the answers join the task's, so the agent may read them. `change` is the change of model the answer runs with.
    */
-  answer(taskId: string, given: Answer[], files: string[] = []): Task {
+  answer(taskId: string, given: Answer[], files: string[] = [], change?: RunsOn | null): Task {
     const task = this.mustGet(taskId);
     if (!task.question) throw new UserError("error.noQuestion");
     const items = questionItems(task.question);
@@ -599,7 +599,7 @@ export class TaskRunner {
               : `My answer to your question "${task.question.text}": ${answer}`,
           files,
         ),
-        next.next ?? null,
+        change === undefined ? (next.next ?? null) : change,
       );
     return next;
   }
@@ -619,13 +619,13 @@ export class TaskRunner {
    * so it runs again with exactly what it was started with. A change of model waiting on the task counts from here, so
    * a task its AI can't carry on with can go on with the other one.
    */
-  resume(taskId: string): Task {
+  resume(taskId: string, change: RunsOn | null = this.mustGet(taskId).next ?? null): Task {
     const task = this.mustGet(taskId);
     if (this.running.has(taskId)) throw new UserError("error.anyStillWorking");
     if (!task.interrupted && !task.sandboxNotReady) throw new UserError("error.onlyInterrupted");
     // A run started now could write to a file the restore is about to put back.
     if (this.restoring.has(taskId)) throw new UserError("error.waitRestore");
-    const { sessionId, handover } = task.next ? movedTo(task, task.next) : task;
+    const { sessionId, handover } = change ? movedTo(task, change) : task;
     const cutShort = sessionId ? RESUME_PROMPT : handover ? RESUME_HANDED : null;
     const prompt = task.sandboxRun
       ? task.sandboxRun.followUp === RESUME_PROMPT
@@ -634,7 +634,7 @@ export class TaskRunner {
       : task.interrupted
         ? cutShort
         : lastMessageToRun(task);
-    this.launch(taskId, prompt);
+    this.launch(taskId, prompt, change);
     return task;
   }
 
@@ -844,40 +844,44 @@ export class TaskRunner {
   setModel(taskId: string, pick: ModelPick): Promise<Task> {
     // This change's own mark, to tell whether a later one has come since.
     const mark = Symbol();
-    const change = async (): Promise<Task> => {
+    const choose = async (): Promise<{ task: Task; change: RunsOn | null }> => {
       if (this.mustGet(taskId).status === "draft") throw new UserError("error.startFirst");
       const choices = await this.choices();
       const { next: waiting, ...task } = this.mustGet(taskId);
-      // Two quick clicks: the later one counts, even if it's worked out first.
-      if (this.choosing.get(taskId)?.mark !== mark) return this.mustGet(taskId);
       const picked = pickExactly(pick, aiOf(task), choices);
       if (!picked)
         throw "ai" in pick
           ? new UserError("error.modelGone", { model: nameFromId(pick.model) })
           : new UserError("error.aiNotConnected");
       // A reply on its way takes the change it was sent with, so the task won't be on what it is now when this counts.
-      if (this.queued.get(taskId)?.change || !sameRun(picked, runsOn(task)))
-        return this.save({ ...task, next: picked });
+      const change = this.queued.get(taskId)?.change || !sameRun(picked, runsOn(task)) ? picked : null;
+      // Two quick clicks: the later one counts, even if it's worked out first. A message sent between the two still
+      // goes on this one.
+      if (this.choosing.get(taskId)?.mark !== mark) return { task: this.mustGet(taskId), change };
+      if (change) return { task: this.save({ ...task, next: change }), change };
       // It runs on that already, so a change still waiting is taken back. A choice of the three also renames the row, on a
       // task whose model was picked from the full list.
-      if (!waiting && ("ai" in pick || task.choice === picked.choice)) return this.mustGet(taskId);
-      return this.save({ ...task, ...("preset" in pick ? { choice: picked.choice } : {}) });
+      if (!waiting && ("ai" in pick || task.choice === picked.choice)) return { task: this.mustGet(taskId), change };
+      return { task: this.save({ ...task, ...("preset" in pick ? { choice: picked.choice } : {}) }), change };
     };
-    const settled = change();
-    const now = { mark, settled };
+    const chosen = choose();
+    const now = { mark, change: chosen.then((c) => c.change) };
     this.choosing.set(taskId, now);
     const over = () => {
       if (this.choosing.get(taskId) === now) this.choosing.delete(taskId);
     };
-    settled.then(over, over);
-    return settled;
+    now.change.then(over, over);
+    return chosen.then((c) => c.task);
   }
 
-  /** Resolves once a change of model on its way is on the task, so a message sent right after it runs on it. */
-  async modelSettled(taskId: string): Promise<void> {
-    await this.choosing.get(taskId)?.settled.catch(() => {
-      // Whoever asked for the change hears why it failed. The message goes on what the task has.
-    });
+  /**
+   * The change of model that a message sent now runs with, or null for none, once a choice still on its way is worked
+   * out. A choice made while the message waits for that, or for its files, counts from the message after it.
+   */
+  async modelSettled(taskId: string): Promise<RunsOn | null> {
+    const waiting = this.store.getTask(taskId)?.next ?? null;
+    // Whoever asked for the change hears why it failed. The message goes on what the task has.
+    return this.choosing.get(taskId)?.change.catch(() => waiting) ?? waiting;
   }
 
   /** Removes the task from Tost Work. The files it made or used stay where they are. */
