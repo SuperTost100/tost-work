@@ -69,6 +69,8 @@ export function menuTemplate(o: MenuOptions): MenuItemConstructorOptions[] {
     label: t("appMenu.view"),
     submenu: [
       { label: t("appMenu.textBigger"), accelerator: "CmdOrCtrl+Plus", click: () => o.textSize(1) },
+      // Electron's Plus wants Shift, as on a US keyboard. An Italian one has "+" without it, on the key named "=" here.
+      { label: t("appMenu.textBigger"), accelerator: "CmdOrCtrl+=", visible: false, click: () => o.textSize(1) },
       { label: t("appMenu.textSmaller"), accelerator: "CmdOrCtrl+-", click: () => o.textSize(-1) },
       { label: t("appMenu.textNormal"), accelerator: "CmdOrCtrl+0", click: () => o.textSize(0) },
       { type: "separator" },
@@ -111,6 +113,14 @@ export function menuTemplate(o: MenuOptions): MenuItemConstructorOptions[] {
     label: t("appMenu.help"),
     role: "help",
     submenu: [
+      // The window handles the key, wherever the focus is and wherever the keyboard has "/", so it only shows here.
+      // Registered, it would go by the key's place on a US keyboard, which on an Italian one is "ù".
+      {
+        label: t("shortcuts.title"),
+        accelerator: "CmdOrCtrl+/",
+        registerAccelerator: false,
+        click: () => o.show("shortcuts"),
+      },
       { label: t("report.menu"), click: action("report") },
       { label: "tost.one", click: o.openSite },
       ...(isMac ? [] : [{ type: "separator" } as const, about, updates]),

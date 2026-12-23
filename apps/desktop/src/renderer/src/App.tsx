@@ -11,12 +11,14 @@ import { ReportDialog } from "@/components/ReportDialog";
 import { AppResetDialog, ProjectResetDialog } from "@/components/ResetDialog";
 import { SavedToast } from "@/components/SavedToast";
 import { SearchDialog } from "@/components/SearchDialog";
+import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { choosable, hasOwnSkill, SkillPicker } from "@/components/SkillPicker";
 import { useClaudeGate } from "@/components/Unconfined";
 import { WelcomeCard } from "@/components/WelcomeCard";
 import { stageOf } from "@/lib/changelog";
 import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
+import { isSlash } from "@/lib/shortcut";
 import { useAsk, useConfirm } from "@/lib/useConfirm";
 import { useSkillEdits } from "@/lib/useSkillEdits";
 import { useT } from "@/lib/useT";
@@ -171,6 +173,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   const [dialogOpen, setDialogOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   // Closed here at once; the setting that keeps it closed for this stage follows.
   const [welcomeClosed, setWelcomeClosed] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -574,7 +577,19 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       },
     );
   };
+  // Never over a dialog that waits for an answer. The search doesn't, so it gives way.
+  const openShortcuts = () => {
+    if (document.querySelector(':is([role="dialog"], [role="alertdialog"]):not(.search-dlg)')) return;
+    setSearchOpen(false);
+    setShortcutsOpen(true);
+  };
   const onMenu = (action: MenuAction) => {
+    if (action === "shortcuts") return openShortcuts();
+    if (shortcutsOpen) {
+      // A shortcut tried from the card does its work with the card gone, but nothing the card covers is sent.
+      if (action === "send") return;
+      setShortcutsOpen(false);
+    }
     if (action === "toggle-sidebar") toggleSidebar();
     else if (action === "new-task") {
       setRoute({ name: "home" });
@@ -640,14 +655,25 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   // The window handles it, and leaves it to the editors where it makes text bold.
   const toggleHandler = useRef(toggleSidebar);
   toggleHandler.current = toggleSidebar;
+  const shortcutsHandler = useRef(openShortcuts);
+  shortcutsHandler.current = () => (shortcutsOpen ? setShortcutsOpen(false) : openShortcuts());
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase();
-      if ((key !== "b" && key !== "k") || e.shiftKey || e.altKey || e.defaultPrevented) return;
+      if (e.altKey || e.defaultPrevented) return;
       if (isMac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return;
+      // Cmd+/ opens the keyboard shortcuts from anywhere, the editors included, and closes them again. It's the one
+      // key taken with Shift too, as many keyboards have "/" there.
+      if (isSlash(e)) {
+        e.preventDefault();
+        if (!e.repeat) shortcutsHandler.current();
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if ((key !== "b" && key !== "k") || e.shiftKey) return;
       // Cmd+K opens the search from anywhere, the composer included, and closes it again.
       if (key === "k") {
         e.preventDefault();
+        setShortcutsOpen(false);
         setSearchOpen((open) => !open);
         return;
       }
@@ -894,6 +920,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         onChange={(next) => onSettings?.(next)}
         onAbout={() => setRoute({ name: "about", page: "home" })}
         onNews={() => setRoute({ name: "about", page: "news" })}
+        onShortcuts={openShortcuts}
         onReport={() => setReportOpen(true)}
         update={update}
         onRestart={restartForUpdate}
@@ -1090,6 +1117,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           onOpenProject={(id) => setRoute({ name: "project", id })}
         />
       )}
+      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} isMac={isMac} />
       {api && <ReportDialog api={api} open={reportOpen} detailed={current.debug} onOpenChange={setReportOpen} />}
       {api && stage !== "stable" && (
         <WelcomeCard
