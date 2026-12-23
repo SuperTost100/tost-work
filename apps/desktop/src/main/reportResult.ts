@@ -156,7 +156,10 @@ export class ResultReports {
     if (!task) throw new UserError("error.noTask");
     // A task saved for later, or one that failed before the AI started, has no result.
     if (!hasResult(task)) throw new Error("Only a task the AI has started on has a result to report");
-    return task;
+    if (task.sessionId || !task.handover) return task;
+    // Moved to an AI that hasn't started: what's on screen is the one before's.
+    const { auth: _auth, ...rest } = task;
+    return { ...rest, ...task.handover };
   }
 
   card(id: unknown): ResultReportCard {

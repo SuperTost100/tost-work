@@ -69,6 +69,24 @@ function reports(over: Partial<ReportDeps> & { tasks?: Task[] } = {}) {
 const input = { kind: "offensive", note: "It insulted the client.", attach: false };
 
 describe("which channel a task reports on", () => {
+  it("is the AI on screen's while the one the task moved to hasn't started", async () => {
+    const moved = task({
+      provider: "claude",
+      auth: undefined,
+      model: "claude-sonnet-5-5",
+      sessionId: undefined,
+      handover: { provider: "codex", model: "gpt-6.1-terra", sessionId: "thread-123" },
+    });
+    const { funnel, sendFeedback } = stubFunnel();
+    const { reports: r } = reports({ tasks: [moved], feedback: funnel });
+    expect(r.card("t1")).toMatchObject({ maker: "OpenAI", ai: "ChatGPT", model: "gpt-6.1-terra" });
+    await r.report("t1", input);
+    expect(sendFeedback.mock.calls[0]?.slice(0, 2)).toEqual([
+      "codex",
+      expect.objectContaining({ sessionId: "thread-123" }),
+    ]);
+  });
+
   it("is the task's own CLI on a subscription, and the vendor's API on the course key", () => {
     expect(reportProvider(task())).toBe("codex");
     expect(reportProvider(task({ provider: "claude" }))).toBe("claude");

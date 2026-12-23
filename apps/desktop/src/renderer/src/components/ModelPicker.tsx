@@ -1,5 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/Icon";
 import { lastModelChoices, rememberModelChoices } from "@/lib/lastModelChoices";
 import { LanguageContext, useT } from "@/lib/useT";
@@ -7,7 +7,8 @@ import type { TostWorkApi } from "../../../shared/api";
 import type { MessageKey } from "../../../shared/i18n";
 import type { Level, Task } from "../../../shared/model";
 import {
-  choiceFromModel,
+  aiOf,
+  choicesOn,
   EFFORTS,
   effortsFor,
   limitChoices,
@@ -19,8 +20,12 @@ import {
   newestOfEachFamily,
   PRESETS,
   type Preset,
+  pickExactly,
   pickOn,
+  type RunsOn,
   resolvePreset,
+  runsOn,
+  sameRun,
 } from "../../../shared/modelChoice";
 
 const PRESET_ICON: Record<Preset, string> = { fast: "flash", balanced: "balance", thorough: "brain" };
@@ -33,30 +38,12 @@ function useEffortWord() {
 }
 
 /**
- * What a started task runs on, for its side panel row: the choice the user made as the row's title, then the model and
- * reasoning level behind it, at every level, so people learn which AI does the work. "Personalizzato" for a model
- * picked from the full list; a task from before choices were kept is titled "Modello".
- */
-export function ModelUsed({ task }: { task: Pick<Task, "choice" | "model" | "effort"> }) {
-  const t = useT();
-  const lang = useContext(LanguageContext);
-  const effortWord = useEffortWord();
-  const choice = task.choice ?? choiceFromModel(task.model, task.effort);
-  const title = t(choice === "custom" ? "model.custom" : `model.${choice}`);
-  return (
-    <>
-      <span className="k">{title}</span>
-      <span className="v">{`${nameFromId(task.model)} · ${effortWord(task.effort).toLocaleLowerCase(lang)}`}</span>
-    </>
-  );
-}
-
-/**
  * The models on offer, for a picker. A new picker starts with the ones loaded last, since Home mounts the picker anew at
  * every visit and the lists take seconds to read. `load` reads them again, as each opening of a menu does, since an AI
- * may have been signed in or out since; a call that fails keeps the lists already loaded.
+ * may have been signed in or out since; a call that fails keeps the lists already loaded. With `eager` false only the
+ * openings read them, for a menu that says what it runs on without them.
  */
-function useChoices(api: TostWorkApi, level: Level) {
+function useChoices(api: TostWorkApi, level: Level, eager = true) {
   const [loaded, setChoices] = useState<ModelChoices | null>(lastModelChoices);
   // The main process already limits the lists to the level. This covers the ones remembered from before it changed.
   const choices = useMemo(() => loaded && limitChoices(loaded, level), [loaded, level]);
@@ -74,8 +61,8 @@ function useChoices(api: TostWorkApi, level: Level) {
     [api],
   );
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (eager) void load();
+  }, [load, eager]);
   return { choices, load };
 }
 
@@ -212,11 +199,125 @@ export function ModelPicker({
   );
 }
 
-/** The three choices, each with the model and level behind it, as radio items of the group around them. */
-function PresetItems({ modelLine }: { modelLine: (preset: Preset) => string | null }) {
+/** What a task's model row needs of the task. */
+type OnModel = Pick<Task, "provider" | "auth" | "model" | "effort" | "choice" | "next">;
+
+/**
+ * What a started task runs on, as a row of its side panel with Change: the choice the user made, then the model and
+ * reasoning level behind it, at every level of the app, so people learn which AI does the work. "Custom" is a model
+ * picked from the full list. Its menu is the task box's: the three choices stay on the AI the task is on, and the full
+ * list has every AI's models. A change counts from the user's next message, and the row says so until then.
+ */
+export function TaskModel({
+  api,
+  task,
+  level,
+  onChange,
+}: {
+  api: TostWorkApi;
+  task: OnModel;
+  level: Level;
+  /** Resolves once the change is on the task, or was refused. */
+  onChange: (pick: ModelPick) => Promise<unknown>;
+}) {
+  const t = useT();
+  const { choices, load } = useChoices(api, level, false);
+  const [open, setOpen] = useState(false);
+  const [all, setAll] = useState(false);
+  // The pick being saved shows at once: the main process reads the AIs' models first, which can take seconds.
+  const [saving, setSaving] = useState<ModelPick | null>(null);
+  const latest = useRef<ModelPick | null>(null);
+  const now = runsOn(task);
+  const own = useMemo(() => choices && choicesOn(aiOf(task), choices), [choices, task]);
+  const chosen = saving && choices && pickExactly(saving, aiOf(task), choices);
+  const shown: RunsOn = chosen ?? task.next ?? now;
+  const pending = chosen ? !sameRun(chosen, now) : task.next !== undefined;
+  const { presetLine, effortWord, lower } = usePickText(own, level);
+  const modelLine = (preset: Preset) => {
+    const line = presetLine(preset);
+    return line && `${line.model} · ${lower(line.effort)}`;
+  };
+  const change = (pick: ModelPick) => {
+    latest.current = pick;
+    setSaving(pick);
+    void onChange(pick).finally(() => latest.current === pick && setSaving(null));
+  };
+  // In the full list only the model the task is on is marked, never one standing in for it.
+  const ai = aiOf(shown);
+  const listed = choices?.lists.find((l) => l.ai === ai);
+  const model = listed?.models.find((m) => m.id === shown.model);
+  const selected = listed && model ? { ai, provider: listed.provider, model, effort: shown.effort } : null;
+  // Its AI was signed out, or its key removed, since the task started.
+  const gone = choices !== null && own === null;
+
+  return (
+    <Menu.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) {
+          setAll(false);
+          void load();
+        }
+      }}
+    >
+      <Menu.Trigger className="setrow press model-row">
+        <Icon name="chip" />
+        <span className="grow">
+          <span className="k">{t(shown.choice === "custom" ? "model.custom" : `model.${shown.choice}`)}</span>
+          <span className="v">{`${nameFromId(shown.model)} · ${lower(effortWord(shown.effort))}`}</span>
+          {pending && <span className="v">{t("task.skillNext")}</span>}
+        </span>
+        <span className="act">{t("task.skillChange")}</span>
+      </Menu.Trigger>
+      <Menu.Portal>
+        {/* Beside the panel, over the conversation: from the row's edge, past the panel's padding and border. */}
+        <Menu.Positioner
+          side="left"
+          sideOffset={25}
+          align="center"
+          collisionAvoidance={{ side: "none", align: "shift", fallbackAxisSide: "none" }}
+        >
+          <Menu.Popup className={all ? "menu model-menu all" : "menu model-menu"}>
+            {all && choices ? (
+              <>
+                <FullList
+                  choices={choices}
+                  selected={selected}
+                  effortWord={effortWord}
+                  back={t("model.back")}
+                  onBack={() => setAll(false)}
+                  onPick={change}
+                />
+                <p className="menu-note">{t("model.nextAny")}</p>
+              </>
+            ) : (
+              <>
+                <Menu.RadioGroup
+                  value={shown.choice === "custom" ? "" : shown.choice}
+                  onValueChange={(value: Preset) => change({ preset: value })}
+                >
+                  <PresetItems modelLine={modelLine} off={gone} />
+                </Menu.RadioGroup>
+                <ChooseModel choices={choices} onClick={() => setAll(true)} />
+                <p className="menu-note">{t(gone ? "error.aiNotConnected" : "skillPick.next")}</p>
+              </>
+            )}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
+/**
+ * The three choices, each with the model and level behind it, as radio items of the group around them. `off` greys
+ * them out, where the AI they run on isn't connected.
+ */
+function PresetItems({ modelLine, off = false }: { modelLine: (preset: Preset) => string | null; off?: boolean }) {
   const t = useT();
   return PRESETS.map((preset) => (
-    <Menu.RadioItem key={preset} value={preset} className="menu-item model-item" closeOnClick>
+    <Menu.RadioItem key={preset} value={preset} className="menu-item model-item" closeOnClick disabled={off}>
       <Icon name={PRESET_ICON[preset]} className="model-icon" />
       <span className="model-text">
         <b>{t(`model.${preset}`)}</b>

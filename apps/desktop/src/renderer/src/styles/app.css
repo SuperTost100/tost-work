@@ -3225,6 +3225,28 @@ label.opt input {
   min-height: 0;
   min-width: 0;
 }
+/* Another AI took the task over: said between the messages, on a line across the conversation. */
+.turn-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 26px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--t3);
+  text-align: center;
+}
+.turn-note::before,
+.turn-note::after {
+  content: "";
+  flex: 1;
+  min-width: 24px;
+  height: 1px;
+  background: var(--line);
+}
+.turn-note span {
+  max-width: 430px;
+}
 .agent {
   font-size: 15px;
   line-height: 1.6;
@@ -7165,7 +7187,8 @@ progress.upbar::-webkit-progress-value {
   background: var(--sel);
   color: var(--ink);
 }
-.skill-menu .menu-note {
+/* When a change counts, under a started task's choices. */
+:is(.skill-menu, .model-menu) .menu-note {
   margin-top: 5px;
   padding-top: 9px;
   border-top: 1px solid var(--line-2);

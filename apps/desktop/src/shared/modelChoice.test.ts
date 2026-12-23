@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   choiceFromModel,
   choiceOf,
+  choicesOn,
   effortsFor,
   isModelPick,
   limitChoices,
@@ -12,6 +13,7 @@ import {
   nameFromId,
   nearestEffort,
   newestOfEachFamily,
+  pickExactly,
   pickOn,
   providerDefault,
   resolvePreset,
@@ -372,5 +374,33 @@ describe("choiceFromModel", () => {
     // Thorough ran on GPT-6.1 Sol up to 0.0.36-dev.
     expect(choiceFromModel("gpt-6.1-sol", "high")).toBe("thorough");
     expect(choiceFromModel("gpt-6.1-sol", "medium")).toBe("custom");
+  });
+});
+
+describe("a started task's pick", () => {
+  it("puts the three choices on the AI the task is on, whatever the default is", () => {
+    expect(choicesOn("claude", SAMPLE_CHOICES)).toMatchObject({ ai: "claude", provider: "claude" });
+    expect(pickExactly({ preset: "balanced" }, "claude", SAMPLE_CHOICES)).toEqual({
+      provider: "claude",
+      model: "claude-sonnet-5-5",
+      effort: "high",
+      choice: "balanced",
+    });
+  });
+
+  it("puts a model from the full list on its own AI, at the nearest level the app offers", () => {
+    const pick = { ai: "claude", model: "claude-opus-5-5", effort: "max" } as const;
+    expect(pickExactly(pick, "chatgpt", limitChoices(SAMPLE_CHOICES, "beginner"))).toEqual({
+      provider: "claude",
+      model: "claude-opus-5-5",
+      effort: "xhigh",
+      choice: "custom",
+    });
+  });
+
+  it("gives nothing, rather than a stand-in, for a model or an AI that isn't on offer", () => {
+    expect(pickExactly({ ai: "claude", model: "claude-opus-4", effort: "high" }, "claude", SAMPLE_CHOICES)).toBeNull();
+    expect(pickExactly({ ai: "key", model: "gpt-6.2-sol", effort: "high" }, "chatgpt", SAMPLE_CHOICES)).toBeNull();
+    expect(pickExactly({ preset: "fast" }, "key", SAMPLE_CHOICES)).toBeNull();
   });
 });

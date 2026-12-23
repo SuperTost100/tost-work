@@ -15,12 +15,19 @@ import type {
 } from "../../shared/model";
 import { type Answer, answeredOf, answerFor, answersText, BRIEF_MAX, questionItems } from "../../shared/model";
 import {
+  aiOf,
   type Choice,
   choiceOf,
   DEFAULT_PICK,
   type ModelChoices,
   type ModelPick,
+  movedTo,
+  nameFromId,
   PRESET_MODELS,
+  pickExactly,
+  type RunsOn,
+  runsOn,
+  sameRun,
 } from "../../shared/modelChoice";
 import { applyEvent, resume } from "../../shared/reduce";
 import { inside } from "../files";
@@ -133,6 +140,10 @@ function lastMessageToRun(task: Task): string | null {
 export const RESUME_PROMPT =
   "Tost Work closed while you were working on this task, so your last turn was cut short. Check what you had already done in the folder, then carry on where you left off.";
 
+/** The same for an AI that takes the task over at that point: the record it gets with it is in handover.ts. */
+export const RESUME_HANDED =
+  "Note from Tost Work: it closed before the user's last request in the record was finished. Check in the folder what was already done, then finish that request.";
+
 /** A line in the app's debug log. */
 export type AppLog = (level: "info" | "warn" | "error", message: string, detail?: unknown) => void;
 
@@ -153,8 +164,13 @@ export class TaskRunner {
   private ended = new Map<string, Promise<void>>();
   /** Projects being removed, which take no new task. */
   private removing = new Set<string>();
-  /** A reply that came while the run that asked was still ending its turn. It starts the next run. */
-  private queued = new Map<string, string>();
+  /**
+   * A reply that came while the run that asked was still ending its turn. It starts the next run, on the change of
+   * model that was waiting when the user sent it.
+   */
+  private queued = new Map<string, { prompt: string; change: RunsOn | null }>();
+  /** The latest change of model asked for on each task, while the AIs' models are read for it. */
+  private choosing = new Map<string, { mark: symbol; settled: Promise<unknown> }>();
   /** Tasks whose decision is being carried out, so a double click can't trash or copy twice. */
   private deciding = new Set<string>();
   /** Tasks with a restore under way, so a double click can't record two copies from one snapshot. */
@@ -273,10 +289,20 @@ export class TaskRunner {
 
   /**
    * Runs the task to the end. Resolves with the final task; questions pause it until `answer` is called.
-   * Pass the user's message as `followUp` to continue a task that already finished.
+   * Pass the user's message as `followUp` to continue a task that already finished. The run takes the change of model
+   * waiting on the task, or `change` when given: null leaves it waiting, for a run the user's message didn't start.
    */
-  async start(taskId: string, followUp: string | null = null): Promise<Task> {
+  async start(
+    taskId: string,
+    followUp: string | null = null,
+    change: RunsOn | null | undefined = this.mustGet(taskId).next,
+  ): Promise<Task> {
     let task = this.mustGet(taskId);
+    if (change) {
+      const { next, ...now } = movedTo(task, change);
+      // A change made after the message was sent waits for the one after it.
+      task = next && !sameRun(next, change) ? { ...now, next } : now;
+    }
     const workdir = task.workdir;
     if (this.running.has(taskId)) throw new UserError("error.alreadyRunning");
     const project: Project | null = task.projectId ? (this.store.getProject(task.projectId) ?? null) : null;
@@ -413,13 +439,13 @@ export class TaskRunner {
     );
     const next = this.queued.get(taskId);
     this.queued.delete(taskId);
-    if (next !== undefined && task.status !== "stopped" && task.status !== "failed") this.launch(taskId, next);
+    if (next && task.status !== "stopped" && task.status !== "failed") this.launch(taskId, next.prompt, next.change);
     return task;
   }
 
   /** Starts the task without waiting for it. A failure the task couldn't record itself is logged, so it can't crash the app. */
-  launch(taskId: string, followUp: string | null = null): void {
-    this.start(taskId, followUp).catch((err: unknown) => {
+  launch(taskId: string, followUp: string | null = null, change?: RunsOn | null): void {
+    this.start(taskId, followUp, change).catch((err: unknown) => {
       console.error(`Task ${taskId} failed and its state couldn't be saved`, err);
       this.log("error", `Task ${taskId} failed and its state couldn't be saved`, err);
     });
@@ -573,20 +599,25 @@ export class TaskRunner {
               : `My answer to your question "${task.question.text}": ${answer}`,
           files,
         ),
+        next.next ?? null,
       );
     return next;
   }
 
-  /** Sends the user's reply to an agent that ended its turn to wait for it, now or once the turn has ended. */
-  private continueWith(taskId: string, prompt: string): void {
-    if (this.running.has(taskId)) this.queued.set(taskId, prompt);
-    else this.launch(taskId, prompt);
+  /**
+   * Sends the user's reply to an agent that ended its turn to wait for it, now or once the turn has ended. `change` is
+   * the change of model the reply brings with it, or null for none.
+   */
+  private continueWith(taskId: string, prompt: string, change: RunsOn | null): void {
+    if (this.running.has(taskId)) this.queued.set(taskId, { prompt, change });
+    else this.launch(taskId, prompt, change);
   }
 
   /**
    * Carries on with a task that stopped when Tost Work closed. With a conversation to go back to, the agent is told why
    * it stopped; without one, the brief runs again from the start. A run the sandbox check stopped never reached its AI,
-   * so it runs again with exactly what it was started with.
+   * so it runs again with exactly what it was started with. A change of model waiting on the task counts from here, so
+   * a task its AI can't carry on with can go on with the other one.
    */
   resume(taskId: string): Task {
     const task = this.mustGet(taskId);
@@ -594,12 +625,14 @@ export class TaskRunner {
     if (!task.interrupted && !task.sandboxNotReady) throw new UserError("error.onlyInterrupted");
     // A run started now could write to a file the restore is about to put back.
     if (this.restoring.has(taskId)) throw new UserError("error.waitRestore");
+    const { sessionId, handover } = task.next ? movedTo(task, task.next) : task;
+    const cutShort = sessionId ? RESUME_PROMPT : handover ? RESUME_HANDED : null;
     const prompt = task.sandboxRun
-      ? task.sandboxRun.followUp
+      ? task.sandboxRun.followUp === RESUME_PROMPT
+        ? cutShort
+        : task.sandboxRun.followUp
       : task.interrupted
-        ? task.sessionId
-          ? RESUME_PROMPT
-          : null
+        ? cutShort
         : lastMessageToRun(task);
     this.launch(taskId, prompt);
     return task;
@@ -712,7 +745,8 @@ export class TaskRunner {
         for (const copy of kept) waiting.push({ kept: copy, listed: listed.get(copy.path), next: !live });
         this.unconfirmed.set(taskId, waiting);
       }
-      if (!live) this.continueWith(taskId, decisionNote(approval, choice));
+      // A decision isn't a message, and only the AI that asked knows the change it's about: it carries on.
+      if (!live) this.continueWith(taskId, decisionNote(approval, choice), null);
       return next;
     } finally {
       this.deciding.delete(taskId);
@@ -799,6 +833,51 @@ export class TaskRunner {
   setSkill(taskId: string, skill: string | null): Task {
     const { skill: _old, ...task } = this.mustGet(taskId);
     return this.save({ ...task, ...(skill ? { skill } : {}) });
+  }
+
+  /**
+   * Changes what a started task runs on from the user's next message. A run under way keeps its model. The three
+   * choices stay on the AI the task is on now, and a model from the full list can be the other AI's. Choosing what the
+   * task already runs on takes back a change still waiting. A pick that isn't on offer is refused, since another model
+   * would be one the user didn't choose.
+   */
+  setModel(taskId: string, pick: ModelPick): Promise<Task> {
+    // This change's own mark, to tell whether a later one has come since.
+    const mark = Symbol();
+    const change = async (): Promise<Task> => {
+      if (this.mustGet(taskId).status === "draft") throw new UserError("error.startFirst");
+      const choices = await this.choices();
+      const { next: waiting, ...task } = this.mustGet(taskId);
+      // Two quick clicks: the later one counts, even if it's worked out first.
+      if (this.choosing.get(taskId)?.mark !== mark) return this.mustGet(taskId);
+      const picked = pickExactly(pick, aiOf(task), choices);
+      if (!picked)
+        throw "ai" in pick
+          ? new UserError("error.modelGone", { model: nameFromId(pick.model) })
+          : new UserError("error.aiNotConnected");
+      // A reply on its way takes the change it was sent with, so the task won't be on what it is now when this counts.
+      if (this.queued.get(taskId)?.change || !sameRun(picked, runsOn(task)))
+        return this.save({ ...task, next: picked });
+      // It runs on that already. A choice of the three still gives the task its name, as a model picked by hand that
+      // is also behind one of them has none.
+      if (!waiting && ("ai" in pick || task.choice === picked.choice)) return this.mustGet(taskId);
+      return this.save({ ...task, ...("preset" in pick ? { choice: picked.choice } : {}) });
+    };
+    const settled = change();
+    const now = { mark, settled };
+    this.choosing.set(taskId, now);
+    const over = () => {
+      if (this.choosing.get(taskId) === now) this.choosing.delete(taskId);
+    };
+    settled.then(over, over);
+    return settled;
+  }
+
+  /** Resolves once a change of model on its way is on the task, so a message sent right after it runs on it. */
+  async modelSettled(taskId: string): Promise<void> {
+    await this.choosing.get(taskId)?.settled.catch(() => {
+      // Whoever asked for the change hears why it failed. The message goes on what the task has.
+    });
   }
 
   /** Removes the task from Tost Work. The files it made or used stay where they are. */

@@ -1,6 +1,6 @@
 /** The data Tost Work keeps about projects and tasks. Shared by the main process and the interface. */
 
-import type { Choice, ModelPick } from "./modelChoice";
+import type { Choice, ModelPick, RunsOn } from "./modelChoice";
 import type { SandboxReadiness } from "./sandbox";
 import type { JobSchedule } from "./schedule";
 
@@ -144,9 +144,11 @@ export const RESULT_KINDS: readonly ResultKind[] = ["offensive", "dangerous", "s
 export const REPORT_NOTE_MAX = 2000;
 /**
  * True once the AI's conversation for the task has started. From then on its words are on screen, also while it is
- * still writing, and they stay reportable after a stop or a failure, which clear a question it asked.
+ * still writing, and they stay reportable after a stop or a failure, which clear a question it asked. A task that
+ * moved to another AI still shows the first one's words until the new one starts.
  */
-export const hasResult = (task: Pick<Task, "sessionId">): boolean => Boolean(task.sessionId);
+export const hasResult = (task: Pick<Task, "sessionId" | "handover">): boolean =>
+  Boolean(task.sessionId ?? task.handover?.sessionId);
 
 /** A file's modification time and size, as `stat` reports them. */
 export interface FileStamp {
@@ -233,6 +235,14 @@ export const MAX_LINE_IDS = 50;
 /** The most activity lines a task keeps; older ones drop off. */
 export const MAX_ACTIVITY = 300;
 
+/** An AI that took a started task over from another one. */
+export interface Takeover {
+  provider: AgentProvider;
+  auth?: "key";
+  /** How many messages the task had, so the line shows between those and the next. */
+  msg: number;
+}
+
 export interface Task {
   id: string;
   /** null for a quick edit, which has no project. */
@@ -251,6 +261,19 @@ export interface Task {
   /** What the user chose it to run on: one of the three choices, or a model from the full list. Missing on tasks from
    * before 0.0.21. */
   choice?: Choice;
+  /**
+   * What the user changed a started task to run on, until the run their next message starts takes it. Missing while
+   * nothing is waiting.
+   */
+  next?: RunsOn;
+  /**
+   * What the task ran on before it moved to the AI it's on now, until that one's conversation starts. Its first prompt
+   * then carries the messages so far (handover.ts), because it can't open the other's conversation. It counts only
+   * while there's no `sessionId`.
+   */
+  handover?: Pick<Task, "auth" | "model" | "sessionId"> & { provider: AgentProvider };
+  /** Where another AI took the task over, for the line in the conversation. Missing when none did. */
+  takeovers?: Takeover[];
   status: TaskStatus;
   steps: Step[];
   files: FileChange[];

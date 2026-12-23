@@ -3201,3 +3201,37 @@ describe("a skill's trial deleting files", () => {
     ]);
   });
 });
+
+describe("a task another AI takes over", () => {
+  const messages: Task["messages"] = [
+    { from: "user", text: "Write the proposal", at: "" },
+    { from: "agent", text: "It's in Proposta.docx.", at: "" },
+    { from: "user", text: "Shorter", at: "", followUp: true },
+  ];
+
+  it.each([
+    ["claude", "claude-sonnet-5-5", "codex", "ChatGPT"],
+    ["codex", "gpt-6-sol", "claude", "Claude"],
+  ] as const)(
+    "starts %s on a new conversation, with the messages so far and the instructions",
+    async (provider, model, before, name) => {
+      const { inputs, run } = setup(async () => ({ text: "Done." }));
+      const handover = { provider: before, model: "m", sessionId: "s1" };
+      await run(task({ provider, model, messages, handover }), "Shorter");
+      const input = inputs[0];
+      expect(input?.sessionId).toBeUndefined();
+      expect(input?.selection).toMatchObject({ provider });
+      expect(input?.prompt).toContain(`with ${name}`);
+      expect(input?.prompt).toContain("[Answer]\nIt's in Proposta.docx.");
+      expect(input?.prompt).toMatch(/What to act on now:\n\nShorter$/);
+      expect(input?.system).toContain("use Italian.");
+    },
+  );
+
+  it("sends only the message once the new AI's conversation has started", async () => {
+    const { inputs, run } = setup(async () => ({ text: "Done." }));
+    const handover = { provider: "codex" as const, model: "m", sessionId: "s1" };
+    await run(task({ provider: "claude", messages, handover, sessionId: "s2" }), "Shorter");
+    expect(inputs[0]).toMatchObject({ prompt: "Shorter", sessionId: "s2" });
+  });
+});

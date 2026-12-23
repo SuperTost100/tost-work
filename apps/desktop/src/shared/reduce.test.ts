@@ -166,3 +166,35 @@ describe("applyEvent failed", () => {
     expect(again.updateCli).toBe("codex");
   });
 });
+
+describe("applyEvent session", () => {
+  const moved = {
+    status: "running",
+    provider: "claude",
+    messages: [{}, {}, {}],
+    handover: { provider: "codex", model: "gpt-6.1-terra", sessionId: "s1" },
+  } as unknown as Task;
+  const session = { type: "session", sessionId: "s2" } as const;
+
+  it("marks where another AI took the task over, and ends the handover", () => {
+    const next = applyEvent({ ...moved, takeovers: [{ provider: "codex", msg: 1 }] }, session, "t");
+    expect(next.sessionId).toBe("s2");
+    expect(next).not.toHaveProperty("handover");
+    expect(next.takeovers).toEqual([
+      { provider: "codex", msg: 1 },
+      { provider: "claude", msg: 3 },
+    ]);
+  });
+
+  it("marks nothing when the task came back to the AI that answered last", () => {
+    const next = applyEvent({ ...moved, provider: "codex" }, session, "t");
+    expect(next).toMatchObject({ sessionId: "s2" });
+    expect(next).not.toHaveProperty("handover");
+    expect(next).not.toHaveProperty("takeovers");
+  });
+
+  it("tells the course key from the subscription", () => {
+    const next = applyEvent({ ...moved, provider: "codex", auth: "key" }, session, "t");
+    expect(next.takeovers).toEqual([{ provider: "codex", auth: "key", msg: 3 }]);
+  });
+});

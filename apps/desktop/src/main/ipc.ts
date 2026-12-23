@@ -223,7 +223,12 @@ export function registerIpc(
   handle(IPC.tasksListAll, () => store.listAllTasks());
   handle(IPC.tasksSearch, (_e, query: unknown) => store.searchTasks(text(query, "query", 200)));
   handle(IPC.projectsOverviews, () => store.projectOverviews());
-  handle(IPC.tasksGet, (_e, id: unknown) => store.getTask(text(id, "id", 100)) ?? null);
+  handle(IPC.tasksGet, async (_e, id: unknown) => {
+    const taskId = text(id, "id", 100);
+    // The notice before a run on Claude on Windows asks what the task runs on next.
+    await runner.modelSettled(taskId);
+    return store.getTask(taskId) ?? null;
+  });
   handle(IPC.tasksDraft, (_e, id: unknown) => runner.draft(text(id, "id", 100)));
 
   // A new task's brief, project and folder. A task without a project works in a temporary folder of its own, as a
@@ -283,6 +288,7 @@ export function registerIpc(
   // then refuses the message, for example because it's working, the copies go again.
   const withAttached = async <T>(taskId: string, given: unknown, use: (files: string[]) => T): Promise<T> => {
     const files = paths(given, "attachments");
+    await runner.modelSettled(taskId);
     const task = store.getTask(taskId);
     if (!task) throw new UserError("error.noTask");
     const copies = task.projectId === null && files.length ? await copyInto(files, task.workdir) : null;
@@ -300,7 +306,11 @@ export function registerIpc(
     return withAttached(taskId, files, (attached) => runner.answer(taskId, given, attached));
   });
   handle(IPC.tasksStop, (_e, id: unknown) => runner.stop(text(id, "id", 100)));
-  handle(IPC.tasksResume, (_e, id: unknown) => runner.resume(text(id, "id", 100)));
+  handle(IPC.tasksResume, async (_e, id: unknown) => {
+    const taskId = text(id, "id", 100);
+    await runner.modelSettled(taskId);
+    return runner.resume(taskId);
+  });
   handle(IPC.tasksDecide, (_e, id: unknown, decision: unknown) => {
     if (!DECISIONS.includes(decision as Decision)) throw new Error(`decision must be one of ${DECISIONS.join(", ")}`);
     return runner.decide(text(id, "id", 100), decision as Decision);
@@ -405,6 +415,11 @@ export function registerIpc(
   handle(IPC.tasksSetSkill, (_e, id: unknown, skill: unknown) =>
     runner.setSkill(text(id, "id", 100), skillInput(skill) ?? null),
   );
+  handle(IPC.tasksSetModel, (_e, id: unknown, pick: unknown) => {
+    const chosen = pickInput({ pick });
+    if (!chosen) throw new Error("pick must be one of the three choices or a model");
+    return runner.setModel(text(id, "id", 100), chosen);
+  });
   handle(IPC.tasksReportCard, (_e, id: unknown) => reports.card(id));
   handle(IPC.tasksReportResult, (_e, id: unknown, input: unknown) => reports.report(id, input));
   handle(IPC.tasksReveal, async (_e, id: unknown) => {
