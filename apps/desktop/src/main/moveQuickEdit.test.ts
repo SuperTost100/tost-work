@@ -317,6 +317,18 @@ describe("moving a quick edit into a project", () => {
     expect(await tree(elsewhere)).toEqual({ "quote.docx": "theirs" });
   });
 
+  it("keeps the files a message points to, under their new names and where the ones that stay are", async () => {
+    const elsewhere = join(base, "list.pdf");
+    await put(work, { "logo.png": "mine" });
+    await put(project, { "logo.png": "theirs" });
+    const text = `Use [logo.png](<./logo.png>), [old.png](<./old.png>) and [list.pdf](<${elsewhere}>)`;
+    save({ brief: text, attachments: [join(work, "logo.png")], messages: [{ from: "user", text, at: AT }] });
+    const now = `Use [logo 2.png](<./logo 2.png>), [old.png](<${join(work, "old.png")}>) and [list.pdf](<${elsewhere}>)`;
+    const moved = await setup().move();
+    expect(moved.messages[0]?.text).toBe(now);
+    expect(moved.brief).toBe(now);
+  });
+
   it("names the files' new places in a message a sandbox held back", async () => {
     await put(work, { "logo.png": "l" });
     await put(project, { "logo.png": "theirs" });

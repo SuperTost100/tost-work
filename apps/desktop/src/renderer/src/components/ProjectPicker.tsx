@@ -1,4 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
+import { useBoxMenu } from "@/lib/boxMenus";
 import { Icon } from "@/lib/Icon";
 import { useT } from "@/lib/useT";
 import type { Project } from "../../../shared/model";
@@ -18,16 +19,17 @@ export function ProjectPicker({
   allowNone?: boolean;
 }) {
   const t = useT();
+  const { open, onOpenChange, finalFocus } = useBoxMenu("project");
   const current = projects.find((p) => p.id === value);
   return (
-    <Menu.Root>
+    <Menu.Root open={open} onOpenChange={onOpenChange}>
       <Menu.Trigger className="pick">
         <b>{current?.name ?? t("composer.noProject")}</b>
         <Icon name="down" />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner sideOffset={6} align="start">
-          <Menu.Popup className="menu">
+          <Menu.Popup className="menu" finalFocus={finalFocus}>
             {allowNone && (
               <Menu.Item className="menu-item" onClick={() => onChange(null)}>
                 {t("composer.noProject")}

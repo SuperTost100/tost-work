@@ -14,6 +14,8 @@ import { SearchDialog } from "@/components/SearchDialog";
 import { choosable, hasOwnSkill, SkillPicker } from "@/components/SkillPicker";
 import { useClaudeGate } from "@/components/Unconfined";
 import { WelcomeCard } from "@/components/WelcomeCard";
+import { type BoxAction, type BoxOffers, projectFolder, type SkillOffers } from "@/lib/boxList";
+import { menuAction } from "@/lib/boxMenus";
 import { stageOf } from "@/lib/changelog";
 import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
@@ -222,7 +224,13 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   };
   const pickerFor = (projectId: string | null) =>
     api && (
-      <ModelPicker api={api} pick={pickFor(projectId)} level={current.level} onChange={changePickFor(projectId)} />
+      <ModelPicker
+        api={api}
+        pick={pickFor(projectId)}
+        level={current.level}
+        onChange={changePickFor(projectId)}
+        menu="model"
+      />
     );
   const changeProjectPick = (id: string, modelPick: ModelPick | null) => {
     // The one-off pick was made against the AI the project had: a new AI is the next task's start again.
@@ -435,6 +443,18 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     ownSkills && (
       <SkillPicker skills={ownSkills} projectId={projectId} value={skillIn(projectId)} onChange={setNewSkill} />
     );
+
+  // What "/" and "@" list in the task boxes (#228).
+  const skillOffers: SkillOffers = (projectId, chosen, onChoose) =>
+    skillsOn ? { all: skills, projectId, chosen, onChoose, onNew: () => openSkill(skillEdits.start().id) } : undefined;
+  const newTaskOffers = (projectId: string | null, actions: BoxAction[]): BoxOffers => ({
+    skills: skillOffers(projectId, skillIn(projectId), setNewSkill),
+    actions,
+    folder: projectFolder(
+      api,
+      projects.find((p) => p.id === projectId),
+    ),
+  });
 
   const openProjectId = route.name === "project" ? route.id : null;
   useEffect(() => {
@@ -732,6 +752,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         onNewProject={() => setDialogOpen(true)}
         modelPicker={pickerFor(homeProjectId)}
         skillPicker={skillPickerFor(homeProjectId)}
+        offers={newTaskOffers(homeProjectId, [menuAction(t, "project"), menuAction(t, "model")])}
       />
     );
   } else if (route.name === "projects") {
@@ -803,6 +824,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         }
         modelPicker={pickerFor(project.id)}
         skillPicker={skillPickerFor(project.id)}
+        offers={newTaskOffers(project.id, [menuAction(t, "model")])}
         folderThere={api ? () => api.projects.folderThere(project.id) : undefined}
         onChooseFolder={() => chooseFolder(project.id)}
         skillsSummary={skillsSummary(project.id)}
@@ -852,6 +874,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           onModel={(pick) => api.tasks.setModel(task.id, pick).then(addTask, report)}
           skills={ownSkills}
           onSkill={(skill) => void api.tasks.setSkill(task.id, skill).then(addTask, report)}
+          skillOffers={skillOffers}
           projects={projects}
           allowNoProject={quickEdit}
           onNewProject={() => setDialogOpen(true)}

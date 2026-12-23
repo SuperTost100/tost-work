@@ -113,6 +113,18 @@ describe("readablePath", () => {
     await expect(readablePath(base([{ path, kind: "delete", role: "made" }]), path)).rejects.toThrow(/isn't part/);
   });
 
+  it("allows a file one of the user's messages points to, and still none outside the folder", async () => {
+    const path = join(work, "Proposta.docx");
+    const said = (from: "user" | "agent", text: string) => ({ ...base([]), messages: [{ from, text, at: "" }] });
+    const chip = "Read [Proposta.docx](<./Proposta.docx>)";
+    await expect(readablePath(said("user", chip), path)).resolves.toMatch(/Proposta\.docx$/);
+    await expect(readablePath(said("agent", chip), path)).rejects.toThrow(/isn't part/);
+    const out = join(root, "secret.txt");
+    await expect(readablePath(said("user", `[secret.txt](<${out}>)`), out)).rejects.toThrow(/outside/);
+    const link = join(work, "link.txt");
+    await expect(readablePath(said("user", "[link.txt](<./link.txt>)"), link)).rejects.toThrow(/outside/);
+  });
+
   it("allows a name that starts with two dots", async () => {
     const path = join(work, "..notes.md");
     await writeFile(path, "x");

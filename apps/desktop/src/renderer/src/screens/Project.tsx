@@ -2,6 +2,7 @@ import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { messageHtml, messagePlain } from "@/components/AgentMessage";
 import { type Attachments, Composer } from "@/components/Composer";
 import { TaskTag } from "@/components/TaskTag";
+import type { BoxOffers } from "@/lib/boxList";
 import { Icon } from "@/lib/Icon";
 import { useT } from "@/lib/useT";
 import { editableTitle, RenameField } from "@/shell/Sidebar";
@@ -28,6 +29,7 @@ export function Project({
   onEditInstructions,
   modelPicker,
   skillPicker,
+  offers,
   projectAi,
   folderThere,
   onChooseFolder,
@@ -64,6 +66,8 @@ export function Project({
   modelPicker?: React.ReactNode;
   /** The skill the task about to start follows, at the left of the row under the task box. */
   skillPicker?: React.ReactNode;
+  /** What "/" and "@" list in the box. */
+  offers?: BoxOffers;
   /** The row with the AI the project's new tasks start on. */
   projectAi?: React.ReactNode;
   /** Whether the project's folder is there. Missing in a window without the app behind it. */
@@ -136,7 +140,8 @@ export function Project({
               value={brief}
               onChange={onBriefChange}
               onSubmit={onStart}
-              placeholder={t("composer.newIn", { name: project.name })}
+              label={t("composer.newIn", { name: project.name })}
+              offers={offers}
               attach={attach}
               sendLabel={t("composer.start")}
               minHeight={56}

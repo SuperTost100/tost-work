@@ -4,7 +4,7 @@ import { extname, join } from "node:path";
 import type { FileStamp } from "../../shared/model";
 import type { TaskLog } from "../debugLog";
 import { UserError } from "../userError";
-import type { Answer, Question } from "./listingHelper";
+import type { Answer, Limits, Question } from "./listingHelper";
 
 /**
  * The most entries a folder listing reads. A bigger folder gets no listing, and then every file in it counts as there
@@ -111,6 +111,21 @@ export async function sameAsCopies(
   return answer.same;
 }
 
+/** What "@" in the task box reads of a folder. A folder with more is cut there, and the box says so. */
+const NAMED: Limits = { files: 5_000, entries: 50_000, ms: 4_000 };
+
+/**
+ * The files in `folder` for the "@" of the task box: their paths from it, the last changed first, and whether there are
+ * more than it reads. No hidden file, link or folder that a program keeps for itself, such as `node_modules`. The
+ * helper reads (see `ask`): a folder that doesn't answer in FOLDER_ANSWER_MS throws a UserError that says so.
+ */
+export async function filesIn(folder: string, limits = NAMED): Promise<{ files: string[]; cut: boolean }> {
+  const late = () => new UserError("error.folderNotAnswering", { folder });
+  const answer = await ask({ filesOf: folder, ...limits }, "folder's list of files", late);
+  if (!("files" in answer)) throw new Error("The folder's list of files sent no answer");
+  return answer;
+}
+
 /**
  * How a path is looked up in a listing: one form for the spellings a Mac or Windows disk takes as the same name,
  * whatever their case or Unicode form. A Linux disk tells those apart, and then two names count as one, so a new
@@ -181,7 +196,7 @@ export async function listFolder(
 }
 
 /** What the helper sends for a listing. */
-type Listing = Exclude<Answer, { there: boolean } | { same: boolean[] }>;
+type Listing = Exclude<Answer, { there: boolean } | { same: boolean[] } | { files: string[] }>;
 
 /** The helper's listing of `folder`, or null when it holds too many entries. Rejects if the helper fails or is killed. */
 function answerOf(helper: ChildProcess, folder: string): Promise<Map<string, Listed> | null> {

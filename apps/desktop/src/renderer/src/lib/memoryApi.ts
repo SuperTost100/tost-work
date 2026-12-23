@@ -93,6 +93,8 @@ export type MemoryApi = TostWorkApi & {
   missingFolders: Set<string>;
   /** The names already in a project's folder, by the folder's path. */
   inFolder: Map<string, string[]>;
+  /** The files "@" lists in every project's and task's folder, as paths from it. */
+  folderFiles: string[];
   /** What the next project menu returns, as if the user had picked it. */
   pickInProjectMenu(action: ProjectMenuAction | null): void;
   /** Picks an item in the menu bar, as the user would. */
@@ -425,6 +427,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     },
     missingFolders: new Set(),
     inFolder: new Map(),
+    folderFiles: [],
     versions: { app: "0.0.1", electron: "test" },
     onMenu: (l) => {
       menuListeners.add(l);
@@ -1225,6 +1228,11 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     files: {
       pick: async () => ["/Users/giulia/Documents/letter-bank.docx"],
       take: async (files) => files.map((f) => `/Users/giulia/Downloads/${f.name}`),
+      inFolder: async (of) => {
+        const folder = "task" in of ? tasks.get(of.task)?.workdir : projects.find((p) => p.id === of.project)?.folder;
+        if (!folder || api.missingFolders.has(folder)) throw new Error("That folder isn't there");
+        return { folder, files: api.folderFiles, cut: false };
+      },
       read: async (_taskId, path) => ({
         name: path.split("/").pop() ?? path,
         ext: "md",
