@@ -50,7 +50,7 @@ Tutti e due tornano indietro di un solo passo: il file a prima dell'ultima sosti
 - **Sul disco c'è poco spazio.** Anche in questo caso la cartella non viene copiata, e la riga lo dice.
 - **Un'altra attività sta lavorando nella stessa cartella.** Potrai ripristinarla quando si ferma.
 - **Sotto il file c'è scritto Nessuna versione precedente.** L'ha cambiato un programma usato dall'AI, e Tost Work non è riuscito a tenerne una copia.
-- {mac}{windows} **Il file è solo nel cloud.** OneDrive e iCloud possono lasciare un file online senza il suo contenuto sul computer. Tost Work non lo copia, perché dovrebbe scaricarlo, e **Ripristina la cartella com'era** lo lascia com'è.
+- {mac}{windows} **Il file è solo nel cloud.** OneDrive e iCloud possono lasciare un file online senza il suo contenuto sul computer. Tost Work non lo copia, perché dovrebbe scaricarlo, e **Ripristina la cartella** lo lascia com'è.
 - **Le versioni precedenti sono state eliminate.** Tost Work le tiene per 90 giorni e fino a 5 GB di spazio, e non elimina mai quelle di un'attività che lavora, che aspetta te o che è ancora da vedere. I due limiti si cambiano in Impostazioni, sotto **Attività e file**.
 
 [Apri Attività e file](app:settings-tasks)
