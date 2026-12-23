@@ -222,7 +222,7 @@ describe("reading the app's guide", () => {
 
   it("names every article a command reads, however it writes the path", () => {
     expect(bash(`cat '${articles}/en/restore.md' '${articles}/en/where.md'`)).toEqual(["restore", "where"]);
-    expect(bash(`cat ${list.replace(/ /g, "\\ ")}/guide.md`)).toEqual(["list"]);
+    expect(bash(`cat ${list.replace(/[\\ ]/g, "\\$&")}/guide.md`)).toEqual(["list"]);
     expect(bash(`cd '${articles}/en' && sed -n '1,80p' jobs.md`)).toEqual(["jobs"]);
     expect(bash(`cat '${articles}/en/'{jobs,missed}.md`)).toEqual(["jobs", "missed"]);
     expect(bash(`rg -n print '${articles}/en'`)).toEqual(["list"]);
