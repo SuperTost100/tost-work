@@ -18,7 +18,7 @@ L'AI può sbagliare un numero, un nome o il senso di una frase, e scriverlo con 
 
 4. **Chiedi le correzioni**
 
-   Scrivile nella casella in fondo, anche tutte in un messaggio. Prima di sostituire il file l'AI [te lo chiede](approve.md), e la versione di prima si può [ripristinare](restore.md).
+   Scrivile nella casella in fondo, anche tutte in un messaggio. Prima di sostituire il file l'AI di solito [te lo chiede](approve.md), e la versione di prima si può [ripristinare](restore.md).
 
 5. **Premi Segna come controllata**
 

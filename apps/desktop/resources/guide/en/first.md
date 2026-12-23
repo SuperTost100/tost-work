@@ -28,7 +28,7 @@ You need a connected AI. If you skipped that step during setup, begin with [Conn
 
 5. **Check the result**
 
-   When it's done, the task turns **to check**. Under the file's preview, **Check it against your brief** lists what you asked, what the AI decided on its own and what's worth checking yourself. If something is off, say so in the box at the bottom and the AI fixes the same file, after asking you whether it may replace it. When it's all right, press **Mark as checked**.
+   When it's done, the task turns **to check**. Under the file's preview, **Check it against your brief** lists what you asked, what the AI decided on its own and what's worth checking yourself. If something is off, say so in the box at the bottom and the AI fixes the same file, after asking you whether it may replace it. If the check isn't there, [here's why](review.md#cant). When it's all right, press **Mark as checked**.
 
    ![The check against your brief, under the file's preview.](figure:review)
 

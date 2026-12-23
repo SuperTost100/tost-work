@@ -10,7 +10,7 @@ A trial shows you how a skill works before you use it for real, even while you'r
 
 2. **Give it files, if it needs any**
 
-   **Choose files…** adds up to 10. If the draft comes from a task, that task's files are already there.
+   **Choose files…** adds up to 10. If the draft comes from a task, the files you gave that task are already there. Check the list, and add the ones the task made if they're needed.
 
 3. **Write what to ask**
 
@@ -36,7 +36,9 @@ A trial shows you how a skill works before you use it for real, even while you'r
 - The result stays until you try again, open another skill or leave the **Skills** section.
 - It uses your subscription as a task does. It runs on the **Balanced** choice of the default AI.
 
-{advanced} In a trial you can choose the AI yourself, under the request.
+{advanced} Under the request you can change **Balanced** to **Fast** or **Thorough**.
+
+{expert} There you can also choose a specific model, of any AI you've connected.
 
 ## When it can't be done {#cant}
 

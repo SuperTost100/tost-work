@@ -10,7 +10,7 @@ Una prova ti fa vedere come lavora una skill prima di usarla davvero, anche ment
 
 2. **Dalle i file, se servono**
 
-   Con **Scegli i file…** ne aggiungi fino a 10. Se la bozza viene da un'attività, ci sono già i file di quell'attività.
+   Con **Scegli i file…** ne aggiungi fino a 10. Se la bozza viene da un'attività, ci sono già i file che le avevi dato. Controlla l'elenco, e aggiungi quelli creati dall'attività se servono.
 
 3. **Scrivi cosa chiedere**
 
@@ -36,7 +36,9 @@ Una prova ti fa vedere come lavora una skill prima di usarla davvero, anche ment
 - Il risultato resta finché non riprovi, apri un'altra skill o esci dalla sezione **Skill**.
 - Consuma il tuo abbonamento come un'attività. Usa la scelta **Equilibrato** dell'AI predefinita.
 
-{advanced} Nella prova puoi scegliere tu l'AI, sotto la richiesta.
+{advanced} Sotto la richiesta puoi passare da **Equilibrato** a **Veloce** o **Approfondito**.
+
+{expert} Lì puoi scegliere anche un modello preciso, di qualunque AI collegata.
 
 ## Quando non si può {#cant}
 

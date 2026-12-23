@@ -33,7 +33,7 @@ Nel pannello a destra trovi, dall'alto:
 - i file creati o modificati, con [quello che serve per rimetterli com'erano](restore.md),
 - i file **Usati**, cioè quelli da cui l'AI è partita,
 - le skill che ha seguito,
-- le **Impostazioni dell'attività**: il modello, la skill e la cartella in cui salva,
+- nelle attività di un progetto, le **Impostazioni dell'attività**: il modello, la skill e la cartella in cui salva,
 - **Segnala questo risultato**, per [quello che l'AI non avrebbe dovuto scrivere](report.md#result).
 
 ## Sezioni che non vedi {#levels}
@@ -44,7 +44,9 @@ Il tuo livello decide quali sezioni compaiono. Da **Principiante** hai progetti,
 
 ## Quando chiudi la finestra {#close}
 
-Tost Work resta aperto, così le attività finiscono e i lavori pianificati partono in orario.
+{mac} Tost Work resta aperto, così le attività finiscono e i lavori pianificati partono in orario.
+
+{windows}{linux} Tost Work resta aperto finché in **Notifiche e avvio** è attivo **Resta nell'area di notifica quando chiudi la finestra**. Così le attività finiscono e i lavori pianificati partono in orario. Se lo spegni, chiudendo la finestra chiudi l'app.
 
 {mac} La sua icona è nella barra dei menu, in alto. Un clic mostra cosa ha bisogno di te, cosa è in corso e i prossimi lavori.
 
