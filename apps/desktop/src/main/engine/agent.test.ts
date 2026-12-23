@@ -1484,6 +1484,10 @@ describe("AgentEngine with the document tools", () => {
     /** What the AI does in a run: the files it opens, and the review it sends with a section. */
     interface Does {
       reads?: string[];
+      /** The reads that don't work. */
+      fails?: string[];
+      /** The reads are a subagent's. */
+      helper?: boolean;
       suggests?: "jobs" | "skills";
       asks?: boolean;
     }
@@ -1499,6 +1503,7 @@ describe("AgentEngine with the document tools", () => {
       const decisions: unknown[] = [];
       const { funnel, inputs } = fakeFunnel(async (input, emit) => {
         emit({ type: "session", sessionId: "s1" } as FunnelEvent);
+        const sub = does.helper ? { parentId: "a1", agent: "general-purpose" } : {};
         for (const [n, path] of (does.reads ?? []).entries()) {
           const id = `read-${n}`;
           if (provider === "codex") {
@@ -1509,12 +1514,20 @@ describe("AgentEngine with the document tools", () => {
               id,
               name: "command",
               input: { command: `cat ${path}`, cwd: work },
+              ...sub,
             } as FunnelEvent);
           } else {
             const request = { id, tool: "Read", input: { file_path: path } } as unknown as ApprovalRequest;
             decisions.push(await input.onApproval?.(request));
-            emit({ type: "tool.start", id, name: "Read", input: { file_path: path } } as FunnelEvent);
+            emit({ type: "tool.start", id, name: "Read", input: { file_path: path }, ...sub } as FunnelEvent);
           }
+          const failed = does.fails?.includes(path);
+          emit({
+            type: "tool.end",
+            id,
+            ...(failed ? { error: "No such file" } : { output: "…" }),
+            ...sub,
+          } as FunnelEvent);
         }
         if (does.asks) await engine.ask(current.id, [{ text: "Which one?", options: [] }]);
         await engine.review(current.id, { asked: [], decided: [], checkYourself: [] });
@@ -1572,6 +1585,25 @@ describe("AgentEngine with the document tools", () => {
       expect(done).toMatchObject({ status: "done", guideTold: true });
       expect(done.approval).toBeNull();
       expect(done.reviewedAt).toBeTruthy();
+    });
+
+    it("names no article whose read failed, though the question was about the app", async () => {
+      const { send } = await start();
+      const reads = ["/app/guide/en/restore.md", "/app/guide/en/where.md"];
+      const { task: done } = await send("How do I put a file back?", { reads, fails: [reads[0] as string] });
+      expect(done.messages.at(-1)?.guide).toEqual(["where"]);
+      const { task: none } = await (await start()).send("How do I put a file back?", { reads, fails: reads });
+      expect(none.messages.at(-1)).not.toHaveProperty("guide");
+      expect(none.activity?.map((a) => [a.kind, a.target])).toEqual([["guide", undefined]]);
+    });
+
+    it("counts what a subagent reads of it, and not the subagent's other steps", async () => {
+      const { send } = await start();
+      const reads = ["/app/guide/en/restore.md", "/w/notes.txt"];
+      const { task: done } = await send("How do I put a file back?", { reads, helper: true, suggests: "jobs" });
+      expect(done.messages.at(-1)?.guide).toEqual(["restore"]);
+      expect(done.activity?.map((a) => a.kind)).toEqual(["guide"]);
+      expect(done.suggestion).toBeUndefined();
     });
 
     it("is told once to a conversation from before it, and not again", async () => {

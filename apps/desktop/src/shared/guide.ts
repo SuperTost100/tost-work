@@ -351,17 +351,22 @@ const FILLERS = new Set(
 const stem = (w: string): string =>
   w.length >= 7 ? w.slice(0, Math.max(5, w.length - 3)) : w.length >= 5 ? w.slice(0, -1) : w;
 
+/** A shortcut as the articles show it, "Ctrl+O" or "⌘O", folded. Taken apart, its key would be lost. */
+const SHORTCUT = /^(?:(?:(?:ctrl|shift|maiusc|alt)\+)+|[⌘⇧⌃⌥]+)(?:[\p{L}\p{N}]+|[^\s\p{L}\p{N}])/u;
+
 /**
  * The words typed, folded and without their endings. The ones that only hold a question together are left out, unless
  * there's nothing else. A letter on its own says nothing, while a sign does: "@" finds the article about it.
  */
 export const guideWords = (query: string): string[] => {
-  const words = fold(query)
-    .split(/\s+/)
+  const typed = fold(query).split(/\s+/);
+  const shortcuts = typed.flatMap((w) => SHORTCUT.exec(w)?.[0] ?? []);
+  const words = typed
+    .filter((w) => !SHORTCUT.test(w))
     .flatMap((w) => w.match(/[\p{L}\p{N}]+/gu) ?? (w ? [w] : []))
     .filter((w) => w.length > 1 || !/[\p{L}\p{N}]/u.test(w));
   const telling = words.filter((w) => !FILLERS.has(w));
-  return (telling.length ? telling : words).map(stem);
+  return [...shortcuts, ...(telling.length || shortcuts.length ? telling : words).map(stem)];
 };
 
 export interface GuideHit {
