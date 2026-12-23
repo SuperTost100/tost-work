@@ -403,7 +403,9 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         : on === mine.length
           ? t("project.skillsAll")
           : t("project.skillsSome", { on: String(on), n: String(mine.length) });
-    return only.length ? `${yours} · ${t("project.skillsOnlyHere", { n: String(only.length) })}` : yours;
+    // A skill kept in other projects too isn't "only here".
+    const here = only.filter((s) => s.only?.length === 1).length;
+    return here ? `${yours} · ${t("project.skillsOnlyHere", { n: String(here) })}` : yours;
   };
   // The skill the next new task follows, chosen under the task box; null while the AI chooses. The button shows once
   // the user has a skill of their own, at every level the Skills section is on at.

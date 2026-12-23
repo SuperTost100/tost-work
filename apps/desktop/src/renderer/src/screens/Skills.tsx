@@ -696,29 +696,24 @@ export function Skills({
         return { ...rest, ...place };
       }),
     );
-  // Shown at once, so a second project ticked right after the first adds to it. The saves go one at a time, and once
-  // none is left the skill shows its place as last saved, so a failed one leaves no trace.
-  const keeping = useRef(new Map<string, { left: number; saved: SkillPlace; done: Promise<void> }>());
+  // Shown at once, so a second project ticked right after the first adds to it. The main process saves in the order
+  // asked, a new title included. Once no save is left on its way the skill shows its place as last saved, so a failed
+  // one leaves no trace.
+  const keeping = useRef(new Map<string, { left: number; saved: SkillPlace }>());
   const keepIn = (skill: Skill, projectIds: string[] | null) => {
-    const going = keeping.current.get(skill.id) ?? {
-      left: 0,
-      saved: { only: skill.only, off: skill.off },
-      done: Promise.resolve(),
-    };
+    const going = keeping.current.get(skill.id) ?? { left: 0, saved: { only: skill.only, off: skill.off } };
     keeping.current.set(skill.id, going);
     going.left++;
-    placed(skill.id, projectIds ? { only: projectIds } : {});
-    going.done = going.done
-      .then(() =>
-        run(async () => {
-          going.saved = await api.skills.keepIn(skill.id, projectIds);
-        }),
-      )
-      .then(() => {
-        if (--going.left > 0) return;
-        keeping.current.delete(skill.id);
-        placed(skill.id, going.saved);
-      });
+    // As it will be saved: a project it already belonged to keeps its switch.
+    const off = skill.off?.filter((id) => skill.only?.includes(id) && projectIds?.includes(id));
+    placed(skill.id, projectIds ? { only: projectIds, ...(off?.length ? { off } : {}) } : {});
+    void run(async () => {
+      going.saved = await api.skills.keepIn(skill.id, projectIds);
+    }).then(() => {
+      if (--going.left > 0) return;
+      keeping.current.delete(skill.id);
+      placed(skill.id, going.saved);
+    });
   };
   const date = (at: string) => new Date(at).toLocaleDateString(lang, { day: "numeric", month: "short" });
 
@@ -1082,8 +1077,9 @@ export function Skills({
                             <Tick />
                             <span className="name">{t("skills.allProjects")}</span>
                           </Menu.CheckboxItem>
-                          <div className="menu-sep" />
-                          {projects.map((p) => {
+                          {/* Below Intermediate a skill kept in some projects can only go back to every one. */}
+                          {canPickProjects && <div className="menu-sep" />}
+                          {(canPickProjects ? projects : []).map((p) => {
                             const on = open.only?.includes(p.id) ?? false;
                             const rest = (open.only ?? []).filter((id) => id !== p.id);
                             return (

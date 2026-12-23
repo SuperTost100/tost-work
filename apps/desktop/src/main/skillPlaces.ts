@@ -61,19 +61,29 @@ export class SkillPlaces {
   private async write(all: Record<string, SkillPlace>): Promise<void> {
     await mkdir(dirname(this.file), { recursive: true });
     const temp = join(dirname(this.file), `.skill-places.${randomUUID()}`);
-    await writeFile(temp, JSON.stringify(all), { flag: "wx" });
+    const saved = Object.fromEntries(Object.entries(all).map(([id, place]) => [id, stored(place)]));
+    await writeFile(temp, JSON.stringify(saved), { flag: "wx" });
     await rename(temp, this.file);
   }
 }
 
-/**
- * Only the two fields, with project ids that are strings, each once. Until 0.1.5-dev a skill belonged to one project at
- * most, saved as its id alone.
- */
-function clean(place: { only?: unknown; off?: unknown } | null | undefined): SkillPlace {
-  const only = ids(typeof place?.only === "string" ? [place.only] : place?.only);
+/** A place as saved: the first project alone in `only`, the others in `more`. */
+type Stored = { only?: unknown; more?: unknown; off?: unknown };
+
+/** Only the fields known here, with project ids that are strings, each once. */
+function clean(place: Stored | null | undefined): SkillPlace {
+  const first = place?.only;
+  const only = ids([...(Array.isArray(first) ? first : [first]), ...ids(place?.more)]);
   const off = ids(place?.off);
   return { ...(only.length ? { only } : {}), ...(off.length ? { off } : {}) };
+}
+
+/**
+ * Until 0.1.5-dev a skill belonged to one project at most, and `only` was its id. Those versions take a list for no
+ * limit at all, so going back to one would switch the skill on everywhere. Saved this way it stays in its first project.
+ */
+function stored({ only: [first, ...more] = [], off }: SkillPlace): Stored {
+  return { ...(first ? { only: first } : {}), ...(more.length ? { more } : {}), ...(off?.length ? { off } : {}) };
 }
 
 const ids = (value: unknown): string[] =>

@@ -235,10 +235,35 @@ describe("where a skill is on, in Skills", () => {
     fireEvent.keyDown(first as HTMLElement, { key: "Escape" });
     await click(button(/^Projects$/));
     await click(button(/^Alpi/));
+    // It's in Ferraris too, so the row doesn't call it "only here".
+    expect(await rowValue()).toBe("All yours");
     await click(row());
     const dialog = await card();
     expect(within(dialog).getByText("This project's own")).toBeTruthy();
     expect(within(dialog).getByRole("switch", { name: "Meeting minutes: use in this project" })).toBeTruthy();
+  });
+
+  it("asks for each choice at once, and keeps the switch of a project it already belonged to in view", async () => {
+    const { api, alpi, ferraris } = await setup();
+    const minutes = (await api.skills.list()).find((s) => s.title === "Meeting minutes");
+    await api.skills.keepIn(minutes?.id ?? "", [alpi.id]);
+    await api.skills.setOn(minutes?.id ?? "", alpi.id, false);
+    await click(button(/^Skills$/));
+    await click(button(/^Meeting minutes/));
+    await click(button("Choose the projects…"));
+    // No save ever answers: what's on screen is what was chosen, and the order is the main process's to keep.
+    const asked: (string[] | null)[] = [];
+    api.skills.keepIn = (_id, projectIds) => {
+      asked.push(projectIds);
+      return new Promise(() => {});
+    };
+    const ferrarisItem = await screen.findByRole("menuitemcheckbox", { name: "Ferraris" });
+    await click(ferrarisItem);
+    const where = () => document.querySelector(".smeta p")?.textContent;
+    expect(where()).toMatch(/Alpi and Ferraris/);
+    expect(where()).toMatch(/off in Alpi/i);
+    await click(screen.findByRole("menuitemcheckbox", { name: "Alpi" }));
+    expect(asked).toEqual([[alpi.id, ferraris.id], [ferraris.id]]);
   });
 
   it("puts a skill back where it was when keeping it in a project fails", async () => {
@@ -270,5 +295,20 @@ describe("where a skill is on, in Skills", () => {
     await click(button(/^Meeting minutes/));
     expect(await screen.findByText(/Available in every project/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Choose the projects…" })).toBeNull();
+  });
+
+  it("only lets a skill kept in some projects back to every project at Beginner", async () => {
+    const { api, alpi } = await setup("beginner");
+    const minutes = (await api.skills.list()).find((s) => s.title === "Meeting minutes");
+    await api.skills.keepIn(minutes?.id ?? "", [alpi.id]);
+    await click(button(/^Skills$/));
+    await click(button(/^Meeting minutes/));
+    await click(button("Choose the projects…"));
+    const every = await screen.findByRole("menuitemcheckbox", { name: "Every project" });
+    expect(screen.getAllByRole("menuitemcheckbox")).toEqual([every]);
+    await click(every);
+    await waitFor(async () =>
+      expect((await api.skills.list()).find((s) => s.title === "Meeting minutes")?.only).toBeUndefined(),
+    );
   });
 });

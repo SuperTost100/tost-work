@@ -700,6 +700,17 @@ describe("SkillPlaces", () => {
     expect(await places.all()).toEqual({ terms: { only: ["alpi"], off: ["alpi"] }, odd: { only: ["alpi"] } });
   });
 
+  it("saves several projects so that an older version still keeps the skill to the first", async () => {
+    const file = join(await mkdtemp(join(tmpdir(), "tw-places-")), "skill-places.json");
+    const places = new SkillPlaces(file);
+    await places.set("terms", { only: ["alpi", "ferraris"], off: ["ferraris"] });
+    // 0.1.5-dev reads `only` when it's one id, and takes a list for a skill of every project.
+    expect(JSON.parse(await readFile(file, "utf8"))).toEqual({
+      terms: { only: "alpi", more: ["ferraris"], off: ["ferraris"] },
+    });
+    expect(await places.get("terms")).toEqual({ only: ["alpi", "ferraris"], off: ["ferraris"] });
+  });
+
   it("keeps a place for a skill named like an object's own fields", async () => {
     const places = new SkillPlaces(join(await mkdtemp(join(tmpdir(), "tw-places-")), "skill-places.json"));
     await places.set("__proto__", { off: ["alpi"] });
