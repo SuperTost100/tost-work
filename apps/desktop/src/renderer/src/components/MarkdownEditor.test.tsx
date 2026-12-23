@@ -4,8 +4,9 @@ import { TextSelection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createRef } from "react";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { LanguageContext } from "@/lib/useT";
+import { type DraftMark, lineKey } from "../../../shared/draftMarks";
 import { MarkdownEditor, matches } from "./MarkdownEditor";
 
 const SKILL =
@@ -636,5 +637,51 @@ describe("MarkdownEditor", () => {
       await change(editor.current, (view) => view.dispatch(view.state.tr.insertText("New ", 1)));
       expect(seen.at(-1)).toBe("New Only text");
     });
+  });
+});
+
+describe("marked lines", () => {
+  const STEPS = "## The proposal\n\n- Follow the template.\n- Offer **three** options.\n- No VAT.";
+  const marksOn = (line: string, source: string | null = "m1"): DraftMark[] => [{ key: lineKey(line), n: 0, source }];
+  const marked = (box: HTMLElement) => [...box.querySelectorAll(".yours")].map((el) => el.textContent);
+  const setup = async (marks: DraftMark[]) => {
+    const editor = createRef<Editor>();
+    const changes: string[] = [];
+    const onMark = vi.fn();
+    render(
+      <MarkdownEditor
+        label="What to do"
+        value={STEPS}
+        onChange={(v) => changes.push(v)}
+        editorRef={editor}
+        marks={marks}
+        markLabel="Where this line comes from"
+        onMark={onMark}
+      />,
+    );
+    return { box: await started("What to do"), editor, changes, onMark };
+  };
+
+  it("follow the line while it's edited, and never get into the text", async () => {
+    const { box, editor, changes } = await setup(marksOn("Offer **three** options."));
+    await waitFor(() => expect(marked(box)).toEqual(["Offer three options."]));
+    await caretAt(editor.current, " options");
+    await type(editor.current, " price");
+    expect(marked(box)).toEqual(["Offer three price options."]);
+    // A line before it moves it down.
+    await caretAt(editor.current, "Follow");
+    await type(editor.current, "Always ");
+    await press(box, "Enter");
+    expect(marked(box)).toEqual(["Offer three price options."]);
+    expect(changes.at(-1)).toContain("- Offer **three price** options.\n");
+    expect(changes.join()).not.toMatch(/\[\[|m1|Where this line/);
+  });
+
+  it("lead to the message they come from, and only when there's one", async () => {
+    const { box, onMark } = await setup([...marksOn("Follow the template.", null), ...marksOn("No VAT.", "m2")]);
+    await waitFor(() => expect(marked(box)).toEqual(["Follow the template.", "No VAT."]));
+    const button = screen.getByRole("button", { name: "Where this line comes from" });
+    await act(async () => void fireEvent.click(button));
+    expect(onMark).toHaveBeenCalledWith("m2", button);
   });
 });

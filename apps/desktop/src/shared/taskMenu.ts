@@ -1,6 +1,7 @@
 import type { TaskMenuAction } from "./api";
 import type { MessageKey } from "./i18n";
 import { busyStatus, type Project, type Task, toReview } from "./model";
+import type { skillFrom } from "./skillFromTask";
 
 /** An item of a native menu, one that opens a menu of its own, or a line between groups. */
 export type MenuItem<A> =
@@ -21,11 +22,14 @@ export function taskMenuItems(
   log = false,
   /** The projects a quick edit can be moved into. */
   projects: Pick<Project, "id" | "name">[] = [],
+  /** Whether a skill can be made from the task (#165): "none" while the Skills section is off. */
+  skill: ReturnType<typeof skillFrom> = "none",
 ): MenuItem<TaskMenuAction>[] {
   const now: MenuItem<TaskMenuAction>[] = [];
   if (task.status === "draft") now.push({ label: t("board.start"), action: "start" });
   if (toReview(task)) now.push({ label: t("review.mark"), action: "review" });
   else if (task.status === "done") now.push({ label: t("review.unmark"), action: "unreview" });
+  if (skill !== "none") now.push({ label: t("task.makeSkill"), action: "make-skill", enabled: skill === "ready" });
   if (task.projectId === null && task.status !== "draft")
     now.push({
       label: t("move.button"),

@@ -22,6 +22,7 @@ import type {
 import type { ModelChoices, ModelPick } from "./modelChoice";
 import type { SandboxReadiness } from "./sandbox";
 import type { SkillByAi, Trial, TrialInput, WritingProgress } from "./skillAi";
+import type { SkillFromTask, SkillUpdate, SkillUpdateInput } from "./skillFromTask";
 
 export interface NewProjectInput {
   name: string;
@@ -48,6 +49,18 @@ export interface NewTaskInput {
   /** The skill the user chose for it, by folder name. Missing leaves the choice to the AI. */
   skill?: string;
 }
+
+/** The files of a project's or a task's folder that "@" in the task box lists. */
+export interface FolderFiles {
+  /** The folder, as a whole path. */
+  folder: string;
+  /** The files' paths from the folder, with "/" between the parts, the last changed first. */
+  files: string[];
+  /** The folder holds more than the list does. */
+  cut: boolean;
+}
+/** Whose folder to list: only a project or a task the app knows, never a path. */
+export type FolderOf = { project: string } | { task: string };
 
 export interface FileContent {
   name: string;
@@ -433,9 +446,11 @@ export interface TostWorkApi {
      * screenshot, is saved first. Fails on a folder.
      */
     take(files: File[]): Promise<string[]>;
+    /** The files in the folder, for "@" in the task box. Reads the folder each time, and can take a few seconds. */
+    inFolder(of: FolderOf): Promise<FolderFiles>;
     /** Reads a file the task made, used or was given, for a preview. Null when the file isn't there. */
     read(taskId: string, path: string): Promise<FileContent | null>;
-    /** Opens the file in its usual app, for example Word. */
+    /** Opens the file in its usual app, for example Word: one of the task's, or one a message of the user's points to. */
     open(taskId: string, path: string): Promise<void>;
     /** Shows the file in Finder or Explorer. */
     reveal(taskId: string, path: string): Promise<void>;
@@ -498,8 +513,11 @@ export interface TostWorkApi {
     setOn(id: string, projectId: string, on: boolean): Promise<SkillPlace>;
     /** Keeps one of the user's skills in these projects only, or with null makes it a skill of every project again. */
     keepIn(id: string, projectIds: string[] | null): Promise<SkillPlace>;
-    /** Saves the editor's fields. A new title renames the skill's folder too. */
-    save(id: string, draft: SkillDraft, note?: string): Promise<Skill>;
+    /**
+     * Saves the editor's fields. A new title renames the skill's folder too. `update` comes with changes the AI proposed
+     * from a task (#165), and refuses to save them when the skill isn't as it was then.
+     */
+    save(id: string, draft: SkillDraft, note?: string, update?: { task: string; base: SkillDraft }): Promise<Skill>;
     /** Copies a built-in guide among the user's skills, to change. */
     duplicate(id: string): Promise<Skill>;
     /**
@@ -527,6 +545,13 @@ export interface TostWorkApi {
      * Null when stopped.
      */
     write(runId: string, description: string, pick?: ModelPick): Promise<SkillByAi | null>;
+    /**
+     * Has the AI write a skill from a copy of a finished task's conversation (#165), as `write` does. `keep` is what the
+     * user wants it to keep, or "" to leave that to the AI. The task doesn't change.
+     */
+    writeFromTask(runId: string, taskId: string, keep: string): Promise<SkillFromTask | null>;
+    /** Has the AI add a draft's new rules to a skill, for the editor. Nothing is saved. */
+    writeUpdate(runId: string, input: SkillUpdateInput): Promise<SkillUpdate | null>;
     stopWriting(runId: string): Promise<void>;
     /** Called as a skill is written: once the AI is known, and again as each field arrives whole. */
     onWriting(listener: (runId: string, progress: WritingProgress) => void): () => void;
@@ -573,6 +598,7 @@ export type TaskMenuAction =
   | "start"
   | "review"
   | "unreview"
+  | "make-skill"
   | "move-new"
   | `move:${string}`
   | "delete"
@@ -588,6 +614,8 @@ export interface NewSkill {
   only?: string[];
   /** Files to copy into its folder, by path. */
   files?: string[];
+  /** The task it's made from (#165). */
+  task?: string;
 }
 
 /** What the skill menu offers: Rename, Show in folder and Delete, as a task's, and Export as .zip. */
@@ -671,6 +699,8 @@ export const IPC = {
   skillsHistory: "skills:history",
   skillsRestore: "skills:restore",
   skillsWrite: "skills:write",
+  skillsWriteFromTask: "skills:write-from-task",
+  skillsWriteUpdate: "skills:write-update",
   skillsStopWriting: "skills:stop-writing",
   skillsWriting: "skills:writing",
   trialsStart: "trials:start",
@@ -727,6 +757,7 @@ export const IPC = {
   tasksDraft: "tasks:draft",
   filesPick: "files:pick",
   filesTake: "files:take",
+  filesInFolder: "files:in-folder",
   filesRead: "files:read",
   filesOpen: "files:open",
   filesReveal: "files:reveal",

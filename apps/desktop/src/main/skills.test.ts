@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import JSZip from "jszip";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { livePlaces, skillOn } from "../shared/model";
 import { SkillPlaces } from "./skillPlaces";
 import { formatSkill, IMPORT_LIMITS, parseSkill, SkillFolder, skillName } from "./skills";
@@ -730,5 +730,68 @@ describe("SkillPlaces", () => {
     await places.set("constructor", { only: ["alpi"] });
     expect(await places.get("__proto__")).toEqual({ off: ["alpi"] });
     expect(await places.get("constructor")).toEqual({ only: ["alpi"] });
+  });
+});
+
+describe("a skill and the tasks it comes from", () => {
+  const DRAFT = {
+    title: "Sales proposals",
+    description: "A client asks for a proposal.",
+    steps: "- Prices without VAT",
+  };
+  const UPDATED = { ...DRAFT, steps: "- Prices without VAT\n- Three options" };
+  const base = async (skills: SkillFolder) => {
+    const { title, description, steps } = await skills.create(DRAFT.title, DRAFT.description, DRAFT.steps);
+    return { title, description, steps };
+  };
+
+  it("remembers the task a skill was made from, through a new title and new projects", async () => {
+    const { skills } = await folder();
+    const made = await skills.create(DRAFT.title, DRAFT.description, DRAFT.steps, { task: "t1", only: ["alpi"] });
+    expect(made).toMatchObject({ madeFrom: "t1", only: ["alpi"] });
+    await skills.save(made.id, { ...DRAFT, title: "Offers" });
+    // Where it's on is all these answer with.
+    expect(await skills.setOn("offers", "alpi", false, new Set(["alpi"]))).toEqual({ only: ["alpi"], off: ["alpi"] });
+    expect(await skills.keepIn("offers", null)).toEqual({});
+    expect((await skills.list()).find((s) => s.id === "offers")).toMatchObject({ madeFrom: "t1" });
+    // A new skill under the old name starts afresh.
+    expect((await skills.create(DRAFT.title)).madeFrom).toBeUndefined();
+  });
+
+  it("saves changes from a task as a new version, which Restore undoes", async () => {
+    const { skills } = await folder();
+    const was = await base(skills);
+    const saved = await skills.save("sales-proposals", UPDATED, "", { task: "t1", base: was });
+    expect(saved).toMatchObject({ steps: UPDATED.steps, updatedFrom: ["t1"] });
+    expect((await skills.history("sales-proposals")).map((v) => v.n)).toEqual([2, 1]);
+    expect((await skills.restore("sales-proposals", 1)).steps).toBe(DRAFT.steps);
+  });
+
+  it("leaves the skill as it was when the link to the task can't be saved, so Save works the next time", async () => {
+    const { skills } = await folder();
+    const was = await base(skills);
+    const broken = vi.spyOn(SkillPlaces.prototype, "set").mockRejectedValueOnce(new Error("read-only"));
+    const save = () => skills.save("sales-proposals", UPDATED, "", { task: "t1", base: was });
+    await expect(save()).rejects.toThrow("read-only");
+    expect((await skills.list()).find((s) => s.id === "sales-proposals")?.steps).toBe(DRAFT.steps);
+    broken.mockRestore();
+    expect(await save()).toMatchObject({ steps: UPDATED.steps, updatedFrom: ["t1"] });
+  });
+
+  it("refuses changes from a task over a skill that changed or went meanwhile", async () => {
+    const { skills, root } = await folder();
+    const was = await base(skills);
+    const file = join(root, "sales-proposals", "SKILL.md");
+    const edited = (await readFile(file, "utf8")).replace("without VAT", "with VAT");
+    await writeFile(file, edited);
+    await expect(skills.save("sales-proposals", UPDATED, "", { task: "t1", base: was })).rejects.toMatchObject({
+      key: "error.skillChanged",
+    });
+    expect(await readFile(file, "utf8")).toBe(edited);
+    await rm(join(root, "sales-proposals"), { recursive: true });
+    await expect(skills.save("sales-proposals", UPDATED, "", { task: "t1", base: was })).rejects.toMatchObject({
+      key: "error.skillGone",
+    });
+    expect(await readdir(root)).toEqual([]);
   });
 });

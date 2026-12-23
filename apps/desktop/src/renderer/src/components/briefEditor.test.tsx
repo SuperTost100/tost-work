@@ -329,4 +329,51 @@ describe("wordLists", () => {
     const html = "<p>Ciao <b>Tost</b></p><ul><li>uno</li></ul>";
     expect(wordLists(html)).toBe(html);
   });
+
+  describe("a file's chip", () => {
+    const chip = "[prezzi [a] `b` & c@d.xlsx](</home/ada/Clienti città/prezzi [a] `b` & c@d.xlsx>)".replace(
+      "[prezzi [a] `b` & c@d.xlsx]",
+      "[prezzi \\[a\\] \\`b\\` \\& c@d.xlsx]",
+    );
+    const name = "prezzi [a] `b` & c@d.xlsx";
+
+    it("comes back from a draft as it was saved, with any name, in a list and after a '!'", async () => {
+      const b = await box(`Leggi\\!${chip}\n\n- ${chip} e poi`);
+      const chips = [...b.el.querySelectorAll(".mention")];
+      expect(chips.map((c) => c.textContent)).toEqual([name, name]);
+      await type(b.editor(), " x");
+      expect(b.last()?.split(chip)).toHaveLength(3);
+    });
+
+    it("leaves any other link as its text", async () => {
+      const b = await box("[il listino](<./prezzi.xlsx>) e [x](https://example.com)");
+      expect(b.el.querySelector(".mention")).toBeNull();
+      expect(b.el.textContent).toBe("[il listino](<./prezzi.xlsx>) e [x](https://example.com)");
+    });
+
+    it("pastes from the box and from a sent message, never with a name that isn't the file's", async () => {
+      const b = await box();
+      await paste(b.el, {
+        "text/html":
+          '<p>Leggi <span data-tw-file="/home/ada/a.pdf">altro.pdf</span> e <span data-tw-file="a.pdf">b.pdf</span></p>',
+        "text/plain": "Leggi altro.pdf e b.pdf",
+      });
+      expect(b.last()).toBe("Leggi [a.pdf](</home/ada/a.pdf>) e b.pdf");
+    });
+
+    it("stays out of the bold around it, which would break its Markdown", async () => {
+      const b = await box("uno [a.pdf](</a.pdf>)due");
+      await select(b.editor(), "uno ");
+      await act(async () => {
+        b.editor()?.action((ctx) => {
+          const view = ctx.get(editorViewCtx);
+          view.dispatch(
+            view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, view.state.doc.content.size - 1)),
+          );
+        });
+      });
+      await key(b.el, { key: "b", ctrlKey: true });
+      expect(b.last()).toBe("**uno** [a.pdf](</a.pdf>)**due**");
+    });
+  });
 });

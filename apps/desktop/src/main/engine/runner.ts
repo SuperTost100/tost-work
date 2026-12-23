@@ -3,6 +3,7 @@ import { lstat } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import { briefPlain } from "../../shared/briefText";
 import { type Language, type MessageKey, trashName } from "../../shared/i18n";
+import { eachMention, mentionText, placeMentions, slashed, wholePath } from "../../shared/mention";
 import type {
   AgentProvider,
   Approval,
@@ -543,8 +544,12 @@ export class TaskRunner {
           if (task.projectId && this.removing.has(task.projectId)) throw new UserError("error.noProject");
           const at = this.now();
           const { auth: _auth, ...rest } = task;
+          // Its files may be copies now, and a chip in the brief names the file the agent works on.
+          const moved = task.attachments.map((path, i): [string, string] => [path, attachments[i] ?? path]);
+          const brief = placeMentions(task.brief, task.workdir, moved);
           this.save({
             ...rest,
+            brief,
             provider,
             ...(auth === "key" ? { auth: "key" as const } : {}),
             model,
@@ -552,7 +557,7 @@ export class TaskRunner {
             choice: choiceOf(pick, { provider, auth, model }),
             attachments,
             // The brief is sent now, so that's when the message was written to the agent.
-            messages: task.messages.map((m, i) => (i === 0 ? { ...m, at } : m)),
+            messages: task.messages.map((m, i) => (i === 0 ? { ...m, text: brief, at } : m)),
             updatedAt: at,
           });
           this.launch(taskId);
@@ -604,14 +609,16 @@ export class TaskRunner {
 
   /**
    * Moves a project's tasks saved for later to the folder the user chose again for it, along with the files attached
-   * from inside the old folder, which moved with it. They haven't run, so nothing else ties them to the old place. A
-   * task that ran keeps its folder, and one that is starting right now is left alone.
+   * from inside the old folder and those the brief points to there, which moved with it. They haven't run, so nothing
+   * else ties them to the old place. A task that ran keeps its folder, and one that is starting right now is left alone.
    */
   moveDrafts(projectId: string, from: string, to: string): void {
     for (const task of this.store.listProjectTasks(projectId)) {
       if (task.status !== "draft" || this.starting.has(task.id)) continue;
       const attachments = task.attachments.map((path) => (inside(from, path) ? join(to, relative(from, path)) : path));
-      this.updateDraft(task.id, { brief: task.brief, projectId, workdir: to, attachments, skill: task.skill });
+      // From the old folder's chips to the same places in the new one.
+      const brief = eachMention(placeMentions(task.brief, from), (path) => mentionText(wholePath(path, slashed(to))));
+      this.updateDraft(task.id, { brief, projectId, workdir: to, attachments, skill: task.skill });
     }
   }
 

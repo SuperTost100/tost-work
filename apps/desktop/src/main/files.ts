@@ -1,6 +1,7 @@
 import { constants } from "node:fs";
 import { copyFile, lstat, mkdir, realpath, rm, stat, writeFile } from "node:fs/promises";
-import { basename, dirname, extname, isAbsolute, join, relative } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { mentionsIn, pointedIn, slashed, wholePath } from "../shared/mention";
 import type { Task } from "../shared/model";
 import { UserError } from "./userError";
 
@@ -15,17 +16,23 @@ export const inside = (folder: string, path: string) => {
 };
 
 /**
- * Whether the interface may read a file for a task. Only files the task made, used or was given count, and a file the
- * task made must sit inside the task's folder. The path is resolved through symlinks first, so a link can't point out.
+ * Whether the interface may read a file for a task. Only files the task made, used or was given count, and those the
+ * user's messages point to. One it wasn't given must sit inside the task's folder. The path is resolved through symlinks
+ * first, so a link can't point out.
  */
 export async function readablePath(task: Task, requested: string, limitSize = true): Promise<string> {
   const listed =
     task.files.some((f) => f.path === requested && f.kind !== "delete") ||
     task.folder?.restored?.back.includes(requested) ||
-    task.attachments.includes(requested);
+    task.attachments.includes(requested) ||
+    task.messages.some(
+      (m) =>
+        m.from === "user" && mentionsIn(m.text).some((path) => wholePath(path, task.workdir) === slashed(requested)),
+    );
   if (!listed) throw new UserError("error.fileNotInTask");
   const real = await realpath(requested);
-  const isAttachment = task.attachments.includes(requested);
+  // A chip writes a Windows path with "/".
+  const isAttachment = task.attachments.some((path) => slashed(path) === slashed(requested));
   if (!isAttachment && !inside(await realpath(task.workdir), real)) throw new UserError("error.fileOutside");
   const info = await stat(real);
   if (!info.isFile()) throw new UserError("error.notFile");
@@ -141,6 +148,26 @@ export async function freeName(folder: string, name: string): Promise<string> {
   }
   throw new UserError("error.tooManyFiles", { name });
 }
+
+/** The files of these that are still where they were. */
+async function filesThere(paths: string[]): Promise<string[]> {
+  const there = await Promise.all(
+    paths.map((path) =>
+      stat(path).then(
+        (info) => info.isFile(),
+        () => false,
+      ),
+    ),
+  );
+  return paths.filter((_, i) => there[i]);
+}
+
+/** The files the user gave a task that are still there: attached, or pointed to with "@". */
+export const filesGiven = (task: Pick<Task, "attachments" | "messages" | "workdir">): Promise<string[]> =>
+  // `resolve` writes both the way this computer does, so one given twice is there once.
+  filesThere([
+    ...new Set([...task.attachments, ...pointedIn(task.messages, task.workdir)].map((path) => resolve(path))),
+  ]);
 
 /** Copies the user's files into a quick edit's folder, so the agent edits copies and the originals stay untouched. */
 export async function copyInto(paths: string[], folder: string): Promise<string[]> {

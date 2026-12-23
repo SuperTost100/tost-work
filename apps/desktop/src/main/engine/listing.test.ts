@@ -1,9 +1,9 @@
 /** @vitest-environment node */
 import { type ChildProcess, execFileSync, fork } from "node:child_process";
 import { closeSync, constants, openSync, readFileSync, rmSync, writeSync } from "node:fs";
-import { mkdir, mkdtemp, opendir, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, opendir, realpath, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { translate } from "../../shared/i18n";
@@ -11,7 +11,7 @@ import type { Task } from "../../shared/model";
 import { fileGuard } from "../guard";
 import { Store } from "../store/store";
 import { AgentEngine, type AgentFunnel } from "./agent";
-import { FOLDER_ANSWER_MS, folderThere, listFolder, pathKey, sameAsCopies } from "./listing";
+import { FOLDER_ANSWER_MS, filesIn, folderThere, listFolder, pathKey, sameAsCopies } from "./listing";
 import { TaskRunner } from "./runner";
 
 // The helper is the real one, unless a test names a stand-in. In the real one a folder can be made to hang, see `hold`.
@@ -387,6 +387,61 @@ describe("the check that a folder is there", () => {
     await expect(folderThere(folder)).rejects.toThrow("The folder check sent no answer");
     await standIn("process.on('message', () => process.exit(3))");
     await expect(folderThere(folder)).rejects.toThrow("The folder check ended early (3)");
+  });
+});
+
+describe("the files the task box lists for @", () => {
+  const limits = { files: 100, entries: 1000, ms: 5000 };
+  /** Writes empty files, making their folders. */
+  const put = async (...paths: string[]) => {
+    for (const path of paths) {
+      await mkdir(dirname(join(folder, path)), { recursive: true });
+      await writeFile(join(folder, path), "");
+    }
+  };
+
+  it("names the files by their path from the folder, the last changed first", async () => {
+    await put("listino 2027.xlsx", "archivio/listino 2027.xlsx", "Perché [v2]/@note `x`.md");
+    await utimes(join(folder, "archivio/listino 2027.xlsx"), new Date(2020, 0, 1), new Date(2020, 0, 1));
+    await utimes(join(folder, "listino 2027.xlsx"), new Date(2021, 0, 1), new Date(2021, 0, 1));
+    expect(await filesIn(folder)).toEqual({
+      files: ["Perché [v2]/@note `x`.md", "listino 2027.xlsx", "archivio/listino 2027.xlsx"],
+      cut: false,
+    });
+  });
+
+  it("leaves out hidden files, what programs keep for themselves and every link", async () => {
+    const outside = await mkdtemp(join(tmpdir(), "tost-outside-"));
+    await writeFile(join(outside, "segreto.txt"), "");
+    await put("a.txt", ".env", ".git/config", "node_modules/x/index.js", "~$a.docx", "b/Thumbs.db", "b/c.txt");
+    await symlink(outside, join(folder, "fuori"));
+    await symlink(join(outside, "segreto.txt"), join(folder, "link.txt"));
+    await symlink(folder, join(folder, "b", "giro"));
+    const { files } = await filesIn(folder);
+    expect(files.toSorted()).toEqual(["a.txt", "b/c.txt"]);
+    await rm(outside, { recursive: true });
+  });
+
+  it("stops at its limits, deepest files first to go, and says so", async () => {
+    await put("a.txt", "b.txt", "sotto/c.txt", "sotto/ancora/d.txt");
+    const few = await filesIn(folder, { ...limits, files: 2 });
+    expect(few.cut).toBe(true);
+    expect(few.files.toSorted()).toEqual(["a.txt", "b.txt"]);
+    expect((await filesIn(folder, { ...limits, entries: 3 })).cut).toBe(true);
+    expect((await filesIn(folder, { ...limits, files: 4 })).cut).toBe(false);
+  });
+
+  it("gives what it has found when a subfolder doesn't answer in time", async () => {
+    await put("a.txt", "pronta/b.txt", "lenta/c.txt");
+    const slow = freeze("lenta");
+    const { files, cut } = await filesIn(folder, { ...limits, ms: 1000 });
+    expect(files.toSorted()).toEqual(["a.txt", "pronta/b.txt"]);
+    expect(cut).toBe(true);
+    slow.open();
+  });
+
+  it("fails when the folder isn't there", async () => {
+    await expect(filesIn(join(folder, "sparita"))).rejects.toThrow();
   });
 });
 
