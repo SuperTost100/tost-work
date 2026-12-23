@@ -204,6 +204,25 @@ it("tries again a change to the plan that couldn't be saved, before anything use
   expect(save).toHaveBeenCalledTimes(2);
 });
 
+it("waits for a save on its way before it starts, and doesn't start when that one fails", async () => {
+  const { api } = await planned();
+  let fail = (_: Error) => {};
+  const save = vi.spyOn(api.research, "savePlan").mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+  );
+  const start = vi.spyOn(api.research, "start");
+  await write(questions()[0] as HTMLElement, "Prices in 2027");
+  await waitFor(() => expect(save).toHaveBeenCalledOnce());
+  await click("Start the research");
+  expect(start).not.toHaveBeenCalled();
+  await act(async () => fail(new Error("The disk is full")));
+  await screen.findByText(/The disk is full/);
+  expect(start).not.toHaveBeenCalled();
+});
+
 it("doesn't save a change to a plan the user has just given up", async () => {
   const { api } = await planned();
   const save = vi.spyOn(api.research, "savePlan");

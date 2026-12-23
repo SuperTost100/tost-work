@@ -127,21 +127,27 @@ export function usePlanDraft(api: TostWorkApi, task: Task, onError: (err: unknow
   const unsaved = useRef<ResearchPlan | null>(null);
   if (draft.from !== savedText)
     setDraft({ from: savedText, plan: draft.plan && sent.current.has(savedText) ? draft.plan : saved });
-  const flush = async () => {
+  const saving = useRef<Promise<boolean> | null>(null);
+  const flush = async (): Promise<boolean> => {
     clearTimeout(timer.current);
+    // One on its way ends first: if it fails, its plan waits here again and nothing goes on without it.
+    if (saving.current && !(await saving.current)) return false;
     const plan = unsaved.current;
     unsaved.current = null;
     if (!plan) return true;
     sent.current.add(JSON.stringify(plan));
-    try {
-      await api.research.savePlan(task.id, plan);
-      return true;
-    } catch (err) {
-      // The next save tries it again, unless something newer waits.
-      unsaved.current ??= plan;
-      onError(err);
-      return false;
-    }
+    saving.current = api.research.savePlan(task.id, plan).then(
+      () => true,
+      (err: unknown) => {
+        // The next save tries it again, unless something newer waits.
+        unsaved.current ??= plan;
+        onError(err);
+        return false;
+      },
+    );
+    const done = await saving.current;
+    saving.current = null;
+    return done;
   };
   const latest = useRef(flush);
   latest.current = flush;
