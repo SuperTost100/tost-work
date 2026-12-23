@@ -14,7 +14,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import type { ApprovalDecision, ApprovalRequest, Funnel } from "cli-funnel";
+import type { ApprovalDecision, ApprovalRequest, Funnel, RunRequest } from "cli-funnel";
 import { type MessageKey, translate, trashName } from "../../shared/i18n";
 import type {
   AgentProvider,
@@ -75,6 +75,7 @@ import { handoverPrompt } from "./handover";
 import { fewerQuestionsNote, folderInstructions, GUIDES, instructionsFor, movedNote } from "./instructions";
 import { type Listed, listFolder, pathKey, sameStamp, stampOf, takesLong, untilStop } from "./listing";
 import { type AppLog, OVERWRITE_NOTE, withFiles } from "./runner";
+import { startAgain } from "./startAgain";
 
 /**
  * What ask_user and request_approval tell the agent. They return at once: Codex hands a tool that runs longer than
@@ -1475,7 +1476,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       ...(off.length ? [skillsOffNote(off)] : []),
       ...(resumed && fewerQuestions !== !!task.fewerQuestions ? [fewerQuestionsNote(fewerQuestions)] : []),
     ].join("\n\n");
-    const stream = this.funnel.stream({
+    const request: RunRequest = {
       selection: { provider, model: task.model, effort, cwd: workdir, access },
       prompt,
       system,
@@ -1514,7 +1515,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
             onApproval: async (request: ApprovalRequest) =>
               this.policy(task.id, await asCodexRequest(request, workdir)),
           }),
-    });
+    };
+    const stream = startAgain(() => this.funnel.stream(request), signal);
 
     // What the agent wrote since its last tool call. Words followed by a tool call were a note between steps, such as
     // "the table is nearly done", not the answer: they go into the activity, and only the last words are the answer.
@@ -1699,7 +1701,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       // The same checks as a task's run, though nothing here can run a command or write a file.
       if (provider === "codex") await this.codexHook(cwd);
       else if (!ignore) await this.claudeFolder(cwd);
-      const stream = this.funnel.stream({
+      const request: RunRequest = {
         selection: { provider, model, effort, cwd, access: "none" },
         prompt,
         system,
@@ -1708,7 +1710,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
         ...(ignore ? { folderConfig: "ignore" as const } : {}),
         persist: false,
         signal,
-      });
+      };
+      const stream = startAgain(() => this.funnel.stream(request), signal);
       for await (const event of stream) {
         if (event.type === "text.delta") onText?.(event.text);
         else if (event.type === "limit") {

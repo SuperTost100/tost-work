@@ -3086,6 +3086,17 @@ describe("a one-off answer, as a skill being written", () => {
     await expect(stat(input?.selection.cwd ?? "")).rejects.toThrow();
   });
 
+  it("starts again when the AI's program ended before it began", async () => {
+    let starts = 0;
+    const { funnel } = fakeFunnel(async () => {
+      if (++starts === 1) throw new Error("Codex app-server exited early. Error: failed to initialize sqlite");
+      return { text: "ok" };
+    });
+    const engine = new AgentEngine(funnel, () => "en", PASSES);
+    expect(await ask(engine).answer).toMatchObject({ text: "ok" });
+    expect(starts).toBe(2);
+  });
+
   it("answers nothing when stopped", async () => {
     const controller = new AbortController();
     const { funnel } = fakeFunnel(async () => {
