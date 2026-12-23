@@ -1394,6 +1394,7 @@ describe("AgentEngine with the document tools", () => {
       skill: "proposals",
       skillsChosen: ["proposals"],
       skillsUsed: ["proposals", "minutes", "brand", "@pdf"],
+      skillTold: { id: "proposals", updatedAt: "" },
     };
     const switchedOff = [skill("proposals", { off: ["p1"] }), skill("minutes", { off: ["p1"] }), skill("brand")];
     for (const provider of ["codex", "claude"] as const) {
@@ -1465,6 +1466,61 @@ describe("AgentEngine with the document tools", () => {
       expect(off.system).not.toContain(turnedOn);
       expect(off.prompt).toContain(turnedOff);
       expect(await send("Last")).toMatchObject({ prompt: "Last" });
+    },
+  );
+
+  it.each(["codex", "claude"] as const)(
+    "tells %s in a follow-up of the skill the user chose since, once, and when it's edited or given back",
+    async (provider) => {
+      const work = await mkdtemp(join(tmpdir(), "tw-told-"));
+      const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
+      const skill = (id: string, steps: string, updatedAt = "1"): Skill => ({
+        id,
+        name: id,
+        title: `Title of ${id}`,
+        description: `Use ${id}`,
+        steps,
+        files: [],
+        folder: `/Docs/Skills/${id}`,
+        updatedAt,
+      });
+      let listed = [skill("lists", "- Group by aisle."), skill("letters", "- Sign with the full name.")];
+      let unreadable = false;
+      let current: Task = task({ workdir: work, provider, model });
+      const { funnel, inputs } = fakeFunnel(async (_input, emit) => {
+        emit({ type: "session", sessionId: "s1" } as FunnelEvent);
+        return { text: "" };
+      });
+      const skills = async () => {
+        if (unreadable) throw new Error("EIO");
+        return listed;
+      };
+      const engine = new AgentEngine(funnel, () => "en", { ...PASSES, skills });
+      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+      const send = async (followUp: string | null, chosen?: string) => {
+        const { skill: _before, ...rest } = current;
+        current = chosen ? { ...rest, skill: chosen } : rest;
+        const signal = new AbortController().signal;
+        for await (const e of engine.run({ task: current, project: null, workdir: work, followUp, signal }))
+          current = applyEvent(current, e, "2026-12-23T10:00:00.000Z");
+        return inputs.at(-1)?.prompt ?? "";
+      };
+      await send(null);
+      expect(inputs[0]?.system).not.toContain("the user chose the skill");
+      const first = await send("Eggs, milk", "lists");
+      expect(first).toMatch(/^Eggs, milk\n\nNote from Tost Work: from this message on, this applies/);
+      expect(first).toContain('the user chose the skill "Title of lists"');
+      expect(first).toContain("<skill>\n- Group by aisle.\n</skill>");
+      expect(await send("Bread too", "lists")).toBe("Bread too");
+      // A folder that can't be read for now says nothing about the choice.
+      unreadable = true;
+      expect(await send("And rice", "lists")).toBe("And rice");
+      unreadable = false;
+      listed = [skill("lists", "- Alphabetical.", "2"), ...listed.slice(1)];
+      expect(await send("Again", "lists")).toContain("<skill>\n- Alphabetical.\n</skill>");
+      expect(await send("Now a letter", "letters")).toContain("- Sign with the full name.");
+      expect(await send("One more")).toContain("the user gave the choice of skill back to you");
+      expect(await send("Last")).toBe("Last");
     },
   );
 
@@ -3178,7 +3234,13 @@ describe("a skill's trial run", () => {
         followUp: null,
         signal: new AbortController().signal,
         trial: {
-          skill: { id: "proposals", title: "Proposals", description: "A proposal.", folder: "/t/skill/proposals" },
+          skill: {
+            id: "proposals",
+            title: "Proposals",
+            description: "A proposal.",
+            steps: "- Three options.",
+            folder: "/t/skill/proposals",
+          },
         },
       }))
         seen.push(e);
@@ -3200,7 +3262,8 @@ describe("a skill's trial run", () => {
     ]);
     const system = inputs[0]?.system ?? "";
     expect(system).toContain("This task is a trial of the skill above");
-    expect(system).toContain('For this task the user chose the skill "Proposals". Read /t/skill/proposals/SKILL.md');
+    expect(system).toContain('For this task the user chose the skill "Proposals". Its text is below');
+    expect(system).toContain("<skill>\n- Three options.\n</skill>");
     expect(system).not.toContain("Meeting minutes");
   });
 });
@@ -3244,7 +3307,7 @@ describe("the run that asks a finished trial for its list", () => {
           followUp: "Send the list.",
           signal: new AbortController().signal,
           trial: {
-            skill: { id: "proposals", title: "Proposals", description: "A proposal.", folder: "/t/skill/p" },
+            skill: { id: "proposals", title: "Proposals", description: "A proposal.", steps: "", folder: "/t/skill/p" },
             listOnly: true,
           },
         }))
@@ -3296,7 +3359,9 @@ describe("a skill's trial deleting files", () => {
         workdir,
         followUp: null,
         signal: new AbortController().signal,
-        trial: { skill: { id: "proposals", title: "Proposals", description: "A proposal.", folder: "/t/skill/p" } },
+        trial: {
+          skill: { id: "proposals", title: "Proposals", description: "A proposal.", steps: "", folder: "/t/skill/p" },
+        },
       }));
       expect(await stat(kept).catch(() => null)).not.toBeNull();
       expect(await stat(gone).catch(() => null)).toBeNull();
@@ -3336,7 +3401,9 @@ describe("a skill's trial deleting files", () => {
         workdir,
         followUp: null,
         signal: new AbortController().signal,
-        trial: { skill: { id: "proposals", title: "Proposals", description: "A proposal.", folder: "/t/skill/p" } },
+        trial: {
+          skill: { id: "proposals", title: "Proposals", description: "A proposal.", steps: "", folder: "/t/skill/p" },
+        },
       }));
     } finally {
       await rm(workdir, { recursive: true, force: true });
@@ -3383,7 +3450,9 @@ describe("a skill's trial deleting files", () => {
         workdir,
         followUp: null,
         signal: new AbortController().signal,
-        trial: { skill: { id: "proposals", title: "Proposals", description: "A proposal.", folder: "/t/skill/p" } },
+        trial: {
+          skill: { id: "proposals", title: "Proposals", description: "A proposal.", steps: "", folder: "/t/skill/p" },
+        },
       }))
         made = applyEvent(made, e, "2026-12-21T10:00:00Z");
     } finally {

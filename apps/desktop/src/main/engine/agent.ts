@@ -72,7 +72,14 @@ import {
 } from "./commands";
 import type { AnswersOnce, Engine, OnceAnswer, OnceRequest, RunContext } from "./engine";
 import { handoverPrompt } from "./handover";
-import { fewerQuestionsNote, folderInstructions, GUIDES, instructionsFor, movedNote } from "./instructions";
+import {
+  chosenSkillNote,
+  fewerQuestionsNote,
+  folderInstructions,
+  GUIDES,
+  instructionsFor,
+  movedNote,
+} from "./instructions";
 import { type Listed, listFolder, pathKey, sameStamp, stampOf, takesLong, untilStop } from "./listing";
 import { type AppLog, OVERWRITE_NOTE, withFiles } from "./runner";
 import { startAgain } from "./startAgain";
@@ -1415,6 +1422,12 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       !!listed &&
       !skills.some((s) => s.id === task.skill) &&
       (listed.some((s) => !s.builtIn && s.id === task.skill) || (await this.skillGone(task.skill).catch(() => false)));
+    // The skill this run follows, with when it was last changed, so an edit counts as new. A resumed conversation is told
+    // when it isn't the one it was told before. When the skills can't be read, nothing is known to have changed.
+    const chosen = skills.find((s) => s.id === task.skill) ?? null;
+    const skillTold = chosen && { id: chosen.id, updatedAt: chosen.updatedAt };
+    const tellSkill =
+      !!listed && (skillTold?.id !== task.skillTold?.id || skillTold?.updatedAt !== task.skillTold?.updatedAt);
     // The CLAUDE.md and AGENTS.md of a project's folder, read again for each run so an edit shows in the next one.
     // Neither CLI loads them in a Tost Work task (agentHomes.ts and "ignore"), so they come with the instructions.
     const folderFiles = (project && (await untilStop(folderInstructions(workdir, log), signal))) || [];
@@ -1470,10 +1483,16 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     );
     // Until the AI has taken in where its files went (applyEvent marks it), each message says so first.
     const { moved } = task;
+    const movedNow =
+      project && moved && !moved.told && task.sessionId ? [movedNote(moved, project, workdir, system)] : [];
     const prompt = [
-      ...(project && moved && !moved.told && task.sessionId ? [movedNote(moved, project, workdir, system)] : []),
+      ...movedNow,
       promptOf(task, followUp),
       ...(off.length ? [skillsOffNote(off)] : []),
+      // A move's note has the whole instructions, the skill's included, and the note above says when it's switched off.
+      ...(resumed && tellSkill && !movedNow.length && (chosen || !off.some((s) => s.chosen))
+        ? [chosenSkillNote(chosen)]
+        : []),
       ...(resumed && fewerQuestions !== !!task.fewerQuestions ? [fewerQuestionsNote(fewerQuestions)] : []),
     ].join("\n\n");
     const request: RunRequest = {
@@ -1559,6 +1578,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
             channel.push({ type: "session", sessionId: event.sessionId });
             // Once the conversation is there to have been told.
             if (fewerQuestions !== !!task.fewerQuestions) channel.push({ type: "fewerQuestions", on: fewerQuestions });
+            if (tellSkill) channel.push({ type: "skillTold", skill: skillTold });
           } else if (event.type === "text.delta") {
             said += event.text;
             channel.push({ type: "text", text: event.text });

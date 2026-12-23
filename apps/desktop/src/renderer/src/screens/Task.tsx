@@ -1371,12 +1371,24 @@ export function Task({
   // first. The answer is what to read first, so its start goes to the top of the page, unless the user scrolled away.
   // A run can end in the same update that brings its last messages, so either counts.
   const lastSeen = useRef({ live, messages: task.messages.length });
+  const sentLast = task.messages.at(-1)?.from === "user";
+  // Whether a finished task keeps to its end, and the message it was opened at: see the two effects below.
+  const holdEnd = useRef(openAt === undefined && !live);
+  const firstAt = useRef(openAt);
   // Before the browser paints, so the file never shows first and then jumps away.
   useLayoutEffect(() => {
-    const ended = !live && (lastSeen.current.live || task.messages.length > lastSeen.current.messages);
+    const more = task.messages.length > lastSeen.current.messages;
+    const ended = !live && (lastSeen.current.live || more);
     lastSeen.current = { live, messages: task.messages.length };
     settled.current = !live && settled.current;
     const el = scroller.current;
+    if (live) holdEnd.current = false;
+    // What the user sends comes into view, wherever they were reading.
+    if (live && more && el && sentLast) {
+      firstAt.current = undefined;
+      pinned.current = true;
+      follow();
+    }
     if (!ended || !el) return;
     const last = [...el.querySelectorAll<HTMLElement>(".col > :is(.msg, .answered:not(.activity))")].at(-1);
     // A run that ended without an answer has the user's own message or answers last.
@@ -1387,11 +1399,12 @@ export function Task({
     if (!pinned.current && top > box.bottom) return;
     settled.current = true;
     el.scrollTop += top - box.top - 16;
-  }, [live, task.messages.length]);
+  }, [live, task.messages.length, sentLast, follow]);
   // A task opened after its run ended shows its end: the last answer, the file and the check. The preview loads after
   // the first paint and grows the page, so the page keeps to its end until the user scrolls up, clicks or types in it,
   // or a run starts. After a click, what grows is what the user opened, such as the folded turn, and stays in view.
-  const holdEnd = useRef(true);
+  // Only the user's own acts let go: the page also gets shorter for a moment as the preview loads, and the scroll that
+  // comes of it isn't the user's.
   const liveNow = useRef(live);
   liveNow.current = live;
   useLayoutEffect(() => {
@@ -1399,7 +1412,7 @@ export function Task({
     const content = el?.firstElementChild;
     if (!el || !content || liveNow.current) return;
     const toEnd = () => {
-      if (!pinned.current || settled.current || liveNow.current || !holdEnd.current) return;
+      if (settled.current || liveNow.current || !holdEnd.current) return;
       el.scrollTop = el.scrollHeight;
       autoTop.current = el.scrollTop;
     };
@@ -1407,11 +1420,16 @@ export function Task({
     const release = () => {
       holdEnd.current = false;
     };
+    const wheel = (e: WheelEvent) => {
+      if (e.deltaY < 0) release();
+    };
+    el.addEventListener("wheel", wheel, { passive: true });
     el.addEventListener("pointerdown", release);
     el.addEventListener("keydown", release);
     const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(toEnd);
     watch?.observe(content);
     return () => {
+      el.removeEventListener("wheel", wheel);
       el.removeEventListener("pointerdown", release);
       el.removeEventListener("keydown", release);
       watch?.disconnect();
@@ -1419,16 +1437,15 @@ export function Task({
   }, []);
   // Opened at one message: it goes to the middle of the page, and back there each time the page grows, as when the
   // preview loads, until the user scrolls, clicks or types.
-  const firstAt = useRef(openAt);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (firstAt.current === undefined || !el) return;
     const toMessage = () => {
+      if (firstAt.current === undefined) return;
       el.querySelector("[data-opened]")?.scrollIntoView?.({ block: "center" });
       autoTop.current = el.scrollTop;
     };
     toMessage();
-    holdEnd.current = false;
     const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(toMessage);
     for (const part of el.children) watch?.observe(part);
     const release = () => watch?.disconnect();
@@ -1692,7 +1709,7 @@ export function Task({
                 // The page's own jump, which counts once: the user coming back to the same place is the user.
                 const own = el.scrollTop === autoTop.current;
                 autoTop.current = -1;
-                if (own) return;
+                if (own || holdEnd.current) return;
                 pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
               }}
             >

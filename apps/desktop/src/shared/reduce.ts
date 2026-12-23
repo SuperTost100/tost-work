@@ -15,6 +15,10 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
       return { ...next, steps: event.steps };
     case "fewerQuestions":
       return { ...next, fewerQuestions: event.on };
+    case "skillTold": {
+      const { skillTold: _before, ...rest } = next;
+      return event.skill ? { ...rest, skillTold: event.skill } : rest;
+    }
     case "chosen":
       return { ...next, skillsChosen: [...new Set([...(task.skillsChosen ?? []), event.skill])] };
     case "skillOff": {

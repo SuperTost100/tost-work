@@ -204,7 +204,7 @@ export class SkillWriter {
     return this.run(id, progress, page, async (ask) => {
       const pick = await this.pickFor(task);
       const record = taskRecord(task);
-      const list = skillList(await skills(), task.skillsUsed ?? []);
+      const list = skillList(await skills(), [...(task.skillsChosen ?? []), ...(task.skillsUsed ?? [])]);
       const ids = new Set(record.sources.map((s) => s.id));
       const system = fromTaskSystem(this.language());
       const fields = (json: string): SkillPartial => {
