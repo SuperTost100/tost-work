@@ -72,14 +72,16 @@ function entries(m: Message, index: number, nextId: () => string, sources: Skill
     return id;
   };
   if (m.answers)
-    return m.answers.flatMap((a) => {
+    return m.answers.flatMap((a, i, { length }) => {
       const answer = given(a);
-      if (!answer.trim()) return [];
+      // The files come once for the whole round, after its last answer.
+      const sent = i === length - 1 ? withFiles : "";
+      if (!answer.trim()) return sent ? [{ user: true, text: `[The user]${sent}` }] : [];
       const head = `[${source(answer, a.question)} · The user's answer to a question]`;
       return [
         {
           user: true,
-          text: `${head}\nThe AI asked:\n${quoted(clip(a.question, 1000))}\nThe user answered:\n${quoted(clip(answer, USER_ENTRY_MAX))}`,
+          text: `${head}\nThe AI asked:\n${quoted(clip(a.question, 1000))}\nThe user answered:\n${quoted(clip(answer, USER_ENTRY_MAX))}${sent}`,
         },
       ];
     });

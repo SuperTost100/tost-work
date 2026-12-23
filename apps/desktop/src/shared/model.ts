@@ -437,6 +437,12 @@ export interface Task {
    * was told of none, and on tasks from before.
    */
   skillTold?: { id: string; updatedAt: string };
+  /**
+   * The hash of the project's own instructions the conversation was last told, its folder's CLAUDE.md and AGENTS.md
+   * included, or "" when there were none. The next run compares it, so a conversation that goes on is told when they
+   * change. Missing on tasks from before.
+   */
+  projectTold?: string;
   /** What the agent did, a line per tool call, across every run. Missing on tasks from before. */
   activity?: Activity[];
   /**
@@ -519,6 +525,8 @@ export type EngineEvent =
   | { type: "suggestion"; suggestion: Suggestion }
   /** The chosen skill this run's conversation was told to follow, or null for none. */
   | { type: "skillTold"; skill: { id: string; updatedAt: string } | null }
+  /** The hash of the project's own instructions this run's conversation was told. */
+  | { type: "projectTold"; hash: string }
   /** The run follows the skill the user chose for the task: it's there and on in the task's project. */
   | { type: "chosen"; skill: string }
   /**

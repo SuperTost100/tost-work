@@ -199,6 +199,8 @@ export function useSkillEdits(api: TostWorkApi | undefined, untitled: string) {
     fresh: state.fresh,
     openId: state.openId,
     openNow: () => now.current.openId,
+    /** The similar skill the new one could go into, as it is now, also for work that began before the last change. */
+    similarNow: () => now.current.byId[NEW_SKILL]?.from?.similar ?? null,
     open: useCallback((openId: string | null) => set({ openId }), [set]),
     of,
     change,

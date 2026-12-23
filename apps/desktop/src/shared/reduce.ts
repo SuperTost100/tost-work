@@ -29,6 +29,8 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
       const { skillTold: _before, ...rest } = next;
       return event.skill ? { ...rest, skillTold: event.skill } : rest;
     }
+    case "projectTold":
+      return { ...next, projectTold: event.hash };
     case "chosen":
       return { ...next, skillsChosen: [...new Set([...(task.skillsChosen ?? []), event.skill])] };
     case "skillOff": {

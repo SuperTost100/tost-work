@@ -287,6 +287,7 @@ export function FromTaskNote({
   marked,
   stillIn,
   version,
+  latest,
   busy,
   onOpenTask,
   onRewrite,
@@ -300,6 +301,8 @@ export function FromTaskNote({
   stillIn: string[];
   /** The skill's version, when these are changes to it. */
   version: number;
+  /** The newest version kept, which a save follows also after going back to an earlier one. */
+  latest: number;
   busy: boolean;
   /** Missing when the task is gone. */
   onOpenTask?: () => void;
@@ -323,10 +326,11 @@ export function FromTaskNote({
         t(update.against.length === 1 ? "fromTask.against" : "fromTask.againstMany", { list: quoted(update.against) }),
         "warn",
       ]);
+    if (stillIn.length) facts.push(["still", t("fromTask.stillIn", { list: quoted(stillIn) }), "warn"]);
     facts.push([
       "unsaved",
       version > 0
-        ? t("fromTask.unsavedVersion", { next: String(version + 1), now: String(version) })
+        ? t("fromTask.unsavedVersion", { next: String(latest + 1), now: String(version) })
         : t("fromTask.unsaved"),
     ]);
   } else {

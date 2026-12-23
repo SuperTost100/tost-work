@@ -19,13 +19,13 @@
 
 ### en
 
-- **Make a skill from a task:** when a task is done, "New skill" beside it has the AI write a skill from your request, your corrections and your answers. The AI is told to leave out names, prices and dates, and the lines that come from you are marked. If you already have a similar skill, you can add the new rules to that one.
+- **Make a skill from a task:** when a task is done, "New skill" beside it has the AI write a skill from your request, your corrections and your answers. The AI is told to leave out names, prices and dates, and the lines that come from your corrections and answers are marked. If you already have a similar skill, you can add the new rules to that one.
 - **"/" and "@" in the task box:** type "/" to choose a skill or an action, and "@" to point the AI to a file in the project's folder.
 - **Keyboard shortcuts:** they now have a card of their own, in the Help menu and in Settings, which lists them by where they work. ⌘/ on a Mac or Ctrl+/ on Windows and Linux opens and closes it. If your keyboard has "/" on Shift+7, press Shift too. Ctrl and + now makes the text bigger on Italian keyboards as well.
 
 ### it
 
-- **Una skill da un'attività:** quando un'attività è finita, «Nuova skill» accanto fa scrivere all'AI una skill a partire dalla tua richiesta, dalle tue correzioni e dalle tue risposte. L'AI ha l'istruzione di lasciare fuori nomi, prezzi e date, e le righe che vengono da te sono segnate. Se hai già una skill simile, puoi aggiungere a quella le regole nuove.
+- **Una skill da un'attività:** quando un'attività è finita, «Nuova skill» accanto fa scrivere all'AI una skill a partire dalla tua richiesta, dalle tue correzioni e dalle tue risposte. L'AI ha l'istruzione di lasciare fuori nomi, prezzi e date, e le righe che vengono dalle tue correzioni e dalle tue risposte sono segnate. Se hai già una skill simile, puoi aggiungere a quella le regole nuove.
 - **«/» e «@» nella casella dell'attività:** digita «/» per scegliere una skill o un'azione, e «@» per indicare all'AI un file della cartella del progetto.
 - **Scorciatoie da tastiera:** hanno ora una scheda tutta loro, nel menu Aiuto e nelle Impostazioni, che le elenca in base a dove funzionano. Si apre e si chiude con ⌘/ su Mac o Ctrl+/ su Windows e Linux. Se sulla tua tastiera «/» è Maiusc+7, premi anche Maiusc. Inoltre Ctrl e + ora ingrandisce il testo anche sulle tastiere italiane.
 

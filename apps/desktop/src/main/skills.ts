@@ -374,13 +374,17 @@ export class SkillFolder {
         throw err;
       }
     }
+    // The link to the task goes first: if it can't be written, the skill is still as it was and Save can be tried again.
+    const place = update ? await this.places?.get(target) : undefined;
     try {
+      if (update && place)
+        await this.places?.set(target, { ...place, updatedFrom: [...(place.updatedFrom ?? []), update.task] });
       await this.write(target, draft);
     } catch (err) {
       if (target !== current) {
         await rename(join(this.root, target), join(this.root, current));
         await this.places?.set(target, {});
-      }
+      } else if (place) await this.places?.set(target, place);
       throw err;
     }
     if (target !== current) {
@@ -394,10 +398,6 @@ export class SkillFolder {
       await this.places?.set(current, {});
     }
     await this.keep(target, { note });
-    if (update && this.places) {
-      const place = await this.places.get(target);
-      await this.places.set(target, { ...place, updatedFrom: [...(place.updatedFrom ?? []), update.task] });
-    }
     return (await this.read(target)) as Skill;
   }
 
