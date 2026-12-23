@@ -15,6 +15,26 @@
   wait here until the release bumps the version.
 -->
 
+## 0.2.1-dev
+
+### en
+
+- **Another AI in the same task:** the model in a started task can now be one from the other AI too. It counts from your next message: the new AI reads the conversation and the files in the folder, and the task says from where it answers.
+- **A quick edit becomes a project's task:** "Move to a project", at the top of a quick edit and in its menu, puts its files in the project's folder and carries on the conversation there. A card first shows what goes in, under which name, and what stays. Nothing already in the project is replaced.
+- **Restore the whole folder:** under a project task's files, "The whole folder" puts back everything the AI changed or deleted since your last message, and moves what it made to the Trash. The files you changed yourself stay as they are, and you can undo the restore.
+- **Ask fewer questions:** a switch in the new Settings page, Tasks and files. The AI asks only what it can't decide by itself, and when the work is done it tells you what it chose and why. The cards that ask before a file is replaced or deleted stay.
+- **Space for earlier versions of files:** the same page shows how much space they take, for how long to keep them and how much space they may use, with "Free up space…" to remove them at once. The versions of a task that is working, waiting for you or still to check always stay.
+- **Smaller changes:** a skill's trial that ends without its list of decisions now asks the AI for it once more. A task on an AI you haven't signed in to says so, instead of saying that the sign-in has expired.
+
+### it
+
+- **Un'altra AI nella stessa attività:** il modello di un'attività già partita ora può essere anche quello dell'altra AI. Vale dal prossimo messaggio: la nuova AI legge la conversazione e i file della cartella, e l'attività indica da dove risponde lei.
+- **Una modifica rapida diventa un'attività di un progetto:** «Sposta in un progetto», in alto nella modifica rapida e nel suo menu, mette i suoi file nella cartella del progetto e fa continuare lì la conversazione. Prima una scheda mostra cosa ci va, con che nome, e cosa resta dov'è. Niente di quello che c'è già nel progetto viene sostituito.
+- **Ripristinare tutta la cartella:** sotto i file di un'attività di un progetto, «Tutta la cartella» rimette com'era tutto quello che l'AI ha modificato o eliminato dopo il tuo ultimo messaggio, e sposta nel Cestino quello che ha creato. I file che hai modificato tu restano come sono, e il ripristino si può annullare.
+- **Meno domande:** un interruttore nella nuova pagina delle Impostazioni, Attività e file. L'AI ti chiede solo quello che non può decidere da sola, e a lavoro finito ti dice cosa ha scelto e perché. Le conferme prima di sostituire o eliminare un file restano.
+- **Lo spazio delle versioni precedenti dei file:** la stessa pagina mostra quanto spazio occupano, per quanto tempo tenerle e quanto spazio possono usare, con «Libera spazio…» per eliminarle subito. Le versioni di un'attività che lavora, aspetta te o è ancora da vedere restano sempre.
+- **Cambiamenti più piccoli:** se la prova di una skill finisce senza l'elenco delle decisioni, ora l'app lo chiede all'AI un'altra volta. Un'attività su un'AI a cui non hai fatto l'accesso lo dice, invece di scrivere che l'accesso è scaduto.
+
 ## 0.2.0-alpha
 
 ### en
