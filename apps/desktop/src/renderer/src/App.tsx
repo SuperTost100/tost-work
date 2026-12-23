@@ -44,6 +44,7 @@ import { RECENT, type ReadyUpdate, type Section, Sidebar, SidebarRail } from "@/
 import { useData } from "@/state/useData";
 import type { MenuAction, ProjectMenuAction, TaskMenuAction, TostWorkApi } from "../../shared/api";
 import { type GuidePlace, guideEntry } from "../../shared/guide";
+import { NEWS, suggestionShown } from "../../shared/guideAi";
 import {
   type AgentProvider,
   ATTACH_MAX,
@@ -191,6 +192,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   const quickCount = useRef(0);
   const pickProject = (id: string | null) => {
     beforeQuick.current = null;
+    if (id) setAsking(false);
     setProjectId(id);
   };
   /** The quick edit in the box now, for quickSent once what the user sent has started or been saved. */
@@ -208,13 +210,16 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     };
     setProjectId(null);
   };
-  // What waited in Home's box when a question from the guide took its place, and that question.
+  // Home's box holds a question from the guide, which has no project also with the quick edit off.
+  const [asking, setAsking] = useState(false);
+  // What waited in the box when the question took its place, and that question.
   const asked = useRef<{ question: string; brief: string; files: string[] } | null>(null);
   /** Empties Home's box once what was in it has started or been saved, or brings back what waited there. */
   const homeSent = (quick: number | undefined) => {
     setBrief(asked.current?.brief ?? "");
     setFiles(asked.current?.files ?? []);
     asked.current = null;
+    setAsking(false);
     quickSent(quick);
   };
   // A question left as it was, or emptied, gives the box back to what waited for it.
@@ -224,6 +229,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     setBrief(asked.current.brief);
     setFiles(asked.current.files);
     asked.current = null;
+    setAsking(false);
     if (beforeQuick.current) setProjectId(beforeQuick.current.id);
     beforeQuick.current = null;
   }, [route, brief, setProjectId]);
@@ -638,7 +644,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   // turned off, "No project" isn't on offer, so the composer always works in a project.
   const lastUsed =
     tasks.find((x) => x.projectId && projects.some((p) => p.id === x.projectId))?.projectId ?? projects[0]?.id ?? null;
-  const homeProjectId = projectId === undefined || (projectId === null && !quickEdit) ? lastUsed : projectId;
+  const noProject = quickEdit || asking;
+  const homeProjectId = projectId === undefined || (projectId === null && !noProject) ? lastUsed : projectId;
 
   // The menu bar's items. The handler is read through a ref, so the subscription doesn't change with every render.
   // On the next frame, once the page asked for is on screen: a task's own box, still there now, must not take it.
@@ -667,6 +674,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   };
   // ----- The guide (#127): ways in, ways out, and the questions it passes to the AI.
   const openArticle = (id: string, at?: string) => {
+    if (id === NEWS) return setRoute({ name: "about", page: "news" });
     guide.open(id, at);
     setRoute((r) => (r.name === "guide" ? r : { name: "guide", back: r }));
   };
@@ -718,8 +726,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   // sent, or when the user leaves without having changed it.
   const askAi = (typed: string) => {
     const question = typed || t("guide.ask.start");
-    if (!asked.current && (brief.trim() || files.length)) asked.current = { question, brief, files };
-    else if (asked.current) asked.current = { ...asked.current, question };
+    asked.current = asked.current ? { ...asked.current, question } : { question, brief, files };
+    setAsking(true);
     setBrief(question);
     setFiles([]);
     withoutProject();
@@ -876,18 +884,18 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         onBriefChange={setBrief}
         projectId={homeProjectId}
         onProjectChange={pickProject}
-        allowNoProject={quickEdit}
+        allowNoProject={noProject}
         projects={projects}
         tasks={tasks}
         onStart={() => {
-          if (!quickEdit && homeProjectId === null) return setDialogOpen(true);
+          if (!noProject && homeProjectId === null) return setDialogOpen(true);
           const quick = quickNow();
           void start(brief, homeProjectId, files, () => homeSent(quick));
         }}
         onSaveLater={
           boardOn
             ? () => {
-                if (!quickEdit && homeProjectId === null) return setDialogOpen(true);
+                if (!noProject && homeProjectId === null) return setDialogOpen(true);
                 const quick = quickNow();
                 void saveLater(brief, homeProjectId, files, () => homeSent(quick));
               }
@@ -1047,6 +1055,14 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
             )
           }
           onMarkReviewed={() => void api.tasks.markReviewed(task.id).then(addTask, report)}
+          suggestion={suggestionShown(task, current)}
+          onCloseSuggestion={() => {
+            const section = task.suggestion?.section;
+            if (!section) return;
+            // The line goes, and the button with the focus in it: the focus goes on to the task's box.
+            focusComposer();
+            void api.settings.update({ suggestionsClosed: [section] }).then((next) => onSettings?.(next), report);
+          }}
           onOpenProject={() => project && setRoute({ name: "project", id: project.id })}
           onOpenSettings={(ai) => setRoute({ name: "settings", group: "accounts", ...(ai ? { ai } : {}) })}
           onError={report}

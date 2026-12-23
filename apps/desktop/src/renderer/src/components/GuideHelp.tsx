@@ -4,7 +4,7 @@ import { Icon } from "@/lib/Icon";
 import { LanguageContext, useT } from "@/lib/useT";
 import type { MessageKey } from "../../../shared/i18n";
 
-/** Opens an article of the guide, at one of its headings when `at` says which. Null where there's no guide to open. */
+/** Opens an article of the guide, at one of its headings when `at` says which, or What's new for `NEWS`. Null where there's no guide to open. */
 export const GuideContext = createContext<((article: string, at?: string) => void) | null>(null);
 
 /** The places where people get stuck and a message on screen can't hold the explanation, with the article that does. */

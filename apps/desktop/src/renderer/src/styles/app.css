@@ -8273,6 +8273,7 @@ progress.upbar::-webkit-progress-value {
 /* A link in the text: in the ink, with the taupe under it. */
 .glink {
   color: var(--ink);
+  text-align: left;
   text-decoration: underline;
   text-decoration-color: var(--taupe);
   text-decoration-thickness: 1px;
@@ -8566,4 +8567,59 @@ progress.upbar::-webkit-progress-value {
 .setrow .ghelp .ic {
   width: 14px;
   height: 14px;
+}
+
+/* ===== The app's guide in a task (#222) ===== */
+/* What the AI read of it, under the answer that came of it. */
+.from-guide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--t3);
+}
+.from-guide > .ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.from-guide .show {
+  margin-left: 6px;
+}
+/* Where the answer points: a ring round the row, which goes after a moment. */
+.spot,
+.spot:focus-visible {
+  border-radius: 9px;
+  outline: 2px solid var(--need);
+  outline-offset: 3px;
+}
+/* The panel cuts what goes past its edges, and its rows reach them, so there the ring is drawn inside the row. */
+.side-col .spot,
+.side-col .spot:focus-visible {
+  outline-offset: -2px;
+}
+/* A section that fits the finished work: one line, with a way to its article and a way to be rid of it. */
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--t2);
+}
+.suggestion > .ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--t3);
+}
+.suggestion b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.suggestion .tbtn {
+  flex: none;
 }

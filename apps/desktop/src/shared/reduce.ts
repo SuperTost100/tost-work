@@ -1,3 +1,4 @@
+import { askedAboutApp, guideRead } from "./guideAi";
 import { type EngineEvent, MAX_ACTIVITY, MAX_LINE_IDS, type Task } from "./model";
 import { aiOf } from "./modelChoice";
 
@@ -8,6 +9,8 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
   const task: Task =
     heard && given.moved && !given.moved.told ? { ...given, moved: { ...given.moved, told: true } } : given;
   const next: Task = { ...task, updatedAt: at };
+  // The task has new work to look at, whatever was reviewed before it.
+  if (event.type === "file" || event.type === "kept") delete next.reviewedBefore;
   switch (event.type) {
     case "session":
       return startedOn(next, event.sessionId);
@@ -15,6 +18,13 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
       return { ...next, steps: event.steps };
     case "fewerQuestions":
       return { ...next, fewerQuestions: event.on };
+    case "guideTold":
+      return { ...next, guideTold: true };
+    case "suggestion":
+      // One for the whole task, and never while it waits for the user or on a job's run, whatever the engine sends.
+      return task.suggestion || task.question || task.approval || task.jobId
+        ? task
+        : { ...next, suggestion: event.suggestion };
     case "skillTold": {
       const { skillTold: _before, ...rest } = next;
       return event.skill ? { ...rest, skillTold: event.skill } : rest;
@@ -54,8 +64,11 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
       };
       return { ...next, activity: [...log, line].slice(-MAX_ACTIVITY) };
     }
-    case "message":
-      return { ...next, messages: [...task.messages, { from: "agent", text: event.text, at }] };
+    case "message": {
+      const guide = guideRead(task);
+      const message = { from: "agent" as const, text: event.text, at, ...(guide.length ? { guide } : {}) };
+      return { ...next, messages: [...task.messages, message] };
+    }
     case "text":
     case "command":
       // Live words and the times of commands aren't part of the saved task.
@@ -123,6 +136,7 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
         question: null,
         approval: null,
         steps: task.steps.map((s) => ({ ...s, status: "done" })),
+        ...(nothingToReview(task) ? { reviewedAt: at } : {}),
       };
     case "failed": {
       // The way to the Update button belongs to the failure that asked for it, not to a later one.
@@ -142,6 +156,13 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
       return { ...next, status: "stopped", question: null, approval: null };
   }
 }
+
+/**
+ * Whether a run leaves nothing to review: it answered a question about Tost Work from the guide (#222), it changed no
+ * file, and any work the task did before was reviewed already. Other answers still wait for the user's look.
+ */
+const nothingToReview = (task: Task): boolean =>
+  askedAboutApp(task) && (!!task.reviewedBefore || !task.files.some((f) => f.role === "made"));
 
 /**
  * The AI's conversation started. When it took the task over, the conversation gets a line there, unless the task only

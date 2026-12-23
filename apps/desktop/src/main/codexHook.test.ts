@@ -89,6 +89,7 @@ describe.runIf(posix)("the hook, run as Codex runs it", () => {
     reportFile: async () => {},
     makePdf: async () => "",
     review: async () => {},
+    suggest: () => {},
     gate: async (_taskId, body): Promise<HookAnswer> => {
       steps.push(body);
       const command = (body as { tool_input?: { command?: string } }).tool_input?.command ?? "";

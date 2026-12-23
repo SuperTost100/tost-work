@@ -250,6 +250,13 @@ describe("settingsPatch", () => {
     expect(() => settingsPatch({ openAtLogin: "yes" })).toThrow(/true or false/);
     expect(() => settingsPatch({ sidebarHidden: 1 })).toThrow(/true or false/);
     expect(() => settingsPatch({ fewerQuestions: "on" })).toThrow(/true or false/);
+    expect(settingsPatch({ suggestions: false, suggestionsClosed: ["jobs"] })).toEqual({
+      suggestions: false,
+      suggestionsClosed: ["jobs"],
+    });
+    expect(() => settingsPatch({ suggestions: 1 })).toThrow(/true or false/);
+    expect(() => settingsPatch({ suggestionsClosed: ["board"] })).toThrow(/can be suggested/);
+    expect(() => settingsPatch({ suggestionsClosed: "jobs" })).toThrow(/can be suggested/);
   });
 
   it("takes the limits on earlier versions, only the ones Settings offers", () => {
