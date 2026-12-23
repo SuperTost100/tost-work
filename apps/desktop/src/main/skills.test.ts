@@ -212,35 +212,16 @@ describe("SkillFolder", () => {
     await expect(skills.remove("..")).rejects.toThrow(/isn't a skill/);
   });
 
-  it("trashes a new skill only while it's as it was made, after a save or file addition asked for first", async () => {
-    const { base, root, skills, trashed } = await folder();
-    const untouched = await skills.create("New skill");
-    expect(await skills.removeIfBlank(untouched.id, "New skill")).toBe(true);
-    expect(trashed).toEqual([join(root, "new-skill")]);
-    // The test's Trash only records the path, so the folder is still there: a skill that's gone is one never made.
-    expect(await skills.removeIfBlank("never-made", "New skill")).toBe(false);
-    await rm(join(root, untouched.id), { recursive: true });
-
-    // A save asked for before the check keeps the skill, even with its title unchanged.
-    const saved = await skills.create("New skill");
-    const saving = skills.save(saved.id, { title: "New skill", description: "", steps: "1. Do it." });
-    expect(await skills.removeIfBlank(saved.id, "New skill")).toBe(false);
-    await saving;
-
-    // So does a file added first, a hidden file or folder put there by hand, or a field the editor doesn't show.
-    const withFile = await skills.create("With file");
+  it("makes a skill with its text, projects and files at once, and leaves nothing when a file can't be copied", async () => {
+    const { base, root, skills } = await folder();
     await writeFile(join(base, "template.docx"), "t");
-    const adding = skills.addFiles(withFile.id, [join(base, "template.docx")]);
-    expect(await skills.removeIfBlank(withFile.id, "With file")).toBe(false);
-    await adding;
-    const hidden = await skills.create("Hidden");
-    await mkdir(join(root, hidden.id, ".assets"));
-    expect(await skills.removeIfBlank(hidden.id, "Hidden")).toBe(false);
-    const extra = await skills.create("Extra");
-    const md = join(root, extra.id, "SKILL.md");
-    await writeFile(md, (await readFile(md, "utf8")).replace("---\n\n", "license: MIT\n---\n\n"));
-    expect(await skills.removeIfBlank(extra.id, "Extra")).toBe(false);
-    expect(trashed).toHaveLength(1);
+    const made = await skills.create("Quotes", "A client asks.", "1. Fill it in.", {
+      only: ["alpi", "ferraris"],
+      files: [join(base, "template.docx")],
+    });
+    expect(made).toMatchObject({ version: 1, files: ["template.docx"], only: ["alpi", "ferraris"] });
+    await expect(skills.create("Broken", "", "", { files: [join(base, "gone.docx")] })).rejects.toThrow();
+    expect(await readdir(root)).toEqual(["quotes"]);
   });
 
   it("lists the built-in guides read-only, and duplicates one among the user's skills", async () => {
@@ -517,6 +498,38 @@ describe("SkillFolder", () => {
     expect(await readdir(root)).toEqual([]);
   });
 
+  it("leaves no folder when keeping a new skill's first version fails, so saving again makes one skill", async () => {
+    const base = await mkdtemp(join(tmpdir(), "tw-skills-"));
+    const root = join(base, "Skills");
+    const versions = new SkillVersions(join(base, "versions"));
+    const record = versions.record.bind(versions);
+    versions.record = async () => {
+      throw new Error("disk full");
+    };
+    const skills = new SkillFolder(root, async () => {}, { versions });
+    await expect(skills.create("Reminders", "An invoice is late.", "Write.")).rejects.toThrow(/disk full/);
+    expect(await readdir(root)).toEqual([]);
+    // While it's being made, a list doesn't have it yet.
+    let seen: string[] = ["not listed"];
+    versions.record = async (...args) => {
+      seen = (await skills.list()).map((s) => s.id);
+      return record(...args);
+    };
+    expect(await skills.create("Reminders", "An invoice is late.", "Write.")).toMatchObject({
+      id: "reminders",
+      version: 1,
+    });
+    expect(seen).toEqual([]);
+  });
+
+  it("gives a file named like the skill's text another name, and keeps the text the user wrote", async () => {
+    const { base, root, skills } = await folder();
+    await writeFile(join(base, "SKILL.md"), "---\nname: x\ndescription: Not this one.\nextra: kept\n---\nNot this");
+    const made = await skills.create("Reminders", "An invoice is late.", "Write.", { files: [join(base, "SKILL.md")] });
+    expect(made).toMatchObject({ description: "An invoice is late.", steps: "Write.", files: ["SKILL (2).md"] });
+    expect(await readFile(join(root, "reminders", "SKILL.md"), "utf8")).not.toContain("extra");
+  });
+
   it("keeps an older skill's history when setting it aside fails during an import", async () => {
     const base = await mkdtemp(join(tmpdir(), "tw-skills-"));
     const versions = new SkillVersions(join(base, "versions"));
@@ -555,7 +568,7 @@ describe("where a skill is on", () => {
 
   it("keeps a project's own skill in the Skills folder, and reads it only in that project", async () => {
     const { root, skills } = await folder();
-    const skill = await skills.create("Alpi terms", "", "", "alpi");
+    const skill = await skills.create("Alpi terms", "", "", { only: ["alpi"] });
     expect(skill.folder).toBe(join(root, skill.id));
     expect(skill.only).toEqual(["alpi"]);
     expect(skillOn(skill, "alpi")).toBe(true);
@@ -592,7 +605,7 @@ describe("where a skill is on", () => {
 
   it("follows a skill renamed by a new title, and doesn't hand an old place to a new skill of the same name", async () => {
     const { skills } = await folder();
-    const skill = await skills.create("Draft", "", "", "alpi");
+    const skill = await skills.create("Draft", "", "", { only: ["alpi"] });
     const renamed = await skills.save(skill.id, { title: "Alpi terms", description: "", steps: "8% off" });
     expect(renamed.id).toBe("alpi-terms");
     expect(renamed.only).toEqual(["alpi"]);
@@ -633,9 +646,9 @@ describe("where a skill is on", () => {
 
   it("switches off a skill whose project is gone, since it's on everywhere now, and still not one of a live project", async () => {
     const { skills } = await folder();
-    const orphan = await skills.create("Old terms", "", "", "gone");
+    const orphan = await skills.create("Old terms", "", "", { only: ["gone"] });
     expect(await skills.setOn(orphan.id, "ferraris", false, LIVE)).toEqual({ off: ["ferraris"] });
-    const alpi = await skills.create("Alpi rates", "", "", "alpi");
+    const alpi = await skills.create("Alpi rates", "", "", { only: ["alpi"] });
     await expect(skills.setOn(alpi.id, "ferraris", false, LIVE)).rejects.toThrow();
   });
 
@@ -651,7 +664,7 @@ describe("where a skill is on", () => {
 
   it("doesn't take places it can't read for none, so a project's own skill isn't handed to every project", async () => {
     const { skills, placesDir } = await folder();
-    await skills.create("Alpi terms", "", "", "alpi");
+    await skills.create("Alpi terms", "", "", { only: ["alpi"] });
     await writeFile(join(placesDir, "skill-places.json"), "{broken");
     await expect(skills.list()).rejects.toThrow();
     await expect(skills.guidesOff("alpi")).rejects.toThrow();
@@ -659,7 +672,7 @@ describe("where a skill is on", () => {
 
   it("keeps a project's own skill there when its place can't follow a new title", async () => {
     const { skills, placesDir } = await folder();
-    const skill = await skills.create("Draft", "", "", "alpi");
+    const skill = await skills.create("Draft", "", "", { only: ["alpi"] });
     await chmod(placesDir, 0o555);
     await expect(skills.save(skill.id, { title: "Alpi terms", description: "", steps: "" })).rejects.toThrow();
     await chmod(placesDir, 0o755);
@@ -670,7 +683,7 @@ describe("where a skill is on", () => {
     const { skills, placesDir } = await folder();
     await skills.create("Warm up");
     await chmod(placesDir, 0o555);
-    await expect(skills.create("Alpi terms", "", "", "alpi")).rejects.toThrow();
+    await expect(skills.create("Alpi terms", "", "", { only: ["alpi"] })).rejects.toThrow();
     await chmod(placesDir, 0o755);
     expect((await skills.list()).map((s) => s.id)).toEqual(["warm-up"]);
   });

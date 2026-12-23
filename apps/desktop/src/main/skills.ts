@@ -291,23 +291,46 @@ export class SkillFolder {
 
   /**
    * Makes a skill with a starting text, in a folder named after the title (with a number if it's taken). `only` makes
-   * it a skill of that project alone; its folder is still here, with the others, never in the project's folder.
+   * it a skill of those projects alone; its folder is still here, with the others, never in a project's folder. `files`
+   * are copied into it. A skill that can't be made whole leaves no folder behind.
    */
-  create(title: string, description = "", steps = "", only?: string): Promise<Skill> {
-    return this.serial(() => this.createNow(title, description, steps, only));
+  create(
+    title: string,
+    description = "",
+    steps = "",
+    more: { only?: string[]; files?: string[] } = {},
+  ): Promise<Skill> {
+    return this.serial(() => this.createNow(title, description, steps, more));
   }
 
-  private async createNow(title: string, description: string, steps: string, only?: string): Promise<Skill> {
+  private async createNow(
+    title: string,
+    description: string,
+    steps: string,
+    { only = [], files = [] }: { only?: string[]; files?: string[] },
+  ): Promise<Skill> {
     await mkdir(this.root, { recursive: true });
     const id = await this.freeName(skillName(title));
     // The place is saved before the folder is there, so a skill of one project is never one of every project, not even
     // when saving the place fails. A skill deleted earlier under this name may have left its place: it goes.
-    await this.places?.set(id, only ? { only: [only] } : {});
-    await mkdir(join(this.root, id));
-    await this.write(id, { title, description, steps });
-    await this.versions?.setAside(id, this.now());
-    // An empty skill is a blank page, not a version: the first save of what the user writes is version 1.
-    if (description.trim() || steps.trim()) await this.keep(id);
+    await this.places?.set(id, { only });
+    // Made in a hidden folder, which no list reads, and named once it's whole: no task finds half a skill.
+    const temp = `.new-${randomUUID()}`;
+    const folder = join(this.root, temp);
+    await mkdir(folder);
+    try {
+      // The text first, so a file of the user's named like it, in any case, gets another name.
+      const text = formatSkill(id, description, `# ${title.trim()}\n\n${trimSteps(steps)}`);
+      await this.writeText(temp, text);
+      await this.copyFiles(folder, files);
+      await this.versions?.setAside(id, this.now());
+      // An empty skill is a blank page, not a version: the first save of what the user writes is version 1.
+      if (description.trim() || steps.trim()) await this.versions?.record(id, text, this.now(), {});
+      await rename(folder, join(this.root, id));
+    } catch (err) {
+      await rm(folder, { recursive: true, force: true });
+      throw err;
+    }
     return (await this.read(id)) as Skill;
   }
 
@@ -362,58 +385,23 @@ export class SkillFolder {
   }
 
   /**
-   * Copies files the skill brings, such as a template, into its folder, with a new name if one is taken. In the queue,
-   * so removeIfBlank sees the files once they're there.
+   * Copies files the skill brings, such as a template, into its folder, with a new name if one is taken.
    */
   addFiles(id: string, paths: string[]): Promise<Skill> {
-    return this.serial(() => this.addFilesNow(id, paths));
+    return this.serial(async () => {
+      const checked = await this.checked(id);
+      await this.copyFiles(join(this.root, checked), paths);
+      return (await this.read(checked)) as Skill;
+    });
   }
 
-  private async addFilesNow(id: string, paths: string[]): Promise<Skill> {
-    const checked = await this.checked(id);
-    const folder = join(this.root, checked);
-    for (const source of paths) {
-      const name = await freeFile(folder, basename(source));
-      await copyFile(source, join(folder, name));
-    }
-    return (await this.read(checked)) as Skill;
+  private async copyFiles(folder: string, paths: string[]): Promise<void> {
+    for (const source of paths) await copyFile(source, join(folder, await freeFile(folder, basename(source))));
   }
 
   /** Moves the skill's folder to the system Trash, so a mistake can be undone there. */
   async remove(id: string): Promise<void> {
     await this.trash(join(this.root, await this.checked(id)));
-  }
-
-  /**
-   * Moves a skill to the Trash only while it's exactly as `create` made it with this title: its folder holds SKILL.md
-   * and nothing else, with the same text, and no version was kept. It waits in the queue behind saves and file
-   * additions, so a skill they changed first stays. Whether it went; false for one that's gone already.
-   */
-  removeIfBlank(id: string, title: string): Promise<boolean> {
-    return this.serial(async () => {
-      const name = valid(id);
-      const folder = join(this.root, name);
-      const entries = await readdir(folder, { withFileTypes: true }).catch((err: NodeJS.ErrnoException) => {
-        if (err.code === "ENOENT" || err.code === "ENOTDIR") return null;
-        throw err;
-      });
-      if (entries?.length !== 1 || entries[0]?.name !== "SKILL.md" || !entries[0].isFile()) return false;
-      const text = await readFile(join(folder, "SKILL.md"), "utf8");
-      if (
-        text !==
-        formatSkill(
-          name,
-          "",
-          `# ${title.trim()}
-
-${trimSteps("")}`,
-        )
-      )
-        return false;
-      if ((await this.versions?.list(name))?.length) return false;
-      await this.trash(folder);
-      return true;
-    });
   }
 
   /**

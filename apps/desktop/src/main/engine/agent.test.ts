@@ -1668,8 +1668,9 @@ describe("deletesFiles", () => {
   };
 
   it("says in the app's language that the AI's plan hit its limit, and when it frees up", async () => {
+    // On a whole minute and at least one away, so it isn't past by the time the run reads it.
     const soon = new Date();
-    soon.setMinutes(soon.getMinutes() + 1, 0, 0);
+    soon.setMinutes(soon.getMinutes() + 2, 0, 0);
     const later = new Date(soon.getFullYear(), soon.getMonth(), soon.getDate() + 3, 9, 5);
     const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     const codexText =

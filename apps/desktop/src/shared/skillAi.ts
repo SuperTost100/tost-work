@@ -15,6 +15,9 @@ export const TRIAL_ASK_MAX = 2000;
 /** The most files a trial copies. */
 export const TRIAL_FILES_MAX = 10;
 
+/** The most files a new skill can start with. More can be added once it's saved. */
+export const SKILL_FILES_MAX = 50;
+
 /** What the AI writes for a skill: the editor's three fields, and what it decided that the description didn't say. */
 export interface SkillWritten {
   title: string;
@@ -154,7 +157,10 @@ function chosen(level: Level, asked: ModelPick | undefined): ModelPick | null {
 
 /** What the window sends to start a trial: the skill as it is on screen, the files to copy and the request. */
 export interface TrialInput {
-  skillId: string;
+  /** The saved skill the draft changes, whose files come along. Null for a new one, which has only `skillFiles`. */
+  skillId: string | null;
+  /** The files a new skill brings, by path, as they aren't in a folder of its own yet. */
+  skillFiles?: string[];
   draft: SkillDraft;
   /** The user's files, which the trial copies. None for a skill that isn't about a file. */
   files: string[];

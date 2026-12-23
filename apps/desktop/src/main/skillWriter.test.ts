@@ -34,7 +34,7 @@ describe("the skill writer", () => {
     // The note for whoever edits the file isn't sent.
     expect(writerSystem("en").startsWith("<!--")).toBe(false);
     expect(writerPrompt("  reminders \n")).toBe(
-      "Write the skill from this description:\n\n<description>\nreminders\n</description>",
+      "Write the skill from this description:\n\n<description>\nreminders\n</description>\n\nEvery field is in the language of the description.",
     );
   });
 

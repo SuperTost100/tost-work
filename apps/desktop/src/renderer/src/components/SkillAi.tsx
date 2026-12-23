@@ -18,7 +18,7 @@ export function writingNow(fields: SkillPartial): "title" | "description" | "ste
 /**
  * The box at the top of an empty skill where the user describes it to the AI (#161, A), with the three examples, and
  * while the AI writes, what it's writing and Stop. In the page's invitation, with no skill yet, it comes with "or
- * Write it yourself" instead of the hint.
+ * Write it yourself" instead of a hint.
  */
 export function MakeBox({
   text,
@@ -28,7 +28,8 @@ export function MakeBox({
   onStop,
   error,
   picker,
-  invite = false,
+  hint,
+  held = false,
   onByHand,
 }: {
   text: string;
@@ -40,12 +41,16 @@ export function MakeBox({
   error: string | null;
   /** The AI to write with, from Advanced. */
   picker?: React.ReactNode;
-  invite?: boolean;
+  /** The line under the examples. */
+  hint?: string;
+  /** While the AI writes another skill, as it writes one at a time. */
+  held?: boolean;
+  /** In the page's invitation, which has no fields to write in. */
   onByHand?: () => void;
 }) {
   const t = useT();
   const busy = writing !== null;
-  const ready = text.trim().length > 0;
+  const ready = text.trim().length > 0 && !held;
   const doing = writing
     ? writing.ai
       ? t(`make.writing.${writingNow(writing.fields)}` as MessageKey, { ai: writing.ai })
@@ -53,11 +58,6 @@ export function MakeBox({
     : null;
   return (
     <div className="ai-make">
-      {!invite && (
-        <label className="doc-h" htmlFor="ai-text">
-          {t("make.label")}
-        </label>
-      )}
       <div className="composer ai-box">
         <textarea
           id="ai-text"
@@ -119,8 +119,8 @@ export function MakeBox({
           ))}
         </p>
       )}
-      {!busy && !invite && <p className="ai-hint">{t("make.hint")}</p>}
-      {invite && !busy && onByHand && (
+      {!busy && hint && <p className="ai-hint">{hint}</p>}
+      {!busy && onByHand && (
         <p className="invite-or">
           <span>{t("make.or")}</span>
           <button type="button" className="btn" onClick={onByHand}>

@@ -430,8 +430,11 @@ export interface TostWorkApi {
   skills: {
     /** The user's skills, then the guides Tost Work comes with (`builtIn`), each with where it's on. */
     list(): Promise<Skill[]>;
-    /** Makes a skill with this title and an empty text, ready to edit; with a project, a skill of that project only. */
-    create(title: string, projectId?: string): Promise<Skill>;
+    /** Makes a skill with this title and, if given, its text, the projects it's kept in and files to copy into it. */
+    create(title: string, more?: NewSkill): Promise<Skill>;
+    /** What the user hasn't saved in Skills, as the window last kept it, or null. It lasts until the app quits. */
+    unsaved(): Promise<string | null>;
+    keepUnsaved(value: string | null): Promise<void>;
     /**
      * Switches one of the user's skills, or a built-in guide, on or off in a project. Resolves with where it's on now.
      */
@@ -457,11 +460,6 @@ export interface TostWorkApi {
     reveal(id: string): Promise<void>;
     /** Moves the skill's folder to the Trash. */
     remove(id: string): Promise<void>;
-    /**
-     * Moves a new skill to the Trash only while it's still as New skill made it with this title, after any save or file
-     * addition already asked for. Whether it went.
-     */
-    removeIfBlank(id: string, title: string): Promise<boolean>;
     /** Asks where to save the skill as a .zip, writes it and shows it in Finder. Does nothing if the user cancels. */
     exportZip(id: string): Promise<void>;
     /** Shows the native skill menu, the same as a task's plus Export, and resolves with the pick. */
@@ -506,6 +504,16 @@ export type TaskMenuAction =
   /** Shows the task's debug log in its folder, or copies its text, while debug is on. */
   | "log-open"
   | "log-copy";
+
+/** What a new skill can start with, besides its title. */
+export interface NewSkill {
+  description?: string;
+  steps?: string;
+  /** The projects it's kept in. Missing for a skill of every project. */
+  only?: string[];
+  /** Files to copy into its folder, by path. */
+  files?: string[];
+}
 
 /** What the skill menu offers: Rename, Show in folder and Delete, as a task's, and Export as .zip. */
 export type SkillMenuAction = "rename" | "reveal" | "delete" | "export";
@@ -579,7 +587,8 @@ export const IPC = {
   skillsAddFiles: "skills:add-files",
   skillsReveal: "skills:reveal",
   skillsRemove: "skills:remove",
-  skillsRemoveIfBlank: "skills:removeIfBlank",
+  skillsUnsaved: "skills:unsaved",
+  skillsKeepUnsaved: "skills:keepUnsaved",
   skillsMenu: "skills:menu",
   skillsExport: "skills:export",
   skillsDuplicate: "skills:duplicate",

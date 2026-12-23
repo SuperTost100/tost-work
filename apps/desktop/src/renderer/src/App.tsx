@@ -17,6 +17,7 @@ import { stageOf } from "@/lib/changelog";
 import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
 import { useAsk, useConfirm } from "@/lib/useConfirm";
+import { useSkillEdits } from "@/lib/useSkillEdits";
 import { useT } from "@/lib/useT";
 import { useUpdates } from "@/lib/useUpdates";
 import { About, type AboutPage } from "@/screens/About";
@@ -389,6 +390,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   // The project whose skills card is open, and the skill Skills opens on when it was reached from that card.
   const [skillsFor, setSkillsFor] = useState<string | null>(null);
   const [skillToOpen, setSkillToOpen] = useState<string | null>(null);
+  const skillEdits = useSkillEdits(api, t("skills.untitled"));
   const clearSkillToOpen = useCallback(() => setSkillToOpen(null), []);
   const openSkill = (id: string) => {
     setSkillsFor(null);
@@ -894,6 +896,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         projects={projects}
         settings={current}
         onSettings={(next) => onSettings?.(next)}
+        edits={skillEdits}
         openFirst={skillToOpen}
         onOpenedFirst={clearSkillToOpen}
       />
@@ -1037,9 +1040,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
             );
             return place;
           }}
-          onNew={() =>
-            void api.skills.create(t("skills.untitled"), skillsProject.id).then((skill) => openSkill(skill.id), report)
-          }
+          onNew={() => openSkill(skillEdits.start({ only: [skillsProject.id] }).id)}
           onEdit={(skill) => openSkill(skill.id)}
           onClose={() => setSkillsFor(null)}
         />

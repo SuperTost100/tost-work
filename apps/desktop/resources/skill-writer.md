@@ -16,7 +16,7 @@ The user describes the work in their own words, as they would to a colleague. Wr
 - "decided": the choices you made that the description doesn't state, each as a short noun phrase, with no "I" or "you", no verb at the start and no full stop: "la nuova scadenza a 7 giorni", "the drop measured on revenue", "one page at most". The app shows them after "the AI decided:". List only real choices the user would want to check, at most four. Leave it empty when you made none.
 
 How to write the steps:
-1. Write in the language of the user's description, and in {{language}} when you can't tell. Every field uses that language.
+1. Write every field in the language of the user's description: a description in English gets a skill in English, and one in Italian a skill in Italian. Use {{language}} when you can't tell. The examples above are in both languages only to show the form, and the computer's region and time zone say nothing about the language.
 2. Keep everything the user said: each detail in the description becomes a step or a rule, with their numbers and names as they gave them.
 3. Add what an experienced colleague would know to do the work well, and nothing the user would have to undo. Each choice of this kind goes in "decided".
 4. Never make up facts only the user knows, such as prices, bank details, names, addresses or deadlines. Write where the AI finds them instead: in the request, in the files the user gives, or by asking the user. Never tell the AI to leave placeholders such as [date] or [name]: it asks for what's missing or leaves that part out.
