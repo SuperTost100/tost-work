@@ -51,6 +51,7 @@ export function EarlierVersions({
   const [freed, setFreed] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const counting = useRef(false);
   const read = useCallback(
     () =>
       api.files.versions().then(
@@ -113,10 +114,16 @@ export function EarlierVersions({
           className="btn"
           disabled={!space?.free.versions}
           onClick={() => {
+            // One count at a time: a second one, ending with the card open, would change what the card removes.
+            if (counting.current) return;
+            counting.current = true;
             setError(null);
             setFreed(null);
             // Counted again: tasks may have changed since the page opened, and the card says what will go.
-            void read().then((now) => now && now.free.versions > 0 && setAsking(true));
+            void read().then((now) => {
+              counting.current = false;
+              if (now && now.free.versions > 0) setAsking(true);
+            });
           }}
         >
           {t("versions.free")}

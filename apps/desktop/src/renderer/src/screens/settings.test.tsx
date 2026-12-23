@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
 import { write } from "@/testing";
@@ -93,7 +93,14 @@ describe("settings", () => {
     expect(await api.settings.get()).toMatchObject({ versionsGb: null, versionsDays: null });
     expect(within(page).getByText("0.2 GB · 2 versions of 2 tasks")).toBeTruthy();
 
-    await click("Free up space…");
+    // A double click counts once, so the card removes what it lists.
+    const counts = vi.spyOn(api.files, "versions");
+    const freeUp = within(page).getByRole("button", { name: "Free up space…" });
+    await act(async () => {
+      fireEvent.click(freeUp);
+      fireEvent.click(freeUp);
+    });
+    expect(counts).toHaveBeenCalledTimes(1);
     const card = await screen.findByRole("alertdialog", { name: "Remove the earlier versions?" });
     expect(within(card).getByText(/^This frees 0\.1 GB\./)).toBeTruthy();
     expect(within(card).getByText("1 earlier version of 1 task that isn't open any more")).toBeTruthy();
