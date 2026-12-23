@@ -16,7 +16,7 @@ In un'attività già iniziata puoi passare da ChatGPT a Claude o viceversa, oppu
 
 ## Cosa sa la nuova AI {#knows}
 
-Riceve i messaggi scritti fin qui, tuoi e dell'altra AI, e può leggere i file della cartella. Non vede i passaggi che l'altra ha fatto, per esempio le pagine web che ha aperto. Se la conversazione è molto lunga riceve il primo messaggio e i più recenti, e un solo messaggio di molte pagine arriva senza la parte centrale, quindi ripeti nel nuovo messaggio le cose che contano.
+Riceve i messaggi scritti fin qui, tuoi e dell'altra AI, e può leggere i file della cartella. Non vede i passaggi che l'altra ha fatto, per esempio le pagine web che ha aperto. Se la conversazione è molto lunga riceve il primo messaggio e i più recenti. Un messaggio di molte pagine, compreso il primo, arriva senza la parte centrale anche in una conversazione breve. In tutti e due i casi ripeti nel nuovo messaggio le cose che contano.
 
 Così anche la seconda azienda riceve quello che hai scritto nell'attività. Se ci sono dati riservati, leggi prima [Cosa viene inviato all'AI](sent.md).
 

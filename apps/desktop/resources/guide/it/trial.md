@@ -10,7 +10,7 @@ Una prova ti fa vedere come lavora una skill prima di usarla davvero, anche ment
 
 2. **Dalle i file, se servono**
 
-   Con **Scegli i file…** ne aggiungi fino a 10. Se la bozza viene da un'attività, ci sono già i file che le avevi dato. Controlla l'elenco, e aggiungi quelli creati dall'attività se servono.
+   Con **Scegli i file…** ne aggiungi fino a 10. Se la bozza viene da un'attività, ci sono già i file che le avevi dato, fino a 10. Controlla l'elenco, e aggiungi quelli creati dall'attività se servono.
 
 3. **Scrivi cosa chiedere**
 
