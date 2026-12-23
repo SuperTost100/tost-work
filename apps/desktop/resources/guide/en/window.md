@@ -33,7 +33,7 @@ In the panel on the right you find, from the top:
 - the files it made or changed, with [what you need to put them back as they were](restore.md),
 - the files under **Used**, meaning the ones the AI started from,
 - the skills it followed,
-- in a project's task, the **Task settings**: the model, the skill and the folder it saves to,
+- in a project's task, the **Task settings**: the model, the skill and the folder it saves to (a [quick edit](switch.md#cant) doesn't have them),
 - **Report this result**, for [what the AI shouldn't have written](report.md#result).
 
 ## Sections you don't see {#levels}

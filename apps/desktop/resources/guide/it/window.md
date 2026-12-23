@@ -33,7 +33,7 @@ Nel pannello a destra trovi, dall'alto:
 - i file creati o modificati, con [quello che serve per rimetterli com'erano](restore.md),
 - i file **Usati**, cioè quelli da cui l'AI è partita,
 - le skill che ha seguito,
-- nelle attività di un progetto, le **Impostazioni dell'attività**: il modello, la skill e la cartella in cui salva,
+- nelle attività di un progetto, le **Impostazioni dell'attività**: il modello, la skill e la cartella in cui salva (una [modifica veloce](switch.md#cant) non le ha),
 - **Segnala questo risultato**, per [quello che l'AI non avrebbe dovuto scrivere](report.md#result).
 
 ## Sezioni che non vedi {#levels}

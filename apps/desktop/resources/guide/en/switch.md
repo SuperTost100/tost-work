@@ -16,7 +16,7 @@ In a task that has started you can go from ChatGPT to Claude or back, or change 
 
 ## What the new AI knows {#knows}
 
-It gets the messages written so far, yours and the other AI's, and can read the files in the folder. It doesn't see the steps the other one took, for example the web pages it opened. If the conversation is very long it gets the first message and the most recent ones, and a single message of several pages arrives without its middle, so repeat what matters in the new message.
+It gets the messages written so far, yours and the other AI's, and can read the files in the folder. It doesn't see the steps the other one took, for example the web pages it opened. If the conversation is very long it gets the first message and the most recent ones. A message of several pages, the first one included, arrives without its middle even in a short conversation. In both cases, repeat what matters in the new message.
 
 This way the second company also receives what you wrote in the task. If there's confidential data in it, first read [What is sent to the AI](sent.md).
 

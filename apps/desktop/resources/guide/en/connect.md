@@ -44,7 +44,7 @@ What you do with the key is billed to the account the key belongs to. When the c
 
 ## If you connect more than one {#default}
 
-**Fast**, **Balanced** and **Thorough** use the **Default AI**, which you choose at the bottom of the same page. At first it's the last one you connected. If you picked a specific model for a task, the next ones keep that model until you go back to the three choices. To use another AI in a single task or in a project, read [Fast, Balanced or Thorough](models.md).
+**Fast**, **Balanced** and **Thorough** use the **Default AI**, which you choose at the bottom of the same page. At first it's the last one you connected. If you picked a specific model for a task, the next ones keep that model until you go back to the three choices. A project can have [its own AI](models.md#project), which its new tasks use instead. To use another AI in a single task or in a project, read [Fast, Balanced or Thorough](models.md).
 
 ## When it doesn't work {#cant}
 

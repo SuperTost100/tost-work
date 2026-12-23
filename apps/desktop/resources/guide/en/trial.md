@@ -10,7 +10,7 @@ A trial shows you how a skill works before you use it for real, even while you'r
 
 2. **Give it files, if it needs any**
 
-   **Choose files…** adds up to 10. If the draft comes from a task, the files you gave that task are already there. Check the list, and add the ones the task made if they're needed.
+   **Choose files…** adds up to 10. If the draft comes from a task, up to 10 of the files you gave that task are already there. Check the list, and add the ones the task made if they're needed.
 
 3. **Write what to ask**
 
