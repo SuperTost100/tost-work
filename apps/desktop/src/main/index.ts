@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createFunnel } from "cli-funnel";
@@ -40,6 +41,7 @@ import { AgentEngine } from "./engine/agent";
 import type { AnswersOnce, Engine } from "./engine/engine";
 import { FakeEngine, fakeFeedback } from "./engine/fake";
 import { type AppLog, TaskRunner } from "./engine/runner";
+import { Snapshots } from "./engine/snapshots";
 import { EventLog } from "./eventLog";
 import { fileGuard } from "./guard";
 import { findInstalledCodex, Installer } from "./installer";
@@ -562,6 +564,12 @@ app.whenReady().then(async () => {
         throw new UserError("error.cliUpdating", { cli: CLI_NAME[task.provider ?? "codex"] });
     },
     () => startsHeld(),
+    new Snapshots({
+      kept: folders.kept,
+      data: realpathSync(app.getPath("userData")),
+      trash: (path) => shell.trashItem(path),
+      log: appLog,
+    }),
   );
   // The Update button of each AI, which waits while a task is using that AI's program. The window hears which AIs are
   // in use each time a task changes, read once the run that changed it has settled, because a run counts as working
@@ -674,6 +682,11 @@ app.whenReady().then(async () => {
       events.error("versions", err);
     });
   };
+  // What a run or a restore did to its folder before Tost Work closed during it (#31).
+  void runner.settleFolders().catch((err: unknown) => {
+    appLog("error", "The folders left by the last session couldn't be looked at", err);
+    events.error("folders", err);
+  });
   setTimeout(cleanVersions, 20_000);
   setInterval(cleanVersions, 60 * 60_000);
   powerMonitor.on("resume", lookAtJobs);

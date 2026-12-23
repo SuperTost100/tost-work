@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { access, copyFile, mkdir, rm } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { access, copyFile, lstat, mkdir, rm } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import type { KeptCopy, Task } from "../shared/model";
-import { inside, taskFile, writablePath } from "./files";
+import { inside, taskEntry, taskFile, writablePath } from "./files";
 import { UserError } from "./userError";
 
 /** What Tost Work does to files on the user's behalf, so the rules hold whatever the agent does. */
@@ -18,6 +18,18 @@ export interface Guard {
   drop(kept: KeptCopy): Promise<void>;
   /** Whether a copy is no longer on disk. */
   missing(kept: KeptCopy): Promise<boolean>;
+}
+
+/** Makes a folder of the task's again when it went, each one inside a folder that is really in the task's. */
+async function makeFolders(task: Task, folder: string): Promise<void> {
+  if (!inside(task.workdir, folder)) return;
+  const there = await lstat(folder).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT") return null;
+    throw err;
+  });
+  if (there) return;
+  await makeFolders(task, dirname(folder));
+  await mkdir(await writablePath(task, folder));
 }
 
 /** The guard on disk: copies go to `keptDir/<task id>/`, deletions through the system Trash. */
@@ -50,10 +62,11 @@ export function fileGuard(keptDir: string, trashItem: (path: string) => Promise<
       }
     },
     async trash(task, path) {
-      await trashItem(await taskFile(task, path));
+      await trashItem(await taskEntry(task, path));
     },
     async restore(task, kept) {
-      // The file may be gone, removed by the user after the edit; restoring puts it back.
+      // The file may be gone, removed by the user after the edit, or with its folder by a command; restoring puts it back.
+      await makeFolders(task, dirname(kept.path));
       await copyFile(kept.copy, await writablePath(task, kept.path));
     },
     /** Removes a copy that turned out not to be needed. Only a copy in the kept folder is ever removed. */

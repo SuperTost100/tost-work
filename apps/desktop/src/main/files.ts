@@ -20,7 +20,9 @@ export const inside = (folder: string, path: string) => {
  */
 export async function readablePath(task: Task, requested: string, limitSize = true): Promise<string> {
   const listed =
-    task.files.some((f) => f.path === requested && f.kind !== "delete") || task.attachments.includes(requested);
+    task.files.some((f) => f.path === requested && f.kind !== "delete") ||
+    task.folder?.restored?.back.includes(requested) ||
+    task.attachments.includes(requested);
   if (!listed) throw new UserError("error.fileNotInTask");
   const real = await realpath(requested);
   const isAttachment = task.attachments.includes(requested);
@@ -78,6 +80,21 @@ export async function taskFile(task: Task, path: string): Promise<string> {
   const real = await realpath(path);
   if (!inside(await realpath(task.workdir), real)) throw new UserError("error.fileOutside");
   return real;
+}
+
+/**
+ * What a deletion the user allowed takes away: for a link, the link itself, as `rm` does. taskFile gives the file it
+ * points to, which the user never agreed to lose. The link has to be in the task's folder, whatever it points to.
+ */
+export async function taskEntry(task: Task, path: string): Promise<string> {
+  // With a slash at its end, the system reads a link to a folder as the folder.
+  // On a Mac or Linux a backslash is a letter like any other, and "a\\" another file than "a".
+  const name = path.replace(process.platform === "win32" ? /(?<=[^\\/:])[\\/]+$/ : /(?<=[^/])\/+$/, "");
+  if (!(await lstat(name)).isSymbolicLink()) return taskFile(task, name);
+  const folder = await realpath(task.workdir);
+  const parent = await realpath(dirname(name));
+  if (parent !== folder && !inside(folder, parent)) throw new UserError("error.fileOutside");
+  return join(parent, basename(name));
 }
 
 /**

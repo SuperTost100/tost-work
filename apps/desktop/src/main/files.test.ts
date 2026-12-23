@@ -84,6 +84,15 @@ describe("readablePath", () => {
     await expect(readablePath(base([{ path, kind: "add", role: "made" }]), path)).resolves.toMatch(/Proposta\.docx$/);
   });
 
+  it("allows a file the task deleted once the folder was put back, and it with it", async () => {
+    const path = join(work, "Proposta.docx");
+    const task = base([{ path, kind: "delete", role: "made" }]);
+    await expect(readablePath(task, path)).rejects.toThrow(/isn't part/);
+    const restored = { at: "t", back: [path], trashed: [] };
+    const back = { ...task, folder: { msg: 0, at: "t", files: [], restored } };
+    await expect(readablePath(back, path)).resolves.toMatch(/Proposta\.docx$/);
+  });
+
   it("refuses a file the task doesn't list", async () => {
     await expect(readablePath(base([]), join(work, "Proposta.docx"))).rejects.toThrow(/isn't part/);
   });

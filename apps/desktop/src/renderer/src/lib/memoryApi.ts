@@ -31,6 +31,7 @@ import {
   type CourseKey,
   DEFAULT_SETTINGS,
   type EngineEvent,
+  type FolderCopy,
   type Job,
   keyVendor,
   lastMade,
@@ -1238,6 +1239,31 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
           ...t,
           kept: [...(t.kept ?? []), { path, copy: `/kept/${taskId}-2`, at: now(), reason: "restore" }],
         });
+      },
+      // Every file the task made goes, every other comes back, and nothing fails.
+      folderPlan: async (taskId) => {
+        const t = tasks.get(taskId);
+        if (!t?.folder?.dir) throw new Error("There's no copy of the folder from before your last message");
+        const listed = t.files.filter((f) => f.role === "made");
+        return {
+          at: t.folder.at,
+          back: listed
+            .filter((f) => f.kind !== "add")
+            .map((f) => ({ path: f.path, by: f.kind === "delete" ? ("deleted" as const) : ("changed" as const) })),
+          trash: listed.filter((f) => f.kind === "add").map((f) => f.path),
+          stays: [],
+        };
+      },
+      restoreFolder: async (taskId) => {
+        const { back, trash } = await api.files.folderPlan(taskId);
+        const t = tasks.get(taskId) as Task;
+        const restored = { at: now(), back: back.map((b) => b.path), trashed: trash };
+        return save({ ...t, folder: { ...(t.folder as FolderCopy), restored } });
+      },
+      undoFolder: async (taskId) => {
+        const t = tasks.get(taskId) as Task;
+        const { restored: _undone, ...folder } = t.folder as FolderCopy;
+        return { task: save({ ...t, folder }), stayed: [] };
       },
       versions: async () => versionsNow(),
       freeVersions: async () => {

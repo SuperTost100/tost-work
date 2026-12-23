@@ -5,6 +5,8 @@ import type {
   Answer,
   CourseKey,
   Decision,
+  FolderPlan,
+  FolderUndone,
   Job,
   JobDraft,
   Project,
@@ -437,6 +439,12 @@ export interface TostWorkApi {
     reveal(taskId: string, path: string): Promise<void>;
     /** Puts back the copy kept before the file was replaced. Restoring again undoes it. */
     restore(taskId: string, path: string): Promise<Task>;
+    /** What putting the task's folder back as it was before the last message would do (#31). Changes nothing. */
+    folderPlan(taskId: string): Promise<FolderPlan>;
+    /** Puts the folder back. The task says what came back and what didn't. */
+    restoreFolder(taskId: string): Promise<Task>;
+    /** Undoes that. `stayed` are the files it left alone, such as one the user changed since. */
+    undoFolder(taskId: string): Promise<FolderUndone>;
     /** The space the earlier versions of every task take, and how much of it `freeVersions` frees (#32). */
     versions(): Promise<VersionsSpace>;
     /** Removes every earlier version that can go: all but those of tasks still open. */
@@ -721,6 +729,9 @@ export const IPC = {
   filesOpen: "files:open",
   filesReveal: "files:reveal",
   filesRestore: "files:restore",
+  filesFolderPlan: "files:folder-plan",
+  filesRestoreFolder: "files:restore-folder",
+  filesUndoFolder: "files:undo-folder",
   filesVersions: "files:versions",
   filesFreeVersions: "files:free-versions",
   debugTaskLog: "debug:task-log",

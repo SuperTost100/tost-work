@@ -165,9 +165,86 @@ export interface KeptCopy {
   at: string;
   /** "overwrite" when the agent replaced the file, "restore" when the user put an older copy back. */
   reason: "overwrite" | "restore";
+  /** The file itself was gone when this copy was put back, so there's no other version to swap it with. */
+  back?: boolean;
   /** The copy was removed to free space, so there's nothing to restore. The record stays: the file was the user's. */
   removed?: boolean;
 }
+
+/**
+ * The copy of the task's folder from before the user's last message (#31), and what became of it. The copy itself is
+ * `<kept>/<task id>/<dir>/`, an earlier version like the others.
+ */
+export interface FolderCopy {
+  /** The message it goes back to, by its place in `messages`. A later message makes it out of date. */
+  msg: number;
+  /** When that message was sent. */
+  at: string;
+  /** The name of the copy's folder. Missing when there's no copy. */
+  dir?: string;
+  /** Why there's no copy: the folder is too large, the disk too full, or it couldn't be read. */
+  off?: "large" | "room" | "failed";
+  /** How large the folder was, for "large". Missing when it held too many files to count. */
+  size?: number;
+  /** The copy was removed to free space, by the limits or by the user. */
+  removed?: boolean;
+  /** How many files and folders the AI changed since that message. Missing until its run ends. */
+  changed?: number;
+  /** The task's files as they were listed before the message, for when its changes are undone. */
+  files: FileChange[];
+  /** A restore or its undo is under way. One that is still there when the app starts was cut short. */
+  doing?: "restore" | "undo";
+  /** Set once the user put the folder back. */
+  restored?: FolderRestored;
+}
+
+/** Why a file didn't come back, or didn't go. */
+export type FolderFailure = "changed" | "locked" | "inside" | "trash" | "cut" | "error";
+
+export interface FolderRestored {
+  at: string;
+  /** Files as they were before the message again, by full path. */
+  back: string[];
+  /** Files and folders the AI had made, now in the Trash. */
+  trashed: string[];
+  /** What the restore couldn't do. Missing when it did everything. */
+  failed?: { path: string; why: FolderFailure }[];
+  /** Files the restore left as they were on purpose, as its card said: the user's own work, or another task's. */
+  stays?: string[];
+}
+
+/** The task after the restore was undone, and the files the undo left as they are. */
+export interface FolderUndone {
+  task: Task;
+  stayed: { path: string; why: FolderFailure }[];
+}
+
+/** What restoring the folder would do, as its card lists it. */
+export interface FolderPlan {
+  /** When the message it goes back to was sent. */
+  at: string;
+  back: { path: string; by: "changed" | "deleted" }[];
+  trash: string[];
+  stays: FolderStay[];
+}
+
+/**
+ * A file that stays as it is, and why: the user changed or removed it after the AI, another task changed it or may
+ * have, it isn't clear who did, there's no copy of it, or others' files are in the folder that took its place.
+ */
+export interface FolderStay {
+  path: string;
+  why: "you" | "gone" | "other" | "maybe" | "unclear" | "nocopy" | "inside";
+  /** When it was changed, for "you" and "other". */
+  at?: string;
+}
+
+/** The last message that started new work: what the folder goes back to. Answers and decisions carry on with it. */
+export const lastInstruction = (messages: Message[]): number =>
+  Math.max(
+    0,
+    messages.findLastIndex((m) => m.followUp),
+  );
 
 export interface ReviewItem {
   text: string;
@@ -190,6 +267,11 @@ export interface Message {
   followUp?: boolean;
   /** Files the user attached to this message, after the first. The first message's are the task's `attachments`. */
   attachments?: string[];
+  /**
+   * The user put the folder back before sending this message (#31): to the time `to`, but for the files in `left`. The
+   * conversation says so in a line above it.
+   */
+  folderBack?: { to: string; left?: string[] };
 }
 
 /** What the agent did, in kinds the task screen words: "Reading note.txt", "Searching the web: …". */
@@ -307,6 +389,16 @@ export interface Task {
    * version of them. Missing when there are none.
    */
   unkept?: string[];
+  /**
+   * The folder as it was before the user's last message. Missing on a task without a project, and on one that hasn't
+   * run since folders are copied.
+   */
+  folder?: FolderCopy;
+  /**
+   * The user put the folder back and no AI has heard of it yet, as when the next run fails for lack of a connection:
+   * the files the restore left alone, inside the folder.
+   */
+  folderBackUntold?: string[];
   /** Stopped because Tost Work closed while the task was working, not by the user. Resume carries on. */
   interrupted?: boolean;
   /** The skills the agent read, by folder name, in any run. Built-in guides count too. */
@@ -399,10 +491,16 @@ export type EngineEvent =
   /** Words of the agent's answer as it writes them, shown live and never saved: the whole answer comes as a message. */
   | { type: "text"; text: string }
   /**
-   * `unkept` marks a file of the user's that changed or went during the run in a way Tost Work couldn't see coming, so
-   * no earlier version was kept. It's listed as changed or deleted, never as made.
+   * A command of the agent's started (`on`) or ended, at this time in milliseconds. Never saved: it tells which
+   * changes in the folder can be the agent's, since a command can change files it doesn't name.
    */
-  | { type: "file"; change: FileChange; unkept?: boolean }
+  | { type: "command"; on: boolean; at: number }
+  /**
+   * `unkept` marks a file of the user's that changed or went during the run in a way Tost Work couldn't see coming, so
+   * no earlier version was kept. It's listed as changed or deleted, never as made. `from` is where a file the agent
+   * moved was before.
+   */
+  | { type: "file"; change: FileChange; unkept?: boolean; from?: string }
   /**
    * A copy Tost Work kept of a user's file before a command that named it, now that the command changed or removed the
    * file: it becomes the file's earlier version, as an allowed card's copy does.

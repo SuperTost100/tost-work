@@ -34,9 +34,9 @@ const helperEnv = () => ({
  */
 export const FOLDER_ANSWER_MS = 15_000;
 
-/** The helper, ready for one question. Killed when `signal` aborts. */
-const startHelper = (signal: AbortSignal): ChildProcess =>
-  fork(HELPER, {
+/** A helper process, this file's own or the one at `path`, ready for one question. Killed when `signal` aborts. */
+export const startHelper = (signal: AbortSignal, path = HELPER): ChildProcess =>
+  fork(path, {
     env: helperEnv(),
     execArgv: [],
     stdio: ["ignore", "ignore", "ignore", "ipc"],
@@ -214,4 +214,18 @@ function answerOf(helper: ChildProcess, folder: string): Promise<Map<string, Lis
     helper.on("exit", (code, killed) => reject(new Error(`The listing helper ended early (${killed ?? code})`)));
     helper.send({ folder, max: LISTING_MAX } satisfies Question);
   });
+}
+
+/** How long the folder's first reading takes before the task says it's looking through the folder. */
+const SLOW_LISTING_MS = 2_000;
+
+/** Whether a listing, or the folder's copy, is still going after SLOW_LISTING_MS. */
+export async function takesLong(listing: Promise<unknown>): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const slow = new Promise<boolean>((resolve) => {
+    timer = setTimeout(resolve, SLOW_LISTING_MS, true);
+  });
+  const long = await Promise.race([listing.then(() => false), slow]);
+  clearTimeout(timer);
+  return long;
 }

@@ -14,6 +14,11 @@ export interface RunContext {
    * asks the user nothing and puts up no card, since every file in its folder is a copy.
    */
   trial?: { skill: Pick<Skill, "id" | "title" | "description" | "folder"> };
+  /**
+   * Whether a file that changed after `since` (milliseconds) was changed by another task working in the same folder, so
+   * this run doesn't list it as its own work.
+   */
+  byAnother?: (path: string, since: number) => Promise<boolean>;
 }
 
 /** A one-off answer the AI gives with no tools and no files, such as a skill written from the user's description. */
