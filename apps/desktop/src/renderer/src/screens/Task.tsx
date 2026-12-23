@@ -4,6 +4,7 @@ import { type Attachments, attachments, Composer } from "@/components/Composer";
 import { CallDetail, DebugStrip, useDebugLog } from "@/components/DebugDetails";
 import { FileLine, fileName } from "@/components/FileLine";
 import { TaskModel } from "@/components/ModelPicker";
+import { MoveMenu } from "@/components/MoveMenu";
 import { Preview } from "@/components/Preview";
 import { ProjectPicker } from "@/components/ProjectPicker";
 import { ResultReportDialog, ResultReportRow } from "@/components/ResultReportDialog";
@@ -29,6 +30,7 @@ import {
   type AnsweredQuestion,
   answersText,
   BRIEF_MAX,
+  busyStatus,
   type Decision,
   type FileChange,
   hasResult,
@@ -1068,6 +1070,8 @@ export function Task({
   projects,
   allowNoProject,
   onNewProject,
+  onMove,
+  onMoveToNew,
   onSaveDraft,
   modelPicker,
   level,
@@ -1111,6 +1115,9 @@ export function Task({
   projects: Project[];
   allowNoProject: boolean;
   onNewProject: () => void;
+  /** Asks to move a quick edit into one of the projects, or into one the user makes first (#156). */
+  onMove: (project: Project) => void;
+  onMoveToNew: () => void;
   /** Saves the edits to a task saved for later. Resolves true once saved, false when it failed. */
   onSaveDraft: (edit: NewTaskInput) => Promise<boolean>;
   /** For a task saved for later, the AI and model it starts on, for the project picked in its editor. */
@@ -1463,6 +1470,9 @@ export function Task({
           {attached && renaming && heading}
         </span>
         <span className="grow" />
+        {quick && task.status !== "draft" && (
+          <MoveMenu projects={projects} disabled={busyStatus(task.status)} onMove={onMove} onNewProject={onMoveToNew} />
+        )}
         {/* While it runs, the line above the composer and Recent already say so: a third sign would be noise. */}
         {task.status !== "running" && <TaskTag task={task} />}
         {live && (

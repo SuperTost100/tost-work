@@ -3,6 +3,7 @@ import { type Attachments, attachments } from "@/components/Composer";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { focusTaskBox } from "@/components/MarkdownEditor";
 import { ModelPicker, ProjectAi } from "@/components/ModelPicker";
+import { MoveDialog } from "@/components/MoveDialog";
 import { NewProjectDialog } from "@/components/NewProjectDialog";
 import { ProjectInstructionsDialog } from "@/components/ProjectInstructionsDialog";
 import { ProjectSkillsDialog, projectSkills } from "@/components/ProjectSkillsDialog";
@@ -39,6 +40,7 @@ import {
   ATTACH_MAX,
   DEFAULT_SETTINGS,
   type ProjectOverview,
+  type Project as ProjectT,
   type Settings,
   type Skill,
   sectionOn,
@@ -338,6 +340,16 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       report(err);
     }
   };
+  // A quick edit on its way into a project (#156): the card that asks first, the task a new project is being made for,
+  // and the project it went to, for the message at the bottom of the window.
+  const [move, setMove] = useState<{ taskId: string; project: ProjectT } | null>(null);
+  const [moveToNew, setMoveToNew] = useState<string | null>(null);
+  const [movedTo, setMovedTo] = useState<{ taskId: string; project: ProjectT } | null>(null);
+  const closeMoved = useCallback(() => setMovedTo(null), []);
+  const askToMove = (taskId: string, projectId: string) => {
+    const project = projects.find((p) => p.id === projectId);
+    if (project) setMove({ taskId, project });
+  };
   // The task menu, the same in Recent, on the Board and in a project's list. Rename is the one item carried out where the menu opened,
   // since the title there turns into the field.
   const taskMenu = async (id: string, rename: () => void) => {
@@ -354,6 +366,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     else if (action === "review") void api.tasks.markReviewed(id).then(addTask, report);
     else if (action === "unreview") void api.tasks.markUnreviewed(id).then(addTask, report);
     else if (action === "delete") void deleteTask(id);
+    else if (action === "move-new") setMoveToNew(id);
+    else if (action?.startsWith("move:")) askToMove(id, action.slice("move:".length));
     else if (action === "log-open") void api.debug.revealTaskLog(id).catch(report);
     else if (action === "log-copy") void api.debug.copyTaskLog(id).catch(report);
   };
@@ -362,6 +376,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   const closeSaved = useCallback(() => setSavedId(null), []);
   const savedForLater = (task: TaskT) => {
     addTask(task);
+    setMovedTo(null);
     setSavedId(task.id);
   };
 
@@ -839,6 +854,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           projects={projects}
           allowNoProject={quickEdit}
           onNewProject={() => setDialogOpen(true)}
+          onMove={(into) => setMove({ taskId: task.id, project: into })}
+          onMoveToNew={() => setMoveToNew(task.id)}
           onSaveDraft={(edit) =>
             api.tasks.updateDraft(task.id, edit).then(
               (next) => {
@@ -1012,6 +1029,18 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
               onClose={closeSaved}
             />
           )}
+          {movedTo && (
+            <SavedToast
+              key={movedTo.taskId}
+              text={t("move.done", { project: movedTo.project.name })}
+              action={t("menu.reveal")}
+              onOpen={() => {
+                setMovedTo(null);
+                void api?.tasks.reveal(movedTo.taskId).catch(report);
+              }}
+              onClose={closeMoved}
+            />
+          )}
         </div>
       </div>
       {api && instructionsProject && (
@@ -1100,6 +1129,30 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           onCreated={(p) => {
             addProject(p);
             pickProject(p.id);
+          }}
+        />
+      )}
+      {api && (
+        <NewProjectDialog
+          api={api}
+          open={moveToNew !== null}
+          onOpenChange={(open) => !open && setMoveToNew(null)}
+          onCreated={(project) => {
+            addProject(project);
+            if (moveToNew) setMove({ taskId: moveToNew, project });
+          }}
+        />
+      )}
+      {api && (
+        <MoveDialog
+          api={api}
+          move={move}
+          onClose={() => setMove(null)}
+          onMoved={(task, project) => {
+            addTask(task);
+            setMove(null);
+            setSavedId(null);
+            setMovedTo({ taskId: task.id, project });
           }}
         />
       )}

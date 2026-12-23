@@ -9,7 +9,18 @@ export const SAVED_TOAST_MS = 5000;
  * Says where a task saved for later went, with a button to open it. It goes after a few seconds, or on Escape or its
  * close button. The parent puts it in a live region, so screen readers hear it.
  */
-export function SavedToast({ onOpen, onClose }: { onOpen: () => void; onClose: () => void }) {
+export function SavedToast({
+  text,
+  action,
+  onOpen,
+  onClose,
+}: {
+  /** What was done, and the button's word. A task saved for later, and Open, when not given. */
+  text?: string;
+  action?: string;
+  onOpen: () => void;
+  onClose: () => void;
+}) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
   // It sinks and fades before it goes, the way it came in (see .toast in app.css). Without animations, or with reduced
@@ -62,9 +73,9 @@ export function SavedToast({ onOpen, onClose }: { onOpen: () => void; onClose: (
   return (
     <div className="toast saved" ref={box}>
       <Icon name="check" />
-      <span className="grow">{t("saved.toast")}</span>
+      <span className="grow">{text ?? t("saved.toast")}</span>
       <button type="button" className="btn" onClick={onOpen}>
-        {t("saved.open")}
+        {action ?? t("saved.open")}
       </button>
       <button type="button" className="iconbtn" aria-label={t("common.dismiss")} onClick={leave}>
         <Icon name="close" />

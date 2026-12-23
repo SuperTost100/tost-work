@@ -44,12 +44,12 @@ import {
   pickOn,
 } from "../../shared/modelChoice";
 import { type SandboxReadiness, sandboxFor } from "../../shared/sandbox";
-import { checkClaudeFolder } from "../claudeFolder";
+import { CLAUDE_FOLDER_MIN_VERSION, checkClaudeFolder } from "../claudeFolder";
 import { HOOK_TOKEN_ENV, HOOK_URL_ENV } from "../codexHook";
 import type { TaskLog } from "../debugLog";
 import { freeName, inside } from "../files";
 import type { HookAnswer, ToolHandler } from "../mcp/server";
-import { SandboxNotReady, UserError } from "../userError";
+import { CliTooOld, SandboxNotReady, UserError } from "../userError";
 import { activitiesOf, noteText } from "./activity";
 import { gateRequest, hookCall, opensShell, pathsFor } from "./codexGate";
 import {
@@ -72,7 +72,7 @@ import {
 } from "./commands";
 import type { AnswersOnce, Engine, OnceAnswer, OnceRequest, RunContext } from "./engine";
 import { handoverPrompt } from "./handover";
-import { folderInstructions, GUIDES, instructionsFor } from "./instructions";
+import { folderInstructions, GUIDES, instructionsFor, movedNote } from "./instructions";
 import { type Listed, listFolder, pathKey, sameStamp, stampOf, untilStop } from "./listing";
 import { type AppLog, OVERWRITE_NOTE, withFiles } from "./runner";
 
@@ -1263,6 +1263,10 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     // Work's own Codex home, which "ignore" leaves in place, and the check also makes sure Codex doesn't trust the
     // folder, which the option does too: both stay, so the check holds whatever the option does.
     if (codex) await this.codexHook(workdir);
+    // A quick edit moved into a project goes on in a conversation that began in another folder, which an old Claude
+    // Code doesn't find: 2.1.200 says "No conversation found", and the versions that take "ignore" do find it.
+    else if (!ignore && task.moved && task.sessionId)
+      throw new CliTooOld("claude", "error.claudeMoved", { min: CLAUDE_FOLDER_MIN_VERSION });
     // Without the option, Claude Code reads a folder's own settings in every run, follow-ups included, and some of them
     // would let its steps skip the policy or run commands outside the sandbox.
     else if (!ignore) await this.claudeFolder(workdir);
@@ -1433,23 +1437,31 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
           CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1",
           CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: "1",
         };
+    const system = instructionsFor(
+      task,
+      project,
+      this.language(),
+      this.documents && { skills: this.documents.skills, off: guidesOff },
+      this.user(),
+      given,
+      task.jobId ? (this.job(task.jobId) ?? null) : null,
+      this.platform,
+      earlier.saved,
+      finished,
+      folderFiles,
+      !!trial,
+    );
+    // Until the AI has taken in where its files went (applyEvent marks it), each message says so first.
+    const { moved } = task;
+    const prompt = [
+      ...(project && moved && !moved.told && task.sessionId ? [movedNote(moved, project, workdir, system)] : []),
+      promptOf(task, followUp),
+      ...(off.length ? [skillsOffNote(off)] : []),
+    ].join("\n\n");
     const stream = this.funnel.stream({
       selection: { provider, model: task.model, effort, cwd: workdir, access },
-      prompt: off.length ? `${promptOf(task, followUp)}\n\n${skillsOffNote(off)}` : promptOf(task, followUp),
-      system: instructionsFor(
-        task,
-        project,
-        this.language(),
-        this.documents && { skills: this.documents.skills, off: guidesOff },
-        this.user(),
-        given,
-        task.jobId ? (this.job(task.jobId) ?? null) : null,
-        this.platform,
-        earlier.saved,
-        finished,
-        folderFiles,
-        !!trial,
-      ),
+      prompt,
+      system,
       env,
       ...(apiKey ? { apiKey } : {}),
       // Web search, without asking before each site. Codex searches OpenAI's web index: its live search needs a looser

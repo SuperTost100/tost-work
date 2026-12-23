@@ -7,6 +7,8 @@ headings and without this note. Keep the headings as they are: everything under 
 
 Words in {{braces}} are filled in by Tost Work. A line whose {{value}} is empty is left out.
 
+"Moved into a project" is the one exception: it goes at the start of a message, once, with the other parts after it.
+
 After these parts, Tost Work adds what it knows about the task: the user's profile, the list of their skills, the
 project's folder's CLAUDE.md and AGENTS.md under "The folder's instructions", the project's own instructions and the
 files the user attached.
@@ -30,6 +32,12 @@ You work in the project "{{project}}". Its folder containing all the relevant fi
 # In a quick edit
 
 This is a quick edit without a project. You work in a temporary folder, {{folder}}, on copies of the user's files. The originals stay untouched until the user saves a copy.
+
+# Moved into a project
+
+Note from Tost Work: the user moved this task from a quick edit into the project "{{project}}". From this message on you work in the project's folder, {{folder}}, and no longer in the temporary folder, {{from}}, which Tost Work has removed. What was in it is now here:
+{{files}}
+These files are the user's now, like the others in the project's folder: rule 2 below applies to them. The instructions below, inside <instructions>, take the place of the ones this conversation started with. Don't mention this note to the user. Their message comes after it.
 
 # Rules
 

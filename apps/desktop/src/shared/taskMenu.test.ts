@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { type MessageKey, translate } from "./i18n";
+import type { Task } from "./model";
 import { taskMenuItems } from "./taskMenu";
 
 const t = (key: MessageKey) => translate("en", key);
 const labels = (items: ReturnType<typeof taskMenuItems>) =>
   items.map((item) => (item === "separator" ? "—" : `${item.label}${item.enabled === false ? " (off)" : ""}`));
 const actions = (items: ReturnType<typeof taskMenuItems>) =>
-  items.map((item) => (item === "separator" ? item : item.action));
+  items.map((item) => (item === "separator" ? item : "submenu" in item ? item.label : item.action));
 
 describe("the task menu", () => {
   it("offers Start only for a task saved for later", () => {
@@ -78,6 +79,47 @@ describe("the task menu", () => {
     const it_ = (key: MessageKey) => translate("it", key);
     expect(labels(taskMenuItems({ status: "running", projectId: "p" }, false, it_, true))).toEqual(
       expect.arrayContaining(["Apri il log", "Copia il log"]),
+    );
+  });
+
+  it("moves a quick edit into one of the projects or a new one, once it stops", () => {
+    const projects = [
+      { id: "p1", name: "Alpi Logistica" },
+      { id: "p2", name: "Ricerca & sviluppo" },
+    ];
+    const move = (status: Task["status"], canDelete = true, among = projects) =>
+      taskMenuItems({ status, projectId: null }, canDelete, t, false, among).find(
+        (item) => item !== "separator" && item.label === "Move to a project",
+      );
+    expect(labels(taskMenuItems({ status: "done", projectId: null }, true, t, false, projects))).toEqual([
+      "Rename",
+      "Show in folder",
+      "—",
+      "Mark as checked",
+      "Move to a project",
+      "—",
+      "Delete…",
+    ]);
+    expect(move("done")).toEqual({
+      label: "Move to a project",
+      enabled: true,
+      submenu: [
+        { label: "Alpi Logistica", action: "move:p1" },
+        { label: "Ricerca & sviluppo", action: "move:p2" },
+        "separator",
+        { label: "New project…", action: "move-new" },
+      ],
+    });
+    expect(move("stopped", true, [])).toMatchObject({ submenu: [{ action: "move-new" }] });
+    expect(move("failed")).toMatchObject({ enabled: true });
+    expect(move("needs-you")).toMatchObject({ enabled: false });
+    expect(move("running", false)).toMatchObject({ enabled: false });
+    // Its run is still ending after the last state was saved.
+    expect(move("done", false)).toMatchObject({ enabled: false });
+    // One saved for later chooses its project in its editor, and a project's task stays where it is.
+    expect(move("draft")).toBeUndefined();
+    expect(labels(taskMenuItems({ status: "done", projectId: "p1" }, true, t, false, projects))).not.toContain(
+      "Move to a project",
     );
   });
 });

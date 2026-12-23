@@ -32,6 +32,7 @@ import {
 import { applyEvent, resume } from "../../shared/reduce";
 import { inside } from "../files";
 import type { Guard } from "../guard";
+import type { Copied } from "../moveQuickEdit";
 import type { Store } from "../store/store";
 import { CliTooOld, SandboxNotReady, StartsHeld, UserError, userMessage } from "../userError";
 import { noteText } from "./activity";
@@ -175,6 +176,8 @@ export class TaskRunner {
   private deciding = new Set<string>();
   /** Tasks with a restore under way, so a double click can't record two copies from one snapshot. */
   private restoring = new Set<string>();
+  /** Quick edits being moved into a project, so a double click can't move one twice, and nothing starts meanwhile. */
+  private moving = new Set<string>();
   /** The answer each run is writing, so far: a window opened meanwhile picks it up from here. */
   private drafts = new Map<string, string>();
   /** Tasks saved for later that are being started, so a double click can't start one twice. */
@@ -305,6 +308,7 @@ export class TaskRunner {
     }
     const workdir = task.workdir;
     if (this.running.has(taskId)) throw new UserError("error.alreadyRunning");
+    if (this.moving.has(taskId)) throw new UserError("error.moving");
     const project: Project | null = task.projectId ? (this.store.getProject(task.projectId) ?? null) : null;
     const controller = new AbortController();
     this.running.set(taskId, controller);
@@ -625,6 +629,7 @@ export class TaskRunner {
     if (!task.interrupted && !task.sandboxNotReady) throw new UserError("error.onlyInterrupted");
     // A run started now could write to a file the restore is about to put back.
     if (this.restoring.has(taskId)) throw new UserError("error.waitRestore");
+    if (this.moving.has(taskId)) throw new UserError("error.moving");
     const { sessionId, handover } = change ? movedTo(task, change) : task;
     const cutShort = sessionId ? RESUME_PROMPT : handover ? RESUME_HANDED : null;
     const prompt = task.sandboxRun
@@ -647,6 +652,7 @@ export class TaskRunner {
     if (this.running.has(taskId)) throw new UserError("error.anyStillWorking");
     // A run started now could write to a file the restore is about to put back.
     if (this.restoring.has(taskId)) throw new UserError("error.waitRestore");
+    if (this.moving.has(taskId)) throw new UserError("error.moving");
     if (task.question || task.approval) throw new UserError("error.waitingAnswer");
     if (task.status === "draft") throw new UserError("error.startFirst");
     const at = this.now();
@@ -800,6 +806,7 @@ export class TaskRunner {
     if (task.projectId && this.removing.has(task.projectId)) throw new UserError("error.projectRemoving");
     // Stop can end the run while a decision still copies or trashes files; the restore waits for it.
     if (this.deciding.has(taskId)) throw new UserError("error.waitDecision");
+    if (this.moving.has(taskId)) throw new UserError("error.moving");
     const latest = (task.kept ?? []).filter((k) => k.path === path).at(-1);
     if (!latest) throw new UserError("error.noKeptCopy");
     this.restoring.add(taskId);
@@ -884,6 +891,78 @@ export class TaskRunner {
     return this.choosing.get(taskId)?.change.catch(() => waiting) ?? waiting;
   }
 
+  /**
+   * The quick edit, once it may move into the project: it has started, and it isn't working, waiting for the user or
+   * having its files handled. Throws a UserError that says why when it may not.
+   */
+  movable(taskId: string, projectId: string): { task: Task; project: Project } {
+    const task = this.mustGet(taskId);
+    if (this.moving.has(taskId)) throw new UserError("error.moving");
+    if (task.projectId !== null) throw new UserError("error.alreadyInProject");
+    if (task.status === "draft") throw new UserError("error.startFirst");
+    if (this.running.has(taskId) || this.queued.has(taskId) || task.status === "running" || task.status === "needs-you")
+      throw new UserError("error.waitToMove");
+    if (this.deciding.has(taskId)) throw new UserError("error.waitDecision");
+    if (this.restoring.has(taskId)) throw new UserError("error.waitRestore");
+    return { task, project: this.projectNow(projectId) };
+  }
+
+  private projectNow(projectId: string): Project {
+    const project = this.store.getProject(projectId);
+    if (!project || this.removing.has(projectId)) throw new UserError("error.noProject");
+    return project;
+  }
+
+  /**
+   * Moves a quick edit into a project (#156). `copy` puts its files in the project's folder and gives the task as it is
+   * from then on. Saving that is the move: until then a failure takes the copies back and leaves the quick edit as it
+   * was. Its place in Recent stays where it was.
+   */
+  async moveToProject(
+    taskId: string,
+    projectId: string,
+    copy: (task: Task, project: Project) => Promise<Copied>,
+  ): Promise<Task> {
+    this.refuseHeld();
+    const { task, project } = this.movable(taskId, projectId);
+    this.moving.add(taskId);
+    try {
+      const copied = await copy(task, project);
+      let moved: Task;
+      try {
+        this.refuseHeld();
+        // The project may have been removed, or given another folder, while the files were copied.
+        if (this.projectNow(projectId).folder !== project.folder) throw new UserError("error.moveProjectChanged");
+        // The task as it is now: it may have been renamed meanwhile.
+        moved = this.save(copied.apply(this.mustGet(taskId)));
+      } catch (err) {
+        await copied.undo();
+        throw err;
+      }
+      // Copies kept for a change the next run makes wait for it under the file's new place.
+      const waiting = this.unconfirmed.get(taskId);
+      if (waiting)
+        this.unconfirmed.set(
+          taskId,
+          waiting.map((u) => {
+            const at = (path: string) => copied.now(path) ?? path;
+            const listed = u.listed && { ...u.listed, path: at(u.listed.path) };
+            return { ...u, kept: { ...u.kept, path: at(u.kept.path) }, listed };
+          }),
+        );
+      this.log("info", `Task ${taskId} moved into project ${projectId}`, moved.moved);
+      await copied.clean();
+      return moved;
+    } finally {
+      this.moving.delete(taskId);
+    }
+  }
+
+  /** Whether the task's files are on their way into a project. */
+  isMoving(taskId: string): boolean {
+    return this.moving.has(taskId);
+  }
+
   /** Removes the task from Tost Work. The files it made or used stay where they are. */
   remove(taskId: string): void {
     this.mustGet(taskId);
@@ -891,6 +970,7 @@ export class TaskRunner {
       this.running.has(taskId) ||
       this.deciding.has(taskId) ||
       this.restoring.has(taskId) ||
+      this.moving.has(taskId) ||
       this.starting.has(taskId)
     )
       throw new UserError("error.stopBeforeDelete");
@@ -940,8 +1020,9 @@ export class TaskRunner {
   }
 
   private async stopAll(tasksNow: () => Task[], stillWorking: MessageKey): Promise<void> {
-    // A task putting files back or acting on a decision saves itself when done, whatever its status: it goes first.
-    if (tasksNow().some((t) => this.deciding.has(t.id) || this.restoring.has(t.id)))
+    // A task putting files back, acting on a decision or moving saves itself when done, whatever its status: it goes
+    // first.
+    if (tasksNow().some((t) => this.deciding.has(t.id) || this.restoring.has(t.id) || this.moving.has(t.id)))
       throw new UserError("error.savingFiles");
     const active = () => tasksNow().filter((t) => t.status === "needs-you" || this.running.has(t.id));
     // More than one round: a job can start a run in the gap while the first ones end.

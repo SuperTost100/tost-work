@@ -2,7 +2,11 @@ import { type EngineEvent, MAX_ACTIVITY, MAX_LINE_IDS, type Task } from "./model
 import { aiOf } from "./modelChoice";
 
 /** Applies one engine event to a task. Pure, so the main process and the tests share it. */
-export function applyEvent(task: Task, event: EngineEvent, at: string): Task {
+export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
+  // The AI wrote something or took a step, so the message that said where the task's files moved to reached it.
+  const heard = event.type === "message" || (event.type === "activity" && event.id !== undefined);
+  const task: Task =
+    heard && given.moved && !given.moved.told ? { ...given, moved: { ...given.moved, told: true } } : given;
   const next: Task = { ...task, updatedAt: at };
   switch (event.type) {
     case "session":
