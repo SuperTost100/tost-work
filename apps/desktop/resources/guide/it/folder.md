@@ -4,7 +4,7 @@ Un progetto è legato a una cartella precisa. Se la sposti, le cambi nome o scol
 
 1. **Controlla il disco o il servizio cloud**
 
-   Se la cartella è su un disco esterno, su un'unità di rete o su un servizio come Google Drive, collegalo di nuovo. L'avviso sparisce da solo, e non devi fare altro.
+   Se la cartella è su un disco esterno, su un'unità di rete o su un servizio come Google Drive, collegalo di nuovo. L'avviso sparisce quando torni sulla finestra di Tost Work o riapri il progetto.
 
 2. **Se l'hai spostata o rinominata, scegli dov'è ora**
 

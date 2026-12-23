@@ -1,6 +1,6 @@
 # Quando l'AI chiede di sostituire o eliminare un file
 
-L'AI crea file nuovi senza chiedere. Prima di sostituire un file che c'era già, o di eliminarne uno, si ferma e ti mostra una scheda. L'attività diventa **tocca a te**, e l'AI aspetta la tua decisione, anche per ore.
+L'AI crea file nuovi senza chiedere. Prima di sostituire un file che c'era già, o di eliminarne uno, si ferma e ti mostra una scheda, tranne in [alcuni casi](approve.md#notasked). L'attività diventa **tocca a te**, e l'AI aspetta la tua decisione, anche per ore.
 
 ## Se vuole sostituire un file {#replace}
 

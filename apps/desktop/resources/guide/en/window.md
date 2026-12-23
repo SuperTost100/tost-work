@@ -33,7 +33,7 @@ In the panel on the right you find, from the top:
 - the files it made or changed, with [what you need to put them back as they were](restore.md),
 - the files under **Used**, meaning the ones the AI started from,
 - the skills it followed,
-- the **Task settings**: the model, the skill and the folder it saves to,
+- in a project's task, the **Task settings**: the model, the skill and the folder it saves to (a [quick edit](switch.md#cant) doesn't have them),
 - **Report this result**, for [what the AI shouldn't have written](report.md#result).
 
 ## When the conversation is summarised {#summary}
@@ -52,7 +52,9 @@ Your level decides which sections show. From **Beginner** you have projects, ski
 
 ## When you close the window {#close}
 
-Tost Work stays open, so tasks finish and jobs start on time.
+{mac} Tost Work stays open, so tasks finish and jobs start on time.
+
+{windows}{linux} Tost Work stays open while **Stay in the notification area when you close the window** is on, in **Notifications and startup**. Then tasks finish and jobs start on time. With it off, closing the window closes the app.
 
 {mac} Its icon is in the menu bar, at the top. A click shows what needs you, what's working and the next jobs.
 

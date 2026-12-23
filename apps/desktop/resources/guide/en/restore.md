@@ -1,6 +1,6 @@
 # Put a file back as it was
 
-Before the AI replaces one of your files, Tost Work keeps a copy of it, and before each message you send it copies the folder the task works in. So if you don't like the result you can go back, for one file or for all of them.
+Before the AI replaces one of your files, Tost Work keeps a copy of it, and in a project it copies the whole folder before each message you send. So if you don't like the result you can go back, for one file or for all of them.
 
 ## One file {#one}
 
@@ -42,7 +42,7 @@ This takes back everything the AI did to the files after your last message, the 
 
 Both go back one step only: the file to before it was last replaced, the folder to before your last message.
 
-> **Tip:** you don't need to make a copy by hand before asking for a change. When the AI wants to replace one of your files, Tost Work asks you and keeps the copy, and in the same card you can choose **Save as new file** to keep both.
+> **Tip:** when the AI asks to replace one of your files, **Save as new file** keeps both. These copies don't cover every case, listed below, so keep a backup of the files you can't afford to lose.
 
 ## When it can't be done {#cant}
 
@@ -50,6 +50,7 @@ Both go back one step only: the file to before it was last replaced, the folder 
 - **The disk is low on space.** The folder isn't copied in this case either, and the row says so.
 - **Another task is working in the same folder.** You can restore it when that task stops.
 - **Under the file it says No earlier version.** A program the AI used changed it, and Tost Work couldn't keep a copy.
+- {mac}{windows} **The file is only in the cloud.** OneDrive and iCloud can leave a file online without its content on the computer. Tost Work doesn't copy it, because that would download it, and **Restore the folder** leaves it as it is.
 - **The earlier versions have been removed.** Tost Work keeps them for 90 days and up to 5 GB of space, and never removes those of a task that is working, waiting for you or still to check. You change the two limits in Settings, under **Tasks and files**.
 
 [Open Tasks and files](app:settings-tasks)

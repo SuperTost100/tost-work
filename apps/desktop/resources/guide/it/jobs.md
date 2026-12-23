@@ -35,7 +35,7 @@ Un lavoro è un'attività che parte da sola: ogni lunedì, ogni mattina, il prim
 
 ## Cosa conviene sapere {#limits}
 
-- **Può fermarsi ad aspettarti.** Un lavoro ti fa una domanda solo se non può farne a meno, e chiede sempre prima di [sostituire o eliminare un file](approve.md) che c'era già. Finché non rispondi, le esecuzioni dopo vengono saltate.
+- **Può fermarsi ad aspettarti.** Un lavoro ti fa una domanda solo se non può farne a meno, e prima di [sostituire o eliminare un file](approve.md) che c'era già, tranne in [alcuni casi](approve.md#notasked). Finché non rispondi, le esecuzioni dopo vengono saltate.
 - **Usa l'AI del progetto.** Se il progetto non ne ha una sua, usa **Equilibrato** sull'[AI predefinita](connect.md#default).
 - **Il giorno 31** nei mesi più corti diventa l'ultimo del mese.
 - **Lavori pianificati non è nella barra laterale.** Compare da **Intermedio** in su, e puoi [accendere solo questa sezione](window.md#levels).
