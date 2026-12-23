@@ -3,6 +3,7 @@ import { ApprovalCard } from "@/components/Approval";
 import { type Attachments, attachments, Composer } from "@/components/Composer";
 import { CallDetail, DebugStrip, useDebugLog } from "@/components/DebugDetails";
 import { FileLine, fileName } from "@/components/FileLine";
+import { GuideHelp } from "@/components/GuideHelp";
 import { TaskModel } from "@/components/ModelPicker";
 import { MoveMenu } from "@/components/MoveMenu";
 import { Preview } from "@/components/Preview";
@@ -42,6 +43,7 @@ import {
   type Project,
   type Question,
   questionItems,
+  type Review,
   type ReviewItem,
   type Skill,
   type Takeover,
@@ -65,7 +67,7 @@ import { WorkingDots } from "../components/TaskTag";
  * button puts it back, or undoes that. For a file of the user's that changed in a way Tost Work couldn't see coming
  * (`unkept`), the line says there's no earlier version.
  */
-function MadeFile({
+export function MadeFile({
   task,
   path,
   unkept,
@@ -485,6 +487,23 @@ function Checks({ title, items, icon }: { title: string; items: ReviewItem[]; ic
           <span />
         </div>
       ))}
+    </>
+  );
+}
+
+/** The work against the brief: what was asked, what the AI decided and what to check. `children`: the button beside it. */
+export function BriefCheck({ review, children }: { review: Review; children?: ReactNode }) {
+  const t = useT();
+  return (
+    <>
+      <div className="check-h">
+        <b>{t("task.review")}</b>
+        <span className="grow" />
+        {children}
+      </div>
+      <Checks title={t("task.asked")} items={review.asked} icon="check" />
+      <Checks title={t("task.decided")} items={review.decided} icon="question" />
+      <Checks title={t("task.checkYourself")} items={review.checkYourself} icon="eye-2" />
     </>
   );
 }
@@ -1835,19 +1854,13 @@ export function Task({
                       </div>
                     </div>
                   ) : (
-                    <p className="agent failure">{t("task.failed", { error: task.error ?? "" })}</p>
+                    <div className="agent">
+                      <p className="failure">{t("task.failed", { error: task.error ?? "" })}</p>
+                      <GuideHelp on="taskFailed" />
+                    </div>
                   ))}
                 {checked ? (
-                  <>
-                    <div className="check-h">
-                      <b>{t("task.review")}</b>
-                      <span className="grow" />
-                      {reviewButton}
-                    </div>
-                    <Checks title={t("task.asked")} items={checked.asked} icon="check" />
-                    <Checks title={t("task.decided")} items={checked.decided} icon="question" />
-                    <Checks title={t("task.checkYourself")} items={checked.checkYourself} icon="eye-2" />
-                  </>
+                  <BriefCheck review={checked}>{reviewButton}</BriefCheck>
                 ) : (
                   // Work with no check to read, such as an answer in the chat, is marked reviewed at its end.
                   reviewButton && <div className="agent row reviewed-row">{reviewButton}</div>
