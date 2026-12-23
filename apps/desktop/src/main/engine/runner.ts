@@ -973,7 +973,8 @@ export class TaskRunner {
       .finally(() => {
         const again = this.noting.get(taskId);
         this.noting.delete(taskId);
-        if (again && this.running.has(taskId)) this.noteWork(taskId, again);
+        // Not for a run that has ended: the task may have a newer copy by now, for another run.
+        if (again && again === this.watchOf(taskId)) this.noteWork(taskId, again);
       });
   }
 
