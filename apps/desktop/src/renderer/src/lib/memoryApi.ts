@@ -251,6 +251,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
   let n = 0;
   const now = () => new Date(Date.UTC(2026, 9, 26, 9, 0, n++)).toISOString();
   // Every kept copy takes 100 MB here, and the ones of tasks still open stay, as in the app.
+  const stillOpen = (t: Task) => busyStatus(t.status) || toReview(t) || !!t.interrupted;
   const versionsNow = () => {
     const count = (list: Task[]) => {
       const left = list.map((t) => (t.kept ?? []).filter((k) => !k.removed).length).filter((n) => n > 0);
@@ -258,8 +259,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       return { size: versions * 100_000_000, versions, tasks: left.length };
     };
     const all = [...tasks.values()];
-    const open = (t: Task) => busyStatus(t.status) || toReview(t);
-    return { ...count(all), free: count(all.filter((t) => !open(t))), open: count(all.filter(open)) };
+    return { ...count(all), free: count(all.filter((t) => !stillOpen(t))), open: count(all.filter(stillOpen)) };
   };
   const save = (t: Task) => {
     tasks.set(t.id, t);
@@ -1243,8 +1243,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       freeVersions: async () => {
         const { free } = versionsNow();
         for (const t of tasks.values())
-          if (!busyStatus(t.status) && !toReview(t) && t.kept?.length)
-            save({ ...t, kept: t.kept.map((k) => ({ ...k, removed: true })) });
+          if (!stillOpen(t) && t.kept?.length) save({ ...t, kept: t.kept.map((k) => ({ ...k, removed: true })) });
         return { freed: free.size, failed: 0, space: versionsNow() };
       },
     },

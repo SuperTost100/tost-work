@@ -858,6 +858,8 @@ export class TaskRunner {
       this.deciding.has(task.id) ||
       this.restoring.has(task.id) ||
       this.moving.has(task.id) ||
+      // The next run may still make a change the user allowed, and it won't ask or copy the file again.
+      this.unconfirmed.get(task.id)?.some((u) => u.next) ||
       this.starting.has(task.id) ||
       (task.projectId !== null && this.removing.has(task.projectId))
     );

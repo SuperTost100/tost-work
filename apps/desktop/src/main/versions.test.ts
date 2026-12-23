@@ -224,6 +224,46 @@ describe("the clean-up of earlier versions", () => {
     expect(await left(task)).toBe(0);
   });
 
+  it("takes at the next clean-up what the user removed and couldn't be deleted, whatever its age", async () => {
+    const task = await taskWith({}, [1]);
+    const locked = versions({ remove: () => Promise.reject(Object.assign(new Error("busy"), { code: "EBUSY" })) });
+    expect(await locked.free()).toMatchObject({ freed: 0, failed: 1 });
+    // The task works again meanwhile, and it can't use that copy any more.
+    store.saveTask({ ...saved(task), status: "running" });
+    await versions().cleanUp();
+    expect(await left(task)).toBe(0);
+  });
+
+  it("removes only what was shown, not the versions of a task that closed since", async () => {
+    const [shown, open] = [await taskWith({}, [1]), await taskWith({ status: "running" }, [1])];
+    const all = versions();
+    expect(await all.space()).toMatchObject({ free: { versions: 1 }, open: { versions: 1 } });
+    store.saveTask({ ...saved(open), status: "failed" });
+    expect(await all.free()).toMatchObject({ freed: 1000, space: { free: { versions: 1 } } });
+    expect(await left(shown)).toBe(0);
+    expect(await left(open)).toBe(1);
+  });
+
+  it("keeps a copy the next run still counts on, when the user allowed a change after the run ended", async () => {
+    const path = join(work, "offer.txt");
+    await writeFile(path, "the user's");
+    const task = await taskWith({ status: "needs-you" }, []);
+    store.saveTask({
+      ...saved(task),
+      approval: { id: "a1", action: "overwrite", paths: [path], message: "" } as never,
+    });
+    // The run that follows fails before it starts, as when the sandbox isn't ready.
+    vi.spyOn(FakeEngine.prototype, "run").mockImplementation(async function* () {
+      yield* [];
+      throw new Error("The sandbox isn't ready");
+    });
+    await runner.decide(task.id, "allow");
+    await vi.waitFor(() => expect(saved(task).status).toBe("failed"));
+    vi.restoreAllMocks();
+    expect(await versions().free()).toMatchObject({ freed: 0, space: { open: { versions: 1 } } });
+    expect(await left(task)).toBe(1);
+  });
+
   it("says a copy someone else deleted is gone, and replaces nothing", async () => {
     const task = await taskWith({}, [1]);
     const path = join(work, "file 0.txt");

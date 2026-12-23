@@ -85,6 +85,8 @@ const count = (versions: Version[]): VersionsCount => ({
 export class Versions {
   /** One look at the folder at a time, so a clean-up and the button can't count or delete the same copy twice. */
   private queue: Promise<unknown> = Promise.resolve();
+  /** The versions the user was last told would go, by path. */
+  private shown: Set<string> | null = null;
   /** When the last clean-up ran. */
   private cleaned: number | null = null;
 
@@ -107,13 +109,23 @@ export class Versions {
     return next;
   }
 
+  /** The copies the tasks say are gone, by path: one still on disk couldn't be deleted, and no task can use it. */
+  private left(): (version: Version) => boolean {
+    const gone = new Set<string>();
+    for (const t of this.deps.store.listAllTasks())
+      for (const k of t.kept ?? []) if (k.removed) gone.add(join(this.deps.kept, t.id, basename(k.copy)));
+    return ({ path }) => gone.has(path);
+  }
+
   /** Which versions stay whatever the limits say, from the tasks as they are now. */
   private stays(): (version: Version) => boolean {
     const tasks = new Map<string, Task>(this.deps.store.listAllTasks().map((t) => [t.id, t]));
+    const left = this.left();
     const open = new Map<string, boolean>();
-    return ({ taskId }) => {
+    return (version) => {
+      const { taskId } = version;
       const task = tasks.get(taskId);
-      if (!task) return false;
+      if (!task || left(version)) return false;
       if (!open.has(taskId)) open.set(taskId, this.deps.runner.keepsVersions(task));
       return open.get(taskId) === true;
     };
@@ -122,6 +134,7 @@ export class Versions {
   private async look(): Promise<VersionsSpace> {
     const versions = await versionsIn(this.deps.kept);
     const stays = this.stays();
+    this.shown = new Set(versions.filter((v) => !stays(v)).map((v) => v.path));
     return {
       ...count(versions),
       free: count(versions.filter((v) => !stays(v))),
@@ -134,12 +147,16 @@ export class Versions {
     return this.inTurn(() => this.look());
   }
 
-  /** Removes every version that can go. */
+  /**
+   * Removes the versions the last look said can go, less the ones a task needs again. The versions of a task that
+   * closed while the user read the card, which said they stay, wait for the next time.
+   */
   free(): Promise<VersionsFreed> {
     return this.inTurn(async () => {
+      if (!this.shown) await this.look();
       const versions = await versionsIn(this.deps.kept);
       const stays = this.stays();
-      const done = await this.removeAll(versions.filter((v) => !stays(v)));
+      const done = await this.removeAll(versions.filter((v) => this.shown?.has(v.path) && !stays(v)));
       this.deps.log("info", "Earlier versions removed by the user", done);
       return { ...done, space: await this.look() };
     });
@@ -154,7 +171,10 @@ export class Versions {
       const { versionsDays, versionsGb }: Settings = this.deps.store.getSettings();
       const limits = { days: versionsDays, max: versionsGb === null ? null : versionsGb * GB };
       const versions = await versionsIn(this.deps.kept);
-      const done = await this.removeAll(pastLimits(versions, this.stays(), limits, now));
+      const left = this.left();
+      const again = versions.filter(left);
+      const rest = versions.filter((v) => !left(v));
+      const done = await this.removeAll([...again, ...pastLimits(rest, this.stays(), limits, now)]);
       this.cleaned = now;
       if (done.freed || done.failed) this.deps.log("info", "Earlier versions past the limits removed", done);
     });
@@ -169,11 +189,14 @@ export class Versions {
     const remove = this.deps.remove ?? ((path: string) => rm(path, { force: true }));
     let freed = 0;
     let failed = 0;
+    const left = this.left();
     const byTask = new Map<string, Version[]>();
     for (const v of versions) byTask.set(v.taskId, [...(byTask.get(v.taskId) ?? []), v]);
     for (const [taskId, going] of byTask) {
-      if (!this.deps.runner.versionsGoing(taskId, new Set(going.map((v) => basename(v.path))))) continue;
-      for (const v of going)
+      // The task heard of the ones left from an earlier try, so those go even when the others must stay after all.
+      const fresh = going.filter((v) => !left(v));
+      const may = !fresh.length || this.deps.runner.versionsGoing(taskId, new Set(fresh.map((v) => basename(v.path))));
+      for (const v of may ? going : going.filter(left))
         await remove(v.path).then(
           () => {
             freed += v.size;

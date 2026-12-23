@@ -96,7 +96,7 @@ describe("settings", () => {
     await click("Free up space…");
     const card = await screen.findByRole("alertdialog", { name: "Remove the earlier versions?" });
     expect(within(card).getByText(/^This frees 0\.1 GB\./)).toBeTruthy();
-    expect(within(card).getByText("1 earlier version of 1 task already checked")).toBeTruthy();
+    expect(within(card).getByText("1 earlier version of 1 task that isn't open any more")).toBeTruthy();
     expect(within(card).getByText("1 version of 1 task still open, 0.1 GB")).toBeTruthy();
     await click("Remove");
     expect(await within(page).findByText("0.1 GB freed.")).toBeTruthy();

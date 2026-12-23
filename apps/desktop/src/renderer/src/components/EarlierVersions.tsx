@@ -189,7 +189,7 @@ function FreeDialog({
   const goes = count(
     space.free,
     { one: "versions.card.one", many: "versions.card.many" },
-    { one: "versions.card.checkedOne", many: "versions.card.checkedMany" },
+    { one: "versions.card.closedOne", many: "versions.card.closedMany" },
   );
   const stays = [
     t("versions.card.files"),
