@@ -13,6 +13,8 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
       return startedOn(next, event.sessionId);
     case "plan":
       return { ...next, steps: event.steps };
+    case "fewerQuestions":
+      return { ...next, fewerQuestions: event.on };
     case "chosen":
       return { ...next, skillsChosen: [...new Set([...(task.skillsChosen ?? []), event.skill])] };
     case "skillOff": {

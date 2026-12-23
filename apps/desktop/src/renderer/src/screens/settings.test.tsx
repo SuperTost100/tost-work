@@ -51,6 +51,17 @@ describe("settings", () => {
     expect(document.documentElement.dataset.theme).toBe("dark");
   });
 
+  it("keeps Ask fewer questions off until the user turns it on, on its own page", async () => {
+    const api = createMemoryApi();
+    render(<Root api={api} />);
+    await click("Settings");
+    await click("Tasks and files");
+    expect((await api.settings.get()).fewerQuestions).toBe(false);
+    await click("Ask fewer questions", "switch");
+    expect((await api.settings.get()).fewerQuestions).toBe(true);
+    expect(screen.getByRole("switch", { name: "Ask fewer questions" }).getAttribute("aria-checked")).toBe("true");
+  });
+
   it("says what a task sends at the top of AI accounts and opens the privacy notice, in both languages", async () => {
     const cases = [
       {

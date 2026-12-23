@@ -142,6 +142,11 @@ const en = {
   "settings.loginOpens.menuBar": "Only the menu-bar icon",
   "settings.loginOpens.menuBar.other": "Only the icon in the notification area",
   "settings.loginOpens.window": "The window too",
+  "settings.tasks": "Tasks and files",
+  "settings.questions": "Questions",
+  "settings.fewerQuestions": "Ask fewer questions",
+  "settings.fewerQuestions.d":
+    "The AI asks you only what it can't decide by itself. It decides the rest, and when the work is done it tells you what it chose and why. The cards that ask before a file is replaced or deleted stay.",
   "notify.needsYou": "Needs you: open it to answer.",
   "notify.failed": "Didn't work. Open it to see why.",
   "notify.done": "Finished.",
@@ -1300,6 +1305,11 @@ const it: Record<MessageKey, string> = {
   "settings.loginOpens.menuBar": "Solo nella barra dei menu",
   "settings.loginOpens.menuBar.other": "Solo l'icona nell'area di notifica",
   "settings.loginOpens.window": "Con la finestra aperta",
+  "settings.tasks": "Attività e file",
+  "settings.questions": "Domande",
+  "settings.fewerQuestions": "Fai meno domande",
+  "settings.fewerQuestions.d":
+    "L'AI ti chiede solo quello che non può decidere da sola. Il resto lo decide, e a lavoro finito ti dice cosa ha scelto e perché. Le conferme prima di sostituire o eliminare un file restano.",
   "notify.needsYou": "Ha bisogno di te: aprila per rispondere.",
   "notify.failed": "Non è riuscita. Aprila per vedere perché.",
   "notify.done": "Finita.",

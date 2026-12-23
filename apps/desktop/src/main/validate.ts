@@ -208,6 +208,7 @@ export const settingsPatch = (v: unknown): Partial<Settings> => {
       key === "openAtLogin" ||
       key === "stayInMenuBar" ||
       key === "sidebarHidden" ||
+      key === "fewerQuestions" ||
       key === "debug"
     ) {
       if (typeof value !== "boolean") throw new Error(`${key} must be true or false`);

@@ -16,6 +16,7 @@ export const PARTS = [
   "In a quick edit",
   "Moved into a project",
   "Rules",
+  "Fewer questions",
   "Files the user changed",
   "Files from a finished request",
   "Office files",
@@ -64,6 +65,16 @@ export function fill(text: string, values: Record<string, string>): string {
 }
 
 const PART = readParts(source);
+
+/**
+ * What a follow-up adds when "Ask fewer questions" changed since the conversation's last run. The instructions change
+ * with the switch too, but a resumed conversation still has the earlier ones, and the AI may go on with those.
+ */
+export function fewerQuestionsNote(on: boolean): string {
+  return on
+    ? `Note from Tost Work: from this message on, this applies.\n${fill(PART["Fewer questions"], {})}`
+    : 'Note from Tost Work: the user turned off "Ask fewer questions". From this message on, ask them as rule 4 says when real choices are open.';
+}
 
 /** The instruction files a project's folder can have for AI tools, in the order they're passed on. */
 /** The built-in guides the Office part names, by folder name. */
@@ -208,7 +219,8 @@ export function movedNote(moved: NonNullable<Task["moved"]>, project: Project, f
  * `folderFiles` are the project folder's CLAUDE.md and AGENTS.md (folderInstructions), which come after Tost Work's own
  * parts, below its rules, and before the project's instructions. `documents.off` names the guides switched off in the
  * task's project, by folder name, which the AI is told to leave out. The skill marked `chosen` is the one the user
- * chose for the task, which the AI is told to read first and follow.
+ * chose for the task, which the AI is told to read first and follow. `fewerQuestions` is the switch in Settings; a trial
+ * asks nothing anyway, so it's left out there.
  */
 export function instructionsFor(
   task: Task,
@@ -223,6 +235,7 @@ export function instructionsFor(
   finished: string[] = [],
   folderFiles: FolderFile[] = [],
   trial = false,
+  fewerQuestions = false,
 ): string {
   const parts = [
     fill(PART["Every task"], { language: LANGUAGE_NAMES[language] }),
@@ -231,6 +244,7 @@ export function instructionsFor(
       : fill(PART["In a quick edit"], { folder: task.workdir }),
     fill(PART.Rules, { trash: trashName(platform) }),
   ];
+  if (fewerQuestions && !trial) parts.push(fill(PART["Fewer questions"], {}));
   if (saved.length)
     parts.push(fill(PART["Files the user changed"], { files: saved.map((path) => `- ${path}`).join("\n") }));
   if (finished.length)

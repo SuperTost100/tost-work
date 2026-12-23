@@ -38,6 +38,7 @@ const GROUPS = [
   { id: "accounts", icon: "key-2", key: "settings.accounts" },
   { id: "look", icon: "translate", key: "settings.look" },
   { id: "notify", icon: "notification", key: "settings.notify" },
+  { id: "tasks", icon: "chat-3", key: "settings.tasks" },
   { id: "updates", icon: "refresh-2", key: "settings.updates" },
 ] as const;
 export type SettingsGroup = (typeof GROUPS)[number]["id"];
@@ -527,6 +528,26 @@ export function Settings({
                     on={settings.stayInMenuBar}
                     onChange={(stayInMenuBar) => save({ stayInMenuBar })}
                   />
+                </div>
+              </section>
+            )}
+
+            {active === "tasks" && (
+              <section aria-labelledby="settings-tasks">
+                <h1 id="settings-tasks">{t("settings.tasks")}</h1>
+                <div className="sgroup first">
+                  <h2>{t("settings.questions")}</h2>
+                  <div className="srow">
+                    <div className="lbl">
+                      <b>{t("settings.fewerQuestions")}</b>
+                      <span>{t("settings.fewerQuestions.d")}</span>
+                    </div>
+                    <Switch
+                      label={t("settings.fewerQuestions")}
+                      on={settings.fewerQuestions}
+                      onChange={(fewerQuestions) => save({ fewerQuestions })}
+                    />
+                  </div>
                 </div>
               </section>
             )}

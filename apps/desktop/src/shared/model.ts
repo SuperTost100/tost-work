@@ -323,6 +323,11 @@ export interface Task {
   skillsChosen?: string[];
   /** What the agent did, a line per tool call, across every run. Missing on tasks from before. */
   activity?: Activity[];
+  /**
+   * The latest run was told to ask fewer questions. The next one compares it with the switch in Settings, so a
+   * conversation that goes on is told when it changed. Missing when it wasn't, and on tasks from before.
+   */
+  fewerQuestions?: boolean;
   /** Set on a run of a job. */
   jobId?: string;
   /** The agent's conversation, so a follow-up continues it. Set by the real engine. */
@@ -377,6 +382,8 @@ export interface Moving {
 export type EngineEvent =
   | { type: "session"; sessionId: string }
   | { type: "plan"; steps: Step[] }
+  /** Whether this run was told to ask fewer questions. */
+  | { type: "fewerQuestions"; on: boolean }
   /** The run follows the skill the user chose for the task: it's there and on in the task's project. */
   | { type: "chosen"; skill: string }
   /**
@@ -477,6 +484,11 @@ export interface Settings {
    */
   debug: boolean;
   setupDone: boolean;
+  /**
+   * The AI asks only when a wrong guess would cost the user work, money or data. It decides the rest and lists each
+   * choice in its review. Read at each run, so it counts from the next message of every task.
+   */
+  fewerQuestions: boolean;
   /**
    * The user pressed Continue on the notice that Claude on Windows isn't limited to the task's folder. Until then no
    * task runs on Claude there: the window shows the notice first, and a job's run is refused.
@@ -587,6 +599,7 @@ export const DEFAULT_SETTINGS: Settings = {
   skillView: "formatted",
   debug: false,
   setupDone: false,
+  fewerQuestions: false,
   unconfinedAcknowledged: false,
   welcomed: null,
 };

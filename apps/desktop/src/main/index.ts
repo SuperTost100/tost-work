@@ -366,6 +366,7 @@ app.whenReady().then(async () => {
       job: (id) => store.getJob(id),
       verbose: () => debugOn,
       level: () => store.getSettings().level,
+      fewerQuestions: () => store.getSettings().fewerQuestions,
       taskLog: (taskId, secrets) => debugLogs.forTask(taskId, secrets),
       copies: guard,
       signIn: (provider, works) => (works ? accounts[provider].signInWorked() : accounts[provider].signInRefused()),
