@@ -1417,11 +1417,27 @@ export function Task({
       watch?.disconnect();
     };
   }, []);
-  // Opened at one message: it goes to the middle of the page, and stays there as the preview below it loads.
+  // Opened at one message: it goes to the middle of the page, and back there each time the page grows, as when the
+  // preview loads, until the user scrolls, clicks or types.
   const firstAt = useRef(openAt);
   useLayoutEffect(() => {
-    if (firstAt.current === undefined) return;
-    scroller.current?.querySelector("[data-opened]")?.scrollIntoView?.({ block: "center" });
+    const el = scroller.current;
+    if (firstAt.current === undefined || !el) return;
+    const toMessage = () => {
+      el.querySelector("[data-opened]")?.scrollIntoView?.({ block: "center" });
+      autoTop.current = el.scrollTop;
+    };
+    toMessage();
+    holdEnd.current = false;
+    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(toMessage);
+    for (const part of el.children) watch?.observe(part);
+    const release = () => watch?.disconnect();
+    const acts = ["wheel", "pointerdown", "keydown"] as const;
+    for (const act of acts) el.addEventListener(act, release, { passive: true });
+    return () => {
+      release();
+      for (const act of acts) el.removeEventListener(act, release);
+    };
   }, []);
   const { before, tail, older } = activityByMessage(task.activity ?? [], task.messages.length);
   const log = useDebugLog(api, task.id, debug, task.updatedAt);
