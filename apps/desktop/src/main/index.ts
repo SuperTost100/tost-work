@@ -49,6 +49,7 @@ import { KeyStore } from "./keys";
 import { AT_LOGIN, managesLoginItem, setOpenAtLogin } from "./loginItem";
 import { applyLook } from "./look";
 import { ToolServer } from "./mcp/server";
+import { QuickEditMoves } from "./moveQuickEdit";
 import { confirmsNotifications, Notifier } from "./notify";
 import { pickAi, usableAis } from "./pickAi";
 import { WindowQuestions } from "./questions";
@@ -583,6 +584,10 @@ app.whenReady().then(async () => {
   };
   // Set once the tray exists below; jobs and tasks changing before that have nothing to update.
   let trayChanged = () => {};
+  // Moves quick edits into projects (#156). What a crash left of a move cut short is taken back now, and doesn't hold
+  // the window up: a project's folder can be on a drive that takes long to answer.
+  const moves = new QuickEditMoves(store, folders.quick, appLog);
+  void moves.recover();
   // Jobs start their runs as tasks, like the ones the user starts (see startJobRun).
   const jobs = new Jobs({
     store,
@@ -831,6 +836,7 @@ app.whenReady().then(async () => {
     reset,
     writer,
     trials,
+    moves,
   );
   // Quitting stops the tasks still working, so it asks first, in the window's card. They show as interrupted, with
   // Resume, next time. Quit again while the card is open only brings the window forward.

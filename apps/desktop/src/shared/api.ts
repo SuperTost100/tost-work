@@ -373,6 +373,13 @@ export interface TostWorkApi {
      * the task is on, and a model from the full list can move it to the other one.
      */
     setModel(id: string, pick: ModelPick): Promise<Task>;
+    /** What moving a quick edit into the project would do, for the card that asks first. Changes nothing. */
+    movePlan(id: string, projectId: string): Promise<MovePlan>;
+    /**
+     * Moves a quick edit into the project, for good: its files go into the project's folder, under a new name where one
+     * is taken, and it becomes a task of the project. All or nothing.
+     */
+    move(id: string, projectId: string): Promise<Task>;
     /** Opens the folder the task works in. */
     reveal(id: string): Promise<void>;
     /** Removes the task. The files stay. The window asks the user first. */
@@ -509,13 +516,31 @@ export interface TostWorkApi {
   };
 }
 
-/** What the task menu offers. Start, and the two for checking, show only when the task's state allows them. */
+/** What moving a quick edit into a project would do (#156). */
+export interface MovePlan {
+  /**
+   * The files and folders that go into the project's folder, by name, and the name each gets there, which differs when
+   * its own is taken. `by` says how it came about: the AI made it, or changed the copy the user sent, or left it as is.
+   */
+  files: { name: string; as: string; folder: boolean; by: "made" | "edited" | "sent" }[];
+  /** Files the task lists that aren't in its temporary folder any more, by name. */
+  gone: string[];
+  /** The files the user gave the task, by name. Theirs stay where they are. */
+  originals: string[];
+}
+
+/**
+ * What the task menu offers. Start, and the two for checking, show only when the task's state allows them. `move:` with
+ * a project's id moves a quick edit into it, and "move-new" into a project to be made first.
+ */
 export type TaskMenuAction =
   | "rename"
   | "reveal"
   | "start"
   | "review"
   | "unreview"
+  | "move-new"
+  | `move:${string}`
   | "delete"
   /** Shows the task's debug log in its folder, or copies its text, while debug is on. */
   | "log-open"
@@ -657,6 +682,8 @@ export const IPC = {
   tasksRename: "tasks:rename",
   tasksSetSkill: "tasks:set-skill",
   tasksSetModel: "tasks:set-model",
+  tasksMovePlan: "tasks:move-plan",
+  tasksMove: "tasks:move",
   tasksReveal: "tasks:reveal",
   tasksRemove: "tasks:remove",
   tasksReportCard: "tasks:report-card",

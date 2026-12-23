@@ -11,6 +11,7 @@ import { leavesFolderOut } from "../claudeFolder";
 import { codexHookCheck } from "../codexHook";
 import { fileGuard } from "../guard";
 import { ToolServer } from "../mcp/server";
+import { QuickEditMoves } from "../moveQuickEdit";
 import { Store } from "../store/store";
 import { AgentEngine, type AgentFunnel } from "./agent";
 import { TaskRunner } from "./runner";
@@ -222,6 +223,80 @@ for (const ai of SUBSCRIPTIONS) {
       expect(final.takeovers).toHaveLength(1);
       expect(written).toMatch(/480[\s\S]*12/);
       expect(await readdir(work)).toEqual(["price.md"]);
+    });
+
+    it("carries on in the project's folder, with its instructions, after a quick edit moves there", {
+      timeout: 600_000,
+    }, async () => {
+      const base = await realpath(await mkdtemp(join(tmpdir(), "tw-live-m-")));
+      onTestFinished(() => rm(base, { recursive: true, force: true }));
+      const [quick, folder] = [join(base, "quick"), join(base, "Project")];
+      const work = join(quick, "q1");
+      await mkdir(work, { recursive: true });
+      await mkdir(folder);
+      await writeFile(join(work, "offer.md"), "Price: 100\n");
+      await writeFile(join(folder, "offer.md"), "Another offer\n");
+      const engine = new AgentEngine(funnel, () => "en", { codexHook, ai: async () => ai, leavesFolderOut: leaves });
+      const tools = new ToolServer(engine);
+      await tools.start();
+      onTestFinished(() => tools.stop());
+      engine.attachTools(tools);
+      const store = new Store(":memory:");
+      const guard = fileGuard(join(base, "kept"), async () => {});
+      const runner = new TaskRunner(store, engine, () => {}, undefined, guard);
+      const { provider, model } = await engine.defaults();
+      const instructions = "End every file you write or change with the line 'Checked by Heron'.";
+      store.saveProject({ id: "p", name: "Live", description: "", folder, instructions, createdAt: "" });
+      const task = runner.create({
+        projectId: null,
+        workdir: work,
+        attachments: [join(work, "offer.md")],
+        provider,
+        model,
+        effort: "low",
+        // A shell command makes Claude's sandbox leave an empty .claude/.cc-writes, which must not keep the folder.
+        brief:
+          "Run `wc -l offer.md` in the shell, then change the price in offer.md to 120. The code for this offer is KITE-7: don't put it in the file for now.",
+      });
+      const asked: string[] = [];
+      const go = async (t: Task) => {
+        if (t.approval) {
+          asked.push(...t.approval.paths);
+          await runner.decide(task.id, "allow");
+        } else if (t.question)
+          runner.answer(
+            task.id,
+            questionItems(t.question).map((q) => q.options[0] ?? "Go ahead"),
+          );
+      };
+      runner.launch(task.id);
+      const first = await settle(runner, store, task.id, go);
+      expect(first.status).toBe("done");
+      const moves = new QuickEditMoves(store, quick, () => {});
+      const moved = await runner.moveToProject(task.id, "p", (t, into) => moves.copy(t, into));
+      expect(moved.files.map((f) => f.path)).toEqual([join(folder, "offer 2.md")]);
+      expect(await readdir(quick)).toEqual([]);
+      asked.length = 0;
+      // Nothing in the message says where it works, what the file is called now or how the project wants it.
+      const text =
+        "Add the offer's code to the offer, and save the working folder's path, as pwd prints it, in where.md.";
+      runner.followUp(task.id, text);
+      runner.launch(task.id, text);
+      const final = await settle(runner, store, task.id, go);
+      // The sandbox leaves its empty .claude here too.
+      const entries = await readdir(folder, { withFileTypes: true });
+      const names = entries.filter((e) => e.isFile()).map((e) => e.name);
+      const files = Object.fromEntries(
+        await Promise.all(names.map(async (n) => [n, await readFile(join(folder, n), "utf8")])),
+      );
+      console.log(JSON.stringify({ status: final.status, asked, files, says: final.messages.at(-1)?.text }, null, 2));
+      expect(final).toMatchObject({ status: "done", sessionId: first.sessionId, moved: { told: true } });
+      expect(files["offer.md"]).toBe("Another offer\n");
+      expect(files["offer 2.md"]).toMatch(/120[\s\S]*KITE-7[\s\S]*Checked by Heron/);
+      expect(files["where.md"]).toContain(folder);
+      expect(files["where.md"]).toContain("Checked by Heron");
+      // The file is the user's since the move, so changing it asked first.
+      expect(asked).toEqual([join(folder, "offer 2.md")]);
     });
 
     it("waits for an answer as long as it takes, then carries on with it", { timeout: 600_000 }, async () => {

@@ -89,6 +89,8 @@ export type MemoryApi = TostWorkApi & {
   pickInMenu(action: SkillMenuAction | TaskMenuAction | null): void;
   /** Project folders that aren't there, as when the user renamed one on disk. */
   missingFolders: Set<string>;
+  /** The names already in a project's folder, by the folder's path. */
+  inFolder: Map<string, string[]>;
   /** What the next project menu returns, as if the user had picked it. */
   pickInProjectMenu(action: ProjectMenuAction | null): void;
   /** Picks an item in the menu bar, as the user would. */
@@ -297,6 +299,15 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       }),
     };
   };
+  // As the runner's `movable`: a quick edit that has started, and isn't working or waiting for the user.
+  const movable = (id: string, projectId: string) => {
+    const task = tasks.get(id);
+    const project = projects.find((p) => p.id === projectId);
+    if (!task || !project) throw new Error("That task or project doesn't exist");
+    if (task.projectId !== null) throw new Error("This task is already in a project");
+    if (task.status === "draft" || busyStatus(task.status)) throw new Error("You can move this task when it stops");
+    return { task, project };
+  };
   // A task as the runner makes it, not started yet: saved for later until `run` starts it.
   const created = (input: NewTaskInput): Task => {
     const at = now();
@@ -400,6 +411,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       projectMenuPick = action;
     },
     missingFolders: new Set(),
+    inFolder: new Map(),
     versions: { app: "0.0.1", electron: "test" },
     onMenu: (l) => {
       menuListeners.add(l);
@@ -830,9 +842,13 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       menu: async (id) => {
         const t = tasks.get(id);
         if (!t) throw new Error("That task doesn't exist");
-        const offered = taskMenuItems(t, t.status !== "running", () => "", settings.debug && logs.has(id));
-        const pick = offered.find((item) => item !== "separator" && item.action === menuPick);
-        return pick && pick !== "separator" && pick.enabled !== false ? pick.action : null;
+        const offered = taskMenuItems(t, t.status !== "running", () => "", settings.debug && logs.has(id), projects);
+        const actions = offered.flatMap((item) => {
+          if (item === "separator" || item.enabled === false) return [];
+          if (!("submenu" in item)) return [item.action];
+          return item.submenu.flatMap((inner) => (inner !== "separator" && "action" in inner ? [inner.action] : []));
+        });
+        return actions.find((action) => action === menuPick) ?? null;
       },
       rename: async (id, title) => {
         const t = tasks.get(id);
@@ -852,6 +868,43 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         if (!found) throw new Error("That task doesn't exist");
         const { skill: _old, ...t } = found;
         return save({ ...t, ...(skill ? { skill } : {}) });
+      },
+      movePlan: async (id, projectId) => {
+        const { task, project } = movable(id, projectId);
+        const name = (path: string) => path.split("/").pop() ?? "";
+        const made = task.files.filter((f) => f.role === "made" && f.kind !== "delete").map((f) => name(f.path));
+        const sent = task.attachments.map(name);
+        const there = api.inFolder.get(project.folder) ?? [];
+        return {
+          files: [...new Set([...made, ...sent])].map((file) => ({
+            name: file,
+            as: there.includes(file) ? file.replace(/(\.[^.]*)?$/, " 2$1") : file,
+            folder: false,
+            by: !sent.includes(file)
+              ? ("made" as const)
+              : made.includes(file)
+                ? ("edited" as const)
+                : ("sent" as const),
+          })),
+          gone: [],
+          originals: sent,
+        };
+      },
+      move: async (id, projectId) => {
+        const { task, project } = movable(id, projectId);
+        const { files } = await api.tasks.movePlan(id, projectId);
+        const at = (path: string) => {
+          const file = files.find((f) => f.name === path.split("/").pop());
+          return file ? `${project.folder}/${file.as}` : path;
+        };
+        return save({
+          ...task,
+          projectId,
+          workdir: project.folder,
+          attachments: task.attachments.map(at),
+          files: task.files.map((f) => ({ ...f, path: at(f.path) })),
+          moved: { from: task.workdir, files: [] },
+        });
       },
       reveal: async () => {},
       remove: async (id) => {

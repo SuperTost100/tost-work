@@ -198,3 +198,19 @@ describe("applyEvent session", () => {
     expect(next.takeovers).toEqual([{ provider: "codex", auth: "key", msg: 3 }]);
   });
 });
+
+describe("a quick edit moved into a project", () => {
+  const moved = { from: "/tmp/q1", files: [] };
+  const task = { status: "running", messages: [], moved } as unknown as Task;
+
+  it("counts as told once the AI answers or takes a step, not when its conversation only opens", () => {
+    expect(applyEvent(task, { type: "session", sessionId: "s1" }, "t").moved).toEqual(moved);
+    // Tost Work's own line, while it lists a slow folder before the AI starts.
+    expect(applyEvent(task, { type: "activity", kind: "folder" }, "t").moved).toEqual(moved);
+    expect(applyEvent(task, { type: "failed", error: "limit" }, "t").moved).toEqual(moved);
+    const told = { ...moved, told: true };
+    expect(applyEvent(task, { type: "activity", kind: "read", target: "a.docx", id: "c1" }, "t").moved).toEqual(told);
+    expect(applyEvent(task, { type: "message", text: "Done" }, "t").moved).toEqual(told);
+    expect(applyEvent({ ...task, moved: undefined }, { type: "message", text: "Done" }, "t").moved).toBeUndefined();
+  });
+});

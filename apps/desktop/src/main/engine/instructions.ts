@@ -14,6 +14,7 @@ export const PARTS = [
   "Every task",
   "In a project",
   "In a quick edit",
+  "Moved into a project",
   "Rules",
   "Files the user changed",
   "Files from a finished request",
@@ -176,6 +177,24 @@ function folderPart(files: FolderFile[]): string {
           : []),
       ].join("\n"),
     ),
+  ].join("\n\n");
+}
+
+/**
+ * What the first message after a quick edit's move into a project (#156) starts with. A conversation that's resumed
+ * keeps the instructions it began with in both CLIs, whatever the run passes, so the project's own come here, with where
+ * the files are now. `instructions` is the block a new session of the task would start with.
+ */
+export function movedNote(moved: NonNullable<Task["moved"]>, project: Project, folder: string, instructions: string) {
+  const files = moved.files.map(({ from, to }) => `- ${from} is now ${to}`).join("\n");
+  return [
+    fill(PART["Moved into a project"], {
+      project: project.name,
+      folder,
+      from: moved.from,
+      files: files || "- nothing",
+    }),
+    `<instructions>\n${instructions}\n</instructions>`,
   ].join("\n\n");
 }
 

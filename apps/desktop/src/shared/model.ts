@@ -353,8 +353,24 @@ export interface Task {
    * Update button in Settings. `error` has the plain sentence. A new run clears it.
    */
   updateCli?: AgentProvider;
+  /**
+   * Set for good on a quick edit the user moved into a project (#156): the temporary folder it worked in, and what
+   * moved out of it, with where each thing is now. The AI hears about it with the next message, and `told` says it did.
+   * `sessionId` is the conversation that began in that folder.
+   */
+  moved?: { from: string; files: { from: string; to: string }[]; told?: boolean; sessionId?: string };
+  /** Set only while a move into a project copies its files, so a crash half way can be taken back (moveQuickEdit.ts). */
+  moving?: Moving;
   createdAt: string;
   updatedAt: string;
+}
+
+/** What a move into a project has made or is about to make in the project's folder, each path a whole one. */
+export interface Moving {
+  folder: string;
+  files: { from: string; to: string }[];
+  /** The folders it makes, each after the one it's in. */
+  folders: string[];
 }
 
 /** What an engine reports while it works. The task screen is built from these. */

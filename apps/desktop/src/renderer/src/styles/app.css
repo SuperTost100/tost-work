@@ -5116,6 +5116,19 @@ button.item {
   cursor: default;
 }
 /* A button waiting for its work to end is dimmed less, so its spinner and label stay readable. */
+/* Move to a project, in a quick edit's top bar. */
+.top .tbtn.move {
+  flex: none;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+.top .tbtn.move[data-popup-open] {
+  background: var(--hover);
+  color: var(--ink);
+}
+.top .tbtn:disabled {
+  opacity: 0.45;
+}
 .btn.busy:disabled {
   opacity: 0.75;
 }
@@ -6950,8 +6963,20 @@ progress.upbar::-webkit-progress-value {
 .resetmodal .fate .goes .fic {
   color: var(--danger);
 }
-.resetmodal .fate .stays .fic {
+.resetmodal .fate .stays .fic,
+.resetmodal .fate .gone .fic {
   color: var(--t3);
+}
+.resetmodal .fate .moves .fic {
+  color: var(--t2);
+}
+/* The card that moves a quick edit into a project has two or three lists, each a group of its own. */
+.resetmodal .fate > .fate + .fate {
+  margin-top: 8px;
+}
+.resetmodal .fate .fl > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .resetmodal .fld strong {
   font-weight: 600;

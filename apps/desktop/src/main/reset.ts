@@ -45,8 +45,9 @@ export function folderIn(root: string, path: string): string | null {
 
 /**
  * The folders of the app's data that belong to these tasks alone: each one's kept copies, the folders of the files
- * pasted into its messages, and the folder a task without a project worked in. Never a project's folder, which a
- * project's task works in, nor anything outside the three folders.
+ * pasted into its messages, and the folder a task without a project worked in, also one moved into a project since,
+ * whose folder stays when it couldn't be emptied. Never a project's folder, which a project's task works in, nor
+ * anything outside the three folders.
  */
 export function taskFolders(tasks: Task[], folders: Pick<ResetFolders, "kept" | "pasted" | "quick">): string[] {
   const found = new Set<string>();
@@ -57,6 +58,7 @@ export function taskFolders(tasks: Task[], folders: Pick<ResetFolders, "kept" | 
     const attached = [...task.attachments, ...task.messages.flatMap((m) => m.attachments ?? [])];
     for (const path of attached) add(folderIn(folders.pasted, path));
     if (task.projectId === null) add(folderIn(folders.quick, task.workdir));
+    if (task.moved) add(folderIn(folders.quick, task.moved.from));
   }
   return [...found];
 }

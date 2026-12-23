@@ -271,6 +271,14 @@ export class Store {
     return row ? this.tasksOf([row])[0] : undefined;
   }
 
+  /** Tasks whose move into a project was cut short, or is under way: their copied files may have to be taken back. */
+  listMovingTasks(): Task[] {
+    const rows = this.db.prepare("select data from tasks where json_type(data, '$.moving') is not null").all() as {
+      data: string;
+    }[];
+    return this.tasksOf(rows);
+  }
+
   deleteTask(id: string): void {
     this.db.prepare("delete from tasks where id = ?").run(id);
   }

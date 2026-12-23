@@ -2,7 +2,16 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { release } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";
-import { app, type BrowserWindow, clipboard, dialog, Menu, type OpenDialogOptions, shell } from "electron";
+import {
+  app,
+  type BrowserWindow,
+  clipboard,
+  dialog,
+  Menu,
+  type MenuItemConstructorOptions,
+  type OpenDialogOptions,
+  shell,
+} from "electron";
 import {
   IPC,
   type NewProjectInput,
@@ -52,6 +61,7 @@ import {
 import type { Installer } from "./installer";
 import { type Jobs, jobDraft } from "./jobs";
 import type { KeyStore } from "./keys";
+import type { QuickEditMoves } from "./moveQuickEdit";
 import type { ResultReports } from "./reportResult";
 import { dataFolders, type Reset } from "./reset";
 import { checkSandbox, type SandboxSystem } from "./sandbox";
@@ -118,6 +128,8 @@ export function registerIpc(
   /** Writes skills from the user's descriptions (#161). */
   writer: SkillWriter,
   trials: Trials,
+  /** Moves quick edits into projects (#156). */
+  moves: QuickEditMoves,
 ): void {
   // Every channel answers only the app's own page (see appIpc). A handler that fails goes to the app's debug log too,
   // and on to the window as before.
@@ -295,7 +307,14 @@ export function registerIpc(
     const change = await runner.modelSettled(taskId);
     const task = store.getTask(taskId);
     if (!task) throw new UserError("error.noTask");
-    const copies = task.projectId === null && files.length ? await copyInto(files, task.workdir) : null;
+    // Its folder is on its way out: a file copied there now would be lost with it.
+    if (runner.isMoving(taskId)) throw new UserError("error.moving");
+    let copies = task.projectId === null && files.length ? await copyInto(files, task.workdir) : null;
+    // Moved into a project while the files were copied: a project's task works on the user's own files.
+    if (copies && store.getTask(taskId)?.projectId) {
+      await removeCopies(copies);
+      copies = null;
+    }
     try {
       return use(copies ?? files, change);
     } catch (err) {
@@ -333,6 +352,7 @@ export function registerIpc(
     const task = store.getTask(text(id, "id", 100));
     if (!task) throw new UserError("error.noTask");
     if (runner.isRunning(task.id)) throw new UserError("error.waitToSave");
+    if (runner.isMoving(task.id)) throw new UserError("error.moving");
     const sources = await savablePaths(task);
     if (sources.length === 0) throw new UserError("error.noFilesYet");
     return saveCopiesOf(sources);
@@ -380,20 +400,19 @@ export function registerIpc(
   const popup = <A>(items: MenuItem<A>[]) =>
     new Promise<A | null>((resolve) => {
       let picked = false;
-      const menu = Menu.buildFromTemplate(
-        items.map((item) =>
-          item === "separator"
-            ? { type: "separator" as const }
-            : {
-                label: item.label,
-                enabled: item.enabled,
-                click: () => {
-                  picked = true;
-                  resolve(item.action);
-                },
-              },
-        ),
-      );
+      const template = (list: MenuItem<A>[]): MenuItemConstructorOptions[] =>
+        list.map((item) => {
+          if (item === "separator") return { type: "separator" };
+          // Electron takes "&" in a label for the mark of its shortcut letter, and a project's name can have one.
+          const label = item.label.replaceAll("&", "&&");
+          if ("submenu" in item) return { label, enabled: item.enabled, submenu: template(item.submenu) };
+          const click = () => {
+            picked = true;
+            resolve(item.action);
+          };
+          return { label, enabled: item.enabled, click };
+        });
+      const menu = Menu.buildFromTemplate(template(items));
       // The menu closes before its click arrives on some systems, so a close with no pick waits a moment.
       const closed = () => setTimeout(() => picked || resolve(null), 100);
       const win = window();
@@ -410,7 +429,7 @@ export function registerIpc(
   handle(IPC.tasksMenu, (_e, id: unknown) => {
     const task = taskOf(id);
     const log = store.getSettings().debug && debug.hasTask(task.id);
-    return popup(taskMenuItems(task, !runner.isRunning(task.id), t, log));
+    return popup(taskMenuItems(task, !runner.isRunning(task.id), t, log, store.listProjects()));
   });
   handle(IPC.tasksRename, (_e, id: unknown, title: unknown) =>
     runner.rename(text(id, "id", 100), text(title, "title", 200)),
@@ -425,6 +444,15 @@ export function registerIpc(
   });
   handle(IPC.tasksReportCard, (_e, id: unknown) => reports.card(id));
   handle(IPC.tasksReportResult, (_e, id: unknown, input: unknown) => reports.report(id, input));
+  handle(IPC.tasksMovePlan, (_e, id: unknown, projectId: unknown) => {
+    const { task, project } = runner.movable(text(id, "id", 100), text(projectId, "projectId", 100));
+    return moves.plan(task, project);
+  });
+  handle(IPC.tasksMove, (_e, id: unknown, projectId: unknown) =>
+    runner.moveToProject(text(id, "id", 100), text(projectId, "projectId", 100), (task, project) =>
+      moves.copy(task, project),
+    ),
+  );
   handle(IPC.tasksReveal, async (_e, id: unknown) => {
     const error = await shell.openPath(taskOf(id).workdir);
     if (error) throw new Error(error);
