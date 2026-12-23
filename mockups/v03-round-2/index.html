@@ -555,7 +555,7 @@
   // The task box, as on Home and at the foot of a task. Its text is M.html, so what the user typed stays through a
   // change of language or theme.
   const EMPTY = '<p><br class="ProseMirror-trailingBreak"></p>';
-  const hasText = (html) => !!html.replace(/<[^>]+>/g, "").trim();
+  const hasText = (html) => !!new DOMParser().parseFromString(html, "text/html").body.textContent.trim();
   const mention = (name) => `<span class="mention" contenteditable="false">${ic("file")}${name}</span>`;
   /** new · 1 · The line that says the two characters exist: under the placeholder on Home, after it in a task. */
   const HINT = () => tr("Digita / per usare una skill, @ per indicare un file", "Type / to use a skill, @ to point to a file");
@@ -782,18 +782,18 @@
               : action("model", "chip", tr("Cambia il modello…", "Change the model…")) + (where === "task" ? action("mkskill", "magic-2", tr("Crea una skill da questa attività", "Make a skill from this task")) : ""));
         if (acts) html += (html ? '<div class="menu-sep"></div>' : "") + label(tr("Azioni", "Actions")) + acts;
       }
-      if (!items.length && !M.noSkills) html = note(b() ? tr(`Nessuna skill con ${q(query.trim())}.`, `No skill with ${q(query.trim())}.`) : tr(`Nessuna skill e nessuna azione con ${q(query.trim())}.`, `No skill and no action with ${q(query.trim())}.`));
+      if (!items.length && !M.noSkills) html = note(b() ? tr(`Nessuna skill con ${q(esc(query.trim()))}.`, `No skill with ${q(esc(query.trim()))}.`) : tr(`Nessuna skill e nessuna azione con ${q(esc(query.trim()))}.`, `No skill and no action with ${q(esc(query.trim()))}.`));
     } else {
       const fileRow = ([name, dir]) => row({ type: "file", name }, `${ic("file")}<span class="name">${name}</span>${dir ? `<span class="where">${dir}</span>` : ""}`);
       const found = FILES.filter(([name, dir]) => hit(name) || (dir && hit(dir)));
       if (where === "quick") {
         // A quick edit has no folder: its own file, and "+" for any other.
         if (hit(QUICK_FILE)) html += label(tr("Di questa modifica veloce", "Of this quick edit")) + fileRow([QUICK_FILE, ""]);
-        html += note(html ? tr("Una modifica veloce non ha una cartella. Per un altro file usa «+».", "A quick edit has no folder. For another file use \"+\".") : tr(`Nessun file con ${q(query.trim())} in questa modifica veloce. Per un altro file usa «+».`, `No file with ${q(query.trim())} in this quick edit. For another file use "+".`));
+        html += note(html ? tr("Una modifica veloce non ha una cartella. Per un altro file usa «+».", "A quick edit has no folder. For another file use \"+\".") : tr(`Nessun file con ${q(esc(query.trim()))} in questa modifica veloce. Per un altro file usa «+».`, `No file with ${q(esc(query.trim()))} in this quick edit. For another file use "+".`));
       } else if (M.noProject) {
         html += note(tr("Senza un progetto non c'è una cartella in cui cercare. Allega il file, oppure scegli un progetto.", "Without a project there's no folder to look in. Attach the file, or choose a project.")) + action("attach", "add", tr("Allega file…", "Attach files…")) + action("project", "folder", tr("Scegli il progetto…", "Choose the project…"));
       } else if (!found.length) {
-        html += note(tr(`Nessun file con ${q(query.trim())} nella cartella di ${PROJECT}. Per un file che sta altrove usa «+».`, `No file with ${q(query.trim())} in the folder of ${PROJECT}. For a file that is somewhere else use "+".`));
+        html += note(tr(`Nessun file con ${q(esc(query.trim()))} nella cartella di ${PROJECT}. Per un file che sta altrove usa «+».`, `No file with ${q(esc(query.trim()))} in the folder of ${PROJECT}. For a file that is somewhere else use "+".`));
       } else {
         // In a started task its own files come first: the ones it made and the ones it was given.
         const own = where === "home" ? [] : found.filter(([name]) => TASK_FILES.includes(name));
