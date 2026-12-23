@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { release } from "node:os";
-import { basename, dirname, isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import {
   app,
   type BrowserWindow,
@@ -724,8 +724,7 @@ export function registerIpc(
     if (dropped != null) {
       const path = text(dropped, "path", 4096);
       if (!isAbsolute(path)) throw new UserError("error.dropSkill");
-      // A SKILL.md dropped on its own stands for the folder it's in.
-      return skills.import(basename(path) === "SKILL.md" ? dirname(path) : path);
+      return skills.import(path);
     }
     // Windows and Linux can't pick a folder or a file in one dialog, so a menu asks which first, on every system alike.
     const from = await new Promise<"folder" | "zip" | null>((resolve) => {

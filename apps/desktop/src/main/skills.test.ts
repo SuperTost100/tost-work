@@ -385,6 +385,16 @@ describe("SkillFolder", () => {
     await expect(skills.import(join(base, "downloads"))).rejects.toThrow(/no SKILL.md/);
   });
 
+  it("imports a SKILL.md on its own without the files it sits with", async () => {
+    const { base, root, skills } = await folder();
+    const downloads = join(base, "downloads");
+    await mkdir(downloads);
+    await writeFile(join(downloads, "SKILL.md"), "---\nname: notes\ndescription: Minutes.\n---\n# Notes\n\nDo it.");
+    await writeFile(join(downloads, "payslip.pdf"), "x");
+    expect(await skills.import(join(downloads, "SKILL.md"))).toMatchObject({ id: "notes", title: "Notes" });
+    expect(await readdir(join(root, "notes"))).toEqual(["SKILL.md"]);
+  });
+
   it("imports a zipped skill from its folder inside the zip, and refuses a path that leaves it", async () => {
     const { base, root, skills } = await folder();
     const zip = new JSZip();

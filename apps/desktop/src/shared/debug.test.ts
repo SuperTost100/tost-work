@@ -58,6 +58,18 @@ describe("debugView", () => {
     expect(childCalls(view, "a1").map((c) => c.id)).toEqual(["c1"]);
     expect(view.calls.get("a1")?.notes).toEqual(["Found 12."]);
   });
+
+  it("keeps the main agent's thinking for its own next call when a subagent starts one meanwhile", () => {
+    const view = debugView([
+      line({ type: "tool.start", id: "a1", name: "Agent", input: {} }),
+      line({ type: "reasoning.delta", text: "While it searches, " }),
+      line({ type: "tool.start", id: "c1", name: "WebSearch", input: { query: "x" }, parentId: "a1" }),
+      line({ type: "reasoning.delta", text: "I read the notes." }),
+      line({ type: "tool.start", id: "c2", name: "Read", input: {} }),
+    ]);
+    expect(view.calls.get("c1")?.reasoning).toBe("");
+    expect(view.calls.get("c2")?.reasoning).toBe("While it searches, I read the notes.");
+  });
 });
 
 describe("inputText", () => {
