@@ -1,5 +1,6 @@
 import { Menu } from "@base-ui/react/menu";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { type BoxMenu, useBoxMenu } from "@/lib/boxMenus";
 import { Icon } from "@/lib/Icon";
 import { lastModelChoices, rememberModelChoices } from "@/lib/lastModelChoices";
 import { LanguageContext, useT } from "@/lib/useT";
@@ -114,6 +115,7 @@ export function ModelPicker({
   onChange,
   full = true,
   ariaLabel,
+  menu,
 }: {
   api: TostWorkApi;
   pick: ModelPick;
@@ -124,11 +126,16 @@ export function ModelPicker({
   full?: boolean;
   /** What a screen reader calls the picker, when it isn't the task's AI. */
   ariaLabel?: string;
+  /** "model" under a task box, whose "/" list opens this menu too. */
+  menu?: BoxMenu;
 }) {
   const t = useT();
   const { choices, load } = useChoices(api, level);
-  const [open, setOpen] = useState(false);
   const [all, setAll] = useState(false);
+  const { open, onOpenChange, finalFocus } = useBoxMenu(menu, () => {
+    setAll(false);
+    void load();
+  });
   const { read, presetLine, effortWord, lower } = usePickText(choices, level);
   const modelLine = (preset: Preset) => {
     const line = presetLine(preset);
@@ -149,16 +156,7 @@ export function ModelPicker({
   );
 
   return (
-    <Menu.Root
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) {
-          setAll(false);
-          void load();
-        }
-      }}
-    >
+    <Menu.Root open={open} onOpenChange={onOpenChange}>
       <Menu.Trigger className="pick model-pick" aria-label={`${ariaLabel ?? t("model.label")}: ${name}`}>
         {label}
         <Icon name="down" />
@@ -171,7 +169,7 @@ export function ModelPicker({
           align="end"
           collisionAvoidance={{ side: "none", align: "shift", fallbackAxisSide: "none" }}
         >
-          <Menu.Popup className={all ? "menu model-menu all" : "menu model-menu"}>
+          <Menu.Popup className={all ? "menu model-menu all" : "menu model-menu"} finalFocus={finalFocus}>
             {all && choices ? (
               <FullList
                 choices={choices}
@@ -222,8 +220,11 @@ export function TaskModel({
 }) {
   const t = useT();
   const { choices, load } = useChoices(api, level, false);
-  const [open, setOpen] = useState(false);
   const [all, setAll] = useState(false);
+  const { open, onOpenChange, finalFocus } = useBoxMenu("model", () => {
+    setAll(false);
+    void load();
+  });
   // The pick being saved shows at once: the main process reads the AIs' models first, which can take seconds.
   const [saving, setSaving] = useState<ModelPick | null>(null);
   const latest = useRef<ModelPick | null>(null);
@@ -251,16 +252,7 @@ export function TaskModel({
   const gone = choices !== null && own === null;
 
   return (
-    <Menu.Root
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) {
-          setAll(false);
-          void load();
-        }
-      }}
-    >
+    <Menu.Root open={open} onOpenChange={onOpenChange}>
       <Menu.Trigger className="setrow press model-row">
         <Icon name="chip" />
         <span className="grow">
@@ -278,7 +270,7 @@ export function TaskModel({
           align="center"
           collisionAvoidance={{ side: "none", align: "shift", fallbackAxisSide: "none" }}
         >
-          <Menu.Popup className={all ? "menu model-menu all" : "menu model-menu"}>
+          <Menu.Popup className={all ? "menu model-menu all" : "menu model-menu"} finalFocus={finalFocus}>
             {all && choices ? (
               <>
                 <FullList

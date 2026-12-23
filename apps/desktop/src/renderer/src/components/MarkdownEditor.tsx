@@ -65,11 +65,27 @@ import { canJoin, findWrapping } from "@milkdown/kit/prose/transform";
 import { Decoration, DecorationSet, type EditorView, type MarkViewConstructor } from "@milkdown/kit/prose/view";
 import { $inputRule, $prose, $remark, callCommand, replaceAll } from "@milkdown/kit/utils";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import type { BoxKind, BoxSource } from "@/lib/boxList";
+import { fold } from "@/lib/fold";
 import { Icon } from "@/lib/Icon";
 import { useT } from "@/lib/useT";
 import { type DraftMark, lineKey, moveMarks, placedMarks } from "../../../shared/draftMarks";
 import type { MessageKey } from "../../../shared/i18n";
+import { BoxList } from "./BoxList";
 import { keepWebLink } from "./Preview";
+import {
+  chooseItem,
+  closeList,
+  closesAt,
+  lightItem,
+  listKey,
+  listKeys,
+  listPlugin,
+  litItem,
+  mentionPlugins,
+  type OpenList,
+  writeMentions,
+} from "./taskBoxText";
 import { wordLists } from "./wordLists";
 
 /** A link in read-only text, drawn as the previews draw one: see keepWebLink. */
@@ -275,9 +291,6 @@ function textOnly(state: EditorState): boolean {
   return only;
 }
 
-/** Lower case and without accents, so "citta" finds "Città". */
-const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
 /** Whether what's typed after "/" starts one of the label's words, as "num" does in "Numbered list". */
 export function matches(label: string, query: string): boolean {
   return ` ${fold(label)}`.includes(` ${fold(query)}`);
@@ -355,7 +368,8 @@ export function toggleList(view: EditorView, kind: ListKind): void {
 }
 
 /**
- * The task box's keys. Enter sends, inside a list too, as in a chat app, and so does Ctrl+Enter or ⌘+Enter. Shift+Enter starts the next item in a list, takes an
+ * The task box's keys while its "/" or "@" list is closed. Enter sends, inside a list too, as in a chat app, and so does
+ * Ctrl+Enter or ⌘+Enter. Shift+Enter starts the next item in a list, takes an
  * empty item out of it, and elsewhere starts a new line.
  */
 export function briefKeys(view: EditorView, event: KeyboardEvent, onEnter: () => void): boolean {
@@ -626,6 +640,8 @@ export function MarkdownEditor({
   brief = false,
   onEnter,
   onFiles,
+  list: source,
+  onListOpened,
   marks = NO_MARKS,
   markLabel = "",
   onMark,
@@ -654,6 +670,10 @@ export function MarkdownEditor({
   onEnter?: () => void;
   /** In the task box, files pasted into it. Files dropped on it are left to the box around it. */
   onFiles?: (files: File[]) => void;
+  /** In the task box, what "/" and "@" list for what's typed after them. Without it they're characters like any other. */
+  list?: BoxSource;
+  /** "/" or "@" just opened the list, so what it shows can be read again. */
+  onListOpened?: (kind: BoxKind) => void;
   /**
    * Lines to mark, such as the ones of a skill's draft that come from the user's messages. They're drawn over the text
    * and never part of it. They follow it here as it's edited, by the rule their owner uses on the Markdown (moveMarks).
@@ -676,6 +696,7 @@ export function MarkdownEditor({
     keepRaw,
     readOnly,
     label,
+    placeholder,
     id,
     editorRef,
     value,
@@ -684,6 +705,8 @@ export function MarkdownEditor({
     brief,
     onEnter,
     onFiles,
+    source,
+    onListOpened,
     marks,
     markLabel,
     onMark,
@@ -694,6 +717,7 @@ export function MarkdownEditor({
     keepRaw,
     readOnly,
     label,
+    placeholder,
     id,
     editorRef,
     value,
@@ -702,6 +726,8 @@ export function MarkdownEditor({
     brief,
     onEnter,
     onFiles,
+    source,
+    onListOpened,
     marks,
     markLabel,
     onMark,
@@ -713,6 +739,7 @@ export function MarkdownEditor({
   const body = useRef<HTMLDivElement>(null);
   const [bubble, setBubble] = useState<Bubble | null>(null);
   const [slash, setSlash] = useState<SlashMenu | null>(null);
+  const [open, setOpen] = useState<OpenList | null>(null);
 
   // Made once: changes to the value and to read-only reach it through the effects below.
   useEffect(() => {
@@ -924,8 +951,14 @@ export function MarkdownEditor({
       }
       return false;
     };
+    const lists = listPlugin(
+      () => latest.current.source,
+      setOpen,
+      (kind) => latest.current.onListOpened?.(kind),
+    );
     const plugins = brief
-      ? [BRIEF_PLUGINS, history, changes, bubbles, remarkUnsupportedPlugin].flat()
+      ? // The chips are read before the step that turns every other link into its text.
+        [mentionPlugins, BRIEF_PLUGINS, history, changes, bubbles, lists, remarkUnsupportedPlugin].flat()
       : // keepDefinitions goes before the presets, whose own step takes the definitions out.
         [keepDefinitions, commonmark, gfm, history, raw, marked, changes, bubbles, slashes].flat();
     const made = Editor.make()
@@ -967,7 +1000,34 @@ export function MarkdownEditor({
           ctx.update(editorViewOptionsCtx, (o) => ({
             ...o,
             handleKeyDown: (view, event) =>
-              briefKeys(view, event, () => latest.current.onEnter?.()) || backspaceOutOfList(view, event),
+              listKeys(view, event, latest.current.source) ||
+              briefKeys(view, event, () => latest.current.onEnter?.()) ||
+              backspaceOutOfList(view, event),
+            // Focus stays in the text while the list is open, so the text says which list it works and the item lit.
+            attributes: (state): Record<string, string> => {
+              const { source, label, menuId, placeholder } = latest.current;
+              const open = listKey.getState(state);
+              const items = open && source ? source(open.kind, open.query).items : [];
+              const lit = open && items.length ? items.findIndex((item) => item === litItem(items, open.active)) : -1;
+              return {
+                "aria-label": label,
+                ...(id ? { id } : {}),
+                ...(lit < 0
+                  ? {
+                      role: "textbox",
+                      "aria-multiline": "true",
+                      ...(placeholder ? { "aria-placeholder": placeholder } : {}),
+                    }
+                  : {
+                      role: "combobox",
+                      "aria-expanded": "true",
+                      "aria-haspopup": "listbox",
+                      "aria-autocomplete": "list",
+                      "aria-controls": menuId,
+                      "aria-activedescendant": `${menuId}-${lit}`,
+                    }),
+              };
+            },
             handlePaste: (_view, event) => {
               const files = pastedFiles(event.clipboardData);
               const take = latest.current.onFiles;
@@ -985,6 +1045,7 @@ export function MarkdownEditor({
               return Slice.maxOpen(ctx.get(parserCtx)(text).content);
             },
           }));
+          writeMentions(ctx);
           return;
         }
         // Milkdown gives each heading an id made from its text, so a heading "root" would take the id the app's page
@@ -1074,6 +1135,25 @@ export function MarkdownEditor({
     // The view sets its attributes again on its next change only, so a new label goes on now.
     editor.current?.action((ctx) => ctx.get(editorViewCtx).dom.setAttribute("aria-label", label));
   }, [label]);
+
+  const listed = open && source ? source(open.kind, open.query) : null;
+  const listedNow = listed && [listed.loading ? "reading" : "", ...listed.items.map((item) => item.id)].join("\n");
+  // Files that arrive while the list is open change what's lit, which the text says, or end a search that has none, as
+  // does a folder read to its end with no file that matches.
+  useEffect(() => {
+    if (listedNow === null) return;
+    editor.current?.action((ctx) => {
+      const view = ctx.get(editorViewCtx);
+      const now = listKey.getState(view.state);
+      if (!now) return;
+      if (closesAt(latest.current.source, now.kind, now.query)) closeList(view);
+      else view.setProps({});
+    });
+  }, [listedNow]);
+  const inView = (act: (view: EditorView) => void) =>
+    editor.current?.action((ctx) => {
+      act(ctx.get(editorViewCtx));
+    });
 
   const run = (command: Parameters<typeof callCommand>[0]) => () => {
     editor.current?.action(callCommand(command));
@@ -1171,6 +1251,21 @@ export function MarkdownEditor({
               </div>
             ))}
           </div>
+        )}
+        {source && (
+          <BoxList
+            id={menuId}
+            open={open}
+            list={listed}
+            active={listed && open ? (litItem(listed.items, open.active)?.id ?? null) : null}
+            anchor={() => {
+              let at = { left: 0, top: 0, bottom: 0 };
+              if (open) inView((view) => (at = view.coordsAtPos(Math.min(open.from, view.state.doc.content.size))));
+              return at;
+            }}
+            onLight={(item) => inView((view) => lightItem(view, item.id))}
+            onChoose={(item) => inView((view) => chooseItem(view, item))}
+          />
         )}
         {empty && !readOnly && (
           <span className="md-placeholder" aria-hidden="true">

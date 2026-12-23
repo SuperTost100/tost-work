@@ -195,6 +195,7 @@ const api: TostWorkApi = {
       }
       return ipcRenderer.invoke(IPC.filesTake, items);
     },
+    inFolder: (of) => ipcRenderer.invoke(IPC.filesInFolder, of),
     read: (taskId, path) => ipcRenderer.invoke(IPC.filesRead, taskId, path),
     open: (taskId, path) => ipcRenderer.invoke(IPC.filesOpen, taskId, path),
     reveal: (taskId, path) => ipcRenderer.invoke(IPC.filesReveal, taskId, path),

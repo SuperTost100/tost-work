@@ -14,6 +14,24 @@ const task = (messages: Message[], more: Partial<Task> = {}): Task =>
   ({ messages, attachments: [], files: [], review: null, ...more }) as unknown as Task;
 
 describe("the record of a task", () => {
+  it("has the files pointed to with @ by name alone, and knows their names", () => {
+    const { text, sources, fileNames } = taskRecord(
+      task(
+        [
+          said("Usa [appunti.docx](<./Clienti/appunti.docx>)"),
+          answered("Fatto."),
+          said("Ora anche [prezzi 2027.xlsx](</home/u/Listini/prezzi 2027.xlsx>)"),
+        ],
+        { workdir: "/home/u/Alpi" },
+      ),
+    );
+    expect(text).toContain("[The request]\n> Usa appunti.docx");
+    expect(text).toContain("[m1 · The user]\n> Ora anche prezzi 2027.xlsx");
+    expect(text).not.toMatch(/Clienti|Listini/);
+    expect(sources[0]?.text).toBe("Ora anche prezzi 2027.xlsx");
+    expect(fileNames).toEqual(["appunti.docx", "prezzi 2027.xlsx"]);
+  });
+
   it("has the request, the corrections and each answer to a question, with an id for each but the request", () => {
     const { text, sources, fileNames } = taskRecord(
       task(

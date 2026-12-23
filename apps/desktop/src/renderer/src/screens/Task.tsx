@@ -12,6 +12,8 @@ import { TaskSandboxNotice } from "@/components/SandboxNotice";
 import { choosable, SkillPicker } from "@/components/SkillPicker";
 import { TaskTag } from "@/components/TaskTag";
 import { FolderNote, folderFate, WholeFolder } from "@/components/WholeFolder";
+import { type BoxOffers, projectFolder, type SkillOffers } from "@/lib/boxList";
+import { menuAction } from "@/lib/boxMenus";
 import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
 import { keyed } from "@/lib/keys";
@@ -22,6 +24,7 @@ import { editableTitle, RenameField } from "@/shell/Sidebar";
 import type { NewTaskInput, SaveResult, TostWorkApi } from "../../../shared/api";
 import type { DebugView } from "../../../shared/debug";
 import type { MessageKey } from "../../../shared/i18n";
+import { pointedIn, textBefore } from "../../../shared/mention";
 import {
   type Activity,
   type ActivityKind,
@@ -46,6 +49,7 @@ import {
   toReview,
 } from "../../../shared/model";
 import type { ModelPick } from "../../../shared/modelChoice";
+import { skillFrom } from "../../../shared/skillFromTask";
 import {
   AgentMessage,
   CopyButton,
@@ -601,7 +605,7 @@ function QuestionCard({
       onChange={onDraft}
       onSubmit={submit}
       // An open question has no options: the box is the only way to answer, so it says so and has room for more.
-      placeholder={t(item.many ? "composer.addOwn" : item.options.length ? "composer.answer" : "composer.openAnswer")}
+      label={t(item.many ? "composer.addOwn" : item.options.length ? "composer.answer" : "composer.openAnswer")}
       sendLabel={t(last ? "composer.start" : "task.nextQuestion")}
       minHeight={item.options.length ? 44 : 88}
       attach={attach}
@@ -979,15 +983,49 @@ const FOLD_AT = 1200;
  * A message the user wrote in the task box, with its bold, italic and lists, folded when it's long, such as a pasted
  * email. The fold cuts the Markdown, so a bold cut in two shows its "**" until the message opens.
  */
-function BoxText({ text }: { text: string }) {
+function BoxText({
+  text,
+  folder,
+  onOpenFile,
+}: {
+  text: string;
+  /** The task's folder, which the files named from there are in. */
+  folder: string;
+  /** Opens a file the message points to in its usual app. */
+  onOpenFile: (path: string) => void;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const long = text.length > FOLD_AT;
-  const shown = long && !open ? `${text.slice(0, FOLD_AT).trimEnd()}…` : text;
-  const html = useMemo(() => userMessageHtml(shown).trim(), [shown]);
+  const shown = long && !open ? `${textBefore(text, FOLD_AT).trimEnd()}…` : text;
+  const html = useMemo(() => userMessageHtml(shown, folder).trim(), [shown, folder]);
+  // Read by the chips, so only a new text draws them again: that would take a selection or the focus away.
+  const latest = useRef({ onOpenFile, t });
+  latest.current = { onOpenFile, t };
   useEffect(() => {
-    if (ref.current) ref.current.innerHTML = html;
+    const el = ref.current;
+    if (!el) return;
+    el.innerHTML = html;
+    for (const chip of el.querySelectorAll<HTMLElement>("[data-tw-file]")) {
+      const path = chip.dataset.twFile ?? "";
+      const act = () => latest.current.onOpenFile(path);
+      chip.className = "mention";
+      chip.title = path;
+      // Not a <button>, whose text can't be selected and copied with the rest of the message.
+      chip.tabIndex = 0;
+      chip.role = "button";
+      chip.setAttribute("aria-label", latest.current.t("box.openFile", { path: chip.textContent ?? "" }));
+      chip.addEventListener("click", () => {
+        // The end of a selection dragged over the message isn't a click on the file.
+        if (getSelection()?.isCollapsed !== false) act();
+      });
+      chip.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        if (!e.repeat) act();
+      });
+    }
   }, [html]);
   return (
     <>
@@ -1002,8 +1040,9 @@ function BoxText({ text }: { text: string }) {
 }
 
 /** The user's message, copied with its formatting where it's pasted, and without its Markdown marks as plain text. */
-function BoxCopy({ text, at }: { text: string; at: string }) {
-  return <CopyButton text={() => messagePlain(userMessageHtml(text))} html={() => userMessageHtml(text)} at={at} />;
+function BoxCopy({ text, folder, at }: { text: string; folder: string; at: string }) {
+  const html = () => userMessageHtml(text, folder);
+  return <CopyButton text={() => messagePlain(html())} html={html} at={at} />;
 }
 
 /** An answer the user wrote, folded when it's long. */
@@ -1133,7 +1172,9 @@ export function Task({
   onModel,
   skills,
   onSkill,
+  skillOffers,
   makeSkillRow,
+  onMakeSkill,
   openAt,
 }: {
   api: TostWorkApi;
@@ -1192,8 +1233,12 @@ export function Task({
   skills?: Skill[];
   /** Chooses the skill the task follows from its next run, or none (null). */
   onSkill?: (skill: string | null) => void;
+  /** What "/" lists of the user's skills, for the project and the skill given. Missing where nothing offers them. */
+  skillOffers?: SkillOffers;
   /** The row that makes a skill from the task (#165), while that can be offered. */
   makeSkillRow?: React.ReactNode;
+  /** Makes a skill from the task, as that row does: "/" offers it too, once the task has stopped. */
+  onMakeSkill?: () => void;
   /** The message to open the task at, by its place, instead of at its end. It counts as the screen opens. */
   openAt?: number;
 }) {
@@ -1225,6 +1270,8 @@ export function Task({
     });
   };
   const [message, setMessage] = useUnsent(`${task.id}:message`, "");
+  // The skill picked with "/" for the next message, by its folder name.
+  const [skillPicked, setSkillPicked] = useUnsent(`${task.id}:skillPicked`, "");
   // The "Report this result" card.
   const [reporting, setReporting] = useState(false);
   // A double-click on the title renames it here, wherever the menu bar's Rename would.
@@ -1397,6 +1444,45 @@ export function Task({
   // The thinking after the last tool call goes under the newest line, wherever that line shows.
   const newest = task.activity?.at(-1);
   const thinkingAfter = (lines: Activity[]) => (log && newest && lines.at(-1) === newest ? log.finalReasoning : "");
+  const chosenSkill = skills ? skillNow(task, skills) : null;
+  // The files the user pointed to with "@" are ones it was given, as those attached.
+  const pointed = pointedIn(task.messages, task.workdir);
+  const offers: BoxOffers = {
+    skills:
+      onSkill &&
+      skillOffers?.(task.projectId, chosenSkill, (skill) => {
+        setSkillPicked(skill ?? "");
+        onSkill(skill);
+      }),
+    actions: [
+      ...(quick ? (live ? [] : [menuAction(t, "move")]) : [menuAction(t, "model", "box.modelChange")]),
+      ...(onMakeSkill && skillFrom(task) === "ready"
+        ? [{ id: "make-skill", icon: "magic-2", label: t("task.makeSkill"), run: onMakeSkill }]
+        : []),
+    ],
+    // Its newest work first, then what it was given and what it read.
+    own: [...new Set([...previewed.map((f) => f.path).reverse(), ...pointed, ...used.map((f) => f.path)])],
+    folder: quick
+      ? null
+      : {
+          name: project?.name ?? fileName(task.workdir),
+          path: task.workdir,
+          list: () => api.files.inFolder({ task: task.id }),
+        },
+    quick,
+  };
+  // The chip says which skill the next message goes with: one chosen since the last run, or picked again in the box.
+  const nextSkill =
+    chosenSkill !== null && (chosenSkill !== (task.skillRun ?? null) || chosenSkill === skillPicked)
+      ? {
+          title: skills?.find((s) => s.id === chosenSkill)?.title ?? chosenSkill,
+          onRemove: () => {
+            setSkillPicked("");
+            onSkill?.(null);
+          },
+        }
+      : null;
+  const openPointed = (path: string) => void api.files.open(task.id, path).catch(onError);
   const waiting = task.question ? "question" : task.approval ? "approval" : undefined;
   // The check is on finished work: while it runs or waits on the user, it isn't finished. An answer in the chat has
   // nothing to check against the brief: the check is for files it made.
@@ -1421,10 +1507,10 @@ export function Task({
           <div className="msg mine" style={{ marginTop: 18 }} data-opened={i === openAt || undefined}>
             {/* Files sent without a message show alone, with nothing to copy. */}
             <div className="you">
-              {m.text && <BoxText text={m.text} />}
+              {m.text && <BoxText text={m.text} folder={task.workdir} onOpenFile={openPointed} />}
               <AttachedFiles paths={m.attachments} />
             </div>
-            {m.text && <BoxCopy text={m.text} at={m.at} />}
+            {m.text && <BoxCopy text={m.text} folder={task.workdir} at={m.at} />}
           </div>
         ) : typing?.index === i ? (
           <TypedMessage text={m.text} from={typing.from} onShown={follow} at={m.at} />
@@ -1586,6 +1672,14 @@ export function Task({
           onStart={onStartSaved}
           modelPicker={modelPicker}
           skills={skills}
+          offers={(projectId, chosen, onChoose) => ({
+            skills: skillOffers?.(projectId, chosen, onChoose),
+            actions: [menuAction(t, "project"), menuAction(t, "model")],
+            folder: projectFolder(
+              api,
+              projects.find((p) => p.id === projectId),
+            ),
+          })}
         />
       ) : (
         <div className={quick ? "qe" : "task"}>
@@ -1606,10 +1700,12 @@ export function Task({
                 {debug && <DebugStrip task={task} view={log} />}
                 <div className="msg mine">
                   <div className="you">
-                    {task.brief && <BoxText text={task.brief} />}
+                    {task.brief && <BoxText text={task.brief} folder={task.workdir} onOpenFile={openPointed} />}
                     <AttachedFiles paths={task.messages[0]?.attachments ?? firstFiles(task)} />
                   </div>
-                  {task.brief && <BoxCopy text={task.brief} at={task.messages[0]?.at ?? task.createdAt} />}
+                  {task.brief && (
+                    <BoxCopy text={task.brief} folder={task.workdir} at={task.messages[0]?.at ?? task.createdAt} />
+                  )}
                 </div>
                 {turnsOf(task.messages).map((r) => (
                   <Fragment key={r.start}>
@@ -1777,11 +1873,15 @@ export function Task({
                           if (!sent) return;
                           dropSent(`${task.id}:message`, text);
                           dropSent(`${task.id}:messageFiles`, files);
+                          dropSent(`${task.id}:skillPicked`, skillPicked);
+                          setSkillPicked((current) => (current === skillPicked ? "" : current));
                           setMessage((current) => (current === text ? "" : current));
                           setMessageFiles((current) => (current === files ? [] : current));
                         });
                       }}
-                      placeholder={live ? t("composer.busy") : quick ? t("composer.another") : t("composer.followup")}
+                      label={live ? t("composer.busy") : quick ? t("composer.another") : t("composer.followup")}
+                      offers={offers}
+                      skill={nextSkill}
                       sendLabel={t("composer.send")}
                       sendOff={live}
                       minHeight={44}
@@ -1881,6 +1981,7 @@ function DraftEditor({
   onStart,
   modelPicker,
   skills,
+  offers,
 }: {
   task: TaskT;
   projects: Project[];
@@ -1894,6 +1995,8 @@ function DraftEditor({
   modelPicker?: (projectId: string | null) => React.ReactNode;
   /** Every skill, for the skill button beside the project picker; missing where the button doesn't show. */
   skills?: Skill[];
+  /** What "/" and "@" list in the box, for the project picked there and its skill. */
+  offers: (...of: Parameters<SkillOffers>) => BoxOffers;
 }) {
   const t = useT();
   const [brief, setBrief] = useState(task.brief);
@@ -1934,7 +2037,8 @@ function DraftEditor({
           value={brief}
           onChange={setBrief}
           onSubmit={() => void start()}
-          placeholder={t("composer.placeholder")}
+          label={t("composer.placeholder")}
+          offers={offers(projectId, given, setSkill)}
           attach={attach(files, setFiles)}
           sendLabel={t("board.start")}
           onSaveLater={() => void save()}

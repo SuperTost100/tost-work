@@ -165,6 +165,7 @@ export function Settings({
   onChange,
   onAbout,
   onNews,
+  onShortcuts,
   onReport,
   update = null,
   onRestart = () => {},
@@ -181,6 +182,8 @@ export function Settings({
   onAbout: () => void;
   /** Opens What's new, from its own row just above About. */
   onNews: () => void;
+  /** Opens the card with the keyboard shortcuts, which the menu bar has too: Windows and Linux hide it until Alt. */
+  onShortcuts: () => void;
   /** Opens the card that sends a problem to GitHub's bug form. */
   onReport: () => void;
   /** Where the app's updater stands, for the Updates row. */
@@ -237,7 +240,11 @@ export function Settings({
               <span className="sr">{t("settings.integrations.when")}</span>
             </span>
           </span>
-          {/* At the bottom of the list: the report card, then two pages of their own. */}
+          {/* At the bottom of the list: two cards, then two pages of their own. */}
+          <button type="button" className="keys" onClick={onShortcuts}>
+            <Icon name="keyboard" />
+            {t("shortcuts.title")}
+          </button>
           <button type="button" className="report" onClick={onReport}>
             <Icon name="bug" />
             {t("report.title")}

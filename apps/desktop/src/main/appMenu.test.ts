@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { MenuAction } from "../shared/api";
 import { translate } from "../shared/i18n";
 import { DEFAULT_SETTINGS } from "../shared/model";
+import { SHORTCUTS } from "../shared/shortcuts";
 import { menuTemplate, nextTextSize, textMenuTemplate } from "./appMenu";
 
 function build(isMac: boolean, settings = DEFAULT_SETTINGS, task = { task: true, running: true }) {
@@ -120,6 +121,53 @@ describe("menuTemplate", () => {
   it("turns Quick edit off in the menu when it's off in Settings", () => {
     const { item } = build(true, { ...DEFAULT_SETTINGS, sections: { quickEdit: false } });
     expect(item("File", "Modifica veloce di un file…")?.enabled).toBe(false);
+  });
+});
+
+describe("the Keyboard shortcuts card", () => {
+  /** An accelerator as the card's list writes it: "Shift+CmdOrCtrl+N" is "shift mod N". */
+  const combo = (accelerator: string) =>
+    accelerator
+      .split("+")
+      .map((key) => ({ CmdOrCtrl: "mod", Shift: "shift", Enter: "enter", Plus: "+", "-": "−" })[key] ?? key)
+      .join(" ");
+
+  it.each([
+    ["a Mac", true],
+    ["Windows and Linux", false],
+  ])("lists every shortcut in the menu bar on %s", (_name, isMac) => {
+    const listed = SHORTCUTS.flatMap((g) => g.rows).flatMap(({ keys, more }) => [
+      typeof keys === "string" ? keys : isMac ? keys.mac : keys.other,
+      ...(more ? [more.keys] : []),
+    ]);
+    const inMenu = build(isMac)
+      .menu.flatMap((m) => m.submenu as MenuItemConstructorOptions[])
+      .flatMap((i) => (i.accelerator && i.visible !== false ? [combo(String(i.accelerator))] : []));
+    expect(inMenu).toContain("shift mod N");
+    expect(inMenu.filter((keys) => !listed.includes(keys))).toEqual([]);
+  });
+
+  it("makes the text bigger with + on a keyboard that has it without Shift too", () => {
+    const { items, sizes } = build(false);
+    const bigger = items("Vista").filter((i) => i.label === "Testo più grande");
+    expect(bigger.map((i) => [i.accelerator, i.visible !== false])).toEqual([
+      ["CmdOrCtrl+Plus", true],
+      ["CmdOrCtrl+=", false],
+    ]);
+    for (const item of bigger) (item.click as unknown as () => void)();
+    expect(sizes).toEqual([1, 1]);
+  });
+
+  it("is the first item in Help, which shows its key and leaves it to the window", () => {
+    for (const isMac of [true, false]) {
+      const { items, click, shown } = build(isMac);
+      const first = items("Aiuto")[0];
+      expect(first?.label).toBe("Scorciatoie da tastiera");
+      expect(first?.accelerator).toBe("CmdOrCtrl+/");
+      expect(first?.registerAccelerator).toBe(false);
+      click("Aiuto", "Scorciatoie da tastiera");
+      expect(shown).toEqual(["shortcuts"]);
+    }
   });
 });
 

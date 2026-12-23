@@ -1,5 +1,6 @@
 import { posix, win32 } from "node:path";
 import { briefPlain } from "../shared/briefText";
+import { eachMention, mentionName, pointedIn } from "../shared/mention";
 import type { Message, Skill, Task } from "../shared/model";
 import type { SkillSource } from "../shared/skillFromTask";
 
@@ -47,6 +48,9 @@ interface Entry {
   user: boolean;
 }
 
+/** A message of the user's, with the files they pointed to by name alone. */
+const named = (text: string) => eachMention(text, mentionName);
+
 /** The parts of one message, each with its heading. A round of questions gives a part for each. */
 function entries(m: Message, index: number, nextId: () => string, sources: SkillSource[]): Entry[] {
   if (m.from === "agent")
@@ -54,7 +58,8 @@ function entries(m: Message, index: number, nextId: () => string, sources: Skill
   const files = (m.attachments ?? []).map(fileName);
   const withFiles = files.length ? `\nFiles sent with it:\n${quoted(files.join("\n"))}` : "";
   // The first message is the request, which every line of a skill comes from in some way, so it has no id.
-  if (index === 0) return [{ user: true, text: `[The request]\n${quoted(clip(m.text, USER_ENTRY_MAX))}${withFiles}` }];
+  if (index === 0)
+    return [{ user: true, text: `[The request]\n${quoted(clip(named(m.text), USER_ENTRY_MAX))}${withFiles}` }];
   const source = (text: string, question?: string): string => {
     const id = nextId();
     sources.push({
@@ -79,7 +84,9 @@ function entries(m: Message, index: number, nextId: () => string, sources: Skill
       ];
     });
   if (!m.text.trim()) return [];
-  return [{ user: true, text: `[${source(m.text)} · The user]\n${quoted(clip(m.text, USER_ENTRY_MAX))}${withFiles}` }];
+  return [
+    { user: true, text: `[${source(m.text)} · The user]\n${quoted(clip(named(m.text), USER_ENTRY_MAX))}${withFiles}` },
+  ];
 }
 
 /**
@@ -151,7 +158,12 @@ export function taskRecord(task: Task): TaskRecord {
     text: lines.join("\n\n"),
     // A message the AI didn't get to read can't be where a line comes from.
     sources: sources.filter((s) => shown.has(s.id)),
-    fileNames: unique([...task.attachments, ...later, ...task.files.map((f) => f.path)]),
+    fileNames: unique([
+      ...task.attachments,
+      ...later,
+      ...pointedIn(task.messages, task.workdir),
+      ...task.files.map((f) => f.path),
+    ]),
   };
 }
 
