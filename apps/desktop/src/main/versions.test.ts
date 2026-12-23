@@ -235,6 +235,23 @@ describe("the clean-up of earlier versions", () => {
     expect(await left(task)).toBe(0);
   });
 
+  it("does the same for the copy of a whole folder", async () => {
+    const task = await taskWith({}, []);
+    const dir = `folder-${NOW - DAY}-0123abcd`;
+    const copy = join(kept, task.id, dir);
+    await mkdir(join(copy, "files"), { recursive: true });
+    await writeFile(join(copy, "files", "0"), "offer");
+    const entry = { path: "offer.txt", kind: "file", size: 5, mtimeMs: 1, blob: "0" };
+    await writeFile(join(copy, "manifest.json"), JSON.stringify({ entries: [entry] }));
+    store.saveTask({ ...saved(task), folder: { msg: 0, files: [], dir, at: new Date(NOW - DAY).toISOString() } });
+    const locked = versions({ remove: () => Promise.reject(Object.assign(new Error("busy"), { code: "EBUSY" })) });
+    expect(await locked.free()).toMatchObject({ freed: 0, failed: 1 });
+    expect(saved(task).folder?.removed).toBe(true);
+    store.saveTask({ ...saved(task), status: "running" });
+    await versions().cleanUp();
+    expect(await left(task)).toBe(0);
+  });
+
   it("removes only what was shown, not the versions of a task that closed since", async () => {
     const [shown, open] = [await taskWith({}, [1]), await taskWith({ status: "running" }, [1])];
     const all = versions();
