@@ -789,6 +789,7 @@ app.whenReady().then(async () => {
     const menu = menuTemplate({
       t: (key) => translate(lang, key),
       isMac,
+      isWindows: process.platform === "win32",
       settings,
       task: taskState,
       dev: !app.isPackaged,
