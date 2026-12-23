@@ -1390,9 +1390,10 @@ describe("AgentEngine with the document tools", () => {
     }
   });
 
-  it("tells an open conversation when Ask fewer questions changes, on Codex and Claude alike, and only then", async () => {
-    const work = await mkdtemp(join(tmpdir(), "tw-fewer-"));
-    for (const provider of ["codex", "claude"] as const) {
+  it.each(["codex", "claude"] as const)(
+    "tells an open conversation when Ask fewer questions changes, and only then, on %s",
+    async (provider) => {
+      const work = await mkdtemp(join(tmpdir(), "tw-fewer-"));
       const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
       // One task across runs, as the runner keeps it, with the switch read afresh by each.
       let current: Task = task({ workdir: work, provider, model });
@@ -1431,8 +1432,8 @@ describe("AgentEngine with the document tools", () => {
       expect(off.system).not.toContain(turnedOn);
       expect(off.prompt).toContain(turnedOff);
       expect(await send("Last")).toMatchObject({ prompt: "Last" });
-    }
-  });
+    },
+  );
 
   it("names in a follow-up each skill one command read, when one of them is off now", async () => {
     const work = await mkdtemp(join(tmpdir(), "tw-off-"));
