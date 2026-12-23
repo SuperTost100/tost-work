@@ -345,7 +345,8 @@ export function toggleList(view: EditorView, kind: ListKind): void {
 export function briefKeys(view: EditorView, event: KeyboardEvent, onEnter: () => void): boolean {
   if (event.key !== "Enter" || event.isComposing || event.altKey) return false;
   if (!event.shiftKey) {
-    onEnter();
+    // A key held down sends once.
+    if (!event.repeat) onEnter();
     return true;
   }
   if (event.metaKey || event.ctrlKey) return false;

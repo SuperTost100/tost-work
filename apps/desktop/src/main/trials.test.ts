@@ -149,6 +149,34 @@ describe("a skill's trial", () => {
     ]);
   });
 
+  it("keeps the answer and the files when it's stopped while the list is asked for, which can change nothing", async () => {
+    const engine = new FakeEngine(undefined, 0);
+    const listOnly: unknown[] = [];
+    let asked = () => {};
+    const asking = new Promise<void>((r) => (asked = r));
+    engine.run = async function* ({ followUp, trial, workdir, signal }) {
+      listOnly.push(trial?.listOnly);
+      yield { type: "session", sessionId: "s1" };
+      if (followUp === null) {
+        yield { type: "file", change: { path: join(workdir, "menu.txt"), kind: "add", role: "made" } };
+        yield { type: "message", text: "The menu" };
+        yield { type: "done" };
+        return;
+      }
+      asked();
+      await new Promise((r) => signal.addEventListener("abort", r, { once: true }));
+      yield { type: "stopped" };
+    };
+    const { all, ended } = trials({ engine });
+    const { id } = await all.start({ skillId: null, draft: DRAFT, files: [], ask: "Try it." });
+    await asking;
+    all.stop(id);
+    const last = await ended(id);
+    expect(last).toMatchObject({ status: "done", answer: "The menu", decided: [] });
+    expect(last.made).toHaveLength(1);
+    expect(listOnly).toEqual([undefined, true]);
+  });
+
   it("runs a new skill that isn't saved, with its files copied from where they were picked", async () => {
     const template = join(dir, "template.docx");
     await writeFile(template, "the template");

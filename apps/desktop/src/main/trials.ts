@@ -213,6 +213,7 @@ export class Trials {
       // A trial discarded while it ran tells the window nothing more.
       if (this.runs.get(run.trial.id) === run) this.deps.changed(run.trial);
     };
+    // With a follow-up, the work is over and the run gives only the list: the engine lets it change nothing.
     const events = (followUp: string | null) =>
       this.deps.engine.run({
         task,
@@ -220,7 +221,7 @@ export class Trials {
         workdir: run.workdir,
         followUp,
         signal: run.controller.signal,
-        trial: { skill },
+        trial: { skill, ...(followUp === null ? {} : { listOnly: true }) },
       });
     try {
       for await (const event of events(null)) {
@@ -230,14 +231,17 @@ export class Trials {
         if (event.type === "done" && !task.review && task.sessionId) continue;
         show(applyEvent(task, event, this.now()));
       }
-      if (task.status === "running" && !task.review && task.sessionId && !run.controller.signal.aborted)
-        // The answer stays as it is: only the list comes from here. Without it the trial is still done.
+      if (task.status === "running" && !task.review && task.sessionId && !run.controller.signal.aborted) {
+        // The answer stays as it is: only the list comes from here. Without it, or with Stop pressed meanwhile, the
+        // trial is still done.
         try {
           for await (const event of events(ASK_REVIEW))
             if (event.type === "review") show(applyEvent(task, event, this.now()));
         } catch (err) {
           console.error(`Trial ${task.id}: couldn't ask for its list of decisions`, err);
         }
+        show({ ...task, status: "done" });
+      }
       if (run.controller.signal.aborted && task.status === "running")
         show(applyEvent(task, { type: "stopped" }, this.now()));
       // A run that ended with nothing left to do but still running, as when the AI asked anyway, is over.
