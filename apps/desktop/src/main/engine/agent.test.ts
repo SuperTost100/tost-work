@@ -1129,16 +1129,17 @@ describe("AgentEngine", () => {
 
   it("asks for an update of a Claude Code too old to go on with a conversation in another folder", async () => {
     const { workdir, inputs, run } = await folderWithSettings({ leavesFolderOut: async () => false }, true);
-    const moved = { from: "/tmp/tost-work/quick/q1", files: [], told: true };
+    const moved = { from: "/tmp/tost-work/quick/q1", files: [], told: true, sessionId: "s1" };
     const project = { id: "p1", name: "Alpi", description: "", folder: workdir, instructions: "", createdAt: "" };
     const t = task({ provider: "claude", model: "claude-sonnet-5-5", workdir, sessionId: "s1", moved });
     const failed = run(t, project, "Go on");
     await expect(failed).rejects.toBeInstanceOf(CliTooOld);
     await expect(failed).rejects.toMatchObject({ key: "error.claudeMoved" });
     expect(inputs).toHaveLength(0);
-    // A task that has always been the project's goes on as before.
+    // A task that has always been the project's goes on as before, and so does a conversation begun after the move.
     await run({ ...t, moved: undefined }, project, "Go on");
-    expect(inputs).toHaveLength(1);
+    await run({ ...t, sessionId: "s2" }, project, "Go on");
+    expect(inputs).toHaveLength(2);
   });
 
   it("keeps the AI's own settings in the task's folder as they are, however a tool names them", async () => {

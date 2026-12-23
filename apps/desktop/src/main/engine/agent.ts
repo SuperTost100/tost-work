@@ -1265,7 +1265,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     if (codex) await this.codexHook(workdir);
     // A quick edit moved into a project goes on in a conversation that began in another folder, which an old Claude
     // Code doesn't find: 2.1.200 says "No conversation found", and the versions that take "ignore" do find it.
-    else if (!ignore && task.moved && task.sessionId)
+    else if (!ignore && task.sessionId && task.moved?.sessionId === task.sessionId)
       throw new CliTooOld("claude", "error.claudeMoved", { min: CLAUDE_FOLDER_MIN_VERSION });
     // Without the option, Claude Code reads a folder's own settings in every run, follow-ups included, and some of them
     // would let its steps skip the policy or run commands outside the sandbox.

@@ -1079,6 +1079,8 @@ const en = {
   "error.waitToMove": "You can move this task when it stops",
   "error.moveProjectChanged":
     "The project's folder changed while the files were being copied, so nothing was moved. Try again.",
+  "error.moveIntoItself":
+    "The project's folder, {folder}, is inside this quick edit's temporary folder, so the files can't move there. Choose another project.",
   "error.moveNoFolder":
     "The project's folder isn't there any more: {folder}. It may have been moved or renamed, or the disk or cloud drive it's on isn't connected. Put it back where it was, or choose the folder again on the project's page. Nothing was moved.",
   "error.moveFull":
@@ -2243,6 +2245,8 @@ const it: Record<MessageKey, string> = {
   "error.waitToMove": "Potrai spostare questa attività quando si ferma",
   "error.moveProjectChanged":
     "La cartella del progetto è cambiata mentre copiavo i file, quindi non ho spostato niente. Riprova.",
+  "error.moveIntoItself":
+    "La cartella del progetto, {folder}, è dentro la cartella temporanea di questa modifica veloce, quindi non posso spostarci i file. Scegli un altro progetto.",
   "error.moveNoFolder":
     "La cartella del progetto non c'è più: {folder}. Forse è stata spostata o rinominata, oppure il disco o il servizio cloud su cui si trova non è collegato. Rimettila dov'era, oppure scegli di nuovo la cartella nella pagina del progetto. Non ho spostato niente.",
   "error.moveFull":

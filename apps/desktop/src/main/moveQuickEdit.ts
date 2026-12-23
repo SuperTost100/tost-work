@@ -28,6 +28,12 @@ function numbered(name: string, n: number, folder: boolean): string {
   return `${name.slice(0, name.length - ext.length)} ${n}${ext}`;
 }
 
+/**
+ * The names in a folder, by `pathKey`: "Quote.docx" beside "quote.docx" is two files on Linux, but one name to the user
+ * and to the Mac or Windows PC the folder may be synced to.
+ */
+const namesIn = async (folder: string) => new Set((await readdir(folder)).map(pathKey));
+
 /** The first of a name's numbered forms that nothing in `folder` has, nor `taken`, which holds names by `pathKey`. */
 async function freeIn(folder: string, name: string, isFolder: boolean, taken: Set<string>): Promise<string> {
   for (let n = 1; n < 1000; n++) {
@@ -174,20 +180,31 @@ async function isPartOf(path: string, whole: string): Promise<boolean> {
   }
 }
 
+/** What this run of the app knows of the files it copied, by their new place. */
+interface Made {
+  copies: Map<string, FileStamp>;
+  taken: Set<string>;
+}
+
+const nothingMade = (): Made => ({ copies: new Map(), taken: new Set() });
+
 /**
  * Takes back what a move that didn't get to its end put in the project's folder. A file goes only when it's a regular
  * file holding what the quick edit's own file starts with, and that one is still there: anything else is somebody
  * else's, or the only copy left. A folder goes only when it's empty. Throws when the project's folder can't be read.
  * `copies` are the files this very run of the app copied, with how each looked then: one that still looks so goes even
- * when the quick edit's own was saved since. After a crash there are none.
+ * when the quick edit's own was saved since. `taken` are the names something else had by the time of their copy. After
+ * a crash there are none of either.
  */
-async function takeBack(moving: Moving, copies: Map<string, FileStamp>): Promise<void> {
+async function takeBack(moving: Moving, { copies, taken }: Made): Promise<void> {
   if (!(await folderThere(moving.folder))) throw new UserError("error.folderGone", { folder: moving.folder });
   for (const { from, to } of moving.files) {
+    if (taken.has(to)) continue;
     const there = await orGone(lstat(to));
+    if (!there?.isFile() || !(await orGone(stat(from)))) continue;
     const copied = copies.get(to);
-    if (there?.isFile() && copied && sameStamp(copied, { mtimeMs: there.mtimeMs, size: there.size })) await rm(to);
-    else if (there?.isFile() && (await orGone(stat(from))) && (await isPartOf(to, from))) await rm(to);
+    if (copied && sameStamp(copied, { mtimeMs: there.mtimeMs, size: there.size })) await rm(to);
+    else if (await isPartOf(to, from)) await rm(to);
   }
   for (const folder of [...moving.folders].reverse())
     await rmdir(folder).catch((err: unknown) => {
@@ -247,7 +264,7 @@ export class QuickEditMoves {
     };
     const changed = await at(task.files.filter((f) => f.role === "made" && f.kind !== "delete").map((f) => f.path));
     const sent = await at(task.attachments);
-    const taken = new Set<string>();
+    const taken = await namesIn(project.folder);
     const files: MovePlan["files"] = [];
     for (const { name, folder } of items) {
       const as = await freeIn(project.folder, name, folder, taken);
@@ -268,17 +285,21 @@ export class QuickEditMoves {
   async copy(task: Task, project: Project): Promise<Copied> {
     await this.recovered;
     await this.mustBeThere(project);
+    // Clearing the quick edit's folder later, as a reset does, would take the project with it.
+    const [here, there] = await Promise.all([orGone(realpath(task.workdir)), realpath(project.folder)]);
+    if (here && (pathKey(here) === pathKey(there) || inside(here, there)))
+      throw new UserError("error.moveIntoItself", { folder: project.folder });
     // An earlier move whose copies couldn't be taken back then. If they still can't, such as on a disk that's gone for
     // good, this one goes ahead without them.
     if (task.moving) await this.undo(task.id).catch((err: unknown) => this.leftBehind(task.id, err));
     const moving: Moving = { folder: project.folder, files: [], folders: [] };
-    const copies = new Map<string, FileStamp>();
+    const made = nothingMade();
     try {
-      return await this.copyAll(task, project, moving, copies);
+      return await this.copyAll(task, project, moving, made);
     } catch (err) {
       this.log("error", `Task ${task.id}: couldn't move its files into a project`, err);
       if (this.store.getTask(task.id)?.moving)
-        await this.undo(task.id, copies).catch((undoErr: unknown) => this.leftBehind(task.id, undoErr));
+        await this.undo(task.id, made).catch((undoErr: unknown) => this.leftBehind(task.id, undoErr));
       throw whyNot(err, project.folder);
     }
   }
@@ -301,10 +322,10 @@ export class QuickEditMoves {
     if (!(await folderThere(project.folder))) throw new UserError("error.moveNoFolder", { folder: project.folder });
   }
 
-  private async undo(taskId: string, copies = new Map<string, FileStamp>()): Promise<void> {
+  private async undo(taskId: string, made = nothingMade()): Promise<void> {
     const moving = this.store.getTask(taskId)?.moving;
     if (!moving) return;
-    await takeBack(moving, copies);
+    await takeBack(moving, made);
     // Read again: the task may have been renamed meanwhile.
     const task = this.store.getTask(taskId);
     if (!task) return;
@@ -312,20 +333,23 @@ export class QuickEditMoves {
     this.store.saveTask(rest);
   }
 
-  private async copyAll(task: Task, project: Project, moving: Moving, copies: Map<string, FileStamp>): Promise<Copied> {
+  private async copyAll(task: Task, project: Project, moving: Moving, made: Made): Promise<Copied> {
     const { folder } = project;
     const { root, items } = await look(task);
-    const taken = new Set<string>();
+    const taken = await namesIn(folder);
     /** Each file and folder that moved, by where it was in the temporary folder. */
     const placed = new Map<string, string>();
     /** How each file looked when it was copied, by its old path. */
     const were = new Map<string, FileStamp>();
     const moved: { from: string; to: string }[] = [];
     const copyOne = async (path: string, to: string) => {
-      const was = await this.copyFile(join(root ?? "", path), to);
+      const was = await this.copyFile(join(root ?? "", path), to).catch((err: unknown) => {
+        if (codeOf(err) === "EEXIST") made.taken.add(to);
+        throw err;
+      });
       were.set(path, was);
       const is = await stampOf(to);
-      if (is) copies.set(to, is);
+      if (is) made.copies.set(to, is);
     };
     const announce = (item: Item, name: string) => {
       const to = (path: string) => join(folder, name, relative(item.name, path));
@@ -369,7 +393,6 @@ export class QuickEditMoves {
         throw new UserError("error.moveChanged", { name: basename(path) });
 
     const places = new Map<string, string | null>();
-    const stamps = new Map<string, { was: FileStamp; is: FileStamp | null }>();
     const kept = new Set((task.kept ?? []).map((k) => k.path));
     for (const path of pathsOf(task)) {
       const at = await within(task, root, path);
@@ -386,13 +409,11 @@ export class QuickEditMoves {
         to = join(folder, name);
       }
       places.set(path, to);
-      const was = were.get(at);
-      if (to && was) stamps.set(path, { was, is: copies.get(to) ?? null });
     }
     return {
       now: (path) => places.get(path) ?? (places.has(path) ? null : path),
-      apply: (latest) => movedTask(latest, project, places, stamps, moved),
-      undo: () => this.undo(task.id, copies).catch((err: unknown) => this.leftBehind(task.id, err)),
+      apply: (latest) => movedTask(latest, project, places, moved),
+      undo: () => this.undo(task.id, made).catch((err: unknown) => this.leftBehind(task.id, err)),
       clean: async () => {
         // Never throws: a file the user has open, or one that changed since, stays where it is, and so does its folder.
         await this.clean(task, root, were).catch((err: unknown) =>
@@ -404,6 +425,8 @@ export class QuickEditMoves {
 
   private async clean(task: Task, root: string | null, were: Map<string, FileStamp>): Promise<void> {
     if (!root || folderIn(this.quick, task.workdir) !== task.workdir) return;
+    // A link in the folder's place leads somewhere else, whose files aren't the app's to remove.
+    if (root !== join(await realpath(this.quick), basename(task.workdir))) return;
     for (const [path, was] of were) {
       const now = await stampOf(join(root, path));
       if (now && sameStamp(was, now)) await rm(join(root, path));
@@ -428,10 +451,10 @@ function movedTask(
   task: Task,
   project: Project,
   places: Map<string, string | null>,
-  stamps: Map<string, { was: FileStamp; is: FileStamp | null }>,
   moved: { from: string; to: string }[],
 ): Task {
-  const { moving: _done, unkept, own, ownSeen, sandboxRun, ...rest } = task;
+  // The files it made are the user's from here on, like the rest of the project's: the AI asks before changing them.
+  const { moving: _done, unkept, own: _own, ownSeen: _seen, sandboxRun, ...rest } = task;
   const to = (path: string) => (places.has(path) ? (places.get(path) ?? null) : path);
   const still = (paths: string[]) => paths.flatMap((path) => to(path) ?? []);
   // Two paths of one file, one of them through a link, are one file now: the later line stays.
@@ -441,15 +464,6 @@ function movedTask(
     if (!path) continue;
     files.delete(path);
     files.set(path, { ...file, path });
-  }
-  const seen: Record<string, FileStamp> = {};
-  for (const path of own ?? []) {
-    const now = to(path);
-    const before = ownSeen?.[path];
-    const stamp = stamps.get(path);
-    // A file the user saved since the last run keeps its old stamp, which the new file doesn't match, so it's still
-    // told apart as theirs.
-    if (now && before) seen[now] = stamp?.is && sameStamp(before, stamp.was) ? stamp.is : before;
   }
   const left = unkept && still(unkept);
   // What a run the sandbox stopped was to be told names the files attached to it, at their old place.
@@ -468,10 +482,8 @@ function movedTask(
       m.attachments ? { ...m, attachments: m.attachments.map((path) => to(path) ?? path) } : m,
     ),
     ...(task.kept ? { kept: task.kept.map((k) => ({ ...k, path: to(k.path) ?? k.path })) } : {}),
-    ...(own ? { own: still(own) } : {}),
-    ...(ownSeen ? { ownSeen: seen } : {}),
     ...(left?.length ? { unkept: left } : {}),
     ...(sandboxRun ? { sandboxRun: { followUp } } : {}),
-    moved: { from: task.workdir, files: moved },
+    moved: { from: task.workdir, files: moved, ...(task.sessionId ? { sessionId: task.sessionId } : {}) },
   };
 }

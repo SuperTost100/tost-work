@@ -1,11 +1,10 @@
 /** @vitest-environment node */
 import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { EngineEvent, FileChange, Task } from "../shared/model";
+import type { EngineEvent, FileChange, Project, Task } from "../shared/model";
 import type { Engine } from "./engine/engine";
-import { stampOf } from "./engine/listing";
 import { TaskRunner } from "./engine/runner";
 import { readablePath } from "./files";
 import { fileGuard } from "./guard";
@@ -60,7 +59,7 @@ async function tree(folder: string): Promise<Record<string, string>> {
   const found: Record<string, string> = {};
   for (const entry of await readdir(folder, { recursive: true, withFileTypes: true }).catch(() => [])) {
     const path = join(entry.parentPath, entry.name);
-    if (entry.isFile()) found[relative(folder, path)] = await readFile(path, "utf8");
+    if (entry.isFile()) found[relative(folder, path).split(sep).join("/")] = await readFile(path, "utf8");
   }
   return found;
 }
@@ -154,6 +153,7 @@ describe("moving a quick edit into a project", () => {
       updatedAt: AT,
       moved: {
         from: work,
+        sessionId: "s1",
         files: [
           { from: quote, to: join(project, "quote.docx") },
           { from: summary, to: join(project, "summary.docx") },
@@ -279,18 +279,42 @@ describe("moving a quick edit into a project", () => {
     });
   });
 
-  it("keeps the files that are the task's own its own, and the ones the user saved since theirs", async () => {
-    await put(work, { "a.docx": "a", "b.docx": "b" });
-    const [a, b, gone] = [join(work, "a.docx"), join(work, "b.docx"), join(work, "gone.docx")];
-    const seen = { mtimeMs: 1, size: 1 };
-    const stamp = await stampOf(a);
-    save({ status: "stopped", own: [a, b, gone], ownSeen: { [a]: stamp ?? seen, [b]: seen, [gone]: seen } });
+  it("makes the files the task made the user's, so the AI asks before changing them", async () => {
+    await put(work, { "a.docx": "a" });
+    const a = join(work, "a.docx");
+    save({ status: "stopped", own: [a], ownSeen: { [a]: { mtimeMs: 1, size: 1 } } });
     const moved = await setup().move();
-    expect(moved.own).toEqual([join(project, "a.docx"), join(project, "b.docx")]);
-    expect(moved.ownSeen).toEqual({
-      [join(project, "a.docx")]: await stampOf(join(project, "a.docx")),
-      [join(project, "b.docx")]: seen,
-    });
+    expect(await tree(project)).toEqual({ "a.docx": "a" });
+    expect(moved.own).toBeUndefined();
+    expect(moved.ownSeen).toBeUndefined();
+  });
+
+  it("numbers a name the project has in another case", async () => {
+    await put(work, { "quote.docx": "mine" });
+    await put(project, { "Quote.docx": "theirs" });
+    save();
+    await setup().move();
+    expect(await tree(project)).toEqual({ "Quote.docx": "theirs", "quote 2.docx": "mine" });
+  });
+
+  it("refuses a project inside the quick edit's own folder, and leaves everything there", async () => {
+    await put(work, { "quote.docx": "mine", "inner/their.txt": "theirs" });
+    const before = save();
+    const into = { ...store.getProject("p1"), folder: join(work, "inner") } as Project;
+    store.saveProject(into);
+    await expect(setup().move()).rejects.toThrow(/inside this quick edit's temporary folder/);
+    expect(now()).toEqual(before);
+    expect(await tree(work)).toEqual({ "quote.docx": "mine", "inner/their.txt": "theirs" });
+  });
+
+  it("removes nothing through a link that took the quick edit's folder's place", async () => {
+    const elsewhere = join(base, "elsewhere");
+    await put(elsewhere, { "quote.docx": "theirs" });
+    await rm(work, { recursive: true, force: true });
+    await symlink(elsewhere, work);
+    save();
+    await setup().move();
+    expect(await tree(elsewhere)).toEqual({ "quote.docx": "theirs" });
   });
 
   it("names the files' new places in a message a sandbox held back", async () => {
@@ -358,6 +382,20 @@ describe("a move that fails", () => {
     expect(now().projectId).toBeNull();
     expect(await readFile(join(work, "a.docx"), "utf8")).toBe("saved in Word just now");
     expect(await tree(project)).toEqual({ "b/theirs.txt": "theirs" });
+  });
+
+  it("leaves a file something else put where one was going, and the copy of one that went meanwhile", async () => {
+    await quickEdit();
+    const { move } = setup(async (from, to) => {
+      // Another program is first with this name, and what it wrote is also how the quick edit's file starts.
+      if (from.endsWith("two.txt")) await writeFile(to, "tw");
+      const was = await copyNew(from, to);
+      if (from.endsWith("one.txt")) await rm(from);
+      return was;
+    });
+    await expect(move()).rejects.toMatchObject({ key: "error.moveFailed" });
+    expect(await tree(project)).toEqual({ "b/theirs.txt": "theirs", "b 2/one.txt": "one", "b 2/two.txt": "tw" });
+    expect(now()).toMatchObject({ projectId: null, workdir: work });
   });
 
   it("takes the copies back when the task can't be saved, or its project went meanwhile", async () => {

@@ -356,8 +356,9 @@ export interface Task {
   /**
    * Set for good on a quick edit the user moved into a project (#156): the temporary folder it worked in, and what
    * moved out of it, with where each thing is now. The AI hears about it with the next message, and `told` says it did.
+   * `sessionId` is the conversation that began in that folder.
    */
-  moved?: { from: string; files: { from: string; to: string }[]; told?: boolean };
+  moved?: { from: string; files: { from: string; to: string }[]; told?: boolean; sessionId?: string };
   /** Set only while a move into a project copies its files, so a crash half way can be taken back (moveQuickEdit.ts). */
   moving?: Moving;
   createdAt: string;
