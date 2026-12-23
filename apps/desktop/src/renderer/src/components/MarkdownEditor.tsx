@@ -1137,10 +1137,11 @@ export function MarkdownEditor({
   }, [label]);
 
   const listed = open && source ? source(open.kind, open.query) : null;
-  const listedNow = listed?.items.map((item) => item.id).join("\n");
-  // Files that arrive while the list is open change what's lit, which the text says, or end a search that has none.
+  const listedNow = listed && [listed.loading ? "reading" : "", ...listed.items.map((item) => item.id)].join("\n");
+  // Files that arrive while the list is open change what's lit, which the text says, or end a search that has none, as
+  // does a folder read to its end with no file that matches.
   useEffect(() => {
-    if (listedNow === undefined) return;
+    if (listedNow === null) return;
     editor.current?.action((ctx) => {
       const view = ctx.get(editorViewCtx);
       const now = listKey.getState(view.state);

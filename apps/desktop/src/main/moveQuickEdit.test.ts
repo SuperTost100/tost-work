@@ -8,7 +8,7 @@ import type { Engine } from "./engine/engine";
 import { TaskRunner } from "./engine/runner";
 import { readablePath } from "./files";
 import { fileGuard } from "./guard";
-import { copyNew, QuickEditMoves } from "./moveQuickEdit";
+import { chipsSinceMove, copyNew, QuickEditMoves } from "./moveQuickEdit";
 import { Store } from "./store/store";
 import { UserError } from "./userError";
 
@@ -327,6 +327,20 @@ describe("moving a quick edit into a project", () => {
     const moved = await setup().move();
     expect(moved.messages[0]?.text).toBe(now);
     expect(moved.brief).toBe(now);
+  });
+
+  it("moves a chip whose file nothing else in the task names", async () => {
+    await put(work, { "logo.png": "mine", "b/one.txt": "one" });
+    await put(project, { "logo.png": "theirs", "b/x.txt": "theirs" });
+    const text = "Use [logo.png](<./logo.png>) and [one.txt](<./b/one.txt>)";
+    save({ brief: text, messages: [{ from: "user", text, at: AT }] });
+    const moved = await setup().move();
+    expect(moved.messages[0]?.text).toBe("Use [logo 2.png](<./logo 2.png>) and [one.txt](<./b 2/one.txt>)");
+    // One written before the move and sent after it.
+    const unsent = `Now [logo.png](<${join(work, "logo.png")}>), [one.txt](<${join(work, "b/one.txt")}>), [c](<${join(base, "c")}>)`;
+    expect(chipsSinceMove(moved, unsent)).toBe(
+      `Now [logo 2.png](<${join(project, "logo 2.png")}>), [one.txt](<${join(project, "b 2/one.txt")}>), [c](<${join(base, "c")}>)`,
+    );
   });
 
   it("names the files' new places in a message a sandbox held back", async () => {

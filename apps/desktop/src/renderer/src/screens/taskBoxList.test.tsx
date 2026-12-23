@@ -233,6 +233,22 @@ describe("the list in the task box", () => {
     expect(rows()).toEqual(["nota spese.xlsx"]);
   });
 
+  it("closes after a space once the folder is read and has no such file, so Enter sends", async () => {
+    const { api, start } = await setup();
+    let answer = () => {};
+    vi.spyOn(api.files, "inFolder").mockReturnValue(
+      new Promise((resolve) => {
+        answer = () => resolve({ folder: FOLDER, files: ["nota spese.xlsx"], cut: false });
+      }),
+    );
+    await type("chiedi a @zz domani");
+    expect(list()?.textContent).toContain("Reading the folder…");
+    await act(async () => answer());
+    expect(list()).toBeNull();
+    await press("Enter");
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ brief: "chiedi a @zz domani" }));
+  });
+
   it("is a combobox while it lists something, with the row Enter takes, and a named text field otherwise", async () => {
     await setup();
     const { el } = await box();

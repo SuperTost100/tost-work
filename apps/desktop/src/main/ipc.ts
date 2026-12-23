@@ -68,7 +68,7 @@ import {
 import type { Installer } from "./installer";
 import { type Jobs, jobDraft } from "./jobs";
 import type { KeyStore } from "./keys";
-import type { QuickEditMoves } from "./moveQuickEdit";
+import { chipsSinceMove, type QuickEditMoves } from "./moveQuickEdit";
 import type { ResultReports } from "./reportResult";
 import { dataFolders, type Reset } from "./reset";
 import { checkSandbox, type SandboxSystem } from "./sandbox";
@@ -373,7 +373,9 @@ export function registerIpc(
     if (!body && !paths(files, "attachments").length) throw new UserError("error.changeFirst");
     return withAttached(taskId, files, (attached, change, given) => {
       // The folder as it is now: the task may have moved into a project while its files were copied.
-      const placed = placeMentions(body, store.getTask(taskId)?.workdir ?? "", wentTo(given, attached));
+      const now = store.getTask(taskId);
+      const words = now ? chipsSinceMove(now, body) : body;
+      const placed = placeMentions(words, now?.workdir ?? "", wentTo(given, attached));
       const task = runner.followUp(taskId, placed, attached);
       runner.launch(taskId, withFiles(placed, attached), change);
       return task;
