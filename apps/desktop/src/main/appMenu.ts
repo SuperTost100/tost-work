@@ -6,6 +6,7 @@ import { type Settings, sectionOn } from "../shared/model";
 export interface MenuOptions {
   t: (key: MessageKey) => string;
   isMac: boolean;
+  isWindows: boolean;
   settings: Settings;
   /** Whether a task is open and working: the Task items act on it, so they're off without one. */
   task: MenuState;
@@ -114,11 +115,11 @@ export function menuTemplate(o: MenuOptions): MenuItemConstructorOptions[] {
     role: "help",
     submenu: [
       // The window handles the key, wherever the focus is and wherever the keyboard has "/", so it only shows here.
-      // Registered, it would go by the key's place on a US keyboard, which on an Italian one is "ù".
+      // Registered, it would go by the key's place on a US keyboard, which on an Italian one is "ù". Windows would also
+      // write "Ctrl+ù" beside the item, so there the item shows no key and the card has the right one.
       {
         label: t("shortcuts.title"),
-        accelerator: "CmdOrCtrl+/",
-        registerAccelerator: false,
+        ...(o.isWindows ? {} : { accelerator: "CmdOrCtrl+/", registerAccelerator: false }),
         click: () => o.show("shortcuts"),
       },
       { label: t("report.menu"), click: action("report") },

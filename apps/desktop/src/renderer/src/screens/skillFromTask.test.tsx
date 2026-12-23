@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
 import { marksAt } from "../../../shared/draftMarks";
+import type { Settings } from "../../../shared/model";
 import type { SkillFromTask, SkillUpdate } from "../../../shared/skillFromTask";
 
 type Api = ReturnType<typeof createMemoryApi>;
@@ -16,8 +17,8 @@ const click = async (name: string | RegExp, within_: HTMLElement = document.body
 const FILE = "/home/giulia/call-notes.txt";
 
 /** A finished task with an answered question (message 1) and a correction, open on screen. */
-const finished = async (more: { skills?: boolean } = {}) => {
-  const api = createMemoryApi({ name: "Giulia", setupDone: true });
+const finished = async (more: { skills?: boolean; settings?: Partial<Settings> } = {}) => {
+  const api = createMemoryApi({ name: "Giulia", setupDone: true, ...more.settings });
   if (more.skills)
     await api.skills.create("Sales proposals", {
       description: "A client asks for a proposal.",
@@ -115,6 +116,16 @@ describe("a skill from a finished task", () => {
     await openTask();
     await click(/^Proposals from notes\s*Skill made from this task/);
     expect(((await screen.findByLabelText("Skill name")) as HTMLInputElement).value).toBe(DRAFT.title);
+  });
+
+  it("says nothing of marks to click in the Markdown view, which has none", async () => {
+    const { api } = await finished({ settings: { level: "intermediate", skillView: "markdown" } });
+    await writeIt();
+    await act(async () => nth(api, 0).done(DRAFT));
+    expect(await screen.findByText("Draft written by ChatGPT")).toBeTruthy();
+    expect(screen.queryByText(/click the mark/)).toBeNull();
+    await act(async () => void fireEvent.click(await screen.findByRole("radio", { name: "Formatted" })));
+    expect(await screen.findByText(/^The 2 marked lines come from/)).toBeTruthy();
   });
 
   it("shows the message behind a mark, and opens the task there", async () => {

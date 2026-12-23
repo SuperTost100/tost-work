@@ -971,7 +971,8 @@ export function Skills({
                   ai={edit.note.ai}
                   from={from}
                   decided={edit.note.decided}
-                  marked={markedLines(keysOf(draft.steps), edit.marks, from.sources)}
+                  // The Markdown view has no marks to click.
+                  marked={markedLines(view === "markdown" ? [] : keysOf(draft.steps), edit.marks, from.sources)}
                   stillIn={from.stillIn.filter((words) =>
                     holds(`${draft.title}\n${draft.description}\n${draft.steps}`, words),
                   )}
