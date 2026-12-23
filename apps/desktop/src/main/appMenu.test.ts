@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { MenuAction } from "../shared/api";
 import { translate } from "../shared/i18n";
 import { DEFAULT_SETTINGS } from "../shared/model";
-import { SHORTCUTS } from "../shared/shortcuts";
+import { keysOn, SHORTCUTS } from "../shared/shortcuts";
 import { menuTemplate, nextTextSize, textMenuTemplate } from "./appMenu";
 
 function build(isMac: boolean, settings = DEFAULT_SETTINGS, task = { task: true, running: true }, isWindows = false) {
@@ -137,9 +137,9 @@ describe("the Keyboard shortcuts card", () => {
     ["a Mac", true],
     ["Windows and Linux", false],
   ])("lists every shortcut in the menu bar on %s", (_name, isMac) => {
-    const listed = SHORTCUTS.flatMap((g) => g.rows).flatMap(({ keys, more }) => [
-      typeof keys === "string" ? keys : isMac ? keys.mac : keys.other,
-      ...(more ? [more.keys] : []),
+    const listed = SHORTCUTS.flatMap((g) => g.rows).flatMap((row) => [
+      keysOn(row, isMac),
+      ...(row.more ? [row.more.keys] : []),
     ]);
     const inMenu = build(isMac)
       .menu.flatMap((m) => m.submenu as MenuItemConstructorOptions[])
@@ -159,18 +159,29 @@ describe("the Keyboard shortcuts card", () => {
     expect(sizes).toEqual([1, 1]);
   });
 
-  it("is the first item in Help, which shows its key and leaves it to the window", () => {
+  it("opens the guide from the first item in Help, with F1 on Windows and Linux", () => {
     for (const isMac of [true, false]) {
       const { items, click, shown } = build(isMac);
       const first = items("Aiuto")[0];
-      expect(first?.label).toBe("Scorciatoie da tastiera");
-      expect(first?.accelerator).toBe("CmdOrCtrl+/");
-      expect(first?.registerAccelerator).toBe(false);
+      expect(first?.label).toBe("Guida di Tost Work");
+      expect(first?.accelerator).toBe(isMac ? undefined : "F1");
+      click("Aiuto", "Guida di Tost Work");
+      expect(shown).toEqual(["guide"]);
+    }
+  });
+
+  it("is the second item in Help, which shows its key and leaves it to the window", () => {
+    for (const isMac of [true, false]) {
+      const { items, click, shown } = build(isMac);
+      const second = items("Aiuto")[1];
+      expect(second?.label).toBe("Scorciatoie da tastiera");
+      expect(second?.accelerator).toBe("CmdOrCtrl+/");
+      expect(second?.registerAccelerator).toBe(false);
       click("Aiuto", "Scorciatoie da tastiera");
       expect(shown).toEqual(["shortcuts"]);
     }
     // Windows would write the key as the layout has it in that place: "Ctrl+ù" on an Italian keyboard.
-    const windows = build(false, DEFAULT_SETTINGS, { task: true, running: true }, true).items("Aiuto")[0];
+    const windows = build(false, DEFAULT_SETTINGS, { task: true, running: true }, true).items("Aiuto")[1];
     expect(windows?.label).toBe("Scorciatoie da tastiera");
     expect(windows?.accelerator).toBeUndefined();
   });

@@ -5,6 +5,7 @@ import { clearListings } from "@/lib/boxList";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { clearUnsent } from "@/lib/useUnsent";
 import { Root } from "@/Root";
+import type { Settings } from "../../../shared/model";
 
 const FOLDER = "/home/giulia/Ferraris";
 
@@ -55,8 +56,8 @@ const list = () => screen.queryByRole("listbox");
 const rows = () => screen.queryAllByRole("option").map((row) => row.textContent);
 const text = async () => (await box()).el.textContent;
 
-const setup = async (project = true) => {
-  const api = createMemoryApi({ name: "Giulia", setupDone: true, welcomed: __APP_VERSION__ });
+const setup = async (project = true, settings: Partial<Settings> = {}) => {
+  const api = createMemoryApi({ name: "Giulia", setupDone: true, welcomed: __APP_VERSION__, ...settings });
   if (project) await api.projects.create({ name: "Ferraris", folder: FOLDER });
   const proposals = await api.skills.create("Sales proposals");
   await api.skills.create("Meeting minutes");
@@ -248,6 +249,58 @@ describe("the list in the task box", () => {
     await press("Enter");
     expect(start).toHaveBeenCalledWith(expect.objectContaining({ brief: "chiedi a @zz domani" }));
   });
+
+  it.each(["beginner", "expert"] as const)(
+    "starts a deep research at %s, only from here, and takes it back",
+    async (level) => {
+      const { start } = await setup(true, { level });
+      expect(screen.queryByText("Deep research")).toBeNull();
+      const pick = async () => {
+        await type("/deep");
+        expect(rows()).toEqual(["Deep research…"]);
+        await press("Enter");
+      };
+      await pick();
+      await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Remove deep research" })));
+      expect(screen.queryByRole("button", { name: "Remove deep research" })).toBeNull();
+      await pick();
+      await type("Electric vans");
+      await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Prepare the research plan" })));
+      expect(start).toHaveBeenCalledWith(expect.objectContaining({ brief: "Electric vans", research: true }));
+    },
+  );
+
+  it.each(["leaves it", "sends it"])(
+    "keeps the research picked for a draft out of a question from the guide, when the user %s",
+    async (what) => {
+      const { api, start } = await setup(true);
+      const button = async (name: string | RegExp) => {
+        const target = await screen.findByRole("button", { name });
+        await act(async () => void fireEvent.click(target));
+      };
+      await type("/deep");
+      await press("Enter");
+      await type("Electric vans");
+      await act(async () => api.pressMenu("guide"));
+      await button("Ask the AI, which reads the guide");
+      expect(screen.queryByRole("button", { name: "Remove deep research" })).toBeNull();
+      if (what === "sends it") {
+        // The user goes elsewhere before it has started.
+        const now = api.tasks.start;
+        let go = () => {};
+        api.tasks.start = (input) => new Promise((ok) => (go = () => ok(now(input))));
+        await button("Start task");
+        await button("Skills");
+        await act(async () => go());
+        api.tasks.start = now;
+        await waitFor(() => expect(start).toHaveBeenCalledOnce());
+        expect(start.mock.calls[0]?.[0]).not.toHaveProperty("research");
+      } else await button("Skills");
+      await button(/^New task/);
+      await button("Prepare the research plan");
+      expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ brief: "Electric vans", research: true }));
+    },
+  );
 
   it("is a combobox while it lists something, with the row Enter takes, and a named text field otherwise", async () => {
     await setup();

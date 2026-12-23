@@ -46,6 +46,10 @@ Changed on 2026-10-27, after testing 0.0.4:
 - Research stays on each AI's own web search, which is cheaper and faster than a browser it looks at. A browser built into Tost Work, for everything else, isn't needed for 0.1.0 or 0.2.0. When it comes, it shows live in the task's side panel and has its own profile, and forms, sign-ins and anything that sends or buys ask first. Computer use comes after it, at the Expert level.
 - Agents ask their questions in rounds of up to 16, with as many rounds as they need.
 
+Added on 2026-12-23, for 0.3.0:
+
+- Deep research ([#124](https://github.com/SuperTost100/tost-work/issues/124)) also uses each AI's own web search. It starts from the "/" list, spends nothing on searches until the user starts its plan, only reads, and ends in a Word or PDF report with numbered sources.
+
 Changed on 2026-10-27, after testing 0.0.5:
 
 - Tasks see only what Tost Work gives them: its own instructions, the user's skills in Tost Work and the built-in guides. Codex and Claude Code run with their own settings folders in the app's data, so the user's own instructions, skills, plugins and MCP servers stay out, and the user signs in once more inside Tost Work.

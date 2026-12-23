@@ -5,6 +5,7 @@ import { keepTabInDialogs, trackKeyboardNav } from "./lib/keyboardNav";
 import { Root } from "./Root";
 import { Panel } from "./shell/Panel";
 import "./styles/app.css";
+import "./styles/research.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root");

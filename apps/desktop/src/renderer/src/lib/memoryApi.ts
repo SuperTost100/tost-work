@@ -64,7 +64,8 @@ import {
   sameRun,
 } from "../../../shared/modelChoice";
 import { removalText } from "../../../shared/projectText";
-import { applyEvent, resume } from "../../../shared/reduce";
+import { applyEvent, resume, unreviewed } from "../../../shared/reduce";
+import { autoResearch, goingOn, newResearch, type ResearchAction, startedResearch } from "../../../shared/research";
 import { nextRun } from "../../../shared/schedule";
 import { SEARCH_LIMIT, searchWords, taskMatches } from "../../../shared/search";
 import type { SkillByAi, Trial, TrialInput, WritingProgress } from "../../../shared/skillAi";
@@ -178,6 +179,8 @@ export type MemoryApi = TostWorkApi & {
   resets: string[];
   /** The folders and files a reset says it couldn't remove: none, unless a test sets some. */
   resetLeftOver: string[];
+  /** What the cards of a deep research asked for, in order. */
+  researchActs: ResearchAction[];
   /** Whether a reset says it couldn't compact the database: no, unless a test says so. */
   resetCompactFailed: boolean;
   /** What the debug log buttons and menu items asked for, in order. */
@@ -359,6 +362,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       workdir: "/tmp/quick",
       ...running(input.pick ?? pickIn(input.projectId)),
       ...(input.skill ? { skill: input.skill } : {}),
+      ...(input.research ? { research: newResearch() } : {}),
       status: "draft",
       steps: [],
       files: [],
@@ -368,6 +372,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
           text: input.brief,
           at,
           ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+          ...(input.research ? { research: true } : {}),
         },
       ],
       question: null,
@@ -412,6 +417,8 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     });
     // The AI's conversation starts, as in the real engine.
     emit(id, { type: "session", sessionId: `memory-${id}` });
+    // What a deep research does (#124) is up to the test.
+    if (t.research) return tasks.get(id) ?? t;
     emit(id, {
       type: "question",
       question: { id: "q1", text: "Who pays the insurance?", options: ["The client", "We do", "Leave it open"] },
@@ -510,6 +517,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     updateCalls: { checks: 0, restarts: 0 },
     resets: [],
     resetLeftOver: [],
+    researchActs: [],
     resetCompactFailed: false,
     // As the app: the data goes, and the settings are a new install's, so setup starts again.
     reset: {
@@ -778,10 +786,11 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
           throw new Error("That project doesn't exist");
         const title = (text: string) => briefPlain(text).trim().split("\n")[0] ?? "";
         const attachments = input.attachments ?? [];
-        const { skill: _skill, ...kept } = t;
+        const { skill: _skill, research: _research, ...kept } = t;
         return save({
           ...kept,
           ...(input.skill ? { skill: input.skill } : {}),
+          ...(input.research ? { research: newResearch() } : {}),
           title: t.title === title(t.brief) ? title(brief) : t.title,
           brief,
           projectId: input.projectId,
@@ -844,20 +853,27 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         emit(id, { type: "done" });
         return tasks.get(id) ?? t;
       },
-      followUp: async (id, text, files = []) => {
+      followUp: async (id, text, files = [], research = false) => {
         const t = tasks.get(id);
         if (!t || t.status === "running" || t.status === "draft" || t.question)
           throw new Error("This task can't take a follow-up now");
-        const { reviewedAt: _reviewed, ...rest } = withSkillRun(t);
         save(
           onNext({
-            ...rest,
+            ...unreviewed(withSkillRun(t)),
+            ...(research ? { research: newResearch() } : {}),
             status: "running",
             review: null,
             attachments: [...new Set([...t.attachments, ...files])],
             messages: [
               ...t.messages,
-              { from: "user", text, at: now(), followUp: true, ...(files.length ? { attachments: files } : {}) },
+              {
+                from: "user",
+                text,
+                at: now(),
+                followUp: true,
+                ...(files.length ? { attachments: files } : {}),
+                ...(research ? { research } : {}),
+              },
             ],
           }),
         );
@@ -1276,6 +1292,30 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       screen: (route) => {
         debugCalls.screens.push(route);
       },
+    },
+    // The rules are the main process's (research.ts), and these keep what the screen tests need of them.
+    research: {
+      savePlan: async (id, plan) => {
+        const t = tasks.get(id);
+        if (t?.research?.phase !== "plan") throw new Error("This research has already started");
+        return save({ ...t, research: { ...t.research, plan } });
+      },
+      start: async (id, plan) => {
+        const t = tasks.get(id);
+        if (t?.research?.phase !== "plan") throw new Error("This research has already started");
+        return save({ ...resume(t, now()), research: startedResearch(t.research, plan, now()) });
+      },
+      act: async (id, action) => {
+        const t = tasks.get(id);
+        if (!t?.research) throw new Error("This task has no deep research");
+        api.researchActs.push(action);
+        if (action === "cancel")
+          return save({ ...t, status: "stopped", research: { ...goingOn(t.research), phase: "cancelled" } });
+        if (action === "auto" || action === "notAuto")
+          return save({ ...t, research: autoResearch(t.research, action === "auto") });
+        return save({ ...resume(t, now()), research: goingOn(t.research, action === "writeNow") });
+      },
+      use: async () => ({ percent: 22, minutes: 300, resetsAt: "2026-10-26T18:40:00.000Z" }),
     },
     files: {
       pick: async () => ["/Users/giulia/Documents/letter-bank.docx"],

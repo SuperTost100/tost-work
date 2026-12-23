@@ -4,7 +4,9 @@ import type { AddressInfo } from "node:net";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
+import type { SuggestedSection } from "../../shared/guideAi";
 import { MAX_MANY_OPTIONS, MAX_QUESTIONS, type QuestionItem, type Review } from "../../shared/model";
+import { type ResearchCall, researchTools } from "./research";
 
 /** The answer to Codex's hook before one step: run it, or refuse it with the reason the agent reads. */
 export type HookAnswer = { decision: "allow" } | { decision: "deny"; reason: string };
@@ -15,10 +17,15 @@ export interface ToolHandler {
   ask(taskId: string, questions: QuestionItem[]): Promise<string>;
   /** Puts the approval on the task and resolves at once, like `ask`. */
   approve(taskId: string, action: "overwrite" | "delete", paths: string[]): Promise<string>;
-  reportFile(taskId: string, change: { path: string; kind: "add" | "update" | "delete" }): Promise<void>;
+  /** Resolves with what the agent has to fix in the file, if anything. */
+  reportFile(taskId: string, change: { path: string; kind: "add" | "update" | "delete" }): Promise<string | null>;
   /** Makes a PDF of a Word, Excel or PowerPoint file and resolves with what to tell the agent. */
   makePdf(taskId: string, path: string): Promise<string>;
   review(taskId: string, review: Review): Promise<void>;
+  /** The section the agent names with its review. Never fails the review: words that don't fit are only left out. */
+  suggest(taskId: string, suggestion: { section: SuggestedSection; ask: string; how: string }): void;
+  /** Something the agent says about its deep research (#124). Resolves with what to tell it. */
+  research(taskId: string, call: ResearchCall): Promise<string>;
   /** Decides one step Codex is about to take, sent by its hook as Codex's own JSON. May wait for the user. */
   gate(taskId: string, step: unknown): Promise<HookAnswer>;
 }
@@ -28,9 +35,50 @@ const filePath = z.string().min(1).max(4096).describe("The file's absolute path,
 const item = z.object({ text: z.string().min(1).max(300), detail: z.string().max(300).optional() });
 const text = (value: string) => ({ content: [{ type: "text" as const, text: value }] });
 
+/** A section the agent may suggest in this session, and its name on the user's screen. */
+export interface SectionToSuggest {
+  section: SuggestedSection;
+  name: string;
+}
+
+/** What each section does for the user, and what in a task calls for it. */
+const FITS: Record<SuggestedSection, (name: string) => string> = {
+  jobs: (name) =>
+    `"jobs" is "${name}", which starts the same work by itself at set times. It fits only when the user's own words say this work comes back at set times, such as every month or each Monday.`,
+  skills: (name) =>
+    `"skills" is "${name}", where the user writes once how they want a kind of work done and every task follows it. It fits only when the user's own words say they do this kind of work again and again, or give rules to follow every time.`,
+};
+
+/**
+ * The review's optional field for a section that fits the work (#222). It's there only in a session that may suggest
+ * one, so the agent never hears of it otherwise, and it adds nothing to the instructions. It's in the review because
+ * the agent sends that once the work is done. A value that isn't as described is dropped, and the review still counts.
+ */
+function suggestionField(sections: SectionToSuggest[]) {
+  const names = sections.map((s) => s.section) as [SuggestedSection, ...SuggestedSection[]];
+  return z
+    .object({
+      section: z.enum(names),
+      ask: z.string().describe("Why it fits, as a question of 3 to 8 words: Do you do this every month?"),
+      how: z
+        .string()
+        .describe(
+          "One sentence of up to 25 words on what the section would do for this very work, with its name in it",
+        ),
+    })
+    .optional()
+    .catch(undefined)
+    .describe(
+      `Leave it out unless a section of Tost Work clearly fits, which is rare. ${sections.map((s) => FITS[s.section](s.name)).join(" ")} Tost Work shows it as one line under your work, so write it in the language you write to the user in, with the section's name exactly as it is here, and say nothing about it in your message. Don't open the guide for it.`,
+    );
+}
+
 /** One agent session: its task, and the MCP server and transport that live as long as it. */
 interface Session {
   taskId: string;
+  sections: SectionToSuggest[];
+  /** The run is one of a deep research, so it has that one's tools too. */
+  research: boolean;
   mcp?: { server: McpServer; transport: StreamableHTTPServerTransport };
 }
 
@@ -102,10 +150,7 @@ function toolsFor(session: Session, handler: ToolHandler): McpServer {
       description: "Report each file you made, changed or deleted, so the user sees it in the task.",
       inputSchema: { path: filePath, kind: z.enum(["add", "update", "delete"]) },
     },
-    async ({ path, kind }) => {
-      await handler.reportFile(taskId, { path, kind });
-      return text("noted");
-    },
+    async ({ path, kind }) => text((await handler.reportFile(taskId, { path, kind })) ?? "noted"),
   );
   server.registerTool(
     "make_pdf",
@@ -125,13 +170,16 @@ function toolsFor(session: Session, handler: ToolHandler): McpServer {
         asked: z.array(item).max(20),
         decided: z.array(item).max(20),
         check_yourself: z.array(item).max(20),
+        ...(session.sections.length ? { suggestion: suggestionField(session.sections) } : {}),
       },
     },
-    async ({ asked, decided, check_yourself }) => {
+    async ({ asked, decided, check_yourself, suggestion }) => {
       await handler.review(taskId, { asked, decided, checkYourself: check_yourself });
+      if (suggestion) handler.suggest(taskId, suggestion);
       return text("noted");
     },
   );
+  if (session.research) researchTools(server, (call) => handler.research(taskId, call));
   return server;
 }
 
@@ -181,11 +229,14 @@ export class ToolServer {
     this.port = (http.address() as AddressInfo).port;
   }
 
-  /** A URL and token for one agent session of a task. Close it when the session ends. */
-  open(taskId: string): { url: string; token: string } {
+  /**
+   * A URL and token for one agent session of a task. Close it when the session ends. `sections` are the ones the agent
+   * may suggest with its review, none when not given. `research` adds the deep research's tools.
+   */
+  open(taskId: string, sections: SectionToSuggest[] = [], research = false): { url: string; token: string } {
     if (!this.http) throw new Error("The tool server isn't running");
     const token = randomBytes(32).toString("base64url");
-    this.sessions.set(token, { taskId });
+    this.sessions.set(token, { taskId, sections, research });
     return { url: `http://127.0.0.1:${this.port}/mcp`, token };
   }
 

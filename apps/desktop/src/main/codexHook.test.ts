@@ -86,9 +86,11 @@ describe.runIf(posix)("the hook, run as Codex runs it", () => {
   const server = new ToolServer({
     ask: async () => "",
     approve: async () => "",
-    reportFile: async () => {},
+    reportFile: async () => null,
+    research: async () => "",
     makePdf: async () => "",
     review: async () => {},
+    suggest: () => {},
     gate: async (_taskId, body): Promise<HookAnswer> => {
       steps.push(body);
       const command = (body as { tool_input?: { command?: string } }).tool_input?.command ?? "";

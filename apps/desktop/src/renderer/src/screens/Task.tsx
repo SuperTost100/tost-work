@@ -1,28 +1,52 @@
-import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ApprovalCard } from "@/components/Approval";
 import { type Attachments, attachments, Composer } from "@/components/Composer";
 import { CallDetail, DebugStrip, useDebugLog } from "@/components/DebugDetails";
 import { FileLine, fileName } from "@/components/FileLine";
+import { GuideHelp } from "@/components/GuideHelp";
+import { FromGuide, SuggestionLine } from "@/components/GuideLines";
 import { TaskModel } from "@/components/ModelPicker";
 import { MoveMenu } from "@/components/MoveMenu";
 import { Preview } from "@/components/Preview";
 import { ProjectPicker } from "@/components/ProjectPicker";
+import {
+  ResearchCard,
+  ResearchChecks,
+  ResearchMark,
+  ResearchPlanCard,
+  ResearchRunView,
+  ResearchSources,
+  ResearchStartRow,
+  researchCard,
+  usePlanDraft,
+} from "@/components/Research";
 import { ResultReportDialog, ResultReportRow } from "@/components/ResultReportDialog";
 import { TaskSandboxNotice } from "@/components/SandboxNotice";
 import { choosable, SkillPicker } from "@/components/SkillPicker";
 import { TaskTag } from "@/components/TaskTag";
 import { FolderNote, folderFate, WholeFolder } from "@/components/WholeFolder";
 import { type BoxOffers, projectFolder, type SkillOffers } from "@/lib/boxList";
-import { menuAction } from "@/lib/boxMenus";
+import { menuAction, researchAction } from "@/lib/boxMenus";
 import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
 import { keyed } from "@/lib/keys";
 import { withShortcut } from "@/lib/shortcut";
-import { useT } from "@/lib/useT";
+import { LanguageContext, useT } from "@/lib/useT";
 import { dropAll, dropSent, useUnsent } from "@/lib/useUnsent";
 import { editableTitle, RenameField } from "@/shell/Sidebar";
 import type { NewTaskInput, SaveResult, TostWorkApi } from "../../../shared/api";
 import type { DebugView } from "../../../shared/debug";
+import { guideTitle, NEWS } from "../../../shared/guideAi";
 import type { MessageKey } from "../../../shared/i18n";
 import { pointedIn, textBefore } from "../../../shared/mention";
 import {
@@ -42,13 +66,16 @@ import {
   type Project,
   type Question,
   questionItems,
+  type Review,
   type ReviewItem,
   type Skill,
+  type Suggestion,
   type Takeover,
   type Task as TaskT,
   toReview,
 } from "../../../shared/model";
 import type { ModelPick } from "../../../shared/modelChoice";
+import { mayResearch, planOpen, researchOpen } from "../../../shared/research";
 import { skillFrom } from "../../../shared/skillFromTask";
 import {
   AgentMessage,
@@ -65,7 +92,7 @@ import { WorkingDots } from "../components/TaskTag";
  * button puts it back, or undoes that. For a file of the user's that changed in a way Tost Work couldn't see coming
  * (`unkept`), the line says there's no earlier version.
  */
-function MadeFile({
+export function MadeFile({
   task,
   path,
   unkept,
@@ -203,6 +230,7 @@ function WhatChanged({
   onRestore,
   skillTitles,
   makeSkillRow,
+  sources,
 }: {
   api: TostWorkApi;
   task: TaskT;
@@ -214,6 +242,8 @@ function WhatChanged({
   /** Titles of the skills the task read, by name. */
   skillTitles: Map<string, string>;
   makeSkillRow?: React.ReactNode;
+  /** The sources of its deep research (#124). */
+  sources?: React.ReactNode;
 }) {
   const t = useT();
   const [saved, setSaved] = useState<SaveResult | null>(null);
@@ -262,6 +292,7 @@ function WhatChanged({
         )}
         {group(t("quick.edited"), edited)}
         {group(t("quick.new"), added)}
+        {sources}
         <SkillsFollowed task={task} titles={skillTitles} makeRow={makeSkillRow} />
       </div>
       <div className="foot2">
@@ -296,22 +327,31 @@ export const ACTIVITY_ICON: Record<ActivityKind, string> = {
   output: "terminal-box",
   work: "file",
   skill: "magic-2",
+  guide: "book-2",
   pdf: "file",
   helper: "group",
   "helper-wait": "time",
   note: "chat-3",
 };
 /** Kinds whose line names a file, search or site, and has a plainer line when it doesn't. */
-const HAS_TARGET = new Set<ActivityKind>(["read", "write", "edit", "web", "page", "work", "skill", "helper"]);
+const HAS_TARGET = new Set<ActivityKind>(["read", "write", "edit", "web", "page", "work", "skill", "guide", "helper"]);
 
 /** One line of activity in the user's language: "Leggo note.txt". */
 export function useActivityText() {
   const t = useT();
-  return (a: Activity) =>
+  const lang = useContext(LanguageContext);
+  const words = (a: Activity) =>
     HAS_TARGET.has(a.kind) && !a.target
       ? t(`activity.${a.kind}.any` as MessageKey)
       : // A built-in guide is recorded as @word; the line says word.
         t(`activity.${a.kind}` as MessageKey, { target: (a.target ?? "").replace(/^@/, "") });
+  // An article is recorded by its id, and its line says its title.
+  return (a: Activity) =>
+    a.kind !== "guide"
+      ? words(a)
+      : a.target === NEWS
+        ? t("activity.guide.news")
+        : words({ ...a, target: a.target && guideTitle(a.target, lang) });
 }
 
 /**
@@ -370,12 +410,15 @@ const LIVE_LINES = 5;
 function ActivityLog({
   activity,
   live,
+  folded = false,
   waiting,
   debug = null,
   thinking = "",
 }: {
   activity: Activity[];
   live: boolean;
+  /** Stays folded while the agent works, too: a deep research (#124) shows what it's doing on its questions. */
+  folded?: boolean;
   /** What the agent waits for from the user, as the last line: it's what it's doing now. */
   waiting?: "question" | "approval";
   /** The task's debug log, while debug is on: each line with calls in it opens onto them. */
@@ -387,7 +430,7 @@ function ActivityLog({
   const say = useActivityText();
   // Unless the user chose, it's open while the agent works and folded once it's done.
   const [chosen, setChosen] = useState<boolean | null>(null);
-  const open = chosen ?? live;
+  const open = chosen ?? (live && !folded);
   // The lines whose technical detail is open, by key.
   const [details, setDetails] = useState<ReadonlySet<string>>(() => new Set());
   const toggle = (key: string) =>
@@ -485,6 +528,23 @@ function Checks({ title, items, icon }: { title: string; items: ReviewItem[]; ic
           <span />
         </div>
       ))}
+    </>
+  );
+}
+
+/** The work against the brief: what was asked, what the AI decided and what to check. `children`: the button beside it. */
+export function BriefCheck({ review, children }: { review: Review; children?: ReactNode }) {
+  const t = useT();
+  return (
+    <>
+      <div className="check-h">
+        <b>{t("task.review")}</b>
+        <span className="grow" />
+        {children}
+      </div>
+      <Checks title={t("task.asked")} items={review.asked} icon="check" />
+      <Checks title={t("task.decided")} items={review.decided} icon="question" />
+      <Checks title={t("task.checkYourself")} items={review.checkYourself} icon="eye-2" />
     </>
   );
 }
@@ -1149,6 +1209,7 @@ export function Task({
   debug = false,
   onAnswer,
   onFollowUp,
+  onResearch,
   onSaveCopy,
   onDecide,
   onRestore,
@@ -1156,6 +1217,8 @@ export function Task({
   onResume,
   onStartSaved,
   onMarkReviewed,
+  suggestion = null,
+  onCloseSuggestion,
   onOpenProject,
   onOpenSettings,
   onError,
@@ -1187,7 +1250,9 @@ export function Task({
   /** Resolves true once the answer is sent, false when it failed and the draft should stay. */
   onAnswer: (answers: Answer[], files: string[]) => Promise<boolean>;
   /** Resolves true once the instruction is sent, false when it failed and the box should keep it. */
-  onFollowUp: (text: string, files: string[]) => Promise<boolean>;
+  onFollowUp: (text: string, files: string[], research?: boolean) => Promise<boolean>;
+  /** Runs something its deep research does (#124), and shows the app's alert when it's refused. */
+  onResearch: (run: () => Promise<TaskT>) => Promise<unknown>;
   onSaveCopy: () => Promise<SaveResult | null>;
   onDecide: (decision: Decision) => Promise<unknown>;
   onRestore: (path: string) => Promise<unknown>;
@@ -1199,6 +1264,10 @@ export function Task({
   onStartSaved: (projectId: string | null) => void;
   /** Marks the finished work as looked at, so it's no longer "to review". */
   onMarkReviewed: () => void;
+  /** The section to suggest under the finished work (#222), or null for none. */
+  suggestion?: Suggestion | null;
+  /** The user closed the line: that section is never suggested again. */
+  onCloseSuggestion?: () => void;
   onOpenProject: () => void;
   /**
    * Opens Settings at the AI accounts, for a task whose AI needs a new sign-in, or with `ai` at that AI's Update button,
@@ -1272,6 +1341,9 @@ export function Task({
   const [message, setMessage] = useUnsent(`${task.id}:message`, "");
   // The skill picked with "/" for the next message, by its folder name.
   const [skillPicked, setSkillPicked] = useUnsent(`${task.id}:skillPicked`, "");
+  // The next message asks for a deep research (#124), picked with "/".
+  const [asResearch, setAsResearch] = useUnsent(`${task.id}:research`, false);
+  const planDraft = usePlanDraft(api, task, onError);
   // The "Report this result" card.
   const [reporting, setReporting] = useState(false);
   // A double-click on the title renames it here, wherever the menu bar's Rename would.
@@ -1369,7 +1441,11 @@ export function Task({
     else requestAnimationFrame(scroll);
   };
   const current = task.steps.findIndex((s) => s.status === "in_progress");
-  const live = task.status === "running" || task.status === "needs-you";
+  // The plan of a deep research waits for the user, but nothing is under way: they can write in the box as they like.
+  const planning = planOpen(task);
+  const live = (task.status === "running" || task.status === "needs-you") && !planning;
+  // A deep research that stopped early ends in a card with the ways to go on.
+  const stopCard = researchCard(task) !== null;
   // When a run ends, its file and review come in under its last answer, and the bottom of the page would show them
   // first. The answer is what to read first, so its start goes to the top of the page, unless the user scrolled away.
   // A run can end in the same update that brings its last messages, so either counts.
@@ -1393,6 +1469,8 @@ export function Task({
       follow();
     }
     if (!ended || !el) return;
+    // The card is what to read then, and it's at the end.
+    if (stopCard) return follow();
     const last = [...el.querySelectorAll<HTMLElement>(".col > :is(.msg, .answered:not(.activity))")].at(-1);
     // A run that ended without an answer has the user's own message or answers last.
     if (!last || last.matches(".mine, .answered")) return;
@@ -1402,7 +1480,7 @@ export function Task({
     if (!pinned.current && top > box.bottom) return;
     settled.current = true;
     el.scrollTop += top - box.top - 16;
-  }, [live, task.messages.length, sentLast, follow]);
+  }, [live, task.messages.length, sentLast, stopCard, follow]);
   // A task opened after its run ended shows its end: the last answer, the file and the check. The preview loads after
   // the first paint and grows the page, so the page keeps to its end until the user scrolls up, clicks or types in it,
   // or a run starts. After a click, what grows is what the user opened, such as the folded turn, and stays in view.
@@ -1474,6 +1552,7 @@ export function Task({
         setSkillPicked(skill ?? "");
         onSkill(skill);
       }),
+    first: mayResearch(task) && !asResearch && !live ? [researchAction(t, () => setAsResearch(true))] : [],
     actions: [
       ...(quick ? (live ? [] : [menuAction(t, "move")]) : [menuAction(t, "model", "box.modelChange")]),
       ...(onMakeSkill && skillFrom(task) === "ready"
@@ -1504,6 +1583,11 @@ export function Task({
       : null;
   const openPointed = (path: string) => void api.files.open(task.id, path).catch(onError);
   const waiting = task.question ? "question" : task.approval ? "approval" : undefined;
+  // What the AI is reading now, on the question of the research it's working on.
+  const say = useActivityText();
+  const doing = task.activity?.findLast((a) => a.kind === "web" || a.kind === "page" || a.kind === "read");
+  const reading = task.status === "running" && doing && doing === task.activity?.at(-1) ? say(doing) : undefined;
+  const researching = task.research?.phase === "running";
   // The check is on finished work: while it runs or waits on the user, it isn't finished. An answer in the chat has
   // nothing to check against the brief: the check is for files it made.
   const checked = task.review && !live && made.length > 0 ? task.review : null;
@@ -1529,6 +1613,7 @@ export function Task({
             <div className="you">
               {m.text && <BoxText text={m.text} folder={task.workdir} onOpenFile={openPointed} />}
               <AttachedFiles paths={m.attachments} />
+              {m.research && <ResearchMark />}
             </div>
             {m.text && <BoxCopy text={m.text} folder={task.workdir} at={m.at} />}
           </div>
@@ -1537,6 +1622,7 @@ export function Task({
         ) : (
           <AgentMessage text={m.text} at={m.at} />
         )}
+        {m.guide && <FromGuide ids={m.guide} />}
       </Fragment>
     );
   };
@@ -1722,6 +1808,7 @@ export function Task({
                   <div className="you">
                     {task.brief && <BoxText text={task.brief} folder={task.workdir} onOpenFile={openPointed} />}
                     <AttachedFiles paths={task.messages[0]?.attachments ?? firstFiles(task)} />
+                    {task.messages[0]?.research && <ResearchMark />}
                   </div>
                   {task.brief && (
                     <BoxCopy text={task.brief} folder={task.workdir} at={task.messages[0]?.at ?? task.createdAt} />
@@ -1744,12 +1831,21 @@ export function Task({
                     key="tail"
                     activity={tail}
                     live={live}
+                    folded={researching}
                     waiting={waiting}
                     debug={log}
                     thinking={thinkingAfter(tail)}
                   />
                 )}
                 {draft && <TypedMessage key={`draft-${end}`} text={draft} onShown={followDraft} />}
+                {planDraft && <ResearchPlanCard api={api} task={task} project={project} draft={planDraft} />}
+                <ResearchRunView api={api} task={task} reading={reading} />
+                <ResearchCard
+                  api={api}
+                  task={task}
+                  onAct={(action) => onResearch(() => api.research.act(task.id, action))}
+                  onGrow={follow}
+                />
                 {/* A follow-up hides the earlier turn's preview until it ends, so the preview isn't left under the new
                     instruction as if this turn had made it. */}
                 {previewed.length > 0 && !(live && runStart > 0 && pickedInRun !== runStart) && (
@@ -1803,9 +1899,10 @@ export function Task({
                       </button>
                     </div>
                   ) : (
-                    <p className="agent t3">{t("task.stopped")}</p>
+                    !stopCard && <p className="agent t3">{t("task.stopped")}</p>
                   ))}
                 {task.status === "failed" &&
+                  !task.research?.hold &&
                   (task.sandboxNotReady ? (
                     // The sandbox couldn't start, so the notice says what to install instead of the plain sentence.
                     <TaskSandboxNotice
@@ -1838,22 +1935,22 @@ export function Task({
                       </div>
                     </div>
                   ) : (
-                    <p className="agent failure">{t("task.failed", { error: task.error ?? "" })}</p>
+                    <div className="agent">
+                      <p className="failure">{t("task.failed", { error: task.error ?? "" })}</p>
+                      <GuideHelp on="taskFailed" />
+                    </div>
                   ))}
                 {checked ? (
-                  <>
-                    <div className="check-h">
-                      <b>{t("task.review")}</b>
-                      <span className="grow" />
-                      {reviewButton}
-                    </div>
-                    <Checks title={t("task.asked")} items={checked.asked} icon="check" />
-                    <Checks title={t("task.decided")} items={checked.decided} icon="question" />
-                    <Checks title={t("task.checkYourself")} items={checked.checkYourself} icon="eye-2" />
-                  </>
+                  <BriefCheck review={checked}>{reviewButton}</BriefCheck>
                 ) : (
                   // Work with no check to read, such as an answer in the chat, is marked reviewed at its end.
                   reviewButton && <div className="agent row reviewed-row">{reviewButton}</div>
+                )}
+                {task.research && !live && (
+                  <ResearchChecks research={task.research} follows={!!checked?.checkYourself.length} />
+                )}
+                {suggestion && onCloseSuggestion && (
+                  <SuggestionLine suggestion={suggestion} onClose={onCloseSuggestion} />
                 )}
               </div>
               {/* In the scroller, held at its bottom: the page scrolls under the composer, and so does the scrollbar. */}
@@ -1878,35 +1975,68 @@ export function Task({
                   ) : task.approval ? (
                     <ApprovalCard approval={task.approval} t={t} onDecide={onDecide} />
                   ) : (
-                    <Composer
-                      value={message}
-                      onChange={setMessage}
-                      onSubmit={() => {
-                        // One at a time: copying the files takes a moment, and a second Send would run it twice.
-                        if (followSending.current) return;
-                        followSending.current = true;
-                        // Cleared once it's sent, unless the user changed them meanwhile, so a failed send keeps both.
-                        const text = message;
-                        const files = messageFiles;
-                        void onFollowUp(text.trim(), files).then((sent) => {
-                          followSending.current = false;
-                          if (!sent) return;
-                          dropSent(`${task.id}:message`, text);
-                          dropSent(`${task.id}:messageFiles`, files);
-                          dropSent(`${task.id}:skillPicked`, skillPicked);
-                          setSkillPicked((current) => (current === skillPicked ? "" : current));
-                          setMessage((current) => (current === text ? "" : current));
-                          setMessageFiles((current) => (current === files ? [] : current));
-                        });
-                      }}
-                      label={live ? t("composer.busy") : quick ? t("composer.another") : t("composer.followup")}
-                      offers={offers}
-                      skill={nextSkill}
-                      sendLabel={t("composer.send")}
-                      sendOff={live}
-                      minHeight={44}
-                      attach={attach(messageFiles, setMessageFiles)}
-                    />
+                    <>
+                      {planDraft && (
+                        <ResearchStartRow
+                          draft={planDraft}
+                          onStart={(plan) => onResearch(() => api.research.start(task.id, plan))}
+                          onCancel={() => onResearch(() => api.research.act(task.id, "cancel"))}
+                        />
+                      )}
+                      <Composer
+                        value={message}
+                        onChange={setMessage}
+                        onSubmit={() => {
+                          // One at a time: copying the files takes a moment, and a second Send would run it twice.
+                          if (followSending.current) return;
+                          followSending.current = true;
+                          // Cleared once it's sent, unless the user changed them meanwhile, so a failed send keeps both.
+                          const text = message;
+                          const files = messageFiles;
+                          // The AI changes the plan as it reads on the card, so what was typed there goes first.
+                          const saved = planDraft ? planDraft.flush() : Promise.resolve(true);
+                          const send = () =>
+                            asResearch ? onFollowUp(text.trim(), files, true) : onFollowUp(text.trim(), files);
+                          void saved
+                            .then((ok) => ok && send())
+                            .then((sent) => {
+                              followSending.current = false;
+                              if (!sent) return;
+                              dropSent(`${task.id}:research`, asResearch);
+                              setAsResearch(false);
+                              dropSent(`${task.id}:message`, text);
+                              dropSent(`${task.id}:messageFiles`, files);
+                              dropSent(`${task.id}:skillPicked`, skillPicked);
+                              setSkillPicked((current) => (current === skillPicked ? "" : current));
+                              setMessage((current) => (current === text ? "" : current));
+                              setMessageFiles((current) => (current === files ? [] : current));
+                            });
+                        }}
+                        label={
+                          live
+                            ? t("composer.busy")
+                            : planning
+                              ? t("research.plan.change")
+                              : quick
+                                ? t("composer.another")
+                                : t("composer.followup")
+                        }
+                        offers={offers}
+                        hint={planning ? t("research.plan.change") : undefined}
+                        skill={nextSkill}
+                        research={
+                          asResearch && mayResearch(task)
+                            ? { onRemove: () => setAsResearch(false) }
+                            : task.research?.phase === "plan" && !planning && !live
+                              ? { onRemove: () => void onResearch(() => api.research.act(task.id, "cancel")) }
+                              : null
+                        }
+                        sendLabel={t("composer.send")}
+                        sendOff={live}
+                        minHeight={44}
+                        attach={attach(messageFiles, setMessageFiles)}
+                      />
+                    </>
                   )}
                 </div>
               </div>
@@ -1924,6 +2054,7 @@ export function Task({
                 onError={onError}
                 skillTitles={skillTitles}
                 makeSkillRow={makeSkillRow}
+                sources={task.research && <ResearchSources research={task.research} />}
               />
             ) : (
               <aside className="rp">
@@ -1944,6 +2075,7 @@ export function Task({
                     )}
                   />
                   <WholeFolder api={api} task={task} busy={folderBusy} onError={onError} />
+                  {task.research && <ResearchSources research={task.research} />}
                   {used.length > 0 && <h3>{t("task.used")}</h3>}
                   {used.map(({ path, attached }) => (
                     <FileLine key={path} path={path} sub={attached ? t("task.attachedFile") : undefined} />
@@ -2023,11 +2155,13 @@ function DraftEditor({
   const [files, setFiles] = useState(task.attachments);
   const [projectId, setProjectId] = useState(task.projectId);
   const [skill, setSkill] = useState(task.skill ?? null);
+  const [research, setResearch] = useState(researchOpen(task));
   // A skill that isn't on in the project picked now goes back to the AI's choice.
   const given = skill !== null && skills && choosable(skills, projectId).some((s) => s.id === skill) ? skill : null;
   const changed =
     brief.trim() !== task.brief ||
     projectId !== task.projectId ||
+    research !== researchOpen(task) ||
     (skills !== undefined && given !== (task.skill ?? null)) ||
     files.length !== task.attachments.length ||
     files.some((f, i) => f !== task.attachments[i]);
@@ -2039,7 +2173,13 @@ function DraftEditor({
     try {
       // Without the button, the skill saved on the task stays as it is.
       const kept = skills ? given : (task.skill ?? null);
-      return await onSave({ brief: brief.trim(), projectId, attachments: files, ...(kept ? { skill: kept } : {}) });
+      return await onSave({
+        brief: brief.trim(),
+        projectId,
+        attachments: files,
+        ...(kept ? { skill: kept } : {}),
+        ...(research ? { research } : {}),
+      });
     } finally {
       busy.current = false;
     }
@@ -2058,7 +2198,11 @@ function DraftEditor({
           onChange={setBrief}
           onSubmit={() => void start()}
           label={t("composer.placeholder")}
-          offers={offers(projectId, given, setSkill)}
+          offers={{
+            ...offers(projectId, given, setSkill),
+            first: research ? [] : [researchAction(t, () => setResearch(true))],
+          }}
+          research={research ? { onRemove: () => setResearch(false) } : null}
           attach={attach(files, setFiles)}
           sendLabel={t("board.start")}
           onSaveLater={() => void save()}

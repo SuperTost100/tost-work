@@ -204,3 +204,63 @@ describe("noteText", () => {
     expect(long.endsWith("…")).toBe(true);
   });
 });
+
+describe("reading the app's guide", () => {
+  const articles = "/Applications/Tost Work.app/Contents/Resources/guide";
+  const list = "/Users/g/Library/Application Support/Tost Work/guide";
+  const folders = [articles, list];
+  const targets = (name: string, input: unknown, at = folders) =>
+    activitiesOf(name, input, undefined, at).map((line) => (line.kind === "guide" ? (line.target ?? "list") : null));
+  const bash = (command: string) => targets("command", { command: `/bin/bash -lc "${command}"` });
+
+  it("names the article Claude Code opens, What's new, and the list of articles", () => {
+    expect(targets("Read", { file_path: `${articles}/it/restore.md` })).toEqual(["restore"]);
+    expect(targets("Read", { file_path: `${list}/news.md` })).toEqual(["@news"]);
+    expect(targets("Read", { file_path: `${list}/guide.md` })).toEqual(["list"]);
+    expect(targets("Grep", { pattern: "print", path: articles })).toEqual(["list"]);
+  });
+
+  it("names every article a command reads, however it writes the path", () => {
+    expect(bash(`cat '${articles}/en/restore.md' '${articles}/en/where.md'`)).toEqual(["restore", "where"]);
+    expect(bash(`cat ${list.replace(/[\\ ]/g, "\\$&")}/guide.md`)).toEqual(["list"]);
+    expect(bash(`cd '${articles}/en' && sed -n '1,80p' jobs.md`)).toEqual(["jobs"]);
+    expect(bash(`cat '${articles}/en/'{jobs,missed}.md`)).toEqual(["jobs", "missed"]);
+    expect(bash(`rg -n print '${articles}/en'`)).toEqual(["list"]);
+    const windows = ["C:\\Program Files\\Tost Work\\resources\\guide"];
+    expect(
+      targets(
+        "command",
+        { command: "Get-Content 'c:\\Program Files\\Tost Work\\resources\\guide\\en\\skill.md'" },
+        windows,
+      ),
+    ).toEqual(["skill"]);
+  });
+
+  it("doesn't count an article a command only names", () => {
+    expect(bash(`test -f '${articles}/en/jobs.md' && cat '${articles}/en/restore.md'`)).toEqual(["restore"]);
+    expect(bash(`test -f '${articles}/en/jobs.md' && cat /w/notes.txt`)).toEqual([null]);
+    expect(bash(`cat '${articles}/en/restore.md'; cat /w/jobs.md`)).toEqual(["restore"]);
+  });
+
+  it("follows a command into the guide's folder", () => {
+    expect(bash(`cd '${articles}/en' && rg -n print`)).toEqual(["list"]);
+    expect(bash(`G='${articles}/en'; cat $G/restore.md`)).toEqual(["restore"]);
+    expect(targets("command", { command: "cat restore.md", cwd: `${articles}/en` })).toEqual(["restore"]);
+  });
+
+  it("keeps the skills a command reads beside the guide", () => {
+    const command = `cat '${articles}/en/restore.md' /docs/Skills/voice/SKILL.md`;
+    expect(activitiesOf("Bash", { command }, undefined, folders)).toEqual([
+      { kind: "guide", target: "restore" },
+      { kind: "skill", target: "voice" },
+    ]);
+  });
+
+  it("leaves the user's own files and the other guides alone", () => {
+    expect(targets("Read", { file_path: "/w/guide/en/restore.md" })).toEqual([null]);
+    expect(targets("Read", { file_path: `${articles}-old/en/restore.md` })).toEqual([null]);
+    expect(bash("cat jobs.md")).toEqual([null]);
+    expect(targets("Read", { file_path: `${articles}/en/restore.md` }, [])).toEqual([null]);
+    expect(targets("mcp:tost_work/submit_review", { how: `${articles}/en/jobs.md` })).toEqual([]);
+  });
+});

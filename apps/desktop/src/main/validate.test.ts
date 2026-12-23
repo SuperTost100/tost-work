@@ -33,6 +33,8 @@ describe("taskInput", () => {
   it("takes the skill chosen for the task, one of the user's by folder name", () => {
     expect(taskInput({ brief: "Sum up", skill: "proposals" }).skill).toBe("proposals");
     expect(taskInput({ brief: "Sum up", skill: null })).not.toHaveProperty("skill");
+    expect(taskInput({ brief: "Sum up", research: true }).research).toBe(true);
+    expect(taskInput({ brief: "Sum up", research: "yes" })).not.toHaveProperty("research");
     for (const skill of ["@word", "../proposals", "a/b", ".hidden", "", 3])
       expect(() => taskInput({ brief: "Sum up", skill })).toThrow();
     // Any name a folder can have, up to 255 characters.
@@ -250,6 +252,13 @@ describe("settingsPatch", () => {
     expect(() => settingsPatch({ openAtLogin: "yes" })).toThrow(/true or false/);
     expect(() => settingsPatch({ sidebarHidden: 1 })).toThrow(/true or false/);
     expect(() => settingsPatch({ fewerQuestions: "on" })).toThrow(/true or false/);
+    expect(settingsPatch({ suggestions: false, suggestionsClosed: ["jobs"] })).toEqual({
+      suggestions: false,
+      suggestionsClosed: ["jobs"],
+    });
+    expect(() => settingsPatch({ suggestions: 1 })).toThrow(/true or false/);
+    expect(() => settingsPatch({ suggestionsClosed: ["board"] })).toThrow(/can be suggested/);
+    expect(() => settingsPatch({ suggestionsClosed: "jobs" })).toThrow(/can be suggested/);
   });
 
   it("takes the limits on earlier versions, only the ones Settings offers", () => {

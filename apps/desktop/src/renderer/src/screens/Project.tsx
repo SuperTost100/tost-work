@@ -1,6 +1,7 @@
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { messageHtml, messagePlain } from "@/components/AgentMessage";
 import { type Attachments, Composer } from "@/components/Composer";
+import { GuideHelp } from "@/components/GuideHelp";
 import { TaskTag } from "@/components/TaskTag";
 import type { BoxOffers } from "@/lib/boxList";
 import { Icon } from "@/lib/Icon";
@@ -30,6 +31,7 @@ export function Project({
   modelPicker,
   skillPicker,
   offers,
+  research,
   projectAi,
   folderThere,
   onChooseFolder,
@@ -68,6 +70,8 @@ export function Project({
   skillPicker?: React.ReactNode;
   /** What "/" and "@" list in the box. */
   offers?: BoxOffers;
+  /** The task about to start is a deep research (#124). */
+  research?: { onRemove: () => void } | null;
   /** The row with the AI the project's new tasks start on. */
   projectAi?: React.ReactNode;
   /** Whether the project's folder is there. Missing in a window without the app behind it. */
@@ -142,6 +146,7 @@ export function Project({
               onSubmit={onStart}
               label={t("composer.newIn", { name: project.name })}
               offers={offers}
+              research={research}
               attach={attach}
               sendLabel={t("composer.start")}
               minHeight={56}
@@ -244,6 +249,7 @@ export function Project({
                 </span>
                 {/* Always in the page, so a screen reader hears the warning when it appears. */}
                 <span role="status">{folderGone && <span className="v gone">{t("project.folderMissing")}</span>}</span>
+                {folderGone && <GuideHelp on="folderGone" />}
               </span>
               {folderGone && (
                 <button type="button" className="act" onClick={onChooseFolder}>

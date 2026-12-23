@@ -19,6 +19,7 @@ const PROFILE_LANGUAGE =
 /** The parts of resources/instructions.md, by heading, in the order the file has them. */
 export const PARTS = [
   "Every task",
+  "Questions about Tost Work",
   "In a project",
   "In a quick edit",
   "Moved into a project",
@@ -82,6 +83,13 @@ export function fewerQuestionsNote(on: boolean): string {
     ? `Note from Tost Work: from this message on, this applies.\n${fill(PART["Fewer questions"], {})}`
     : 'Note from Tost Work: the user turned off "Ask fewer questions". From this message on, ask them as rule 4 says when real choices are open.';
 }
+
+/**
+ * What a follow-up adds when its conversation began before Tost Work had a guide for the AI (#222), or in a run that
+ * couldn't give it: a resumed conversation keeps the instructions it began with.
+ */
+export const guideNote = (index: string): string =>
+  `Note from Tost Work: from this message on, this applies. Don't mention this note to the user.\n${fill(PART["Questions about Tost Work"], { guide: index })}`;
 
 /** The built-in guides the Office part names, by folder name. */
 export const GUIDES = ["word", "excel", "powerpoint", "pdf", "email"] as const;
@@ -281,7 +289,8 @@ export function movedNote(moved: NonNullable<Task["moved"]>, project: Project, f
  * parts, below its rules, and before the project's instructions. `documents.off` names the guides switched off in the
  * task's project, by folder name, which the AI is told to leave out. The skill marked `chosen` is the one the user
  * chose for the task, whose text comes with it and which the AI is told to follow. `fewerQuestions` is the switch in Settings; a trial
- * asks nothing anyway, so it's left out there.
+ * asks nothing anyway, so it's left out there. `guide` is the list of the app's guide's articles (guide.ts), null when
+ * the run has none.
  */
 export function instructionsFor(
   task: Task,
@@ -297,9 +306,11 @@ export function instructionsFor(
   folderFiles: FolderFile[] = [],
   trial = false,
   fewerQuestions = false,
+  guide: string | null = null,
 ): string {
   const parts = [
     fill(PART["Every task"], { language: LANGUAGE_NAMES[language] }),
+    ...(guide ? [fill(PART["Questions about Tost Work"], { guide })] : []),
     project
       ? fill(PART["In a project"], { project: project.name, folder: task.workdir })
       : fill(PART["In a quick edit"], { folder: task.workdir }),

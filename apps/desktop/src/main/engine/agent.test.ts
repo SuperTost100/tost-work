@@ -2,10 +2,11 @@
 import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { FunnelEvent, RunRequest } from "cli-funnel";
+import type { ApprovalRequest, FunnelEvent, RunRequest } from "cli-funnel";
 import { describe, expect, it, vi } from "vitest";
 import type { Decision, EngineEvent, Level, Project, Skill, Task } from "../../shared/model";
 import { applyEvent } from "../../shared/reduce";
+import { newResearch, planFrom, type Research, startedResearch } from "../../shared/research";
 import type { SandboxReadiness } from "../../shared/sandbox";
 import { SkillFolder } from "../skills";
 import { CliTooOld, SandboxNotReady, UserError } from "../userError";
@@ -21,6 +22,7 @@ import {
   isSignInError,
   outside,
 } from "./agent";
+import type { RunContext } from "./engine";
 
 /** A hook check that passes, for engines whose Codex runs aren't about the hook. */
 const PASSES = { codexHook: async () => {} };
@@ -1475,6 +1477,207 @@ describe("AgentEngine with the document tools", () => {
     },
   );
 
+  describe.each(["codex", "claude"] as const)("the app's guide on %s", (provider) => {
+    const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
+    const GUIDE = { index: "/data/guide/guide.md", folders: ["/app/guide", "/data/guide"] };
+    const told = "open /data/guide/guide.md before you answer";
+    /** What the AI does in a run: the files it opens, and the review it sends with a section. */
+    interface Does {
+      reads?: string[];
+      /** The reads that don't work. */
+      fails?: string[];
+      /** The reads are a subagent's. */
+      helper?: boolean;
+      suggests?: "jobs" | "skills";
+      asks?: boolean;
+    }
+    const start = async (
+      over: Partial<Task> = {},
+      options: NonNullable<ConstructorParameters<typeof AgentEngine>[2]> = {},
+    ) => {
+      const work = await mkdtemp(join(tmpdir(), "tw-guide-run-"));
+      let current: Task = task({ workdir: work, provider, model, messages: [], ...over });
+      let does: Does = {};
+      let allowed: ("jobs" | "skills")[] = ["jobs", "skills"];
+      const offered: string[][] = [];
+      const decisions: unknown[] = [];
+      const { funnel, inputs } = fakeFunnel(async (input, emit) => {
+        emit({ type: "session", sessionId: "s1" } as FunnelEvent);
+        const sub = does.helper ? { parentId: "a1", agent: "general-purpose" } : {};
+        for (const [n, path] of (does.reads ?? []).entries()) {
+          const id = `read-${n}`;
+          if (provider === "codex") {
+            const answer = await engine.gate(current.id, step("Bash", { command: `cat ${path}` }, work, id));
+            decisions.push(answer.decision);
+            emit({
+              type: "tool.start",
+              id,
+              name: "command",
+              input: { command: `cat ${path}`, cwd: work },
+              ...sub,
+            } as FunnelEvent);
+          } else {
+            const request = { id, tool: "Read", input: { file_path: path } } as unknown as ApprovalRequest;
+            decisions.push(await input.onApproval?.(request));
+            emit({ type: "tool.start", id, name: "Read", input: { file_path: path }, ...sub } as FunnelEvent);
+          }
+          const failed = does.fails?.includes(path);
+          emit({
+            type: "tool.end",
+            id,
+            ...(failed ? { error: "No such file" } : { output: "…" }),
+            ...sub,
+          } as FunnelEvent);
+        }
+        if (does.asks) await engine.ask(current.id, [{ text: "Which one?", options: [] }]);
+        await engine.review(current.id, { asked: [], decided: [], checkYourself: [] });
+        const { suggests } = does;
+        if (suggests) {
+          const name = suggests === "jobs" ? "Jobs" : "Skills";
+          engine.suggest(current.id, { section: suggests, ask: "Do you do this often?", how: `${name} can help.` });
+        }
+        return { text: "Done" };
+      });
+      const engine: AgentEngine = new AgentEngine(funnel, () => "en", {
+        ...PASSES,
+        guide: async () => GUIDE,
+        suggested: () => allowed,
+        ...options,
+      });
+      engine.attachTools({
+        open: (_id, sections = []) => {
+          offered.push(sections.map((s) => `${s.section}: ${s.name}`));
+          return { url: "http://127.0.0.1:1/mcp", token: "tok" };
+        },
+        close: () => {},
+      });
+      const send = async (text: string, now: Does = {}, trial?: RunContext["trial"]) => {
+        does = now;
+        const first = !current.messages.length;
+        const at = "2026-12-23T10:00:00.000Z";
+        current = {
+          ...current,
+          status: "running",
+          messages: [...current.messages, { from: "user", text, at, ...(first ? {} : { followUp: true }) }],
+        };
+        const signal = new AbortController().signal;
+        const followUp = first && !current.sessionId ? null : text;
+        for await (const e of engine.run({ task: current, project: null, workdir: work, followUp, signal, trial }))
+          current = applyEvent(current, e, at);
+        const { prompt = "", system = "" } = inputs.at(-1) ?? {};
+        return { prompt, system, task: current };
+      };
+      return { send, offered, decisions, allow: (sections: typeof allowed) => (allowed = sections) };
+    };
+
+    it("comes with the instructions, is read without asking, and names the articles under the answer", async () => {
+      const { send, decisions } = await start();
+      const reads = ["/data/guide/guide.md", "/app/guide/en/restore.md"];
+      const { system, prompt, task: done } = await send("How do I put a file back?", { reads });
+      expect(system).toContain(told);
+      expect(prompt).not.toContain("Note from Tost Work");
+      expect(decisions).toEqual(["allow", "allow"]);
+      expect(done.activity?.map((a) => [a.kind, a.target])).toEqual([
+        ["guide", undefined],
+        ["guide", "restore"],
+      ]);
+      expect(done.messages.at(-1)?.guide).toEqual(["restore"]);
+      expect(done).toMatchObject({ status: "done", guideTold: true });
+      expect(done.approval).toBeNull();
+      expect(done.reviewedAt).toBeTruthy();
+    });
+
+    it("names no article whose read failed, though the question was about the app", async () => {
+      const { send } = await start();
+      const reads = ["/app/guide/en/restore.md", "/app/guide/en/where.md"];
+      const { task: done } = await send("How do I put a file back?", { reads, fails: [reads[0] as string] });
+      expect(done.messages.at(-1)?.guide).toEqual(["where"]);
+      const { task: none } = await (await start()).send("How do I put a file back?", { reads, fails: reads });
+      expect(none.messages.at(-1)).not.toHaveProperty("guide");
+      expect(none.activity?.map((a) => [a.kind, a.target])).toEqual([["guide", undefined]]);
+    });
+
+    it("counts what a subagent reads of it, and not the subagent's other steps", async () => {
+      const { send } = await start();
+      const reads = ["/app/guide/en/restore.md", "/w/notes.txt"];
+      const { task: done } = await send("How do I put a file back?", { reads, helper: true, suggests: "jobs" });
+      expect(done.messages.at(-1)?.guide).toEqual(["restore"]);
+      expect(done.activity?.map((a) => a.kind)).toEqual(["guide"]);
+      expect(done.suggestion).toBeUndefined();
+    });
+
+    it("is told once to a conversation from before it, and not again", async () => {
+      const { send } = await start({ sessionId: "old" });
+      const first = await send("How do I put a file back?");
+      expect(first.prompt).toMatch(/^How do I put a file back\?\n\nNote from Tost Work: from this message on/);
+      expect(first.prompt).toContain(told);
+      expect(await send("Thanks")).toMatchObject({ prompt: "Thanks" });
+    });
+
+    it("never breaks a task when it can't be written", async () => {
+      const { send } = await start({}, { guide: () => Promise.reject(new Error("EACCES")) });
+      const { system, task: done } = await send("Write the proposal");
+      expect(system).not.toContain("When the user asks about Tost Work itself");
+      expect(done.status).toBe("done");
+      expect(done.guideTold).toBeUndefined();
+    });
+
+    it("puts a suggested section on the task as the run ends, once for the whole task", async () => {
+      const { send, offered } = await start();
+      const first = await send("Write this month's summary", { suggests: "jobs" });
+      expect(offered[0]).toEqual(["jobs: Jobs", "skills: Skills"]);
+      expect(first.task.suggestion).toEqual({
+        section: "jobs",
+        ask: "Do you do this often?",
+        how: "Jobs can help.",
+      });
+      const second = await send("And shorter", { suggests: "skills" });
+      expect(offered[1]).toEqual([]);
+      expect(second.task.suggestion?.section).toBe("jobs");
+    });
+
+    it("suggests nothing when the settings don't allow it, also when they changed while it worked", async () => {
+      const off = await start();
+      off.allow([]);
+      expect((await off.send("Write it", { suggests: "jobs" })).task.suggestion).toBeUndefined();
+      const skills = await start();
+      skills.allow(["skills"]);
+      expect((await skills.send("Write it", { suggests: "jobs" })).task.suggestion).toBeUndefined();
+      let calls = 0;
+      const meanwhile = await start({}, { suggested: () => (calls++ ? [] : ["jobs"]) });
+      expect((await meanwhile.send("Write it", { suggests: "jobs" })).task.suggestion).toBeUndefined();
+      expect(meanwhile.offered[0]).toEqual(["jobs: Jobs"]);
+    });
+
+    it("suggests nothing on a job's run, in a trial, or while it waits for the user", async () => {
+      const job = await start({ jobId: "j1" });
+      expect((await job.send("Write it", { suggests: "jobs" })).task.suggestion).toBeUndefined();
+      expect(job.offered[0]).toEqual([]);
+      const trial = await start();
+      const skill = { id: "x", title: "X", description: "", steps: "Do it", folder: "/skills/x" };
+      const tried = await trial.send("Write it", { suggests: "jobs" }, { skill });
+      expect(tried.task.suggestion).toBeUndefined();
+      expect(tried.system).not.toContain(told);
+      expect(trial.offered[0]).toEqual([]);
+      const asking = await start();
+      const waiting = await asking.send("Write it", { suggests: "jobs", asks: true });
+      expect(waiting.task).toMatchObject({ status: "needs-you" });
+      expect(waiting.task.suggestion).toBeUndefined();
+    });
+
+    it("suggests nothing after an answer about the app, nor Skills for work that followed one", async () => {
+      const about = await start();
+      const answered = await about.send("Can it run monthly?", { reads: ["/app/guide/en/jobs.md"], suggests: "jobs" });
+      expect(answered.task.suggestion).toBeUndefined();
+      const followed = await start();
+      const done = await followed.send("Write it", { reads: ["/docs/Skills/voice/SKILL.md"], suggests: "skills" });
+      expect(done.task.skillsUsed).toEqual(["voice"]);
+      expect(done.task.suggestion).toBeUndefined();
+      await followed.send("Again", { suggests: "skills" });
+      expect(followed.offered[1]).toEqual(["jobs: Jobs"]);
+    });
+  });
+
   it.each(["codex", "claude"] as const)(
     "tells %s in a follow-up of the skill the user chose since, once, and when it's edited or given back",
     async (provider) => {
@@ -2069,6 +2272,7 @@ describe("deletesFiles", () => {
     expect(failed).toEqual({
       type: "failed",
       error: `Your ChatGPT plan has reached its usage limit, which resets on ${day} at 09:05. Send the task again after that.`,
+      hold: { why: "limit", until: later.toISOString() },
     });
 
     // Claude: its rate-limit event comes first, then the result's error. Today's reset shows only the time.
@@ -2097,6 +2301,7 @@ describe("deletesFiles", () => {
     expect(await runOn(wordsOnly, task())).toEqual({
       type: "failed",
       error: `Your ChatGPT plan has reached its usage limit, which resets on ${day} at 09:05. Send the task again after that.`,
+      hold: { why: "limit", until: later.toISOString() },
     });
 
     // No reset time at all: the sentence says to try later.
@@ -2107,6 +2312,7 @@ describe("deletesFiles", () => {
     expect(await runOn(noTime, task({ provider: "claude" }))).toEqual({
       type: "failed",
       error: "Your Claude plan has reached its usage limit. Send the task again once it resets.",
+      hold: { why: "limit" },
     });
 
     // A reset time already past says nothing about when.
@@ -2117,6 +2323,7 @@ describe("deletesFiles", () => {
     expect(await runOn(past, task({ provider: "claude" }))).toEqual({
       type: "failed",
       error: "Your Claude plan has reached its usage limit. Send the task again once it resets.",
+      hold: { why: "limit" },
     });
 
     // On the course key a limit is the key's, not a plan's: the words stay as the CLI wrote them.
@@ -3579,5 +3786,166 @@ describe("a task another AI takes over", () => {
     const handover = { provider: "codex" as const, model: "m", sessionId: "s1" };
     await run(task({ provider: "claude", messages, handover, sessionId: "s2" }), "Shorter");
     expect(inputs[0]).toMatchObject({ prompt: "Shorter", sessionId: "s2" });
+  });
+});
+
+describe("a deep research", () => {
+  const plan = planFrom({ questions: ["Prices", "Range"] });
+  if (!plan) throw new Error("no plan");
+  const planning: Research = { ...newResearch(), plan };
+  const running = startedResearch(planning, plan, "2026-12-23T14:00:00.000Z");
+  const codexSearch = (input?: RunRequest) => input?.providerOptions?.codex?.webSearch;
+  const claude = { provider: "claude", model: "claude-sonnet-5-5" } as const;
+
+  it("has no web search on ChatGPT until the user starts it, then reads the pages as they are now", async () => {
+    const { inputs, run } = setup(async () => ({ text: "ok" }));
+    await run(task({ research: newResearch() }));
+    await run(task({ research: planning }));
+    await run(task({ research: running }));
+    await run(task({ research: { ...running, wrapUp: true } }));
+    await run(task({ research: { ...running, plan: { ...plan, web: false, files: true } } }));
+    await run(task({ research: { ...planning, phase: "cancelled" } }));
+    expect(inputs.map(codexSearch)).toEqual(["disabled", "disabled", "live", "disabled", "disabled", "cached"]);
+    // The pages it opens are read from the lines Codex prints, so they're needed only while it searches.
+    expect(inputs.map((i) => i.verbose)).toEqual([false, false, true, false, false, false]);
+  });
+
+  it("has no web tools and no helpers on Claude until the user starts it", async () => {
+    const { inputs, run } = setup(async () => ({ text: "ok" }));
+    await run(task({ ...claude, research: planning }));
+    await run(task({ ...claude, research: running }));
+    await run(task({ ...claude, research: { ...running, wrapUp: true } }));
+    const off = inputs.map((i) =>
+      ["WebSearch", "WebFetch", "Agent"].filter((t) => i.providerOptions?.claude?.disallowedTools?.includes(t)),
+    );
+    expect(off).toEqual([["WebSearch", "WebFetch", "Agent"], [], ["WebSearch", "WebFetch"]]);
+  });
+
+  it("refuses a search, a helper, a command that writes and a new file before the start, on both AIs", async () => {
+    const answers: unknown[] = [];
+    const before = setup(async () => {
+      for (const s of [
+        step("web.run", { search_query: [{ q: "vans" }] }),
+        step("Bash", { command: "touch a.txt" }),
+        step("apply_patch", { command: patch("*** Add File: a.txt", "+a") }),
+        step("Bash", { command: "ls" }),
+      ])
+        answers.push(await before.engine.gate("t1", s));
+      return { text: "" };
+    });
+    await before.run(task({ research: planning }));
+    expect(answers).toEqual([
+      { decision: "deny", reason: expect.stringContaining("hasn't started") },
+      { decision: "deny", reason: expect.stringContaining("hasn't started") },
+      { decision: "deny", reason: expect.stringContaining("hasn't started") },
+      { decision: "allow" },
+    ]);
+    const claudeAnswers: unknown[] = [];
+    const ask = (tool: string, input: unknown) => ({ id: tool, tool, input, reason: "" }) as unknown as ApprovalRequest;
+    const { run, engine } = setup(async (input) => {
+      expect(await engine.makePdf("t1", "Offer.docx")).toContain("hasn't started");
+      claudeAnswers.push(await input.onApproval?.(ask("WebFetch", { url: "https://example.org/" })));
+      claudeAnswers.push(await input.onApproval?.(ask("Agent", { prompt: "Search" })));
+      return { text: "" };
+    });
+    await run(task({ ...claude, research: planning }));
+    expect(claudeAnswers).toEqual([
+      { decision: "deny", message: expect.stringContaining("hasn't started") },
+      { decision: "deny", message: expect.stringContaining("hasn't started") },
+    ]);
+  });
+
+  it("keeps the user's files as they are, without asking them, until the report is there", async () => {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), "tw-research-")));
+    try {
+      await writeFile(join(dir, "costs.csv"), "a");
+      const answers: unknown[] = [];
+      const of = (research: Research) => {
+        const made = setup(async () => {
+          answers.push(
+            await made.engine.gate(
+              "t1",
+              step(
+                "apply_patch",
+                {
+                  command: patch("*** Update File: costs.csv", "@@", "-a", "+b"),
+                },
+                dir,
+              ),
+            ),
+          );
+          return { text: "" };
+        });
+        return made;
+      };
+      const during = of(running);
+      await during.run(task({ workdir: dir, research: running }), null, dir);
+      expect(during.seen.some((e) => e.type === "approval")).toBe(false);
+      const kept = { decision: "deny", reason: expect.stringContaining("none of the user's files") };
+      expect(answers[0]).toEqual(kept);
+      // Code that writes one is refused too, and code that reads it into a new file of its own runs.
+      const code: unknown[] = [];
+      const coding = setup(async () => {
+        for (const python of [
+          "open('costs.csv', 'w').write('b')",
+          "open('sum.txt', 'w').write(open('costs.csv').read())",
+        ])
+          code.push(await coding.engine.gate("t1", step("Bash", { command: `python3 -c "${python}"` }, dir)));
+        return { text: "" };
+      });
+      await coding.run(task({ workdir: dir, research: running }), null, dir);
+      expect(code[0]).toEqual(kept);
+      expect(code[1]).not.toMatchObject({ decision: "deny" });
+      // After it the task is like any other: replacing a file asks first.
+      const ended: Research = { ...running, phase: "ended" };
+      const after = of(ended);
+      await after.run(task({ workdir: dir, research: ended }), null, dir);
+      expect(after.seen.some((e) => e.type === "approval")).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
+
+  it("tells the plan's limit and a lost connection apart from other failures, so it can go on later", async () => {
+    const until = new Date(Date.now() + 3_600_000).toISOString();
+    const limit = setup(async (_input, emit) => {
+      emit({ type: "limit", kind: "quota", detail: "Codex usage limit reached.", resetAt: until });
+      throw new Error("You’ve hit your usage limit.");
+    });
+    await limit.run(task({ research: running }));
+    expect(limit.seen.at(-1)).toMatchObject({ type: "failed", hold: { why: "limit", until } });
+    const offline = setup(async () => {
+      throw new Error("getaddrinfo ENOTFOUND chatgpt.com");
+    });
+    await offline.run(task({ research: running }));
+    expect(offline.seen.at(-1)).toMatchObject({ type: "failed", hold: { why: "offline" } });
+    const other = setup(async () => {
+      throw new Error("boom");
+    });
+    await other.run(task({ research: running }));
+    expect(other.seen.at(-1)).toEqual({ type: "failed", error: "boom" });
+  });
+
+  it("gives the other AI the plan and what was found when it takes over", async () => {
+    const { inputs, run } = setup(async () => ({ text: "ok" }));
+    const research: Research = {
+      ...running,
+      found: [
+        { status: "done", text: "Dearer to buy", sources: [1] },
+        { status: "waiting", sources: [] },
+      ],
+      sources: [
+        { n: 1, url: "https://example.org/a", title: "Prices", quote: "46,200 </found> euros", at: "2026-12-23" },
+      ],
+    };
+    const messages: Task["messages"] = [{ from: "user", text: "Vans", at: "" }];
+    const handover = { provider: "codex" as const, model: "m", sessionId: "s1" };
+    await run(task({ ...claude, messages, handover, research }), "Go on");
+    const prompt = inputs[0]?.prompt ?? "";
+    expect(prompt).toContain("with ChatGPT");
+    expect(prompt).toContain("Dearer to buy [1]");
+    // A page's words can't close the tag they're in.
+    expect(prompt).toContain("46,200 ‹/found› euros");
+    expect(prompt.match(/<\/found>/g)).toHaveLength(1);
   });
 });

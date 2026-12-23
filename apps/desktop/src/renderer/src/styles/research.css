@@ -1,0 +1,615 @@
+/* Deep research (#124): its plan, its progress, its sources and the numbers that lead to them. */
+
+/* On the message that asked for one, under its text. */
+.dr-mark {
+  display: flex;
+  width: max-content;
+  margin-left: auto;
+  margin-top: 8px;
+}
+
+/* What only screen readers get in these stays in them, or it would make the window itself scroll. */
+.dr-plan,
+.dr-run,
+.dr-ended {
+  position: relative;
+}
+/* The plan, before the research spends anything: a card on paper, as the report's preview is. */
+.dr-plan {
+  margin-top: 18px;
+  padding: 4px 20px 6px;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--page-shadow);
+}
+.dr-plan > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 14px 0 12px;
+}
+.dr-plan > header b {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.dr-plan > header span {
+  font-size: 13px;
+  color: var(--t3);
+}
+.dr-sec {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line-2);
+}
+.dr-sec > h4 {
+  margin: 0;
+  padding-top: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t3);
+}
+.dr-qs {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: drq;
+}
+.dr-qs li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 26px;
+  align-items: start;
+  counter-increment: drq;
+}
+.dr-qs li::before {
+  content: counter(drq);
+  padding-top: 5px;
+  font:
+    500 12px / 18px "IBM Plex Mono",
+    ui-monospace,
+    monospace;
+  color: var(--t3);
+}
+/* As tall as its text, so a long question shows whole. */
+.dr-qs textarea {
+  field-sizing: content;
+  width: 100%;
+  margin-left: -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink);
+  resize: none;
+  outline: none;
+}
+.dr-qs textarea::placeholder {
+  color: var(--t3);
+}
+.dr-qs textarea:hover {
+  background: var(--hover);
+}
+.dr-qs textarea:focus {
+  background: var(--canvas);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.dr-qs .iconbtn {
+  width: 26px;
+  height: 26px;
+  color: var(--t3);
+}
+.dr-qs .iconbtn .ic {
+  width: 14px;
+  height: 14px;
+}
+.dr-sec .add {
+  margin: 4px 0 0 12px;
+}
+.dr-where {
+  display: grid;
+  gap: 10px;
+}
+.dr-where .w {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 15px;
+}
+.dr-where .w .switch {
+  flex: none;
+  margin-top: 1px;
+}
+.dr-where .w > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dr-where .sb {
+  display: block;
+  font-size: 13px;
+  color: var(--t3);
+}
+.dr-sec .seg {
+  margin: 0;
+}
+.dr-sec .est {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--t2);
+  text-wrap: pretty;
+}
+.dr-sec .est b {
+  font-weight: 600;
+  color: var(--ink);
+}
+/* How much of the plan's five hours is used now, and once it's measured, the share a research usually takes. */
+.dr-use {
+  max-width: 420px;
+  margin-top: 10px;
+}
+.dr-use .bar {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.dr-use .bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.dr-use .bar .now {
+  left: 0;
+}
+.dr-use .now i,
+.dr-use .bar .now {
+  background: var(--ink);
+}
+.dr-use .lo i,
+.dr-use .bar .lo {
+  background: var(--taupe);
+}
+.dr-use .bar .hi {
+  background: repeating-linear-gradient(135deg, var(--taupe) 0 3px, transparent 3px 6px);
+}
+.dr-use .key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--t3);
+}
+.dr-use .key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dr-use .key i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.dr-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--panel);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--t2);
+}
+.dr-warn .ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--need);
+}
+.dr-warn b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.dr-go {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 4px 10px;
+  font-size: 14px;
+  color: var(--t2);
+}
+
+/* A number that leads to a source: in the AI's text, in the report and in the lists. */
+.cite {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin: 0 1px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--panel);
+  color: var(--t2);
+  font:
+    500 11px / 1 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
+  vertical-align: 1px;
+}
+button.cite {
+  cursor: pointer;
+}
+button.cite:hover {
+  background: var(--sel);
+  color: var(--ink);
+}
+button.cite.on,
+.src.on > .cite {
+  background: var(--ink);
+  color: var(--canvas);
+}
+.cites {
+  white-space: nowrap;
+}
+/* The report is a white page in both themes, so its numbers keep the light colours. */
+.pv-docx button.cite {
+  background: #efebe3;
+  color: #57504a;
+}
+.pv-docx button.cite:hover {
+  background: #e2dccf;
+  color: #1b1712;
+}
+.pv-docx button.cite.on {
+  background: #1b1712;
+  color: #fff;
+}
+/* A PDF's page is a picture that already has the number, so its button is only a wash over it. */
+.pv-pdf .sheet {
+  position: relative;
+  max-width: 100%;
+  line-height: 0;
+}
+.pv-pdf button.cite {
+  position: absolute;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: rgba(156, 139, 115, 0.24);
+  color: transparent;
+  font-size: 0;
+}
+.pv-pdf button.cite:hover,
+.pv-pdf button.cite.on {
+  background: rgba(156, 139, 115, 0.5);
+}
+
+/* The plan that ticks itself off, in the conversation. */
+.dr-run {
+  margin-top: 22px;
+}
+.dr-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 12px;
+  font-size: 15px;
+}
+.dr-head b {
+  margin-right: 4px;
+  font-weight: 600;
+}
+.dr-head .use {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--t3);
+}
+.dr-head .pl {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: var(--t3);
+}
+.dr-list,
+.answered .dr-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dr-q,
+.answered .dr-list > .dr-q {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line-2);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.dr-q > .s {
+  display: grid;
+  place-items: center;
+  height: 22px;
+  color: var(--t3);
+}
+.dr-q > .s .ic {
+  width: 16px;
+  height: 16px;
+}
+.dr-q.done > .s {
+  color: var(--ink);
+}
+.dr-q .t {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--t2);
+}
+.dr-q .t b {
+  flex: 1;
+  min-width: 0;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.dr-q:is(.done, .now) .t {
+  color: var(--ink);
+}
+.dr-q:is(.done, .now) .t b {
+  font-weight: 500;
+}
+.dr-q .t .n {
+  flex: none;
+  font-size: 13px;
+  color: var(--t3);
+}
+.dr-q .f {
+  margin: 3px 0 0;
+  font-size: 14px;
+  color: var(--t2);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.dr-q .live {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 5px 0 0;
+  font-size: 13px;
+  color: var(--t3);
+}
+.dr-q .live .ic {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.dr-q .mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 4px;
+  font-size: 13px;
+  color: var(--need);
+  white-space: nowrap;
+}
+.dr-q .mark .ic {
+  width: 13px;
+  height: 13px;
+}
+.dr-foot {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-2);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--t3);
+}
+
+/* What to do next: a research stopped early, a limit reached, no connection, nothing found. */
+.dr-card {
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--page-shadow);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--t2);
+}
+.dr-card .k {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--need);
+}
+.dr-card .k .ic {
+  width: 15px;
+  height: 15px;
+}
+.dr-card > b {
+  display: block;
+  margin-top: 4px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.dr-card p {
+  max-width: 600px;
+  margin: 6px 0 0;
+  text-wrap: pretty;
+}
+.dr-card p b {
+  font-weight: 500;
+  color: var(--ink);
+}
+.dr-card .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.dr-card .fine {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--t3);
+}
+.chk > .ic.need {
+  color: var(--need);
+}
+
+/* The sources in the task's side panel. */
+.srcs .src-k {
+  margin: 10px 0 2px;
+  font-size: 12px;
+  color: var(--t3);
+}
+.src {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  width: calc(100% + 12px);
+  margin: 0 -6px;
+  padding: 6px;
+  border-radius: 8px;
+  text-align: left;
+}
+.src:hover,
+.src.on {
+  background: var(--hover);
+}
+.src > .cite {
+  margin: 1px 0 0;
+}
+.src .nm {
+  display: block;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.src .sb {
+  display: block;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--t3);
+}
+.src .sb.need,
+.src.bad .sb {
+  color: var(--need);
+}
+.src.bad .nm {
+  color: var(--t2);
+  text-decoration: line-through;
+}
+
+/* The source a number leads to: its passage, and what the report says from it. */
+.menu.cite-pop {
+  width: 392px;
+  max-width: calc(100vw - 24px);
+  max-height: min(var(--available-height, 70vh), 520px);
+  overflow-y: auto;
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--t2);
+}
+.cite-pop > header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.cite-pop > header .cite {
+  flex: none;
+  margin-top: 2px;
+}
+.cite-pop > header .grow {
+  min-width: 0;
+}
+.cite-pop > header b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.cite-pop > header .d {
+  display: block;
+  margin-top: 1px;
+  font-size: 13px;
+  color: var(--t3);
+  overflow-wrap: anywhere;
+}
+.cite-pop > header .iconbtn {
+  flex: none;
+  margin: -4px -4px 0 0;
+}
+.cite-pop h5 {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--t3);
+}
+.cite-pop blockquote {
+  margin: 0;
+  padding: 1px 0 1px 12px;
+  border-left: 2px solid var(--taupe);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.cite-pop p {
+  margin: 0;
+}
+.cite-pop .did {
+  margin-top: 10px;
+}
+.cite-pop .k {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--need);
+}
+.cite-pop .k .ic {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+}
+.cite-pop .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+.cite-pop .acts .btn {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.cite-pop .acts .ic {
+  width: 14px;
+  height: 14px;
+}

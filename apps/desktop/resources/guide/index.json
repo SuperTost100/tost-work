@@ -1,0 +1,376 @@
+{
+  "groups": [
+    {
+      "id": "start",
+      "name": {
+        "it": "Cominciare",
+        "en": "Getting started"
+      },
+      "articles": [
+        {
+          "id": "first",
+          "title": {
+            "it": "La tua prima attività",
+            "en": "Your first task"
+          },
+          "find": {
+            "it": "cominciare iniziare inizio primo avviare richiesta chiedere scrivere allegare casella",
+            "en": "start begin first new request ask write attach box"
+          }
+        },
+        {
+          "id": "connect",
+          "title": {
+            "it": "Collegare ChatGPT, Claude o la chiave del corso",
+            "en": "Connect ChatGPT, Claude or your course key"
+          },
+          "find": {
+            "it": "account accesso accedere abbonamento chiave api login",
+            "en": "account sign in login subscription api key"
+          }
+        },
+        {
+          "id": "window",
+          "title": {
+            "it": "Cosa c'è nella finestra",
+            "en": "What's in the window"
+          },
+          "find": {
+            "it": "barra laterale sezioni schermata pannello",
+            "en": "sidebar sections screen panel layout"
+          }
+        },
+        {
+          "id": "research",
+          "title": {
+            "it": "Far fare una ricerca approfondita",
+            "en": "Have the AI do deep research"
+          },
+          "find": {
+            "it": "ricerca approfondita cercare web internet fonti report confronto piano",
+            "en": "deep research search web internet sources report compare plan"
+          }
+        }
+      ]
+    },
+    {
+      "id": "files",
+      "name": {
+        "it": "File e progetti",
+        "en": "Files and projects"
+      },
+      "articles": [
+        {
+          "id": "project",
+          "title": {
+            "it": "Creare un progetto da una cartella",
+            "en": "Make a project from a folder"
+          },
+          "find": {
+            "it": "progetto cartella nuovo cliente eliminare togliere cancellare",
+            "en": "project folder new client delete remove"
+          }
+        },
+        {
+          "id": "where",
+          "title": {
+            "it": "Dove finiscono i file che l'AI crea",
+            "en": "Where the files the AI makes go"
+          },
+          "find": {
+            "it": "salvare salvati trovare cartella aprire mostra",
+            "en": "save saved find folder open show"
+          }
+        },
+        {
+          "id": "typing",
+          "title": {
+            "it": "Indicare file e skill mentre scrivi",
+            "en": "Point to files and skills as you type"
+          },
+          "find": {
+            "it": "chiocciola barra @ / indicare file skill elenco scorciatoia",
+            "en": "at sign slash @ / point mention file skill list shortcut"
+          }
+        },
+        {
+          "id": "quick",
+          "title": {
+            "it": "Cambiare un solo file con una modifica veloce",
+            "en": "Change one file with a quick edit"
+          },
+          "find": {
+            "it": "modifica veloce correggere refusi copia originale",
+            "en": "quick edit fix typos copy original"
+          }
+        },
+        {
+          "id": "instructions",
+          "title": {
+            "it": "Dare a un progetto le sue istruzioni",
+            "en": "Give a project its instructions"
+          },
+          "find": {
+            "it": "istruzioni progetto regole tono lingua",
+            "en": "instructions project rules tone language"
+          }
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "name": {
+        "it": "Controllare e rimettere a posto",
+        "en": "Checking and restoring"
+      },
+      "articles": [
+        {
+          "id": "review",
+          "title": {
+            "it": "Controllare il lavoro dell'AI",
+            "en": "Check what the AI did"
+          },
+          "find": {
+            "it": "controllare verificare confronto richiesta deciso da solo errori",
+            "en": "check verify review brief decided mistakes"
+          }
+        },
+        {
+          "id": "restore",
+          "title": {
+            "it": "Rimettere un file com'era",
+            "en": "Put a file back as it was"
+          },
+          "find": {
+            "it": "ripristinare ripristina ripristino annullare annulla tornare indietro versione precedente recuperare sbagliato rovinato sovrascritto sostituito cartella cestino",
+            "en": "restore undo revert go back earlier previous version recover wrong overwritten replaced folder trash bin"
+          }
+        },
+        {
+          "id": "approve",
+          "title": {
+            "it": "Quando l'AI chiede di sostituire o eliminare un file",
+            "en": "When the AI asks to replace or delete a file"
+          },
+          "find": {
+            "it": "conferma consenti sostituire eliminare cestino sovrascrivere",
+            "en": "confirm allow replace delete trash overwrite"
+          }
+        },
+        {
+          "id": "board",
+          "title": {
+            "it": "Vedere tutte le attività nella Bacheca",
+            "en": "See every task on the Board"
+          },
+          "find": {
+            "it": "bacheca elenco colonne stato bozze",
+            "en": "board list columns status drafts"
+          },
+          "section": "board"
+        }
+      ]
+    },
+    {
+      "id": "skills",
+      "name": {
+        "it": "Skill",
+        "en": "Skills"
+      },
+      "articles": [
+        {
+          "id": "skill",
+          "title": {
+            "it": "Creare una skill",
+            "en": "Make a skill"
+          },
+          "find": {
+            "it": "skill creare nuova scrivere regole istruzioni modello ripetere sempre uguale insegnare",
+            "en": "skill make create new write rules instructions template repeat same teach"
+          }
+        },
+        {
+          "id": "trial",
+          "title": {
+            "it": "Provare una skill",
+            "en": "Try a skill"
+          },
+          "find": {
+            "it": "prova provare test skill copie",
+            "en": "trial try test skill copies"
+          }
+        },
+        {
+          "id": "pickskill",
+          "title": {
+            "it": "Scegliere la skill per un'attività",
+            "en": "Choose the skill for a task"
+          },
+          "find": {
+            "it": "scegliere skill automatica attività",
+            "en": "choose pick skill automatic task"
+          }
+        },
+        {
+          "id": "import",
+          "title": {
+            "it": "Importare una skill",
+            "en": "Import a skill"
+          },
+          "find": {
+            "it": "importare zip cartella skill.md condividere",
+            "en": "import zip folder skill.md share"
+          }
+        }
+      ]
+    },
+    {
+      "id": "jobs",
+      "name": {
+        "it": "Lavori pianificati",
+        "en": "Jobs"
+      },
+      "articles": [
+        {
+          "id": "jobs",
+          "title": {
+            "it": "Far partire un lavoro da solo",
+            "en": "Have a job start by itself"
+          },
+          "find": {
+            "it": "lavoro pianificato pianificare orario ogni giorno settimana mese automatico ripetere programmare",
+            "en": "job schedule scheduled time every day week month automatic repeat recurring"
+          },
+          "section": "jobs"
+        },
+        {
+          "id": "missed",
+          "title": {
+            "it": "Se il computer è spento all'ora di un lavoro",
+            "en": "If the computer is off at a job's time"
+          },
+          "find": {
+            "it": "spento saltato riaccensione orario",
+            "en": "off skipped missed back on time"
+          },
+          "section": "jobs"
+        }
+      ]
+    },
+    {
+      "id": "models",
+      "name": {
+        "it": "Modelli e account",
+        "en": "Models and accounts"
+      },
+      "articles": [
+        {
+          "id": "models",
+          "title": {
+            "it": "Veloce, Equilibrato o Approfondito",
+            "en": "Fast, Balanced or Thorough"
+          },
+          "find": {
+            "it": "modello ai veloce equilibrato approfondito ragionamento",
+            "en": "model ai fast balanced thorough reasoning"
+          }
+        },
+        {
+          "id": "limits",
+          "title": {
+            "it": "Quando l'abbonamento raggiunge il limite",
+            "en": "When your plan reaches its limit"
+          },
+          "find": {
+            "it": "limite utilizzo abbonamento crediti piano",
+            "en": "limit usage subscription credits plan"
+          }
+        },
+        {
+          "id": "switch",
+          "title": {
+            "it": "Cambiare AI a metà di un'attività",
+            "en": "Change AI in the middle of a task"
+          },
+          "find": {
+            "it": "cambiare modello chatgpt claude attività",
+            "en": "change switch model chatgpt claude task"
+          }
+        }
+      ]
+    },
+    {
+      "id": "privacy",
+      "name": {
+        "it": "Privacy e sicurezza",
+        "en": "Privacy and safety"
+      },
+      "articles": [
+        {
+          "id": "sent",
+          "title": {
+            "it": "Cosa viene inviato all'AI",
+            "en": "What is sent to the AI"
+          },
+          "find": {
+            "it": "privacy dati inviati riservati clienti openai anthropic",
+            "en": "privacy data sent confidential clients openai anthropic"
+          }
+        },
+        {
+          "id": "touch",
+          "title": {
+            "it": "Cosa può toccare l'AI sul computer",
+            "en": "What the AI can touch on your computer"
+          },
+          "find": {
+            "it": "sicurezza cartella permessi file eliminare fuori",
+            "en": "safety security folder permissions files delete outside"
+          }
+        }
+      ]
+    },
+    {
+      "id": "problems",
+      "name": {
+        "it": "Problemi",
+        "en": "Problems"
+      },
+      "articles": [
+        {
+          "id": "failed",
+          "title": {
+            "it": "Un'attività non è riuscita",
+            "en": "A task didn't work"
+          },
+          "find": {
+            "it": "errore non riuscita fallita internet connessione accesso scaduto",
+            "en": "error failed didn't work internet connection sign-in expired"
+          }
+        },
+        {
+          "id": "folder",
+          "title": {
+            "it": "La cartella di un progetto non si trova più",
+            "en": "A project's folder is missing"
+          },
+          "find": {
+            "it": "cartella non trovata spostata rinominata disco",
+            "en": "folder missing not found moved renamed disk drive"
+          }
+        },
+        {
+          "id": "report",
+          "title": {
+            "it": "Segnalare un problema",
+            "en": "Report a problem"
+          },
+          "find": {
+            "it": "segnalare problema bug feedback log",
+            "en": "report problem bug feedback logs"
+          }
+        }
+      ]
+    }
+  ]
+}

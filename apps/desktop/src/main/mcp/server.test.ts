@@ -21,9 +21,17 @@ const handler: ToolHandler = {
   },
   reportFile: async (taskId, change) => {
     calls.push({ taskId, tool: "file", args: change });
+    return change.path.includes("wrong numbers") ? "The report cites 9, and no source has that number." : null;
+  },
+  research: async (taskId, call) => {
+    calls.push({ taskId, tool: "research", args: call });
+    return `research: ${call.tool}`;
   },
   review: async (taskId, review) => {
     calls.push({ taskId, tool: "review", args: review });
+  },
+  suggest: (taskId, suggestion) => {
+    calls.push({ taskId, tool: "suggest", args: suggestion });
   },
   gate: async (taskId, step) => {
     calls.push({ taskId, tool: "gate", args: step });
@@ -76,6 +84,39 @@ const post = (url: string, headers: Record<string, string>, body: string, method
 const textOf = (result: unknown) => (result as { content: { text: string }[] }).content[0]?.text;
 
 describe("ToolServer", () => {
+  it("gives the deep research's tools only to a run of one, and passes on what they say", async () => {
+    const names = async (client: Client) => (await client.listTools()).tools.map((t) => t.name);
+    const own = ["propose_research_plan", "update_question", "add_source", "discard_page"];
+    expect((await names(await connect(server.open("task-1")))).filter((n) => own.includes(n))).toEqual([]);
+    const client = await connect(server.open("task-2", [], true));
+    expect(await names(client)).toEqual(expect.arrayContaining(own));
+    const said = async (name: string, args: Record<string, unknown>) =>
+      textOf(await client.callTool({ name, arguments: args }));
+    expect(await said("propose_research_plan", { questions: ["Prices"], file_names: ["costs.csv"] })).toBe(
+      "research: plan",
+    );
+    await said("update_question", { question: 1, status: "done", found: "Dearer", sources: [1] });
+    expect(calls).toEqual([
+      {
+        taskId: "task-2",
+        tool: "research",
+        args: { tool: "plan", plan: { questions: ["Prices"], fileNames: ["costs.csv"] } },
+      },
+      {
+        taskId: "task-2",
+        tool: "research",
+        args: { tool: "question", question: 1, status: "done", text: "Dearer", sources: [1] },
+      },
+    ]);
+  });
+
+  it("tells the agent what to fix in a report whose numbers lead nowhere", async () => {
+    const client = await connect(server.open("task-1", [], true));
+    const report = (path: string) => client.callTool({ name: "report_file", arguments: { path, kind: "add" } });
+    expect(textOf(await report("/w/wrong numbers.docx"))).toContain("cites 9");
+    expect(textOf(await report("/w/fine.docx"))).toBe("noted");
+  });
+
   it("lists the five Tost Work tools", async () => {
     const client = await connect(server.open("task-1"));
     const { tools } = await client.listTools();
@@ -122,6 +163,32 @@ describe("ToolServer", () => {
     expect(calls.map((c) => `${c.taskId}:${c.tool}`)).toEqual(["task-a:ask", "task-b:approve", "task-b:review"]);
     expect(calls[2]?.args).toEqual({ asked: [{ text: "A proposal" }], decided: [], checkYourself: [] });
     await Promise.all([a.close(), b.close()]);
+  });
+
+  it("lets the agent suggest a section only in a session that may, and only one of its own", async () => {
+    const review = { asked: [], decided: [], check_yourself: [] };
+    const schemaOf = async (client: Client) =>
+      (await client.listTools()).tools.find((x) => x.name === "submit_review")?.inputSchema.properties;
+    const none = await connect(server.open("task-n"));
+    expect(await schemaOf(none)).not.toHaveProperty("suggestion");
+    const some = await connect(server.open("task-s", [{ section: "jobs", name: "Lavori pianificati" }]));
+    const field = JSON.stringify((await schemaOf(some))?.suggestion);
+    expect(field).toContain('"enum":["jobs"]');
+    expect(field).toContain("Lavori pianificati");
+    const suggestion = { section: "jobs", ask: "Lo fai ogni mese?", how: "Con Lavori pianificati parte da solo." };
+    // Sent where it isn't offered, or with a section that isn't, it's dropped and the review still counts.
+    await none.callTool({ name: "submit_review", arguments: { ...review, suggestion } });
+    const odd = { name: "submit_review", arguments: { ...review, suggestion: { ...suggestion, section: "board" } } };
+    expect((await some.callTool(odd)).isError).toBeFalsy();
+    await some.callTool({ name: "submit_review", arguments: { ...review, suggestion } });
+    expect(calls.map((c) => `${c.taskId}:${c.tool}`)).toEqual([
+      "task-n:review",
+      "task-s:review",
+      "task-s:review",
+      "task-s:suggest",
+    ]);
+    expect(calls.at(-1)?.args).toEqual(suggestion);
+    await Promise.all([none.close(), some.close()]);
   });
 
   it("takes open questions, without options or with an empty list", async () => {

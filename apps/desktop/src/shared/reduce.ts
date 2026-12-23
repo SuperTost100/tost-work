@@ -1,5 +1,7 @@
+import { askedAboutApp, guideRead } from "./guideAi";
 import { type EngineEvent, MAX_ACTIVITY, MAX_LINE_IDS, type Task } from "./model";
 import { aiOf } from "./modelChoice";
+import { applyResearch, endedResearch, heldResearch } from "./research";
 
 /** Applies one engine event to a task. Pure, so the main process and the tests share it. */
 export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
@@ -8,13 +10,24 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
   const task: Task =
     heard && given.moved && !given.moved.told ? { ...given, moved: { ...given.moved, told: true } } : given;
   const next: Task = { ...task, updatedAt: at };
+  // The task has new work to look at, whatever was reviewed before it.
+  if (event.type === "file" || event.type === "kept") delete next.reviewedBefore;
   switch (event.type) {
     case "session":
       return startedOn(next, event.sessionId);
+    case "research":
+      return task.research ? { ...next, research: applyResearch(task.research, event.change, at) } : task;
     case "plan":
       return { ...next, steps: event.steps };
     case "fewerQuestions":
       return { ...next, fewerQuestions: event.on };
+    case "guideTold":
+      return { ...next, guideTold: true };
+    case "suggestion":
+      // One for the whole task, and never while it waits for the user or on a job's run, whatever the engine sends.
+      return task.suggestion || task.question || task.approval || task.jobId
+        ? task
+        : { ...next, suggestion: event.suggestion };
     case "skillTold": {
       const { skillTold: _before, ...rest } = next;
       return event.skill ? { ...rest, skillTold: event.skill } : rest;
@@ -56,8 +69,11 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
       };
       return { ...next, activity: [...log, line].slice(-MAX_ACTIVITY) };
     }
-    case "message":
-      return { ...next, messages: [...task.messages, { from: "agent", text: event.text, at }] };
+    case "message": {
+      const guide = guideRead(task);
+      const message = { from: "agent" as const, text: event.text, at, ...(guide.length ? { guide } : {}) };
+      return { ...next, messages: [...task.messages, message] };
+    }
     case "text":
     case "command":
       // Live words and the times of commands aren't part of the saved task.
@@ -119,12 +135,16 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
     case "done":
       // A run that ends with a question or approval still open is waiting for the user, not finished.
       if (task.question || task.approval) return { ...next, status: "needs-you" };
+      // So is a research whose plan the user hasn't started.
+      if (task.research?.phase === "plan" && task.research.plan) return { ...next, status: "needs-you" };
       return {
         ...next,
+        ...(task.research ? { research: endedResearch(task.research, at) } : {}),
         status: "done",
         question: null,
         approval: null,
         steps: task.steps.map((s) => ({ ...s, status: "done" })),
+        ...(nothingToReview(task) ? { reviewedAt: at } : {}),
       };
     case "failed": {
       // The way to the Update button belongs to the failure that asked for it, not to a later one.
@@ -138,11 +158,30 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
         ...(event.sandboxNotReady ? { sandboxNotReady: event.sandboxNotReady } : {}),
         ...(event.signIn ? { signIn: event.signIn } : {}),
         ...(event.updateCli ? { updateCli: event.updateCli } : {}),
+        ...(event.hold && task.research ? { research: heldResearch(task.research, event.hold, at) } : {}),
       };
     }
     case "stopped":
       return { ...next, status: "stopped", question: null, approval: null };
   }
+}
+
+/**
+ * Whether a run leaves nothing to review: it answered a question about Tost Work from the guide (#222), it changed no
+ * file, the ones only the folder's copy tells of included, and any work the task did before was reviewed already. Other
+ * answers still wait for the user's look.
+ */
+const nothingToReview = (task: Task): boolean =>
+  askedAboutApp(task) && !task.folder?.changed && (!!task.reviewedBefore || !task.files.some((f) => f.role === "made"));
+
+/**
+ * A task without its review, as the user's next message leaves it. What had been reviewed stays noted, also through a
+ * run that failed or was stopped before it changed anything.
+ */
+export function unreviewed({ reviewedAt, reviewedBefore, ...task }: Task): Task {
+  const cutShort = task.status === "failed" || task.status === "stopped";
+  const before = reviewedAt ?? (cutShort ? reviewedBefore : undefined);
+  return { ...task, ...(before ? { reviewedBefore: before } : {}) };
 }
 
 /**

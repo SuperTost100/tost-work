@@ -10,6 +10,7 @@ import {
   type FolderFile,
   fill,
   folderInstructions,
+  guideNote,
   instructionsFor,
   PARTS,
   readParts,
@@ -47,6 +48,31 @@ describe("instructionsFor", () => {
     expect(text).toContain("Do this again at the end of every later turn in which you made, changed or deleted a file");
     // Claude Code's commands each start in the task's folder, and Codex's too, so a cd only counts in its own command.
     expect(text).toContain("so put a cd in the same command as what depends on it");
+  });
+
+  it("tells the AI where the app's guide is, only for questions about the app, and only when there is one", () => {
+    const index = "/data/guide/guide.md";
+    const text = instructionsFor(
+      task,
+      project,
+      "it",
+      null,
+      undefined,
+      [],
+      null,
+      "linux",
+      [],
+      [],
+      [],
+      false,
+      false,
+      index,
+    );
+    expect(text).toContain(`open ${index} before you answer`);
+    expect(text).toContain("don't open them for any other work");
+    // It goes with every task, so it stays short.
+    expect(guideNote(index).length).toBeLessThan(1500);
+    expect(instructionsFor(task, project, "it")).not.toContain("When the user asks about Tost Work itself");
   });
 
   it("names the files the task made that the user saved since, and only when there are some", () => {
@@ -261,7 +287,7 @@ describe("instructionsFor", () => {
 
 describe("instructions.md", () => {
   it("has every part, and only those", () => {
-    expect(() => readParts("# Every task\nHi")).toThrow(/missing In a project/);
+    expect(() => readParts("# Every task\nHi")).toThrow(/missing Questions about Tost Work, In a project/);
     const all = PARTS.map((p) => `# ${p}\ntext`).join("\n");
     expect(Object.keys(readParts(all))).toEqual([...PARTS]);
     expect(() => readParts(`${all}\n# Extra\nmore`)).toThrow(/unknown parts Extra/);

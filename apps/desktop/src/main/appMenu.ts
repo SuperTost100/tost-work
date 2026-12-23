@@ -114,6 +114,8 @@ export function menuTemplate(o: MenuOptions): MenuItemConstructorOptions[] {
     label: t("appMenu.help"),
     role: "help",
     submenu: [
+      // No key on a Mac, where F1 changes the brightness.
+      { label: t("guide.menu"), ...(isMac ? {} : { accelerator: "F1" }), click: () => o.show("guide") },
       // The window handles the key, wherever the focus is and wherever the keyboard has "/", so it only shows here.
       // Registered, it would go by the key's place on a US keyboard, which on an Italian one is "ù". Windows would also
       // write "Ctrl+ù" beside the item, so there the item shows no key and the card has the right one.

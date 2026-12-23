@@ -1,6 +1,7 @@
 /** The data Tost Work keeps about projects and tasks. Shared by the main process and the interface. */
 
 import type { Choice, ModelPick, RunsOn } from "./modelChoice";
+import type { Research, ResearchChange, ResearchHold } from "./research";
 import type { SandboxReadiness } from "./sandbox";
 import type { JobSchedule } from "./schedule";
 
@@ -272,6 +273,22 @@ export interface Message {
    * conversation says so in a line above it.
    */
   folderBack?: { to: string; left?: string[] };
+  /** The message asked for a deep research (#124). */
+  research?: boolean;
+  /**
+   * What the AI read of the app's guide in the run that gave this answer (#222): the articles by id, and "@news" for
+   * What's new. It comes from the files the AI opened, never from what it says. Missing when it read none.
+   */
+  guide?: string[];
+}
+
+/** A section of Tost Work the AI suggested once the work was done (#222), in its own words. */
+export interface Suggestion {
+  section: "jobs" | "skills";
+  /** A few words on why it fits, as a question: "Do you do this every month?" */
+  ask: string;
+  /** What the section would do for this work. */
+  how: string;
 }
 
 /** What the agent did, in kinds the task screen words: "Reading note.txt", "Searching the web: …". */
@@ -288,6 +305,8 @@ export type ActivityKind =
   | "output"
   | "work"
   | "skill"
+  /** Reading the app's guide: an article by id, or "@news". Without a target, the list of articles or a search in it. */
+  | "guide"
   | "pdf"
   /** A part of the work handed to a subagent, by what it was asked to do. */
   | "helper"
@@ -434,6 +453,15 @@ export interface Task {
    * conversation that goes on is told when it changed. Missing when it wasn't, and on tasks from before.
    */
   fewerQuestions?: boolean;
+  /**
+   * The conversation was told where the app's guide is. A conversation that began before Tost Work had one (#222) is
+   * told with its next message. Missing until then.
+   */
+  guideTold?: boolean;
+  /** The section the AI suggested, at most one for the whole task. Whether it shows is up to `suggestionShown`. */
+  suggestion?: Suggestion;
+  /** A deep research (#124): its plan, what it found and its sources. Missing on every other task. */
+  research?: Research;
   /** Set on a run of a job. */
   jobId?: string;
   /** The agent's conversation, so a follow-up continues it. Set by the real engine. */
@@ -443,6 +471,12 @@ export interface Task {
    * because the next run brings new work to look at.
    */
   reviewedAt?: string;
+  /**
+   * When the work before the user's last message had been marked as reviewed. A question about the app changes none of
+   * that work, so its answer marks the task as reviewed again. Missing when there was still something to review, and once
+   * the AI changes a file.
+   */
+  reviewedBefore?: string;
   error: string | null;
   /**
    * Set when the last run couldn't start because its AI's sandbox can't on this Linux system: what's missing, so the
@@ -490,6 +524,10 @@ export type EngineEvent =
   | { type: "plan"; steps: Step[] }
   /** Whether this run was told to ask fewer questions. */
   | { type: "fewerQuestions"; on: boolean }
+  /** This run's conversation knows where the app's guide is. */
+  | { type: "guideTold" }
+  /** The run is ending, and the AI named a section that fits its work. */
+  | { type: "suggestion"; suggestion: Suggestion }
   /** The chosen skill this run's conversation was told to follow, or null for none. */
   | { type: "skillTold"; skill: { id: string; updatedAt: string } | null }
   /** The hash of the project's own instructions this run's conversation was told. */
@@ -529,6 +567,8 @@ export type EngineEvent =
   | { type: "withdrawn"; id: string }
   | { type: "approval"; approval: Approval }
   | { type: "review"; review: Review }
+  /** Something the AI said or did in a deep research (#124). */
+  | { type: "research"; change: ResearchChange }
   | { type: "done" }
   | {
       type: "failed";
@@ -536,6 +576,8 @@ export type EngineEvent =
       sandboxNotReady?: SandboxReadiness;
       signIn?: AgentProvider;
       updateCli?: AgentProvider;
+      /** The run can go on later: when the plan's limit resets, or once the connection is back. */
+      hold?: Pick<ResearchHold, "why" | "until">;
     }
   | { type: "stopped" };
 
@@ -609,6 +651,10 @@ export interface Settings {
    * choice in its review. Read at each run, so it counts from the next message of every task.
    */
   fewerQuestions: boolean;
+  /** Once the work is done, the AI may name a section that fits it, in one line (#222). */
+  suggestions: boolean;
+  /** The sections whose line the user closed: they're never suggested again. */
+  suggestionsClosed: Suggestion["section"][];
   /** How long earlier versions of files are kept, in days. Null keeps them always. */
   versionsDays: (typeof VERSIONS_DAYS)[number];
   /** How much space they may take all together, in GB. Null sets no limit. */
@@ -689,7 +735,7 @@ export const sectionOn = (settings: Pick<Settings, "level" | "sections">, key: S
 /**
  * Settings with a change applied. A change names only the switches and notifications it touches, so two quick toggles
  * can't undo each other. A new level puts every section back to what it shows, and a switch set to its level's own
- * choice stops being the user's, so later levels move it again.
+ * choice stops being the user's, so later levels move it again. A section whose suggestion was closed stays closed.
  */
 export function mergeSettings(current: Settings, changes: Partial<Settings>): Settings {
   const level = changes.level ?? current.level;
@@ -697,7 +743,8 @@ export function mergeSettings(current: Settings, changes: Partial<Settings>): Se
   const sections: Settings["sections"] = {};
   for (const [key, on] of Object.entries({ ...kept, ...changes.sections }) as [SectionKey, boolean][])
     if (on !== sectionOn({ level, sections: {} }, key)) sections[key] = on;
-  return { ...current, ...changes, sections, notify: { ...current.notify, ...changes.notify } };
+  const suggestionsClosed = [...new Set([...current.suggestionsClosed, ...(changes.suggestionsClosed ?? [])])];
+  return { ...current, ...changes, sections, suggestionsClosed, notify: { ...current.notify, ...changes.notify } };
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -724,6 +771,8 @@ export const DEFAULT_SETTINGS: Settings = {
   debug: false,
   setupDone: false,
   fewerQuestions: false,
+  suggestions: true,
+  suggestionsClosed: [],
   versionsDays: 90,
   versionsGb: 5,
   unconfinedAcknowledged: false,

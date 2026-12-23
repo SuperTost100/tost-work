@@ -11,7 +11,8 @@ export interface ShortcutRow {
   label: MessageKey;
   /** Fainter, after the label: where or when it works. */
   note?: MessageKey;
-  keys: Combo | { mac: Combo; other: Combo };
+  /** With `mac` null, the shortcut is only for Windows and Linux, and a Mac doesn't list it. */
+  keys: Combo | { mac: Combo | null; other: Combo };
   /** A second shortcut in the same row: another way to do the same thing (`or`), or the second thing named (`and`). */
   more?: { join: "or" | "and"; keys: Combo };
 }
@@ -20,6 +21,10 @@ export interface ShortcutGroup {
   title: MessageKey;
   rows: ShortcutRow[];
 }
+
+/** A shortcut's keys on this computer, or null when it has none here. */
+export const keysOn = ({ keys }: ShortcutRow, isMac: boolean): Combo | null =>
+  typeof keys === "string" ? keys : isMac ? keys.mac : keys.other;
 
 /**
  * Every shortcut the Keyboard shortcuts card lists, grouped by where it works, and only the ones that do. A new menu
@@ -40,6 +45,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { label: "appMenu.textSmaller", keys: "mod −" },
       { label: "shortcuts.textNormal", keys: "mod 0" },
       { label: "appMenu.fullScreen", keys: { mac: "ctrl mod F", other: "F11" } },
+      { label: "guide.title", keys: { mac: null, other: "F1" } },
       { label: "shortcuts.title", keys: "mod /" },
       { label: "shortcuts.close", keys: "esc" },
     ],

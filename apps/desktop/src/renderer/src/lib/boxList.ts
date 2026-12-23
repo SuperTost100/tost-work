@@ -63,6 +63,8 @@ export interface BoxOffers {
   };
   /** After "Attach files…", in this order. */
   actions: BoxAction[];
+  /** Before "Attach files…": what the message can become, such as a deep research. */
+  first?: BoxAction[];
   /** The task's own files, as whole paths: those it was given, made and used. */
   own?: string[];
   /** The folder "@" searches. Null for a quick edit, which has none, and while no project is picked. */
@@ -161,7 +163,7 @@ function skillsAndActions(t: Words, offers: BoxOffers, attach: BoxAction | null,
     if (items.length || !query)
       groups.push({ id: "skills", label: t("box.skills"), items, note: query ? undefined : note });
   }
-  const actions = (attach ? [attach, ...offers.actions] : offers.actions).filter((a) => hit(a.label));
+  const actions = [...(offers.first ?? []), ...(attach ? [attach] : []), ...offers.actions].filter((a) => hit(a.label));
   if (actions.length)
     groups.push({ id: "actions", label: t("box.actions"), items: actions.map((a) => ({ ...a, id: `do:${a.id}` })) });
   if (!groups.length)
