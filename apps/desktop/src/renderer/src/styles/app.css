@@ -2205,6 +2205,17 @@ textarea {
   .model-row .act {
     margin-left: 22px;
   }
+  /* A file with Restore: the name gets the row's whole width, and the button goes under it, in line with the name. */
+  .fileline:has(.kept) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .fileline > .grow:has(.kept) {
+    flex: 1 0 calc(100% - 42px);
+  }
+  .fileline .grow:has(.kept) ~ .tbtn {
+    margin: 0 0 0 36px;
+  }
 }
 .setrow .act:hover {
   background: var(--hover);

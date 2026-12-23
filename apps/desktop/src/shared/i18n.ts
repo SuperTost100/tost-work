@@ -709,6 +709,7 @@ const en = {
   "folder.at": "at {time}",
   "folder.atDay": "at {time} on {day}",
   "folder.running": "You can restore it when the task stops",
+  "folder.busy": "You can restore it when the other task working in this folder stops",
   "folder.same": "The AI hasn't changed anything in it since your last message",
   "folder.large": "It can't be restored: the folder is {size}, too large to copy before each message.",
   "folder.many": "It can't be restored: the folder has too many files to copy before each message.",
@@ -1980,6 +1981,7 @@ const it: Record<MessageKey, string> = {
   "folder.at": "alle {time}",
   "folder.atDay": "alle {time} del {day}",
   "folder.running": "Potrai ripristinarla quando l'attività si ferma",
+  "folder.busy": "Potrai ripristinarla quando si ferma l'altra attività che lavora in questa cartella",
   "folder.same": "L'AI non ha cambiato niente dopo il tuo ultimo messaggio",
   "folder.large": "Non si può ripristinare: la cartella pesa {size}, troppo per copiarla prima di ogni messaggio.",
   "folder.many": "Non si può ripristinare: la cartella ha troppi file per copiarla prima di ogni messaggio.",
@@ -1991,7 +1993,7 @@ const it: Record<MessageKey, string> = {
   "folder.restored": "Ripristinata com'era {when}",
   "folder.partly": "Ripristinata solo in parte com'era {when}",
   "folder.file.back": "Ripristinato",
-  "folder.file.trash": "Nel {trash}",
+  "folder.file.trash": "Nel Cestino",
   "folder.file.deleted": "Eliminato dall'AI",
   "folder.note": "Hai ripristinato la cartella com'era {when}. Le modifiche di questa risposta ai file sono annullate.",
   "folder.notePartly":
@@ -2001,7 +2003,7 @@ const it: Record<MessageKey, string> = {
     "Torna indietro quello che l'AI ha fatto ai file dopo il tuo ultimo messaggio. La conversazione resta, e dopo puoi annullare.",
   "folder.card.yes": "Ripristina la cartella",
   "folder.card.back": "Tornano com'erano",
-  "folder.card.trash": "Vanno nel {trash}",
+  "folder.card.trash": "Vanno nel Cestino",
   "folder.card.stays": "Restano come sono",
   "folder.card.nothing": "Non c'è niente da ripristinare: i file sono già com'erano, oppure sono cambiati dopo l'AI.",
   "folder.card.more": "e altri {n}",
@@ -2020,12 +2022,12 @@ const it: Record<MessageKey, string> = {
     "I primi file dell'elenco sono ancora com'erano prima del ripristino. Puoi riprovare, oppure annullare il resto.",
   "folder.result.failed": "Non ripristinati",
   "folder.result.back": "Ripristinati",
-  "folder.result.trash": "Nel {trash}",
+  "folder.result.trash": "Nel Cestino",
   "folder.result.again": "Riprova",
   "folder.fail.changed": "è cambiato nel frattempo",
   "folder.fail.locked": "è aperto in un'altra app",
   "folder.fail.inside": "al suo posto ci sono altri file",
-  "folder.fail.trash": "non si è potuto spostare nel {trash}",
+  "folder.fail.trash": "non si è potuto spostare nel Cestino",
   "folder.fail.cut": "il ripristino si è interrotto",
   "folder.fail.error": "il sistema non l'ha permesso",
   "folder.undo.stayed": "Ripristino annullato, tranne per questi file, che sono rimasti come sono: {files}",
@@ -2539,7 +2541,7 @@ const it: Record<MessageKey, string> = {
 };
 
 export type Language = "en" | "it";
-const dictionaries: Record<Language, Record<MessageKey, string>> = { en, it };
+export const dictionaries: Record<Language, Record<MessageKey, string>> = { en, it };
 
 /** Picks Italian for any Italian locale and English for everything else. */
 export function languageFrom(locale: string | undefined): Language {

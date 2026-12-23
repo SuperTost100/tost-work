@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -39,6 +39,33 @@ describe("fileGuard", () => {
     expect(one.copy).not.toBe(two.copy);
     expect(await readFile(one.copy, "utf8")).toBe("first");
     expect(await readFile(two.copy, "utf8")).toBe("second");
+  });
+
+  it("moves a link to the Trash, never the file or the folder it points to", async () => {
+    const work = await realpath(await mkdtemp(join(tmpdir(), "tw-guard-work-")));
+    const elsewhere = await mkdtemp(join(tmpdir(), "tw-guard-elsewhere-"));
+    const trash = vi.fn(async () => {});
+    const guard = fileGuard(join(work, "kept"), trash);
+    const task = { id: "t1", workdir: work } as Task;
+    await writeFile(join(work, "hours.txt"), "9-18");
+    await mkdir(join(work, "sub"));
+    // A junction, which Windows makes without a permission of its own. The other systems ignore the type.
+    await symlink(join(work, "sub"), join(work, "to sub"), "junction");
+    await symlink(elsewhere, join(work, "out"), "junction");
+    await guard.trash(task, join(work, "to sub"));
+    await guard.trash(task, `${join(work, "to sub")}/`);
+    await guard.trash(task, join(work, "out"));
+    await guard.trash(task, join(work, "hours.txt"));
+    expect(trash.mock.calls).toEqual([
+      [join(work, "to sub")],
+      [join(work, "to sub")],
+      [join(work, "out")],
+      [join(work, "hours.txt")],
+    ]);
+    // A link reached through another one that leads out of the folder isn't the task's.
+    await symlink(work, join(elsewhere, "back"), "junction");
+    await expect(guard.trash(task, join(work, "out", "back"))).rejects.toMatchObject({ key: "error.fileOutside" });
+    expect(trash).toHaveBeenCalledTimes(4);
   });
 
   it("doesn't pass a failed copy off as a missing file", async () => {

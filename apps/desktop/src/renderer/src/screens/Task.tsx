@@ -1074,6 +1074,7 @@ export function Task({
   api,
   task,
   project,
+  folderBusy = false,
   debug = false,
   onAnswer,
   onFollowUp,
@@ -1104,6 +1105,8 @@ export function Task({
   api: TostWorkApi;
   task: TaskT;
   project: Project | null;
+  /** Another task is working in this one's folder, which then can't be put back. */
+  folderBusy?: boolean;
   /** Settings' debug switch: the technical details strip, and activity lines that open onto their tool calls. */
   debug?: boolean;
   /** Resolves true once the answer is sent, false when it failed and the draft should stay. */
@@ -1751,7 +1754,7 @@ export function Task({
                       />
                     )}
                   />
-                  <WholeFolder api={api} task={task} onError={onError} />
+                  <WholeFolder api={api} task={task} busy={folderBusy} onError={onError} />
                   {used.length > 0 && <h3>{t("task.used")}</h3>}
                   {used.map(({ path, attached }) => (
                     <FileLine key={path} path={path} sub={attached ? t("task.attachedFile") : undefined} />

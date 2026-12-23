@@ -58,10 +58,13 @@ const ACTION = { restore: "folder.restore", undo: "folder.undo", details: "folde
 export function WholeFolder({
   api,
   task,
+  busy = false,
   onError,
 }: {
   api: TostWorkApi;
   task: Task;
+  /** Another task is working in the same folder, so nothing in it can be put back now. */
+  busy?: boolean;
   onError: (error: unknown) => void;
 }) {
   const t = useT();
@@ -70,9 +73,10 @@ export function WholeFolder({
   const [plan, setPlan] = useState<FolderPlan | null>(null);
   const [open, setOpen] = useState<"card" | "result" | null>(null);
   const [working, setWorking] = useState(false);
-  const row = folderRow(task, lang);
+  const own = folderRow(task, lang);
+  const row = busy && own?.action && own.action !== "details" ? { say: "folder.busy" as const } : own;
   if (!row) return null;
-  const text = t(row.say, { size: row.size ?? "", when: when(task.folder?.at ?? task.createdAt) });
+  const text = t(row.say, { size: own?.size ?? "", when: when(task.folder?.at ?? task.createdAt) });
   const name = (path: string) => shortPath(task, path);
   /** Runs one step at a time: comparing or writing a large folder takes a moment, and a second click would start again. */
   const run = (work: () => Promise<unknown>) => {
@@ -104,7 +108,7 @@ export function WholeFolder({
       </span>
     </>
   );
-  const { action } = row;
+  const action = row === own ? own.action : undefined;
   return (
     <>
       {action ? (

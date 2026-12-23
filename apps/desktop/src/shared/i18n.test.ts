@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FIRST_TASK, LINES } from "./homeLines";
-import { greeting, guideText, homeLine, languageFrom, translate, trashName } from "./i18n";
+import { dictionaries, greeting, guideText, homeLine, languageFrom, translate, trashName } from "./i18n";
 
 describe("i18n", () => {
   it("picks Italian for any Italian locale", () => {
@@ -38,6 +38,10 @@ describe("i18n", () => {
       expect(translate("it", "approval.trash")).toBe("Sposta nel Cestino");
       vi.stubGlobal("tostWork", { platform: "darwin" });
       expect(translate("en", "approval.trash")).toBe("Move to Trash");
+    });
+
+    it("is written out in every Italian string, never filled in with the English name", () => {
+      expect(Object.entries(dictionaries.it).filter(([, text]) => text.includes("{trash}"))).toEqual([]);
     });
 
     it("follows Node's platform in the main process", () => {

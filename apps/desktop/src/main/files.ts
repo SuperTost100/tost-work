@@ -81,6 +81,20 @@ export async function taskFile(task: Task, path: string): Promise<string> {
 }
 
 /**
+ * What a deletion the user allowed takes away: for a link, the link itself, as `rm` does. taskFile gives the file it
+ * points to, which the user never agreed to lose. The link has to be in the task's folder, whatever it points to.
+ */
+export async function taskEntry(task: Task, path: string): Promise<string> {
+  // With a slash at its end, the system reads a link to a folder as the folder.
+  const name = path.replace(/(?<=[^\\/:])[\\/]+$/, "");
+  if (!(await lstat(name)).isSymbolicLink()) return taskFile(task, name);
+  const folder = await realpath(task.workdir);
+  const parent = await realpath(dirname(name));
+  if (parent !== folder && !inside(folder, parent)) throw new UserError("error.fileOutside");
+  return join(parent, basename(name));
+}
+
+/**
  * Where to write a file of the task that may no longer exist, such as one the user removed before restoring it. An
  * existing file goes through taskFile; a missing one must sit in a folder inside the task's folder, and a broken link
  * left at its name is refused, since writing through it would land wherever it points.

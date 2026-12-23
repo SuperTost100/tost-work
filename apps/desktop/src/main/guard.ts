@@ -3,7 +3,7 @@ import { constants } from "node:fs";
 import { access, copyFile, lstat, mkdir, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { KeptCopy, Task } from "../shared/model";
-import { inside, taskFile, writablePath } from "./files";
+import { inside, taskEntry, taskFile, writablePath } from "./files";
 import { UserError } from "./userError";
 
 /** What Tost Work does to files on the user's behalf, so the rules hold whatever the agent does. */
@@ -62,7 +62,7 @@ export function fileGuard(keptDir: string, trashItem: (path: string) => Promise<
       }
     },
     async trash(task, path) {
-      await trashItem(await taskFile(task, path));
+      await trashItem(await taskEntry(task, path));
     },
     async restore(task, kept) {
       // The file may be gone, removed by the user after the edit, or with its folder by a command; restoring puts it back.

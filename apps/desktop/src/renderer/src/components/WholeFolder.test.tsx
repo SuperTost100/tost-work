@@ -64,11 +64,11 @@ const plan: FolderPlan = {
   stays: [{ path: "/work/notes.docx", why: "you", at: new Date(new Date().setHours(15, 20, 0, 0)).toISOString() }],
 };
 
-function show(files: Partial<TostWorkApi["files"]>, over: Partial<Task> = {}, onError = vi.fn()) {
+function show(files: Partial<TostWorkApi["files"]>, over: Partial<Task> = {}, onError = vi.fn(), busy = false) {
   const api = { files } as unknown as TostWorkApi;
   const ui = (t: Task) => (
     <LanguageContext.Provider value="en">
-      <WholeFolder api={api} task={t} onError={onError} />
+      <WholeFolder api={api} task={t} busy={busy} onError={onError} />
     </LanguageContext.Provider>
   );
   const { rerender } = render(ui(task(over)));
@@ -95,6 +95,12 @@ describe("the card for the whole folder", () => {
     await press("Restore the folder");
     expect(restoreFolder).toHaveBeenCalledWith("t1");
     expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("can't be pressed while another task works in the folder, and says so", () => {
+    show({}, {}, vi.fn(), true);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText("You can restore it when the other task working in this folder stops")).toBeTruthy();
   });
 
   it("offers nothing to confirm when there's nothing to restore", async () => {
