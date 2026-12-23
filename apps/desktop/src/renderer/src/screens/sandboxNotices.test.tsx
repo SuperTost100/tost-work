@@ -281,6 +281,32 @@ describe("a run on Claude on Windows before the user has said yes", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
+  it("asks before a job's first run when its project is on Claude, even with ChatGPT as the usual AI", async () => {
+    const api = connected({ preset: "balanced" });
+    await api.settings.update({ level: "intermediate" });
+    const project = await api.projects.create({ name: "Clients", folder: "/home/giulia/Clients" });
+    await api.projects.update(project.id, { modelPick: CLAUDE });
+    const runNow = vi.spyOn(api.jobs, "runNow");
+    render(<Root api={api} />);
+    await click("Jobs");
+    await click("New job");
+    const builder = await screen.findByRole("dialog");
+    fireEvent.change(within(builder).getByLabelText("Name"), { target: { value: "Follow-up check" } });
+    fireEvent.change(within(builder).getByLabelText("What to do each time"), {
+      target: { value: "List late answers." },
+    });
+    await click(/^Try it/);
+    await click("Save and run once");
+    const card = await screen.findByRole("alertdialog");
+    expect(within(card).getByText(TITLE)).toBeTruthy();
+    await click("Cancel");
+    expect(runNow).not.toHaveBeenCalled();
+    await click("Save and run once");
+    await screen.findByRole("alertdialog");
+    await click("Continue");
+    expect(runNow).toHaveBeenCalledTimes(1);
+  });
+
   it("asks before running a Claude task again from the sandbox notice", async () => {
     const api = connected();
     const task = await api.tasks.start({ projectId: null, brief: "Write a proposal", attachments: [], pick: CLAUDE });

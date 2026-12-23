@@ -371,8 +371,9 @@ function JobBuilder({
     const made = await save();
     if (!made) return;
     try {
-      // A job runs on the default choice, so the notice asks when that's Claude on Windows.
-      const started = await claudeGate({ pick: DEFAULT_PICK }, () => api.jobs.runNow(made.id));
+      // A job runs on its project's choice, or else the default one, so the notice asks when that's Claude on Windows.
+      const pick = projects.find((p) => p.id === made.projectId)?.modelPick ?? DEFAULT_PICK;
+      const started = await claudeGate({ pick }, () => api.jobs.runNow(made.id));
       if (started !== null) setStarted(started);
     } catch (err) {
       setError(errorText(err));
