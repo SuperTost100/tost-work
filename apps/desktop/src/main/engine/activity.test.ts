@@ -238,6 +238,22 @@ describe("reading the app's guide", () => {
 
   it("doesn't count an article a command only names", () => {
     expect(bash(`test -f '${articles}/en/jobs.md' && cat '${articles}/en/restore.md'`)).toEqual(["restore"]);
+    expect(bash(`test -f '${articles}/en/jobs.md' && cat /w/notes.txt`)).toEqual([null]);
+    expect(bash(`cat '${articles}/en/restore.md'; cat /w/jobs.md`)).toEqual(["restore"]);
+  });
+
+  it("follows a command into the guide's folder", () => {
+    expect(bash(`cd '${articles}/en' && rg -n print`)).toEqual(["list"]);
+    expect(bash(`G='${articles}/en'; cat $G/restore.md`)).toEqual(["restore"]);
+    expect(targets("command", { command: "cat restore.md", cwd: `${articles}/en` })).toEqual(["restore"]);
+  });
+
+  it("keeps the skills a command reads beside the guide", () => {
+    const command = `cat '${articles}/en/restore.md' /docs/Skills/voice/SKILL.md`;
+    expect(activitiesOf("Bash", { command }, undefined, folders)).toEqual([
+      { kind: "guide", target: "restore" },
+      { kind: "skill", target: "voice" },
+    ]);
   });
 
   it("leaves the user's own files and the other guides alone", () => {

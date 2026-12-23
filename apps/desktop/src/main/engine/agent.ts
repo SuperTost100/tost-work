@@ -55,7 +55,7 @@ import type { GuideForAi } from "../guide";
 import type { ResearchCall } from "../mcp/research";
 import type { HookAnswer, SectionToSuggest, ToolHandler } from "../mcp/server";
 import { CliTooOld, Offline, SandboxNotReady, UserError } from "../userError";
-import { activitiesOf, noteText } from "./activity";
+import { type ActivityLine, activitiesOf, noteText } from "./activity";
 import { gateRequest, hookCall, opensShell, pathsFor } from "./codexGate";
 import {
   commandFolders,
@@ -1635,6 +1635,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       await research?.checkAtEnd();
       record(await this.ownAtEnd(live, after));
     };
+    // What each call that's still open reads of the guide. Only a read that worked can be named under the answer.
+    const opening = new Map<string, ActivityLine[]>();
     const pump = (async () => {
       try {
         for await (const event of stream) {
@@ -1666,16 +1668,21 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
             said += event.text;
             channel.push({ type: "text", text: event.text });
           } else if (event.type === "plan") channel.push({ type: "plan", steps: event.steps });
-          // A subagent's own calls show in the debug view under the line that hands it off, from the log.
-          else if (event.type === "tool.start" && !event.parentId) {
+          else if (event.type === "tool.start") {
+            const lines = activitiesOf(event.name, event.input, this.documents?.skills, guide?.folders);
+            const ofGuide = lines.filter((line) => line.kind === "guide");
+            if (ofGuide.length) {
+              opening.set(event.id, ofGuide);
+              live.read.guide = true;
+            }
+            if (lines.some((line) => line.kind === "skill" && !line.target?.startsWith("@"))) live.read.skill = true;
+            // A subagent's other calls show in the debug view under the line that hands it off, from the log.
+            if (event.parentId) continue;
             const note = noteText(said);
             said = "";
             if (note) channel.push({ type: "activity", kind: "note", target: note });
-            for (const line of activitiesOf(event.name, event.input, this.documents?.skills, guide?.folders)) {
-              if (line.kind === "guide") live.read.guide = true;
-              if (line.kind === "skill" && !line.target?.startsWith("@")) live.read.skill = true;
-              channel.push({ type: "activity", ...line, id: event.id });
-            }
+            for (const line of lines)
+              if (line.kind !== "guide") channel.push({ type: "activity", ...line, id: event.id });
           } else if (event.type === "subagent.text") {
             const note = noteText(event.text);
             if (note) channel.push({ type: "activity", kind: "note", target: note });
@@ -1687,8 +1694,14 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
             } else made.add(path);
             const from = event.movedTo ? { from: event.path } : {};
             channel.push({ type: "file", change: { path, kind: event.kind, role: "made" }, ...from });
-          } else if (event.type === "tool.end") await this.serial(live, () => this.settle(live, event.id));
-          else if (event.type === "limit") {
+          } else if (event.type === "tool.end") {
+            // A read that failed still says that the question was about the app, and names no article.
+            const read = opening.get(event.id) ?? [];
+            opening.delete(event.id);
+            const lines = event.error === undefined ? read : read.slice(0, 1).map(({ kind }) => ({ kind }));
+            for (const line of lines) channel.push({ type: "activity", ...line, id: event.id });
+            await this.serial(live, () => this.settle(live, event.id));
+          } else if (event.type === "limit") {
             limits.add(event.detail.trim());
             if (event.resetAt) resetAt = event.resetAt;
             else if (event.retryAfterMs !== undefined)

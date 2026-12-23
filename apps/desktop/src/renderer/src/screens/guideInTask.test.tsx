@@ -175,6 +175,90 @@ describe("a question about the app from the guide", () => {
   });
 });
 
+describe("what waits in New task's box while a question from the guide is in it", () => {
+  const box = async () => (await screen.findAllByRole("textbox", {}, { timeout: 5000 })).at(-1) as HTMLElement;
+  const typed = async () => textOf(await box());
+  const ask = async (api: Api) => {
+    await act(async () => api.pressMenu("guide"));
+    await click("Ask the AI, which reads the guide");
+    expect(await typed()).toBe("How do I");
+  };
+  /** Work and Home, with Home picked in the box. `finish` lets a start or a save that waits go on. */
+  const withDraft = async (how: "started" | "saved for later" = "started") => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true, level: "intermediate" });
+    for (const name of ["Work", "House"]) await api.projects.create({ name, description: "", folder: `/${name}` });
+    let finish: () => void = () => {};
+    const { start, saveForLater } = api.tasks;
+    if (how === "started") api.tasks.start = (input) => new Promise((ok) => (finish = () => ok(start(input))));
+    else api.tasks.saveForLater = (input) => new Promise((ok) => (finish = () => ok(saveForLater(input))));
+    render(<Root api={api} />);
+    await click("Work");
+    await click("House", "menuitem");
+    const send = () => click(how === "started" ? /^Start/ : "Save for later");
+    const done = async () => act(async () => finish());
+    return { api, send, done };
+  };
+
+  for (const how of ["started", "saved for later"] as const)
+    it(`stays when the question, ${how}, finishes after the user left`, async () => {
+      const { api, send, done } = await withDraft(how);
+      await write(await box(), "My draft");
+      await ask(api);
+      await send();
+      await click("Skills");
+      await click(/^New task/);
+      expect(await typed()).toBe("My draft");
+      await done();
+      await waitFor(async () => expect(await api.tasks.list()).toHaveLength(1));
+      await click(/^New task/);
+      expect(await typed()).toBe("My draft");
+      expect(screen.getByRole("button", { name: "House" })).toBeTruthy();
+    });
+
+  it("goes when it was already on its way, and the question stays", async () => {
+    const { api, send, done } = await withDraft();
+    await write(await box(), "My draft");
+    await send();
+    await ask(api);
+    await write(await box(), "How do I print?");
+    await done();
+    await waitFor(async () => expect(await api.tasks.list()).toHaveLength(1));
+    await click(/^New task/);
+    expect(await typed()).toBe("How do I print?");
+    await write(await box(), "");
+    await click("Skills");
+    await click(/^New task/);
+    expect(await typed()).toBe("");
+  });
+
+  for (const left of [true, false])
+    it(`is still a quick edit once the question ${left ? "is left" : "has started"}`, async () => {
+      const { api, send, done } = await withDraft();
+      api.files.pick = async () => ["/home/giulia/Contract.docx"];
+      await act(async () => api.pressMenu("quick-edit"));
+      expect(await screen.findByText("Contract.docx")).toBeTruthy();
+      await ask(api);
+      if (left) await click("Skills");
+      else {
+        await send();
+        await done();
+        await waitFor(async () => expect(await api.tasks.list()).toHaveLength(1));
+      }
+      await click(/^New task/);
+      expect(await screen.findByText("Contract.docx")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "No project" })).toBeTruthy();
+      // Once the quick edit itself starts, the box goes back to the project picked before it.
+      await write(await box(), "Fix the dates");
+      await send();
+      await done();
+      await waitFor(async () =>
+        expect((await api.tasks.list()).find((x) => x.brief === "Fix the dates")).toMatchObject({ projectId: null }),
+      );
+      await click(/^New task/);
+      expect(await screen.findByRole("button", { name: "House" })).toBeTruthy();
+    });
+});
+
 describe("a question from the guide that isn't sent", () => {
   it("leaves the box empty when it was empty before", async () => {
     const api = createMemoryApi({ name: "Giulia", setupDone: true });

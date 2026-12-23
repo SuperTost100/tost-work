@@ -168,10 +168,21 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
 
 /**
  * Whether a run leaves nothing to review: it answered a question about Tost Work from the guide (#222), it changed no
- * file, and any work the task did before was reviewed already. Other answers still wait for the user's look.
+ * file, the ones only the folder's copy tells of included, and any work the task did before was reviewed already. Other
+ * answers still wait for the user's look.
  */
 const nothingToReview = (task: Task): boolean =>
-  askedAboutApp(task) && (!!task.reviewedBefore || !task.files.some((f) => f.role === "made"));
+  askedAboutApp(task) && !task.folder?.changed && (!!task.reviewedBefore || !task.files.some((f) => f.role === "made"));
+
+/**
+ * A task without its review, as the user's next message leaves it. What had been reviewed stays noted, also through a
+ * run that failed or was stopped before it changed anything.
+ */
+export function unreviewed({ reviewedAt, reviewedBefore, ...task }: Task): Task {
+  const cutShort = task.status === "failed" || task.status === "stopped";
+  const before = reviewedAt ?? (cutShort ? reviewedBefore : undefined);
+  return { ...task, ...(before ? { reviewedBefore: before } : {}) };
+}
 
 /**
  * The AI's conversation started. When it took the task over, the conversation gets a line there, unless the task only

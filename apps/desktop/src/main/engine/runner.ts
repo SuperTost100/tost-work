@@ -43,7 +43,7 @@ import {
   runsOn,
   sameRun,
 } from "../../shared/modelChoice";
-import { applyEvent, resume } from "../../shared/reduce";
+import { applyEvent, resume, unreviewed } from "../../shared/reduce";
 import { goingOn, mayResearch, newResearch, type Research } from "../../shared/research";
 import { inside } from "../files";
 import type { Guard } from "../guard";
@@ -775,17 +775,15 @@ export class TaskRunner {
     // What the user writes goes ahead of what held a research up.
     const research = starts ? newResearch() : task.research && goingOn(task.research);
     const at = this.now();
-    // The old review checked the old brief, so it goes until the agent writes a new one. The new run's work hasn't
-    // been looked at yet either.
-    const { reviewedAt, reviewedBefore: _earlier, ...rest } = task;
     // The line that says the folder was put back stays in the conversation, above this message.
     const { restored } = task.folder ?? {};
     const left = restored?.failed?.map((f) => f.path);
     const folderBack = restored && task.folder ? { to: task.folder.at, ...(left ? { left } : {}) } : null;
     return this.save({
-      ...rest,
+      // The old review checked the old brief, so it goes until the agent writes a new one. The new run's work hasn't
+      // been looked at yet either.
+      ...unreviewed(task),
       ...(research ? { research } : {}),
-      ...(reviewedAt ? { reviewedBefore: reviewedAt } : {}),
       review: null,
       error: null,
       attachments: joined(task.attachments, files),
@@ -1136,9 +1134,11 @@ export class TaskRunner {
         if (!latest.folder) return true;
         const had = new Set(recovered.map((r) => r.path));
         const unkept = latest.unkept?.filter((path) => !had.has(path));
-        const { unkept: _all, ...rest } = latest;
+        const { unkept: _all, reviewedBefore, ...rest } = latest;
         this.save({
           ...rest,
+          // What was reviewed before this run isn't all there is to look at any more.
+          ...(reviewedBefore && !changed ? { reviewedBefore } : {}),
           ...(unkept?.length ? { unkept } : {}),
           folder: { ...latest.folder, changed },
           files: [
