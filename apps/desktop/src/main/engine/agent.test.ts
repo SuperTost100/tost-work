@@ -1136,8 +1136,8 @@ describe("AgentEngine with the document tools", () => {
     const listed = [
       skill("everywhere"),
       skill("off-here", { off: ["p1"] }),
-      skill("only-here", { only: "p1" }),
-      skill("only-elsewhere", { only: "p2" }),
+      skill("only-here", { only: ["p2", "p1"] }),
+      skill("only-elsewhere", { only: ["p2"] }),
     ];
     const project = { id: "p1", name: "Alpi", description: "", folder: work, instructions: "", createdAt: "" };
     for (const provider of ["codex", "claude"] as const) {

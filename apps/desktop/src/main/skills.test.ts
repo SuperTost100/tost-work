@@ -557,22 +557,37 @@ describe("where a skill is on", () => {
     const { root, skills } = await folder();
     const skill = await skills.create("Alpi terms", "", "", "alpi");
     expect(skill.folder).toBe(join(root, skill.id));
-    expect(skill.only).toBe("alpi");
+    expect(skill.only).toEqual(["alpi"]);
     expect(skillOn(skill, "alpi")).toBe(true);
     expect(skillOn(skill, "ferraris")).toBe(false);
     expect(skillOn(skill, null)).toBe(false);
     // It can't be switched on in another project, only off and on in its own.
     await expect(skills.setOn(skill.id, "ferraris", true, LIVE)).rejects.toThrow();
-    expect(await skills.setOn(skill.id, "alpi", false, LIVE)).toEqual({ only: "alpi", off: ["alpi"] });
+    expect(await skills.setOn(skill.id, "alpi", false, LIVE)).toEqual({ only: ["alpi"], off: ["alpi"] });
   });
 
   it("moves a skill between one project and every project, on everywhere it goes", async () => {
     const { skills } = await folder();
     const skill = await skills.create("Tone of voice");
     await skills.setOn(skill.id, "ferraris", false, LIVE);
-    expect(await skills.keepIn(skill.id, "alpi")).toEqual({ only: "alpi" });
+    expect(await skills.keepIn(skill.id, ["alpi"])).toEqual({ only: ["alpi"] });
     expect(await skills.keepIn(skill.id, null)).toEqual({});
     expect((await skills.list())[0]).not.toHaveProperty("only");
+  });
+
+  it("keeps a skill in several projects, each with its own switch", async () => {
+    const { skills } = await folder();
+    const skill = await skills.create("Tone of voice");
+    expect(await skills.keepIn(skill.id, ["alpi", "ferraris"])).toEqual({ only: ["alpi", "ferraris"] });
+    const [listed = skill] = await skills.list();
+    expect(["alpi", "ferraris", "other", null].map((id) => skillOn(listed, id))).toEqual([true, true, false, false]);
+    await skills.setOn(skill.id, "alpi", false, LIVE);
+    // A project added later leaves the switch of the ones already there; one taken out loses its own.
+    expect(await skills.keepIn(skill.id, ["alpi", "ferraris", "other"])).toEqual({
+      only: ["alpi", "ferraris", "other"],
+      off: ["alpi"],
+    });
+    expect(await skills.keepIn(skill.id, ["ferraris"])).toEqual({ only: ["ferraris"] });
   });
 
   it("follows a skill renamed by a new title, and doesn't hand an old place to a new skill of the same name", async () => {
@@ -580,7 +595,7 @@ describe("where a skill is on", () => {
     const skill = await skills.create("Draft", "", "", "alpi");
     const renamed = await skills.save(skill.id, { title: "Alpi terms", description: "", steps: "8% off" });
     expect(renamed.id).toBe("alpi-terms");
-    expect(renamed.only).toBe("alpi");
+    expect(renamed.only).toEqual(["alpi"]);
     await skills.remove(renamed.id);
     // The folder went to the Trash (here, nowhere): a new skill with that name starts on everywhere.
     await rm(renamed.folder, { recursive: true });
@@ -595,19 +610,25 @@ describe("where a skill is on", () => {
     const [word] = await skills.builtIns();
     expect(word?.off).toEqual(["alpi"]);
     await expect(skills.setOn("@excel", "alpi", false, LIVE)).rejects.toThrow();
-    await expect(skills.keepIn("@word", "alpi")).rejects.toThrow();
+    await expect(skills.keepIn("@word", ["alpi"])).rejects.toThrow();
   });
 
   it("drops places in projects that are gone, so a removed project's skill is everyone's again", () => {
     const listed = livePlaces(
       [
-        { id: "a", only: "gone" },
+        { id: "a", only: ["gone"] },
         { id: "b", off: ["gone", "alpi"] },
-        { id: "c", only: "alpi", off: ["alpi"] },
+        { id: "c", only: ["alpi"], off: ["alpi"] },
+        { id: "d", only: ["gone", "alpi"] },
       ],
       new Set(["alpi"]),
     );
-    expect(listed).toEqual([{ id: "a" }, { id: "b", off: ["alpi"] }, { id: "c", only: "alpi", off: ["alpi"] }]);
+    expect(listed).toEqual([
+      { id: "a" },
+      { id: "b", off: ["alpi"] },
+      { id: "c", only: ["alpi"], off: ["alpi"] },
+      { id: "d", only: ["alpi"] },
+    ]);
   });
 
   it("switches off a skill whose project is gone, since it's on everywhere now, and still not one of a live project", async () => {
@@ -642,7 +663,7 @@ describe("where a skill is on", () => {
     await chmod(placesDir, 0o555);
     await expect(skills.save(skill.id, { title: "Alpi terms", description: "", steps: "" })).rejects.toThrow();
     await chmod(placesDir, 0o755);
-    expect((await skills.list()).map((s) => [s.id, s.only])).toEqual([["draft", "alpi"]]);
+    expect((await skills.list()).map((s) => [s.id, s.only])).toEqual([["draft", ["alpi"]]]);
   });
 
   it("makes no skill when a new skill of one project can't be kept there", async () => {
@@ -665,18 +686,36 @@ describe("SkillPlaces", () => {
     await expect(places.all()).rejects.toThrow();
     await expect(places.set("x", { off: ["alpi"] })).rejects.toThrow();
     expect(await readFile(file, "utf8")).toBe("{broken");
-    await writeFile(file, JSON.stringify({ kept: { only: "alpi" } }));
+    await writeFile(file, JSON.stringify({ kept: { only: ["alpi"] } }));
     await chmod(file, 0o000);
     await expect(places.set("x", { off: ["alpi"] })).rejects.toThrow();
     await chmod(file, 0o644);
-    expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ kept: { only: "alpi" } });
+    expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ kept: { only: ["alpi"] } });
+  });
+
+  it("reads the one project a skill belonged to before it could have several", async () => {
+    const file = join(await mkdtemp(join(tmpdir(), "tw-places-")), "skill-places.json");
+    await writeFile(file, JSON.stringify({ terms: { only: "alpi", off: ["alpi"] }, odd: { only: [3, "", "alpi"] } }));
+    const places = new SkillPlaces(file);
+    expect(await places.all()).toEqual({ terms: { only: ["alpi"], off: ["alpi"] }, odd: { only: ["alpi"] } });
+  });
+
+  it("saves several projects so that an older version still keeps the skill to the first", async () => {
+    const file = join(await mkdtemp(join(tmpdir(), "tw-places-")), "skill-places.json");
+    const places = new SkillPlaces(file);
+    await places.set("terms", { only: ["alpi", "ferraris"], off: ["ferraris"] });
+    // 0.1.5-dev reads `only` when it's one id, and takes a list for a skill of every project.
+    expect(JSON.parse(await readFile(file, "utf8"))).toEqual({
+      terms: { only: "alpi", more: ["ferraris"], off: ["ferraris"] },
+    });
+    expect(await places.get("terms")).toEqual({ only: ["alpi", "ferraris"], off: ["ferraris"] });
   });
 
   it("keeps a place for a skill named like an object's own fields", async () => {
     const places = new SkillPlaces(join(await mkdtemp(join(tmpdir(), "tw-places-")), "skill-places.json"));
     await places.set("__proto__", { off: ["alpi"] });
-    await places.set("constructor", { only: "alpi" });
+    await places.set("constructor", { only: ["alpi"] });
     expect(await places.get("__proto__")).toEqual({ off: ["alpi"] });
-    expect(await places.get("constructor")).toEqual({ only: "alpi" });
+    expect(await places.get("constructor")).toEqual({ only: ["alpi"] });
   });
 });

@@ -302,7 +302,7 @@ export class SkillFolder {
     const id = await this.freeName(skillName(title));
     // The place is saved before the folder is there, so a skill of one project is never one of every project, not even
     // when saving the place fails. A skill deleted earlier under this name may have left its place: it goes.
-    await this.places?.set(id, only ? { only } : {});
+    await this.places?.set(id, only ? { only: [only] } : {});
     await mkdir(join(this.root, id));
     await this.write(id, { title, description, steps });
     await this.versions?.setAside(id, this.now());
@@ -512,7 +512,7 @@ ${trimSteps("")}`,
     if (guide && !(await this.builtIns()).some((s) => s.id === id)) throw new UserError("error.notSkill");
     const key = guide ? id : await this.checked(id);
     const [place = {}] = livePlaces([await places.get(key)], projects);
-    if (place.only && place.only !== projectId) throw new UserError("error.notSkill");
+    if (place.only && !place.only.includes(projectId)) throw new UserError("error.notSkill");
     const off = (place.off ?? []).filter((p) => p !== projectId);
     await places.set(key, { ...place, off: on ? off : [...off, projectId] });
     return places.get(key);
@@ -531,15 +531,17 @@ ${trimSteps("")}`,
   }
 
   /**
-   * Ties one of the user's skills to one project, or with null makes it a skill of every project again. Either way it's
-   * on everywhere it can be afterwards: the projects it was off in no longer apply. Resolves with where it's on now.
+   * Ties one of the user's skills to the projects named, or with null makes it a skill of every project again. A project
+   * it already belonged to keeps its switch; everywhere else it's on. Resolves with where it's on now.
    */
-  keepIn(id: string, projectId: string | null): Promise<SkillPlace> {
+  keepIn(id: string, projectIds: string[] | null): Promise<SkillPlace> {
     return this.serial(async () => {
       const key = await this.checked(id);
       const places = this.places;
-      if (!places) throw new Error("Skills can't be kept in one project here");
-      await places.set(key, projectId ? { only: projectId } : {});
+      if (!places) throw new Error("Skills can't be kept in some projects here");
+      const before = await places.get(key);
+      const off = (before.off ?? []).filter((p) => before.only?.includes(p) && projectIds?.includes(p));
+      await places.set(key, projectIds?.length ? { only: projectIds, off } : {});
       return places.get(key);
     });
   }
@@ -618,7 +620,7 @@ ${trimSteps("")}`,
 function placeIn(places: Record<string, SkillPlace>, id: string): SkillPlace {
   const place = Object.hasOwn(places, id) ? places[id] : undefined;
   return {
-    ...(place?.only ? { only: place.only } : {}),
+    ...(place?.only?.length ? { only: [...place.only] } : {}),
     ...(place?.off?.length ? { off: [...place.off] } : {}),
   };
 }

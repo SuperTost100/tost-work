@@ -8,12 +8,12 @@ import { LEVELS, type Level, type Project, type Skill, type SkillPlace, skillOn 
 
 const atLeast = (level: Level, wanted: Level) => LEVELS.indexOf(level) >= LEVELS.indexOf(wanted);
 
-/** The user's skills of every project, and the ones of this project alone, as the project's row counts them. */
+/** The user's skills of every project, and the ones kept in this project, as the project's row counts them. */
 export function projectSkills(skills: Skill[], projectId: string) {
   const mine = skills.filter((s) => !s.builtIn && !s.only);
   return {
     mine,
-    only: skills.filter((s) => !s.builtIn && s.only === projectId),
+    only: skills.filter((s) => !s.builtIn && s.only?.includes(projectId)),
     guides: skills.filter((s) => s.builtIn),
     on: mine.filter((s) => skillOn(s, projectId)).length,
   };

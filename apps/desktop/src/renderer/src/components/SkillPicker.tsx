@@ -20,7 +20,7 @@ export const hasOwnSkill = (skills: Skill[]): boolean => skills.some((s) => !s.b
 
 /**
  * The skill a task follows: "Automatic", where the AI picks from each skill's "When to use it", then the user's skills
- * on in the project, the project's own marked "only here". Under the task box (`row` false) it's a button beside the
+ * on in the project, the ones of this project alone marked "only here". Under the task box (`row` false) it's a button beside the
  * project; in a started task's panel (`row`) it's the "Skill" row with Change, and the menu says when a change counts.
  */
 export function SkillPicker({
@@ -67,7 +67,7 @@ export function SkillPicker({
       {list.map((s) => (
         <Menu.RadioItem key={s.id} value={s.id} className="menu-item" closeOnClick>
           <span className="name">{s.title}</span>
-          {s.only && <span className="menu-hint">{t("skillPick.onlyHere")}</span>}
+          {s.only?.length === 1 && <span className="menu-hint">{t("skillPick.onlyHere")}</span>}
           <Menu.RadioItemIndicator className="menu-check" keepMounted>
             <Icon name="check" />
           </Menu.RadioItemIndicator>

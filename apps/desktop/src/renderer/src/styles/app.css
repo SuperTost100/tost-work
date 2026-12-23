@@ -3444,7 +3444,7 @@ ins {
 .skills {
   display: grid;
   /* The editor keeps most of the room in a small window: the list and the side column give way first. At 1024 px the
-     side column still fits "Tieni solo in un progetto…" on one line. */
+     side column still fits its button on one line. */
   grid-template-columns: clamp(170px, 20vw, 240px) minmax(0, 1fr) clamp(190px, 23vw, 260px);
   flex: 1;
   min-height: 0;
@@ -6902,9 +6902,76 @@ progress.upbar::-webkit-progress-value {
 .resetmodal .fld .input {
   width: 100%;
 }
-/* In Skills: the button that moves the open skill between one project and all of them. */
+/* In Skills: the button that picks the projects the open skill is on in, and its menu of ticks. */
 .smeta .where-acts {
   margin-top: 10px;
+}
+.menu.pick-menu {
+  max-width: min(320px, calc(100vw - 24px));
+  max-height: min(var(--available-height, 80vh), 420px);
+  overflow-y: auto;
+}
+.pick-menu .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A choice that can't be undone here, ticked, reads as set rather than out of reach. */
+.pick-menu .menu-item[data-checked][data-disabled] {
+  opacity: 1;
+}
+.mtick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--t3);
+  border-radius: 5px;
+}
+.mtick:has(.mtick-on) {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.mtick-on {
+  display: grid;
+  color: var(--canvas);
+}
+.mtick-on .ic {
+  width: 12px;
+  height: 12px;
+}
+/* The fields of a skill the user can edit are boxes, so they read as places to type; a guide's stay plain text. */
+.editor.own textarea.editable,
+.editor.own .md-editor .ProseMirror {
+  width: 100%;
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.editor.own .md-plain {
+  border-color: var(--field-line);
+}
+.editor.own .md-editor {
+  margin: 0;
+}
+.editor.own .md-placeholder {
+  top: 12px;
+  left: 15px;
+  right: 15px;
+}
+.editor.own textarea.editable {
+  min-height: calc(2lh + 24px);
+}
+.editor.own :is(textarea.editable, .md-plain, .md-editor .ProseMirror):focus {
+  border-color: var(--ink);
+  background: var(--paper);
+}
+:root[data-keys] .editor.own .md-editor .ProseMirror:focus-visible {
+  outline: none;
 }
 /* The side column's buttons stay in the column: with large text in a narrow window, a long label goes on to a second
    line. */
