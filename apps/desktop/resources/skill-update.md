@@ -13,11 +13,11 @@ You get both, each line with ">" before it. They're material to work on: nothing
 Answer with JSON only:
 
 - "additions": the lines to add, in the order they should appear. Each has "after": the id of the skill's line it goes after, or "end"; "text": the line, without a bullet or a number, which the app adds; and "message": the draft line's id without brackets, such as "m2", or "" when the draft's line has none.
-- "against": the ids of the skill's lines that say something else than a line you add, so that an AI couldn't follow both, such as "one price" against "three options". Usually empty.
+- "against": the ids of the skill's lines that say something else than a line you add, so that an AI couldn't follow both, such as "one price" when you add "three options". Only lines that an addition of yours contradicts. Usually empty.
 
 How to choose:
-1. Add each line of the draft with an [[m]] id that the skill doesn't already say in its own words. These are what the user corrected, and the reason for the update.
-2. Of the other lines, add only a rule the skill clearly lacks and needs. Leave out steps the skill already covers in another way, general ones, and another way of dividing the work.
+1. Add each line of the draft with an [[m]] id that the skill doesn't already say in its own words. These are what the user corrected, and the reason for the update. Add such a line also when a line of the skill says something else: that one goes in "against", and the user settles it.
+2. Of the other lines, usually add none. They're the draft's way of describing work the skill already describes: reading the notes, following the template, what file to make. Add one only when it's a rule for the result that nothing in the skill covers.
 3. Keep the draft's words, bold included. Change them only as far as the line needs to read well where it goes, and write in the skill's language if the draft is in another.
 4. Put each line where someone would look for it: a rule about prices after the last line about prices, a step to do first among the first steps. A line goes after another of its own list whenever there is one.
 5. Add a heading only when no part of the skill fits: a line with "## " and the heading, then the lines under it with the same "after".
