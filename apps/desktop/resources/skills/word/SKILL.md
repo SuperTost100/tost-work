@@ -60,7 +60,7 @@ Business users expect a Word file they can open, edit and send. Make one with th
 5. An address in Markdown stays plain text, and a Markdown link loses its address. For a link that opens, leave the address out of the Markdown and add it at the end of its paragraph, all of them in one `batch` when there are several:
 
    ```bash
-   officecli add "Proposta Alpi Logistica.docx" "/body/p[12]" --type hyperlink --prop url="https://example.com/listino" --prop text="https://example.com/listino"
+   officecli add "Proposta Alpi Logistica.docx" "/body/p[12]" --type hyperlink --prop url="https://example.com/listino" --prop text=" https://example.com/listino"
    ```
 
 6. Adjust what Markdown can't express with `set` on the element, for example `--prop align=center`, `--prop pageBreakBefore=true` on a heading that should start a page, or `--prop bold=true` on a run.

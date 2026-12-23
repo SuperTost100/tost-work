@@ -98,6 +98,8 @@ it("says how many sources are left while a question of the plan has none", async
   const { run: other } = start();
   const page = { tool: "source" as const, source: { url: "https://example.org/1", title: "a", quote: "b" } };
   expect(await other.call(page)).toContain("none yet for questions 1, 2: keep enough for them.");
+  for (let n = 2; n <= 25; n++) await other.call(source(`https://example.org/${n}`));
+  expect(await other.call(source("https://example.org/25"))).not.toContain("left");
   await run.call({ tool: "question", question: 2, status: "done", text: "Nothing found" });
   expect(await run.call(source("https://example.org/2"))).not.toContain("left");
 });

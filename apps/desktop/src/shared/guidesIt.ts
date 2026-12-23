@@ -211,7 +211,7 @@ Per il PDF di un file che l'utente ti ha dato, chiama \`make_pdf\` direttamente 
 5. Un indirizzo scritto in Markdown resta testo semplice, e un link in Markdown perde l'indirizzo. Per un link che si apre, lascia l'indirizzo fuori dal Markdown e aggiungilo alla fine del suo paragrafo, tutti in un solo \`batch\` quando sono più di uno:
 
    \`\`\`bash
-   officecli add "Proposta Alpi Logistica.docx" "/body/p[12]" --type hyperlink --prop url="https://example.com/listino" --prop text="https://example.com/listino"
+   officecli add "Proposta Alpi Logistica.docx" "/body/p[12]" --type hyperlink --prop url="https://example.com/listino" --prop text=" https://example.com/listino"
    \`\`\`
 
 6. Con \`set\` sull'elemento, regola ciò che il Markdown non sa esprimere, per esempio \`--prop align=center\`, \`--prop pageBreakBefore=true\` su un titolo che deve aprire una pagina, o \`--prop bold=true\` su un run di testo.

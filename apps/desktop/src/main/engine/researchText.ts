@@ -149,7 +149,7 @@ export const sourceNote = (source: Source, opened: boolean): string =>
 
 /**
  * How many sources are left, and the questions still without one. A research that wasn't told used all its sources on
- * the first questions and had none for the last ones. Empty once every question has a source.
+ * the first questions and had none for the last ones. Empty once every question has a source, or no source is left.
  */
 export function sourcesLeft(research: Research): string {
   const good = goodSources(research);
@@ -158,7 +158,8 @@ export function sourcesLeft(research: Research): string {
     ...research.found.flatMap((f, i) => (f.sources.length ? [i + 1] : [])),
   ]);
   const without = research.found.flatMap((f, i) => (f.status === "done" || served.has(i + 1) ? [] : [i + 1]));
-  if (!without.length) return "";
   const most = MAX_SOURCES[research.plan?.depth ?? "normal"];
-  return ` ${most - good.length} of ${most} sources left, and none yet for ${without.length === 1 ? "question" : "questions"} ${without.join(", ")}: keep enough for ${without.length === 1 ? "it" : "them"}.`;
+  const left = most - good.length;
+  if (!without.length || left <= 0) return "";
+  return ` ${left} of ${most} sources left, and none yet for ${without.length === 1 ? "question" : "questions"} ${without.join(", ")}: keep enough for ${without.length === 1 ? "it" : "them"}.`;
 }
