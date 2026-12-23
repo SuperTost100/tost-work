@@ -97,6 +97,22 @@ describe("the card for the whole folder", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
+  it("drops a card made for the message before, also one that was still on its way", async () => {
+    const later = { folder: { ...folder, dir: "folder-2" } };
+    const { update } = show({ folderPlan: async () => plan });
+    await act(async () => fireEvent.click(screen.getByRole("button")));
+    expect(screen.queryByRole("alertdialog")).toBeTruthy();
+    update(later);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    cleanup();
+    let answer = (_: FolderPlan) => {};
+    const slow = show({ folderPlan: () => new Promise<FolderPlan>((resolve) => (answer = resolve)) });
+    await act(async () => fireEvent.click(screen.getByRole("button")));
+    slow.update(later);
+    await act(async () => answer(plan));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
   it("can't be pressed while another task works in the folder, and says so", () => {
     show({}, {}, vi.fn(), true);
     expect(screen.queryByRole("button")).toBeNull();

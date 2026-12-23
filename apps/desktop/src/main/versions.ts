@@ -59,6 +59,9 @@ export async function versionsIn(keptDir: string): Promise<Version[]> {
 /** A disk that numbers no files gives them all 0. */
 const partKey = (ino: number | undefined, path: string) => (ino ? String(ino) : path);
 
+/** Whether the copy of a folder has its list, which is written last. */
+const isWhole = async (path: string) => (await lstat(join(path, "manifest.json")).catch(gone)) !== null;
+
 /** What the copy of a folder is made of: its own list, or for one that was cut short, what is on disk. */
 async function folderCopy(path: string): Promise<Pick<Version, "at" | "parts" | "partial">> {
   const at = Number(SNAPSHOT.exec(basename(path))?.[1]);
@@ -236,9 +239,12 @@ export class Versions {
       const versions = await versionsIn(this.deps.kept);
       const left = this.left();
       const stays = this.stays();
-      const unused = versions.filter((v) => left(v) || (v.partial && !stays(v)));
-      const rest = versions.filter((v) => !left(v) && !v.partial);
-      const done = await this.removeAll([...unused, ...pastLimits(rest, stays, limits, now)], versions);
+      const unused = (v: Version) => left(v) || (!!v.partial && !stays(v));
+      const rest = versions.filter((v) => !unused(v));
+      const done = await this.removeAll(
+        [...versions.filter(unused), ...pastLimits(rest, stays, limits, now)],
+        versions,
+      );
       this.cleaned = now;
       if (done.freed || done.failed) this.deps.log("info", "Earlier versions past the limits removed", done);
     });
@@ -262,7 +268,9 @@ export class Versions {
       const unused = (v: Version) => v.partial || left(v);
       const fresh = going.filter((v) => !unused(v));
       const may = !fresh.length || this.deps.runner.versionsGoing(taskId, new Set(fresh.map((v) => basename(v.path))));
-      for (const v of may ? going : going.filter(unused))
+      for (const v of may ? going : going.filter(unused)) {
+        // It may have been made whole since the folder was read. While the task works, or if it's whole, it stays.
+        if (v.partial && (this.deps.runner.isRunning(taskId) || (await isWhole(v.path)))) continue;
         await remove(v.path).then(
           () => {
             gone.add(v);
@@ -272,6 +280,7 @@ export class Versions {
             this.deps.log("warn", "An earlier version couldn't be removed", err);
           },
         );
+      }
     }
     return { freed: spaceOf(all) - spaceOf(all.filter((v) => !gone.has(v))), failed };
   }

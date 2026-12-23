@@ -133,6 +133,8 @@ export type SnapshotAnswer =
       real: string;
       /** Paths that couldn't be read, then or now. Nothing in them is compared, so nothing in them may be touched. */
       closed: string[];
+      /** What the copy has, as a file the user added between two runs, inside a folder it doesn't have. */
+      held: string[];
     }
   | { same: boolean[] }
   | { saved: (Entry | null)[] }
@@ -454,7 +456,10 @@ async function diff({ folder, dir, skip }: Diff): Promise<SnapshotAnswer> {
     } else differences.push({ path: e.path, was: e, now: n, ...(n ? {} : { goneBy: goneBy(e.path) }) });
   }
   for (const [key, n] of now) if (!was.has(key)) differences.push({ path: n.path, was: null, now: n });
-  return { diff: differences, fold, real, closed };
+  const held = [...was]
+    .filter(([key, e]) => now.has(key) && dirname(e.path) !== "." && !was.has(keyOf(dirname(e.path), fold)))
+    .map(([, e]) => e.path);
+  return { diff: differences, fold, real, closed, held };
 }
 
 type Same = Extract<SnapshotQuestion, { same: unknown }>["same"];

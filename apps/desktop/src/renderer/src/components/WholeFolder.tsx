@@ -70,7 +70,9 @@ export function WholeFolder({
   const t = useT();
   const lang = useContext(LanguageContext);
   const when = useWhen();
-  const [plan, setPlan] = useState<FolderPlan | null>(null);
+  // With the copy it was made for: a new message has another, and the card of the old one must not restore that.
+  const [asked, setAsked] = useState<{ plan: FolderPlan; dir?: string } | null>(null);
+  const plan = asked && asked.dir === task.folder?.dir ? asked.plan : null;
   const [open, setOpen] = useState<"card" | "result" | null>(null);
   const [working, setWorking] = useState(false);
   const own = folderRow(task, lang);
@@ -96,7 +98,8 @@ export function WholeFolder({
   // Asked for now, since the files may have changed since the task stopped.
   const ask = () =>
     run(async () => {
-      setPlan(await api.files.folderPlan(task.id));
+      const dir = task.folder?.dir;
+      setAsked({ plan: await api.files.folderPlan(task.id), dir });
       setOpen("card");
     });
   const said = (

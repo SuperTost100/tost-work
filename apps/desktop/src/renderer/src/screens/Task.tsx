@@ -1198,7 +1198,11 @@ export function Task({
   const quick = task.projectId === null;
   const made = task.files.filter((f) => f.role === "made");
   // A file the task deleted stays listed in the side panel, but there's nothing left to preview.
-  const previewed = made.filter((f) => f.kind !== "delete" && folderFate(task, f.path) !== "trash");
+  const gone = (f: FileChange) => {
+    const fate = folderFate(task, f.path);
+    return fate ? fate === "trash" : f.kind === "delete";
+  };
+  const previewed = made.filter((f) => !gone(f));
   const draft = useDraft(api, task.id, task.messages.length, task.status === "running");
   // How much of the draft shows, for the message it becomes: that one types on from there instead of starting over.
   const draftShown = useRef({ at: -1, n: 0 });
@@ -1750,7 +1754,7 @@ export function Task({
                         path={f.path}
                         unkept={task.unkept?.includes(f.path)}
                         onRestore={onRestore}
-                        onSelect={f.kind === "delete" ? undefined : () => showFile(f.path)}
+                        onSelect={gone(f) ? undefined : () => showFile(f.path)}
                       />
                     )}
                   />

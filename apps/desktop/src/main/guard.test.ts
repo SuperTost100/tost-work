@@ -68,6 +68,15 @@ describe("fileGuard", () => {
     expect(trash).toHaveBeenCalledTimes(4);
   });
 
+  it.skipIf(process.platform === "win32")("takes a backslash at the end of a name for part of the name", async () => {
+    const work = await realpath(await mkdtemp(join(tmpdir(), "tw-guard-work-")));
+    const trash = vi.fn(async () => {});
+    await writeFile(join(work, "report"), "the user's");
+    await writeFile(join(work, "report\\"), "the one to delete");
+    await fileGuard(join(work, "kept"), trash).trash({ id: "t1", workdir: work } as Task, join(work, "report\\"));
+    expect(trash.mock.calls).toEqual([[join(work, "report\\")]]);
+  });
+
   it("doesn't pass a failed copy off as a missing file", async () => {
     const work = await mkdtemp(join(tmpdir(), "tw-guard-work-"));
     const kept = await mkdtemp(join(tmpdir(), "tw-guard-kept-"));

@@ -160,6 +160,10 @@ export function alike(a: Entry | null, b: Entry | null): boolean {
   return a.mode === b.mode && (a.kind === "dir" || (a.size === b.size && a.mtimeMs === b.mtimeMs));
 }
 
+/** Whether an undo has nothing to do: a file the restore wrote has a later change time, even with the same size. */
+const untouched = (now: Entry | null, before: Entry | null) =>
+  alike(now, before) && (now?.kind !== "file" || now.ctimeMs === before?.ctimeMs);
+
 type Claim = "named" | "later" | "command" | "unclear" | null;
 
 /**
@@ -167,9 +171,10 @@ type Claim = "named" | "later" | "command" | "unclear" | null;
  * the agent named and someone changed again afterwards is "later". `at` is when it changed. A path that's gone left no
  * time of its own, only the last change of the folder it was in: it went before that, so it can't be the work of
  * commands that all started later.
- * shortcut: a file the user deletes while the agent works counts as the agent's when a command ran before the folder
- * it was in changed last. The card lists it, and coming back loses nothing. List the folder around each command if
- * that turns out to bother people.
+ * shortcut: what the user does by hand while a command of the agent's runs counts as the agent's: a file they save at
+ * that moment, or one they delete when a command ran before the folder it was in changed last. The disk doesn't say who
+ * wrote a file. The card lists it before anything happens, and Undo brings their version back. List the folder around
+ * each command if that turns out to bother people.
  */
 function claim(work: Work, path: string, at: number, gone: boolean): Claim {
   const named = work.named.get(path);
@@ -244,17 +249,25 @@ export function whose(
   // A new folder is the agent's when everything in it is, or when it's empty and a command made it. The deepest come
   // first, so a folder that holds only the agent's folders is the agent's too.
   const mine = new Set(ours.map((c) => key(c.path)));
-  const present = differences.filter((d) => d.now).map((d) => key(d.path));
+  const full = new Set<string>();
+  const shared = new Set<string>();
+  const note = (path: string, holders: Set<string>) => {
+    for (let up = dirname(path); up !== "." && !holders.has(key(up)); up = dirname(up)) holders.add(key(up));
+  };
+  const folders = new Set(newFolders);
+  for (const d of differences) {
+    if (!d.now) continue;
+    note(d.path, full);
+    if (!folders.has(d) && !mine.has(key(d.path))) note(d.path, shared);
+  }
   for (const d of newFolders.sort((a, b) => b.path.length - a.path.length)) {
     const k = key(d.path);
-    const within = present.filter((p) => p.startsWith(k + sep));
-    const made = within.length
-      ? within.every((p) => mine.has(p))
+    const made = full.has(k)
+      ? !shared.has(k)
       : claim(work, k, d.now?.ctimeMs ?? 0, false) !== null &&
         rivals.every((r) => claim(r, k, d.now?.ctimeMs ?? 0, false) === null);
-    if (!made) continue;
-    mine.add(k);
-    ours.push({ path: d.path, was: null, now: d.now });
+    if (made) ours.push({ path: d.path, was: null, now: d.now });
+    else note(d.path, shared);
   }
   return { ours, others, theirs: before.theirs };
 }
@@ -485,9 +498,12 @@ export class Snapshots {
   private async look(task: Task, elsewhere: (path: string) => boolean) {
     const dir = this.dirOf(task);
     const answer = await this.diff(task, dir);
-    const { diff, fold, closed } = answer;
+    const { diff, fold } = answer;
     const key = keyFor(fold);
     const { ours, others } = await this.changes(dir);
+    // What a restore that was cut short took away, and never got to put something else in place of.
+    const undo = await this.read<Undo>(dir, "undo.json");
+    const cut = new Set((undo?.items ?? []).filter((i) => i.before && i.wanted && !i.after).map((i) => key(i.path)));
     // One that only looks untouched counts when the agent is known to have changed what's in it.
     const known = new Set(ours.map((c) => key(c.path)));
     const differs = new Map(diff.filter((d) => !d.touched || known.has(key(d.path))).map((d) => [key(d.path), d]));
@@ -505,14 +521,16 @@ export class Snapshots {
       const d = differs.get(key(c.path));
       // As it was already.
       if (!d || back.get(c.path)) continue;
-      if (moved.includes(c)) {
+      const nocopy = c.was?.kind === "file" && !c.was.blob;
+      if (!d.now && !nocopy && cut.has(key(c.path))) items.push({ path: c.path, from: null, to: d.was });
+      else if (moved.includes(c)) {
         // A new folder of the agent's that went, or got other permissions, has nothing in it to lose.
         if (c.now?.kind === "dir" && !c.was) continue;
         // The agent made it and the user removed it.
         if (!d.now && !c.was) continue;
         const why = !d.now ? "gone" : elsewhere(full(c.path)) ? "other" : "you";
         stays.push({ path: full(c.path), why, ...(d.now ? { at: new Date(d.now.mtimeMs).toISOString() } : {}) });
-      } else if (c.was?.kind === "file" && !c.was.blob) stays.push({ path: full(c.path), why: "nocopy" });
+      } else if (nocopy) stays.push({ path: full(c.path), why: "nocopy" });
       else items.push({ path: c.path, from: d.now, to: d.was });
     }
     for (const { path, why, at } of others)
@@ -528,7 +546,7 @@ export class Snapshots {
           planned.add(key(up));
           items.push({ path: up, from: null, to: d.was });
         }
-    const sorted = this.sort(items, diff, closed, key);
+    const sorted = this.sort(items, answer, key);
     for (const path of sorted.blocked)
       if (sorted.items.every((i) => key(i.path) !== key(path)) && differs.get(key(path))?.was)
         stays.push({ path: full(path), why: "inside" });
@@ -553,7 +571,7 @@ export class Snapshots {
    * Splits what has to change into what goes to the Trash first, as few pieces as possible, and the rest. A folder with
    * anything in it that isn't to go stays, and so does what should take its place.
    */
-  private sort(items: Item[], diff: Difference[], closed: string[], key: (path: string) => string) {
+  private sort(items: Item[], { diff, closed, held }: AnswerTo<"diff">, key: (path: string) => string) {
     const goes = (i: Item) => {
       if (!i.from || i.from.kind === "link") return false;
       return !i.to || (i.from.kind !== i.to.kind && (i.from.kind === "dir" || i.to.kind === "dir"));
@@ -566,6 +584,7 @@ export class Snapshots {
     };
     for (const d of diff) if (d.now && !going.has(key(d.path)) && !leaves.has(key(d.path))) stayingIn(d.path);
     for (const path of closed) stayingIn(path);
+    for (const path of held) if (!going.has(key(path)) && !leaves.has(key(path))) stayingIn(path);
     const free = [...going].filter(([k]) => !blocked.has(k));
     const whole = new Set(free.filter(([, i]) => i.from?.kind === "dir").map(([k]) => k));
     const covered = (path: string) => {
@@ -582,14 +601,16 @@ export class Snapshots {
    */
   async restore(task: Task, elsewhere: (path: string) => boolean): Promise<FolderRestored> {
     const dir = this.dirOf(task);
-    const { sorted, shown } = await this.look(task, elsewhere);
+    const { sorted, shown, plan, diff } = await this.look(task, elsewhere);
     const before = await this.save(task, dir, sorted.items);
     // A restore that finishes an earlier one adds to it, so one undo takes both back.
     const had = await this.read<Undo>(dir, "undo.json");
     const at = new Date(this.now()).toISOString();
+    const taken = new Map((had?.items ?? []).map((i) => [i.path, i.before]));
     const items: Undo["items"] = sorted.items.map((i) => ({
       path: i.path,
-      before: before.get(i.path) ?? null,
+      // Where nothing is now, what an earlier try that was cut short took away.
+      before: (i.from ? before : taken).get(i.path) ?? null,
       wanted: i.to,
       after: i.from,
       shown:
@@ -600,8 +621,9 @@ export class Snapshots {
     // Before the first change, so a crash from here on can be told from what is on disk.
     await this.write(dir, "undo.json", undo);
     if (had) await this.dropCopies(dir, had, undo);
-    const failed = await this.carryOut(task, dir, sorted, before);
-    return this.finish(task, dir, undo, failed);
+    const failed = await this.carryOut(task, dir, sorted, before, diff);
+    const stays = plan.stays.map((s) => s.path);
+    return { ...(await this.finish(task, dir, undo, failed)), ...(stays.length ? { stays } : {}) };
   }
 
   /** Puts back what the restore took away, less what the user changed since, which stays and is named. */
@@ -609,7 +631,8 @@ export class Snapshots {
     const dir = this.dirOf(task);
     const undo = await this.read<Undo>(dir, "undo.json");
     if (!undo) throw new UserError("error.folderNoCopy");
-    const { diff, closed, fold } = await this.diff(task, dir);
+    const answer = await this.diff(task, dir);
+    const { diff, fold } = answer;
     const key = keyFor(fold);
     const now = new Map(diff.map((d) => [key(d.path), d.now]));
     const stayed: { path: string; why: FolderFailure }[] = [];
@@ -618,17 +641,16 @@ export class Snapshots {
       const k = key(i.path);
       // Not among the differences: it's as it was before the message.
       const current = now.has(k) ? (now.get(k) ?? null) : i.wanted;
-      // Written again if only the time of its last change differs: the restore put other content in it then.
-      if (alike(current, i.before) && (current?.kind !== "file" || current.ctimeMs === i.before?.ctimeMs)) continue;
+      if (untouched(current, i.before)) continue;
       // What the restore couldn't put back wasn't changed by it, so there's nothing to undo.
       if (!alike(current, i.after)) stayed.push({ path: join(task.workdir, i.path), why: "changed" });
       else items.push({ path: i.path, from: current, to: i.before });
     }
-    const sorted = this.sort(items, diff, closed, key);
+    const sorted = this.sort(items, answer, key);
     for (const i of items)
       if (sorted.blocked.has(key(i.path))) stayed.push({ path: join(task.workdir, i.path), why: "inside" });
     const before = new Map(items.map((i) => [i.path, i.from]));
-    const failed = await this.carryOut(task, dir, sorted, before);
+    const failed = await this.carryOut(task, dir, sorted, before, diff);
     for (const [path, why] of failed) stayed.push({ path: join(task.workdir, path), why });
     // The files the undo wrote have new times, so what the agent left is noted afresh for the next restore.
     await this.refresh(task, dir, undo, key);
@@ -670,13 +692,27 @@ export class Snapshots {
     const undo = await this.read<Undo>(dir, "undo.json");
     // It closed before anything was changed.
     if (!undo) return undefined;
-    const { fold } = await this.diff(task, dir);
+    const { diff, fold } = await this.diff(task, dir);
     if (task.folder?.doing !== "undo") return this.finish(task, dir, undo, new Map(), "cut");
     const key = keyFor(fold);
+    const now = new Map(diff.map((d) => [key(d.path), d.now]));
+    // What the undo hadn't got to: still as the restore left it, or taken away with nothing in its place yet.
+    const left = undo.items
+      .filter((i) => {
+        const current = now.has(key(i.path)) ? (now.get(key(i.path)) ?? null) : i.wanted;
+        return current ? alike(current, i.after) && !untouched(current, i.before) : i.before !== null;
+      })
+      .sort((a, b) => a.path.length - b.path.length);
+    // The files of a folder that's back have a line of their own now, or the task would say there's nothing to undo.
+    const listed = new Set<string>();
+    for (const i of left) {
+      let up = dirname(i.path);
+      while (up !== "." && !listed.has(key(up))) up = dirname(up);
+      if (up === ".") i.shown = true;
+      if (i.shown) listed.add(key(i.path));
+    }
     await this.refresh(task, dir, undo, key);
     const restored = await this.finish(task, dir, undo, new Map(), "cut");
-    const back = new Set([...restored.back, ...restored.trashed]);
-    const left = undo.items.filter((i) => back.has(join(task.workdir, i.path)));
     if (left.length) return { at: restored.at, back: restored.back, trashed: restored.trashed };
     await rm(join(dir, "undo.json"), { force: true });
     await this.dropCopies(dir, undo);
@@ -711,12 +747,16 @@ export class Snapshots {
     }
   }
 
-  /** Moves what goes to the Trash, then writes the rest. Gives what couldn't be done. */
+  /**
+   * Moves what goes to the Trash, then writes the rest. Gives what couldn't be done. `earlier` is how the folder
+   * differed when the items were chosen.
+   */
   private async carryOut(
     task: Task,
     dir: string,
     { items, tops, covered }: ReturnType<Snapshots["sort"]>,
     before: Map<string, Entry | null>,
+    earlier: Difference[],
   ): Promise<Map<string, FolderFailure>> {
     const failed = new Map<string, FolderFailure>();
     const trashing = new Set(tops);
@@ -726,6 +766,10 @@ export class Snapshots {
       failed.set(item.path, "changed");
       for (const top of tops) if (item === top || item.path.startsWith(top.path + sep)) failed.set(top.path, "changed");
     }
+    // Copying a large folder takes a while, and the user may have saved something in it meanwhile. The helper looks
+    // again before it writes a file, but the Trash takes whatever is there.
+    if (tops.some((t) => !failed.has(t.path)))
+      for (const top of await this.changedIn(task, dir, items, tops, earlier)) failed.set(top, "changed");
     for (const item of tops) {
       if (failed.has(item.path)) continue;
       try {
@@ -766,6 +810,41 @@ export class Snapshots {
     return failed;
   }
 
+  /** Which of `tops` hold something that isn't as it was when the items were chosen, or that wasn't there. */
+  private async changedIn(
+    task: Task,
+    dir: string,
+    items: Item[],
+    tops: Item[],
+    earlier: Difference[],
+  ): Promise<Set<string>> {
+    const { diff, fold } = await this.diff(task, dir);
+    const key = keyFor(fold);
+    const differed = new Set(earlier.map((d) => key(d.path)));
+    const now = new Map(diff.map((d) => [key(d.path), d]));
+    const byKey = new Map(tops.map((t) => [key(t.path), t.path]));
+    const topOf = (path: string) => {
+      for (let up = path; up !== "."; up = dirname(up)) {
+        const top = byKey.get(key(up));
+        if (top !== undefined) return top;
+      }
+      return undefined;
+    };
+    const changed = new Set<string>();
+    const chosen = new Set<string>();
+    for (const { path, from } of items) {
+      chosen.add(key(path));
+      const d = now.get(key(path));
+      const top = topOf(path);
+      if (top !== undefined && !(d ? alike(d.now, from) : !differed.has(key(path)))) changed.add(top);
+    }
+    for (const d of diff) {
+      const top = d.now && !chosen.has(key(d.path)) ? topOf(d.path) : undefined;
+      if (top !== undefined) changed.add(top);
+    }
+    return changed;
+  }
+
   /** Looks at the disk after a restore, notes how each path is now, and lists what came back and what didn't. */
   private async finish(
     task: Task,
@@ -781,7 +860,10 @@ export class Snapshots {
       const d = now.get(key(item.path));
       const current = d ? d.now : item.wanted;
       if (otherwise && !isAs(current, item.wanted) && item.shown) failed.set(item.path, otherwise);
-      item.after = current;
+      // Something that is neither what the restore put there nor what it found is the user's, saved meanwhile. It's not
+      // noted as the restore's, so an undo leaves it alone.
+      const known = !current || isAs(current, item.wanted) || alike(current, item.before);
+      item.after = known ? current : item.wanted;
     }
     await this.write(dir, "undo.json", undo);
     return lists(task, undo, failed);

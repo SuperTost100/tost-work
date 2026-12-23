@@ -1,5 +1,6 @@
 /** @vitest-environment node */
-import { mkdir, mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { writeFileSync } from "node:fs";
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, truncate, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -250,6 +251,39 @@ describe("the clean-up of earlier versions", () => {
     store.saveTask({ ...saved(task), status: "running" });
     await versions().cleanUp();
     expect(await left(task)).toBe(0);
+  });
+
+  it("keeps a folder's copy that was finished while the clean-up looked", async () => {
+    const task = await taskWith({}, []);
+    const copy = join(kept, task.id, `folder-${NOW - DAY}-0123abcd`);
+    await mkdir(join(copy, "files"), { recursive: true });
+    // The run ends between the look at the disk and the removal, with its copy whole.
+    const ending = {
+      keepsVersions: () => true,
+      versionsGoing: () => false,
+      isRunning: () => {
+        writeFileSync(join(copy, "manifest.json"), JSON.stringify({ entries: [] }));
+        return false;
+      },
+    };
+    await versions({ runner: ending }).cleanUp();
+    expect(await left(task)).toBe(1);
+  });
+
+  it("counts the copy a task is making now towards the limit", async () => {
+    store.saveSettings({ ...store.getSettings(), versionsGb: 1 });
+    const old = await taskWith({}, [2, 1]);
+    const busy = await taskWith({ status: "running" }, []);
+    const files = join(kept, busy.id, `folder-${NOW}-0123abcd`, "files");
+    await mkdir(files, { recursive: true });
+    await writeFile(join(files, "0"), "");
+    // As large as the limit, without taking the space.
+    await truncate(join(files, "0"), 1024 ** 3);
+    const isRunning = (id: string) => id === busy.id;
+    const going = { isRunning, keepsVersions: (t: Task) => isRunning(t.id), versionsGoing: () => true };
+    await versions({ runner: going }).cleanUp();
+    expect(await left(old)).toBe(0);
+    expect(await left(busy)).toBe(1);
   });
 
   it("removes only what was shown, not the versions of a task that closed since", async () => {

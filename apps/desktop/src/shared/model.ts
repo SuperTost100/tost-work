@@ -209,6 +209,8 @@ export interface FolderRestored {
   trashed: string[];
   /** What the restore couldn't do. Missing when it did everything. */
   failed?: { path: string; why: FolderFailure }[];
+  /** Files the restore left as they were on purpose, as its card said: the user's own work, or another task's. */
+  stays?: string[];
 }
 
 /** The task after the restore was undone, and the files the undo left as they are. */
@@ -392,6 +394,11 @@ export interface Task {
    * run since folders are copied.
    */
   folder?: FolderCopy;
+  /**
+   * The user put the folder back and no AI has heard of it yet, as when the next run fails for lack of a connection:
+   * the files the restore left alone, inside the folder.
+   */
+  folderBackUntold?: string[];
   /** Stopped because Tost Work closed while the task was working, not by the user. Resume carries on. */
   interrupted?: boolean;
   /** The skills the agent read, by folder name, in any run. Built-in guides count too. */

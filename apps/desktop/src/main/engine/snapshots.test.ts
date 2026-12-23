@@ -21,7 +21,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { EngineEvent, Task } from "../../shared/model";
+import type { EngineEvent, FolderCopy, Task } from "../../shared/model";
 import { fileGuard } from "../guard";
 import { Store } from "../store/store";
 import { spaceOf, Versions, versionsIn } from "../versions";
@@ -653,6 +653,180 @@ describe("when something goes wrong", () => {
     expect(await picture()).toEqual(['offer.docx "v1"']);
     await again.undoFolder(task.id);
     expect(await picture()).toEqual(['made.txt "made"', 'offer.docx "the agent\'s"', 'other.txt "made too"']);
+  });
+
+  it("never undoes over what the user saved while the restore was at work", async () => {
+    await put("offer.docx", "v1");
+    script = change;
+    const saving = async (path: string) => {
+      await trash(path);
+      await writeFile(join(work, "offer.docx"), "saved by the user meanwhile");
+    };
+    const { runner } = app({ trash: saving });
+    const task = newTask(runner);
+    await runner.start(task.id);
+    const { folder } = await runner.restoreFolder(task.id);
+    expect(folder?.restored?.failed).toEqual([{ path: join(work, "offer.docx"), why: "changed" }]);
+    const { stayed } = await runner.undoFolder(task.id);
+    expect(stayed).toEqual([{ path: join(work, "offer.docx"), why: "changed" }]);
+    expect(await read("offer.docx")).toBe("saved by the user meanwhile");
+    expect(await read("made.txt")).toBe("made");
+  });
+
+  it("doesn't move to the Trash what the user changed or added after it was copied", async () => {
+    script = async function* () {
+      yield* command(async () => {
+        await put("made.txt", "made");
+        await put("out/a.txt", "made");
+        await put("gone/b.txt", "made");
+      });
+      yield done;
+    };
+    const { runner, snapshots } = app();
+    const task = newTask(runner);
+    await runner.start(task.id);
+    const inside = snapshots as unknown as { save: (...args: unknown[]) => Promise<unknown> };
+    const save = inside.save.bind(snapshots);
+    vi.spyOn(inside, "save").mockImplementation(async (...args) => {
+      const saved = await save(...args);
+      await put("made.txt", "the user went on");
+      await put("out/mine.txt", "the user's");
+      return saved;
+    });
+    const { folder } = await runner.restoreFolder(task.id);
+    expect(await picture()).toEqual([
+      'made.txt "the user went on"',
+      "out/",
+      'out/a.txt "made"',
+      'out/mine.txt "the user\'s"',
+    ]);
+    expect(folder?.restored).toMatchObject({ trashed: [join(work, "gone")] });
+    expect(names(folder?.restored?.failed?.map((f) => f.path) ?? [])).toEqual(["made.txt", "out"]);
+  });
+
+  it("leaves a file the user added to the agent's folder between two runs of one message", async () => {
+    script = async function* () {
+      yield* command(() => put("out/a.txt", "made"));
+      yield { type: "question", question: { id: "q", text: "Which year?", options: ["2026", "2027"] } };
+      yield done;
+    };
+    const { runner } = app();
+    const task = newTask(runner);
+    await runner.start(task.id);
+    await put("out/deep/mine.txt", "the user's");
+    script = async function* () {
+      yield* command(() => put("out/b.txt", "made too"));
+      yield done;
+    };
+    runner.answer(task.id, ["2027"]);
+    await expect.poll(() => saved(task).status === "done" && !runner.isRunning(task.id), SOON).toBe(true);
+    expect(names((await runner.folderPlan(task.id)).trash)).toEqual(["out/a.txt", "out/b.txt"]);
+    await runner.restoreFolder(task.id);
+    expect(await picture()).toEqual(["out/", "out/deep/", 'out/deep/mine.txt "the user\'s"']);
+  });
+
+  it("puts back a file that had become a folder, when the first try stopped after the folder went", async () => {
+    await put("plan", "the plan");
+    script = async function* () {
+      yield* command(async () => {
+        await rm(join(work, "plan"));
+        await put("plan/a.txt", "made");
+      });
+      yield done;
+    };
+    const { runner } = app();
+    const task = newTask(runner);
+    await runner.start(task.id);
+    const crash = app({
+      trash: async (path) => {
+        await trash(path);
+        await new Promise(() => {});
+      },
+    });
+    void crash.runner.restoreFolder(task.id);
+    await expect.poll(async () => (await readdir(bin)).length, SOON).toBe(1);
+    const again = app().runner;
+    await again.settleFolders();
+    expect(await picture()).toEqual([]);
+    await again.restoreFolder(task.id);
+    expect(await picture()).toEqual(['plan "the plan"']);
+    await again.undoFolder(task.id);
+    expect(await picture()).toEqual(["plan/", 'plan/a.txt "made"']);
+  });
+
+  it("can still finish an undo that stopped inside a folder", async () => {
+    script = async function* () {
+      yield* command(async () => {
+        await put("out/a.txt", "made");
+        await put("out/b.txt", "made too");
+      });
+      yield done;
+    };
+    const { runner } = app();
+    const task = newTask(runner);
+    await runner.start(task.id);
+    await runner.restoreFolder(task.id);
+    // The app goes down once the undo has made the folder again, before the files in it.
+    store.saveTask({ ...saved(task), folder: { ...(saved(task).folder as FolderCopy), doing: "undo" } });
+    await mkdir(join(work, "out"));
+    const again = app().runner;
+    await again.settleFolders();
+    expect(saved(task).folder?.doing).toBeUndefined();
+    expect(saved(task).folder?.restored).toBeDefined();
+    await again.undoFolder(task.id);
+    expect(await picture()).toEqual(["out/", 'out/a.txt "made"', 'out/b.txt "made too"']);
+    expect(saved(task).folder?.restored).toBeUndefined();
+  });
+
+  it("starts no new message while it can't tell what a cut restore did, and keeps its copies", async () => {
+    await put("offer.docx", "v1");
+    script = change;
+    const { runner, snapshots } = app();
+    const task = newTask(runner);
+    await runner.start(task.id);
+    await runner.restoreFolder(task.id);
+    const { dir = "" } = saved(task).folder ?? {};
+    store.saveTask({ ...saved(task), folder: { ...(saved(task).folder as FolderCopy), doing: "undo" } });
+    const recover = vi.spyOn(snapshots, "recover").mockRejectedValue(new Error("The drive isn't there"));
+    runner.followUp(task.id, "Go on");
+    await runner.start(task.id, "Go on");
+    expect(saved(task)).toMatchObject({ status: "failed", folder: { dir, doing: "undo" } });
+    expect(await readdir(join(kept, task.id))).toContain(dir);
+    recover.mockRestore();
+    await runner.start(task.id, "Go on");
+    expect(saved(task).status).toBe("done");
+  });
+
+  it("tells the agent of the restore until one has heard, and what stayed", async () => {
+    await put("offer.docx", "v1");
+    await put("prices.xlsx", "p1");
+    script = async function* () {
+      yield* command(async () => {
+        await writeFile(join(work, "offer.docx"), "the agent's");
+        await writeFile(join(work, "prices.xlsx"), "the agent's");
+      });
+      yield done;
+    };
+    const { runner } = app();
+    const task = newTask(runner);
+    await runner.start(task.id);
+    await writeFile(join(work, "prices.xlsx"), "the user's own");
+    await runner.restoreFolder(task.id);
+    script = async function* () {
+      yield { type: "failed", error: "You're offline" };
+    };
+    runner.followUp(task.id, "Go on");
+    await runner.start(task.id, "Go on");
+    script = async function* () {
+      yield done;
+    };
+    await runner.start(task.id, "Go on");
+    expect(prompts.at(-1)).toBe(prompts.at(-2));
+    expect(prompts.at(-1)).toMatch(/^Since the last answer/);
+    expect(prompts.at(-1)).toContain("These stayed as they were before the restore: prices.xlsx.");
+    runner.followUp(task.id, "And again");
+    await runner.start(task.id, "And again");
+    expect(prompts.at(-1)).toBe("And again");
   });
 
   it("knows after a crash during the run what the agent had done", async () => {
