@@ -9,6 +9,7 @@ import { NewProjectDialog } from "@/components/NewProjectDialog";
 import { ProjectInstructionsDialog } from "@/components/ProjectInstructionsDialog";
 import { ProjectSkillsDialog, projectSkills } from "@/components/ProjectSkillsDialog";
 import { ReportDialog } from "@/components/ReportDialog";
+import { ResearchCites } from "@/components/Research";
 import { AppResetDialog, ProjectResetDialog } from "@/components/ResetDialog";
 import { SavedToast } from "@/components/SavedToast";
 import { SearchDialog } from "@/components/SearchDialog";
@@ -18,7 +19,7 @@ import { choosable, hasOwnSkill, SkillPicker } from "@/components/SkillPicker";
 import { useClaudeGate } from "@/components/Unconfined";
 import { WelcomeCard } from "@/components/WelcomeCard";
 import { type BoxAction, type BoxOffers, projectFolder, type SkillOffers } from "@/lib/boxList";
-import { menuAction } from "@/lib/boxMenus";
+import { menuAction, researchAction } from "@/lib/boxMenus";
 import { stageOf } from "@/lib/changelog";
 import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
@@ -512,6 +513,9 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   // The skill the next new task follows, chosen under the task box; null while the AI chooses. The button shows once
   // the user has a skill of their own, at every level the Skills section is on at.
   const [newSkill, setNewSkill] = useState<string | null>(null);
+  // The next new task is a deep research (#124), picked with "/".
+  const [newResearch, setNewResearch] = useState(false);
+  const researchChip = newResearch ? { onRemove: () => setNewResearch(false) } : null;
   const ownSkills = skillsOn && hasOwnSkill(skills) ? skills : undefined;
   // The choice counts in a project only where that skill is on: elsewhere the AI chooses.
   const skillIn = (projectId: string | null) =>
@@ -526,6 +530,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     skillsOn ? { all: skills, projectId, chosen, onChoose, onNew: () => openSkill(skillEdits.start().id) } : undefined;
   const newTaskOffers = (projectId: string | null, actions: BoxAction[]): BoxOffers => ({
     skills: skillOffers(projectId, skillIn(projectId), setNewSkill),
+    first: newResearch ? [] : [researchAction(t, () => setNewResearch(true))],
     actions,
     folder: projectFolder(
       api,
@@ -586,9 +591,17 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       const skill = skillIn(inProject);
       const picked = newSkill;
       const task = await claudeGate({ pick }, () =>
-        api.tasks.start({ projectId: inProject, brief: text.trim(), attachments, pick, ...(skill ? { skill } : {}) }),
+        api.tasks.start({
+          projectId: inProject,
+          brief: text.trim(),
+          attachments,
+          pick,
+          ...(skill ? { skill } : {}),
+          ...(newResearch ? { research: true } : {}),
+        }),
       );
       if (!task) return;
+      setNewResearch(false);
       // A one-off pick was for this task only, and so is the skill, unless the user chose another meanwhile.
       spent();
       setNewSkill((now) => (now === picked ? null : now));
@@ -614,8 +627,10 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           brief: text.trim(),
           attachments,
           ...(skill ? { skill } : {}),
+          ...(newResearch ? { research: true } : {}),
         }),
       );
+      setNewResearch(false);
       setNewSkill((now) => (now === picked ? null : now));
       clear();
     } catch (err) {
@@ -911,6 +926,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         modelPicker={pickerFor(homeProjectId)}
         skillPicker={skillPickerFor(homeProjectId)}
         offers={newTaskOffers(homeProjectId, [menuAction(t, "project"), menuAction(t, "model")])}
+        research={researchChip}
       />
     );
   } else if (route.name === "projects") {
@@ -983,6 +999,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         modelPicker={pickerFor(project.id)}
         skillPicker={skillPickerFor(project.id)}
         offers={newTaskOffers(project.id, [menuAction(t, "model")])}
+        research={researchChip}
         folderThere={api ? () => api.projects.folderThere(project.id) : undefined}
         onChooseFolder={() => chooseFolder(project.id)}
         skillsSummary={skillsSummary(project.id)}
@@ -994,108 +1011,112 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     const project = task?.projectId ? (projects.find((p) => p.id === task.projectId) ?? null) : null;
     screen =
       task && api ? (
-        <Task
-          key={task.id}
-          api={api}
-          task={task}
-          project={project}
-          folderBusy={tasks.some((t) => t.id !== task.id && t.workdir === task.workdir && t.status === "running")}
-          debug={current.debug}
-          onAnswer={(answers, files) =>
-            claudeGate({ taskId: task.id }, () => api.tasks.answer(task.id, answers, files)).then(
-              (sent) => sent !== null,
-              (err: unknown) => {
+        <ResearchCites key={task.id} api={api} task={task} onError={report}>
+          <Task
+            api={api}
+            task={task}
+            project={project}
+            folderBusy={tasks.some((t) => t.id !== task.id && t.workdir === task.workdir && t.status === "running")}
+            debug={current.debug}
+            onAnswer={(answers, files) =>
+              claudeGate({ taskId: task.id }, () => api.tasks.answer(task.id, answers, files)).then(
+                (sent) => sent !== null,
+                (err: unknown) => {
+                  report(err);
+                  return false;
+                },
+              )
+            }
+            onFollowUp={(text, files, research) =>
+              claudeGate({ taskId: task.id }, () =>
+                api.tasks.followUp(task.id, text, files, ...(research ? [true] : [])),
+              ).then(
+                (sent) => sent !== null,
+                (err: unknown) => {
+                  report(err);
+                  return false;
+                },
+              )
+            }
+            onResearch={(run) => claudeGate({ taskId: task.id }, run).then((next) => next && addTask(next), report)}
+            onSaveCopy={() => api.tasks.saveCopy(task.id)}
+            onDecide={(decision) =>
+              claudeGate({ taskId: task.id, stays: true }, () => api.tasks.decide(task.id, decision))
+            }
+            onRestore={(path) => api.files.restore(task.id, path)}
+            onStop={() => void api.tasks.stop(task.id).catch(report)}
+            onResume={() => void claudeGate({ taskId: task.id }, () => api.tasks.resume(task.id)).catch(report)}
+            onSummarise={() =>
+              claudeGate({ taskId: task.id }, () => api.tasks.summarise(task.id)).catch((err: unknown) => {
                 report(err);
-                return false;
-              },
-            )
-          }
-          onFollowUp={(text, files) =>
-            claudeGate({ taskId: task.id }, () => api.tasks.followUp(task.id, text, files)).then(
-              (sent) => sent !== null,
-              (err: unknown) => {
-                report(err);
-                return false;
-              },
-            )
-          }
-          onSaveCopy={() => api.tasks.saveCopy(task.id)}
-          onDecide={(decision) =>
-            claudeGate({ taskId: task.id, stays: true }, () => api.tasks.decide(task.id, decision))
-          }
-          onRestore={(path) => api.files.restore(task.id, path)}
-          onStop={() => void api.tasks.stop(task.id).catch(report)}
-          onResume={() => void claudeGate({ taskId: task.id }, () => api.tasks.resume(task.id)).catch(report)}
-          onSummarise={() =>
-            claudeGate({ taskId: task.id }, () => api.tasks.summarise(task.id)).catch((err: unknown) => {
-              report(err);
-              return null;
-            })
-          }
-          onRetryShorter={() =>
-            void claudeGate({ taskId: task.id }, () => api.tasks.retryShorter(task.id)).catch(report)
-          }
-          onNewTask={() =>
-            void api.tasks.continueInNew(task.id).then((next) => {
-              addTask(next);
-              setRoute({ name: "task", id: next.id });
-            }, report)
-          }
-          onCloseSummaryHint={() => {
-            // The hint goes, and the button with the focus in it: the focus goes on to the task's box.
-            focusComposer();
-            void api.tasks.closeSummaryHint(task.id).then(addTask, report);
-          }}
-          onStartSaved={(projectId) => void startSaved(task.id, projectId)}
-          modelPicker={pickerFor}
-          level={current.level}
-          onModel={(pick) => api.tasks.setModel(task.id, pick).then(addTask, report)}
-          skills={ownSkills}
-          makeSkillRow={
-            skillsOn && skillFrom(task) !== "none" ? (
-              <MakeSkillRow task={task} skills={skills} onMake={() => makeSkillFrom(task.id)} onOpen={openSkill} />
-            ) : undefined
-          }
-          onMakeSkill={skillsOn ? () => makeSkillFrom(task.id) : undefined}
-          openAt={route.at}
-          onSkill={(skill) => void api.tasks.setSkill(task.id, skill).then(addTask, report)}
-          skillOffers={skillOffers}
-          projects={projects}
-          allowNoProject={quickEdit}
-          onNewProject={() => setDialogOpen(true)}
-          onMove={(into) => setMove({ taskId: task.id, project: into })}
-          onMoveToNew={() => setMoveToNew(task.id)}
-          onSaveDraft={(edit) =>
-            api.tasks.updateDraft(task.id, edit).then(
-              (next) => {
+                return null;
+              })
+            }
+            onRetryShorter={() =>
+              void claudeGate({ taskId: task.id }, () => api.tasks.retryShorter(task.id)).catch(report)
+            }
+            onNewTask={() =>
+              void api.tasks.continueInNew(task.id).then((next) => {
                 addTask(next);
-                return true;
-              },
-              (err: unknown) => {
-                report(err);
-                return false;
-              },
-            )
-          }
-          onMarkReviewed={() => void api.tasks.markReviewed(task.id).then(addTask, report)}
-          suggestion={suggestionShown(task, current)}
-          onCloseSuggestion={() => {
-            const section = task.suggestion?.section;
-            if (!section) return;
-            // The line goes, and the button with the focus in it: the focus goes on to the task's box.
-            focusComposer();
-            void api.settings.update({ suggestionsClosed: [section] }).then((next) => onSettings?.(next), report);
-          }}
-          onOpenProject={() => project && setRoute({ name: "project", id: project.id })}
-          onOpenSettings={(ai) => setRoute({ name: "settings", group: "accounts", ...(ai ? { ai } : {}) })}
-          onError={report}
-          // Recent tasks are renamed in the sidebar; with the sidebar hidden, here.
-          renaming={renaming === task.id && (sidebarHidden || !tasks.slice(0, RECENT).some((x) => x.id === task.id))}
-          onRenamed={(title) => {
-            setRenaming(null);
-            if (title && title !== task.title) void api.tasks.rename(task.id, title).catch(report);
-          }}
-        />
+                setRoute({ name: "task", id: next.id });
+              }, report)
+            }
+            onCloseSummaryHint={() => {
+              // The hint goes, and the button with the focus in it: the focus goes on to the task's box.
+              focusComposer();
+              void api.tasks.closeSummaryHint(task.id).then(addTask, report);
+            }}
+            onStartSaved={(projectId) => void startSaved(task.id, projectId)}
+            modelPicker={pickerFor}
+            level={current.level}
+            onModel={(pick) => api.tasks.setModel(task.id, pick).then(addTask, report)}
+            skills={ownSkills}
+            makeSkillRow={
+              skillsOn && skillFrom(task) !== "none" ? (
+                <MakeSkillRow task={task} skills={skills} onMake={() => makeSkillFrom(task.id)} onOpen={openSkill} />
+              ) : undefined
+            }
+            onMakeSkill={skillsOn ? () => makeSkillFrom(task.id) : undefined}
+            openAt={route.at}
+            onSkill={(skill) => void api.tasks.setSkill(task.id, skill).then(addTask, report)}
+            skillOffers={skillOffers}
+            projects={projects}
+            allowNoProject={quickEdit}
+            onNewProject={() => setDialogOpen(true)}
+            onMove={(into) => setMove({ taskId: task.id, project: into })}
+            onMoveToNew={() => setMoveToNew(task.id)}
+            onSaveDraft={(edit) =>
+              api.tasks.updateDraft(task.id, edit).then(
+                (next) => {
+                  addTask(next);
+                  return true;
+                },
+                (err: unknown) => {
+                  report(err);
+                  return false;
+                },
+              )
+            }
+            onMarkReviewed={() => void api.tasks.markReviewed(task.id).then(addTask, report)}
+            suggestion={suggestionShown(task, current)}
+            onCloseSuggestion={() => {
+              const section = task.suggestion?.section;
+              if (!section) return;
+              // The line goes, and the button with the focus in it: the focus goes on to the task's box.
+              focusComposer();
+              void api.settings.update({ suggestionsClosed: [section] }).then((next) => onSettings?.(next), report);
+            }}
+            onOpenProject={() => project && setRoute({ name: "project", id: project.id })}
+            onOpenSettings={(ai) => setRoute({ name: "settings", group: "accounts", ...(ai ? { ai } : {}) })}
+            onError={report}
+            // Recent tasks are renamed in the sidebar; with the sidebar hidden, here.
+            renaming={renaming === task.id && (sidebarHidden || !tasks.slice(0, RECENT).some((x) => x.id === task.id))}
+            onRenamed={(title) => {
+              setRenaming(null);
+              if (title && title !== task.title) void api.tasks.rename(task.id, title).catch(report);
+            }}
+          />
+        </ResearchCites>
       ) : null;
   } else if (route.name === "profile") {
     screen = <Profile api={api} settings={current} onSaved={(next) => onSettings?.(next)} />;

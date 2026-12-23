@@ -39,6 +39,17 @@
             "it": "barra laterale sezioni schermata pannello conversazione riassunta riassunto",
             "en": "sidebar sections screen panel layout conversation summarised summary"
           }
+        },
+        {
+          "id": "research",
+          "title": {
+            "it": "Far fare una ricerca approfondita",
+            "en": "Have the AI do deep research"
+          },
+          "find": {
+            "it": "ricerca approfondita cercare web internet fonti report confronto piano",
+            "en": "deep research search web internet sources report compare plan"
+          }
         }
       ]
     },

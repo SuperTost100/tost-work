@@ -1,0 +1,248 @@
+/** @vitest-environment node */
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it, vi } from "vitest";
+import type { EngineEvent, Task } from "../shared/model";
+import type { PlanUse, ResearchPlan } from "../shared/research";
+import type { Engine, RunContext } from "./engine/engine";
+import { FakeEngine, PROPOSAL_SCRIPT } from "./engine/fake";
+import { TaskRunner } from "./engine/runner";
+import { planInput, ResearchDesk } from "./research";
+import { Store } from "./store/store";
+import { UserError } from "./userError";
+
+const PLAN: ResearchPlan = { questions: ["Prices"], web: true, files: false, depth: "normal", format: "word" };
+const until = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+
+/** A desk with an engine whose runs are the test's. The fake one gives the models of both AIs. */
+function setup(run: (ctx: RunContext) => AsyncIterable<EngineEvent>, store = new Store(":memory:")) {
+  const contexts: RunContext[] = [];
+  const engine = new FakeEngine(PROPOSAL_SCRIPT, 0) as Engine;
+  engine.run = (ctx) => {
+    contexts.push(ctx);
+    return run(ctx);
+  };
+  const runner = new TaskRunner(store, engine, () => {});
+  const state = { now: new Date(), online: true };
+  const log = vi.fn();
+  const use = vi.fn(async (): Promise<PlanUse | null> => ({ percent: 20 }));
+  const desk = new ResearchDesk({ store, runner, use, online: () => state.online, log, now: () => state.now });
+  const get = (id: string) => store.getTask(id) as Task;
+  const settled = (id: string) => vi.waitFor(() => expect(runner.isRunning(id)).toBe(false));
+  /** A task whose plan is on its card. */
+  const planned = async (brief = "Vans") => {
+    const task = runner.create({ projectId: null, brief, workdir: "/tmp/p", research: true });
+    await runner.start(task.id);
+    return task.id;
+  };
+  return { store, runner, desk, contexts, state, log, use, get, settled, planned };
+}
+
+/** Proposes a plan, then finds one source and ends as `ends` says, once for each run after the start. */
+const script = (...ends: EngineEvent[]) =>
+  async function* ({ task }: RunContext): AsyncIterable<EngineEvent> {
+    if (task.research?.phase === "plan") {
+      yield { type: "research", change: { kind: "plan", plan: PLAN } };
+      return yield { type: "done" };
+    }
+    const source = { url: "https://example.org/a", title: "Prices", quote: "46,200 euros" };
+    yield { type: "research", change: { kind: "source", source } };
+    yield ends.shift() ?? { type: "done" };
+  };
+const limit = (time?: string): EngineEvent => ({ type: "failed", error: "Limit", hold: { why: "limit", until: time } });
+
+it("waits with the plan, takes the user's changes and starts only when they say so", async () => {
+  const { desk, contexts, get, settled, planned } = setup(script());
+  const id = await planned();
+  expect(get(id)).toMatchObject({ status: "needs-you", research: { phase: "plan", plan: PLAN } });
+  expect(desk.savePlan(id, { ...PLAN, depth: "quick" }).research?.plan?.depth).toBe("quick");
+  expect(contexts).toHaveLength(1);
+  await desk.start(id, { ...PLAN, questions: ["Prices", "Range"], format: "pdf" });
+  await settled(id);
+  expect(contexts).toHaveLength(2);
+  expect(contexts[1]?.task.research).toMatchObject({
+    phase: "running",
+    plan: { questions: ["Prices", "Range"], format: "pdf" },
+    usedAtStart: { percent: 20 },
+  });
+  expect(get(id)).toMatchObject({ status: "done", research: { phase: "ended", sources: [{ n: 1 }] } });
+  // Neither the plan nor the start can come back.
+  expect(() => desk.savePlan(id, PLAN)).toThrow(UserError);
+  await expect(desk.start(id, PLAN)).rejects.toThrow(UserError);
+  expect(contexts).toHaveLength(2);
+});
+
+it("starts once when the button is pressed twice", async () => {
+  const { desk, contexts, settled, planned } = setup(script());
+  const id = await planned();
+  const both = await Promise.allSettled([desk.start(id, PLAN), desk.start(id, PLAN)]);
+  expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+  await settled(id);
+  expect(contexts).toHaveLength(2);
+});
+
+it("changes the plan when the user writes in the box, without starting", async () => {
+  const { runner, contexts, get, planned } = setup(script());
+  const id = await planned();
+  runner.followUp(id, "Add insurance");
+  await runner.start(id, "Add insurance");
+  expect(contexts[1]).toMatchObject({ followUp: "Add insurance", task: { research: { phase: "plan" } } });
+  expect(get(id)).toMatchObject({ status: "needs-you", research: { phase: "plan" } });
+});
+
+it("keeps what it found at the limit, and starts again by itself at the reset only if asked", async () => {
+  const { desk, contexts, state, get, settled, planned } = setup(script(limit(until(30))));
+  const id = await planned();
+  await desk.start(id, PLAN);
+  await settled(id);
+  expect(get(id)).toMatchObject({ status: "failed", research: { hold: { why: "limit" }, sources: [{ n: 1 }] } });
+  state.now = new Date(Date.now() + 31 * 60_000);
+  desk.tick();
+  expect(contexts).toHaveLength(2);
+  await desk.act(id, "auto");
+  state.now = new Date();
+  desk.tick();
+  expect(contexts).toHaveLength(2);
+  state.now = new Date(Date.now() + 31 * 60_000);
+  desk.tick();
+  await settled(id);
+  expect(contexts).toHaveLength(3);
+  expect(contexts[2]?.task.research?.sources).toHaveLength(1);
+  expect(get(id)).toMatchObject({ status: "done", research: { phase: "ended" } });
+});
+
+it("goes on with the other AI, from what was found", async () => {
+  const { desk, contexts, settled, planned } = setup(script(limit(until(30))));
+  const id = await planned();
+  await desk.start(id, PLAN);
+  await settled(id);
+  await desk.act(id, "otherAi");
+  await settled(id);
+  expect(contexts[2]?.task).toMatchObject({ provider: "claude", research: { phase: "running", sources: [{ n: 1 }] } });
+  expect(contexts[2]?.task.research?.hold).toBeUndefined();
+});
+
+it("waits for the connection, goes on by itself, and stops trying after a while", async () => {
+  const offline: EngineEvent = { type: "failed", error: "Offline", hold: { why: "offline" } };
+  // Nothing new is found on the way, so each try counts.
+  const { desk, contexts, state, get, settled, planned } = setup(async function* ({ task }) {
+    if (task.research?.phase === "plan") yield* script()({ task } as RunContext);
+    else yield offline;
+  });
+  const id = await planned();
+  await desk.start(id, PLAN);
+  await settled(id);
+  state.online = false;
+  state.now = new Date(Date.now() + 5 * 60_000);
+  desk.tick();
+  expect(contexts).toHaveLength(2);
+  state.online = true;
+  for (let i = 0; i < 8; i++) {
+    desk.tick();
+    await settled(id);
+  }
+  expect(contexts).toHaveLength(7);
+  expect(get(id).research?.hold).toMatchObject({ why: "offline" });
+  expect(get(id).research?.hold?.auto).toBeUndefined();
+  // The user's own try starts the count again.
+  await desk.act(id, "goOn");
+  await settled(id);
+  expect(get(id).research?.hold?.auto).toBe(true);
+});
+
+it("survives a restart: a plan still waits, and a reset that passed meanwhile starts it again", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "tw-desk-"));
+  try {
+    const file = join(dir, "db.sqlite");
+    const first = setup(script(limit(until(30))), new Store(file));
+    const waiting = await first.planned("Waiting");
+    const held = await first.planned("Held");
+    await first.desk.start(held, PLAN);
+    await first.settled(held);
+    await first.desk.act(held, "auto");
+    first.store.close();
+
+    const second = setup(script(), new Store(file));
+    second.store.stopInterrupted(new Date().toISOString());
+    expect(second.get(waiting)).toMatchObject({ status: "needs-you", research: { phase: "plan", plan: PLAN } });
+    second.state.now = new Date(Date.now() + 24 * 60 * 60_000);
+    second.desk.tick();
+    await second.settled(held);
+    expect(second.contexts.map((c) => c.task.id)).toEqual([held]);
+    expect(second.get(held)).toMatchObject({ status: "done", research: { phase: "ended", sources: [{ n: 1 }] } });
+    second.store.close();
+  } finally {
+    await rm(dir, { recursive: true });
+  }
+});
+
+it("writes the report from what's there after a stop, and searches no more", async () => {
+  const { desk, contexts, get, settled, planned } = setup(script({ type: "stopped" }));
+  const id = await planned();
+  await desk.start(id, PLAN);
+  await settled(id);
+  expect(get(id)).toMatchObject({ status: "stopped", research: { phase: "running", sources: [{ n: 1 }] } });
+  await desk.act(id, "writeNow");
+  await settled(id);
+  expect(contexts[2]?.task.research).toMatchObject({ wrapUp: true, phase: "running" });
+  expect(get(id).research).toMatchObject({ phase: "ended" });
+  expect(get(id).research?.wrapUp).toBeUndefined();
+});
+
+it("gives up a plan without a trace of it in the next message, and keeps what a started one found", async () => {
+  const { desk, runner, contexts, get, settled, planned } = setup(script({ type: "stopped" }));
+  const plan = await planned();
+  await expect(desk.act(plan, "goOn")).rejects.toThrow(UserError);
+  expect(await desk.act(plan, "cancel")).toMatchObject({ status: "stopped", research: { phase: "cancelled" } });
+  // The task goes on as any other, and may ask for a new research.
+  expect(runner.followUp(plan, "Only the prices").research?.phase).toBe("cancelled");
+  expect(runner.followUp(plan, "Again", [], true)).toMatchObject({ research: { phase: "plan", sources: [] } });
+
+  const id = await planned();
+  await desk.start(id, PLAN);
+  await settled(id);
+  expect(await desk.act(id, "cancel")).toMatchObject({ research: { phase: "ended", sources: [{ n: 1 }] } });
+  expect(contexts).toHaveLength(3);
+  expect(get(id).messages.at(-1)?.from).toBe("user");
+});
+
+it("can look only in the files, or more widely, when it found nothing", async () => {
+  const { desk, contexts, settled, planned } = setup(script());
+  const id = await planned();
+  await desk.start(id, PLAN);
+  await settled(id);
+  await desk.act(id, "filesOnly");
+  await settled(id);
+  expect(contexts[2]?.task.research?.plan).toMatchObject({ web: false, files: true });
+  await desk.act(id, "widen");
+  await settled(id);
+  expect(contexts[3]?.followUp).toContain("more widely");
+});
+
+it("reads the plan's use once a minute, and goes ahead without it", async () => {
+  const { desk, use, state, log, planned } = setup(script());
+  const id = await planned();
+  await Promise.all([desk.use(id), desk.use(id)]);
+  expect(use).toHaveBeenCalledTimes(1);
+  state.now = new Date(Date.now() + 61_000);
+  use.mockRejectedValueOnce(new Error("no answer"));
+  expect(await desk.use(id)).toBeNull();
+  expect(log).toHaveBeenCalled();
+});
+
+it("checks a plan that comes from the window", () => {
+  expect(planInput({ ...PLAN, web: "yes", files: true, depth: "endless", format: "exe", extra: 1 })).toEqual({
+    ...PLAN,
+    web: false,
+    files: true,
+  });
+  for (const bad of [
+    null,
+    "plan",
+    { ...PLAN, questions: "Prices" },
+    { ...PLAN, questions: [" "] },
+    { ...PLAN, web: 0 },
+  ])
+    expect(() => planInput(bad)).toThrow(UserError);
+});

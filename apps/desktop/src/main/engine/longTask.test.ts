@@ -160,6 +160,18 @@ describe("continuing in a new task", () => {
     expect(JSON.stringify(next.continues)).not.toContain("/tmp/q1");
   });
 
+  it("asks for a deep research again when the old one hadn't finished, and not after its report", async () => {
+    const { runner, store, id, get } = await setup("Check");
+    const at = "2026-12-23T09:00:00Z";
+    const research = { phase: "running" as const, found: [], sources: [], opened: [], startedAt: at };
+    store.saveTask({ ...get(), research });
+    const next = runner.continueInNew(id, () => "/unused");
+    expect(next.research).toEqual({ phase: "plan", found: [], sources: [], opened: [] });
+    runner.remove(next.id);
+    store.saveTask({ ...get(), research: { ...research, phase: "ended" } });
+    expect(runner.continueInNew(id, () => "/unused").research).toBeUndefined();
+  });
+
   it("waits for the task to stop working", async () => {
     const { runner, id } = await setup("Check");
     const summary = runner.summarise(id);

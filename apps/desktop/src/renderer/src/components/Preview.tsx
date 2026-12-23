@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { PageViewport } from "pdfjs-dist";
+import type { TextContent } from "pdfjs-dist/types/src/display/api";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { CitesContext, citeButton, useLinkedCites } from "@/lib/cites";
 import { errorText } from "@/lib/errorText";
 import { useT } from "@/lib/useT";
 import type { FileContent, TostWorkApi } from "../../../shared/api";
+import { citedParts } from "../../../shared/research";
 
 type Loaded =
   | { kind: "html"; html: string }
@@ -210,6 +214,8 @@ type OnError = (error: unknown) => void;
 
 function Docx({ bytes, onError }: { bytes: Uint8Array; onError: OnError }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [drawn, setDrawn] = useState<HTMLElement | null>(null);
+  useLinkedCites(ref, drawn);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -227,7 +233,9 @@ function Docx({ bytes, onError }: { bytes: Uint8Array; onError: OnError }) {
           ignoreFonts: true,
         });
         confineDocx(staging);
-        if (alive) el.replaceChildren(staging);
+        if (!alive) return;
+        el.replaceChildren(staging);
+        setDrawn(staging);
       })
       .catch((err: unknown) => alive && onError(err));
     return () => {
@@ -240,10 +248,66 @@ function Docx({ bytes, onError }: { bytes: Uint8Array; onError: OnError }) {
 /** PDF pages beyond this many are left out of the preview, with a note to open the file. */
 const MAX_PAGES = 20;
 
+/** Where a source number is on a PDF's page, in shares of the page. */
+interface CitedPlace {
+  n: number;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * The source numbers written on a PDF's page. pdf.js gives a line's box and not each letter's, so a number's place in it
+ * goes by its share of the line's letters: near enough to click.
+ */
+export function citedPlaces(content: TextContent, viewport: PageViewport): CitedPlace[] {
+  return content.items.flatMap((item) => {
+    if (!("str" in item) || !item.str.includes("[")) return [];
+    const [x = 0, y = 0] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
+    const width = (item.width * viewport.scale) / viewport.width / item.str.length;
+    const height = (item.height * viewport.scale) / viewport.height;
+    let at = 0;
+    return citedParts(item.str, () => true).flatMap((part) => {
+      const letters = "n" in part ? String(part.n).length : part.text.length;
+      const from = at;
+      at += letters;
+      // The brackets on both sides are part of what's clicked.
+      return "n" in part
+        ? [
+            {
+              n: part.n,
+              left: x / viewport.width + (from - 1) * width,
+              top: y / viewport.height - height,
+              width: (letters + 2) * width,
+              height: height * 1.25,
+            },
+          ]
+        : [];
+    });
+  });
+}
+
 function Pdf({ bytes, onError }: { bytes: Uint8Array; onError: OnError }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(0);
+  // The source numbers of a deep research (#124) lie over the page, which is a picture, as buttons.
+  const cites = useContext(CitesContext);
+  const [pages, setPages] = useState<{ sheet: HTMLElement; marks: CitedPlace[] }[]>([]);
+  useEffect(() => {
+    if (!cites) return;
+    for (const { sheet, marks } of pages) {
+      for (const old of sheet.querySelectorAll("button.cite")) old.remove();
+      for (const { n, ...box } of marks) {
+        const label = cites.label(n);
+        if (label === null) continue;
+        const button = citeButton(n, label, cites);
+        for (const [side, share] of Object.entries(box)) button.style.setProperty(side, `${share * 100}%`);
+        sheet.append(button);
+      }
+    }
+  }, [cites, pages]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -257,6 +321,7 @@ function Pdf({ bytes, onError }: { bytes: Uint8Array; onError: OnError }) {
       // A newer PDF may have rendered meanwhile; an old load must not clear it.
       if (!alive) return;
       el.replaceChildren();
+      setPages([]);
       setMore(Math.max(0, doc.numPages - MAX_PAGES));
       for (let n = 1; n <= Math.min(doc.numPages, MAX_PAGES); n++) {
         const page = await doc.getPage(n);
@@ -265,8 +330,13 @@ function Pdf({ bytes, onError }: { bytes: Uint8Array; onError: OnError }) {
         const canvas = document.createElement("canvas");
         canvas.width = viewport.width;
         canvas.height = viewport.height;
-        el.appendChild(canvas);
+        const sheet = document.createElement("div");
+        sheet.className = "sheet";
+        sheet.append(canvas);
+        el.appendChild(sheet);
         await page.render({ canvas, viewport }).promise;
+        const marks = citedPlaces(await page.getTextContent(), viewport);
+        if (alive && marks.length) setPages((now) => [...now, { sheet, marks }]);
       }
     })().catch((err: unknown) => alive && onError(err));
     return () => {

@@ -107,6 +107,18 @@ describe("readablePath", () => {
     await expect(readablePath(base([{ path: link, kind: "add", role: "made" }]), link)).rejects.toThrow(/outside/);
   });
 
+  it("allows a source of its deep research, and still none outside the folder", async () => {
+    const source = (path: string) => ({ n: 1, path, title: "Costs", quote: "", at: "" });
+    const of = (path: string): Task => ({
+      ...base([]),
+      research: { phase: "ended", found: [], opened: [], sources: [source(path)] },
+    });
+    const path = join(work, "Proposta.docx");
+    await expect(readablePath(of(path), path)).resolves.toMatch(/Proposta\.docx$/);
+    const out = join(root, "secret.txt");
+    await expect(readablePath(of(out), out)).rejects.toThrow(/outside/);
+  });
+
   it("allows an attachment wherever it is, and refuses a deleted file", async () => {
     const notes = join(root, "notes.docx");
     await expect(readablePath(base([], [notes]), notes)).resolves.toMatch(/notes\.docx$/);

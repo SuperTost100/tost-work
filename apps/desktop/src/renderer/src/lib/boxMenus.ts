@@ -27,6 +27,14 @@ export const menuAction = (t: ReturnType<typeof useT>, name: BoxMenu, label?: Me
   run: () => openBoxMenu(name),
 });
 
+/** The row of the "/" list that makes the message a deep research (#124). */
+export const researchAction = (t: ReturnType<typeof useT>, run: () => void): BoxAction => ({
+  id: "research",
+  icon: "world-2",
+  label: t("research.menu"),
+  run,
+});
+
 /**
  * A menu that opens from its button, and from the "/" list when it has a `name` there. Closing it gives the focus back
  * to where it was: the button, or the text of the task box. `onOpen` runs each time it opens.

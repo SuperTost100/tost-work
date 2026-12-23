@@ -1,6 +1,7 @@
 /** The data Tost Work keeps about projects and tasks. Shared by the main process and the interface. */
 
 import type { Choice, ModelPick, RunsOn } from "./modelChoice";
+import type { Research, ResearchChange, ResearchHold } from "./research";
 import type { SandboxReadiness } from "./sandbox";
 import type { JobSchedule } from "./schedule";
 import type { ContextSize, Summary } from "./summaries";
@@ -273,6 +274,8 @@ export interface Message {
    * conversation says so in a line above it.
    */
   folderBack?: { to: string; left?: string[] };
+  /** The message asked for a deep research (#124). */
+  research?: boolean;
   /**
    * What the AI read of the app's guide in the run that gave this answer (#222): the articles by id, and "@news" for
    * What's new. It comes from the files the AI opened, never from what it says. Missing when it read none.
@@ -458,6 +461,8 @@ export interface Task {
   guideTold?: boolean;
   /** The section the AI suggested, at most one for the whole task. Whether it shows is up to `suggestionShown`. */
   suggestion?: Suggestion;
+  /** A deep research (#124): its plan, what it found and its sources. Missing on every other task. */
+  research?: Research;
   /** Where the AI's program shortened the conversation to a summary (#168), the latest last. Missing when it never did. */
   summaries?: Summary[];
   /** How full the conversation is. Missing until the AI's program has said, and on tasks from before. */
@@ -592,6 +597,8 @@ export type EngineEvent =
   | { type: "summary"; summary: Omit<Summary, "at" | "msg" | "window"> }
   /** The conversation was given the user's messages again, after a summary. */
   | { type: "wordsTold" }
+  /** Something the AI said or did in a deep research (#124). */
+  | { type: "research"; change: ResearchChange }
   | { type: "done" }
   | {
       type: "failed";
@@ -600,6 +607,8 @@ export type EngineEvent =
       signIn?: AgentProvider;
       updateCli?: AgentProvider;
       contextFull?: { said: string };
+      /** The run can go on later: when the plan's limit resets, or once the connection is back. */
+      hold?: Pick<ResearchHold, "why" | "until">;
     }
   | { type: "stopped" };
 

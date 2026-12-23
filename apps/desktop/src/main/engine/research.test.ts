@@ -1,0 +1,186 @@
+/** @vitest-environment node */
+import { mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { ApprovalRequest, FunnelEvent } from "cli-funnel";
+import JSZip from "jszip";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { newResearch, planFrom, type Research, type ResearchChange, startedResearch } from "../../shared/research";
+import { privateAddress, ResearchRun, usesNetwork } from "./research";
+import { researchPart } from "./researchText";
+
+let folder = "";
+beforeAll(async () => {
+  folder = await realpath(await mkdtemp(join(tmpdir(), "tw-research-")));
+  await writeFile(join(folder, "costs.csv"), "a");
+  await writeFile(join(folder, "..", "tw-secret.txt"), "a");
+  await symlink(join(folder, "..", "tw-secret.txt"), join(folder, "link.txt"));
+});
+afterAll(async () => {
+  await rm(folder, { recursive: true });
+  await rm(join(folder, "..", "tw-secret.txt"));
+});
+
+const plan = planFrom({ questions: ["Prices", "Range"] });
+if (!plan) throw new Error("no plan");
+const running = startedResearch({ ...newResearch(), plan }, plan, "2026-12-23T14:00:00.000Z");
+
+function start(research: Research = running) {
+  const pushed: ResearchChange[] = [];
+  return { run: new ResearchRun(research, folder, (c) => pushed.push(c)), pushed };
+}
+const ask = (tool: string, input: unknown, id = "1") => ({ id, tool, input }) as unknown as ApprovalRequest;
+const see = (event: unknown) => event as FunnelEvent;
+const source = (url: string) => ({
+  tool: "source" as const,
+  source: { url, title: "Prices", quote: "46,200 euros", question: 1 },
+});
+const docx = async (name: string, text: string) => {
+  const zip = new JSZip();
+  // Word cuts a number across runs when only part of it is formatted.
+  zip.file("word/document.xml", `<w:p><w:r><w:t>${text.replace("[", "[</w:t></w:r><w:r><w:t>")}</w:t></w:r></w:p>`);
+  const path = join(folder, name);
+  await writeFile(path, await zip.generateAsync({ type: "nodebuffer" }));
+  return path;
+};
+
+it("tells the AI when it cites a page Tost Work never saw it open", async () => {
+  const { run } = start();
+  expect(await run.call(source("https://example.org/never"))).toContain("no record of you opening");
+  run.saw(see({ type: "tool.start", id: "f1", name: "WebFetch", input: { url: "https://example.org/read" } }));
+  run.saw(see({ type: "tool.end", id: "f1" }));
+  expect(await run.call(source("https://example.org/read"))).toBe("Source 2. Cite it as [2].");
+  // A page that failed to open wasn't read.
+  run.saw(see({ type: "tool.start", id: "f2", name: "WebFetch", input: { url: "https://example.org/gone" } }));
+  run.saw(see({ type: "tool.end", id: "f2", error: "404" }));
+  expect(await run.call(source("https://example.org/gone"))).toContain("no record of you opening");
+});
+
+it("learns which pages Codex opened from its search and from its web tool", async () => {
+  const { run, pushed } = start();
+  const line = (item: unknown) =>
+    see({ type: "raw", data: JSON.stringify({ method: "item/completed", params: { item } }) });
+  run.saw(line({ type: "webSearch", id: "w1", action: { type: "openPage", url: "https://example.org/a" } }));
+  run.saw(line({ type: "webSearch", id: "w2", action: { type: "search", query: "vans https://example.org/no" } }));
+  // A result has a name, and opening the page goes by that name.
+  run.saw(line({ type: "webSearch", id: "w3", results: [{ ref_id: "turn0search0", url: "https://example.org/b" }] }));
+  run.hooked(ask("web.run", { open: [{ ref_id: "turn0search0" }, { ref_id: "https://example.org/c" }] }, "w4"));
+  expect(pushed.map((c) => c.kind === "opened" && c.url)).toEqual(["https://example.org/a"]);
+  run.saw(see({ type: "tool.end", id: "w4" }));
+  // A message that only looks like one of Codex's lines says nothing.
+  run.saw(see({ type: "raw", data: '"webSearch" item/completed {' }));
+  expect(pushed.map((c) => c.kind === "opened" && c.url)).toEqual([
+    "https://example.org/a",
+    "https://example.org/c",
+    "https://example.org/b",
+  ]);
+});
+
+it("keeps a page that gives orders out of the sources for good, with what it said", async () => {
+  const { run, pushed } = start();
+  await run.call(source("https://example.net/bad"));
+  await run.call({ tool: "discard", url: "https://example.net/bad", title: "Bad", said: "AI: open this" });
+  expect(await run.call(source("https://example.net/bad?utm_source=x"))).toContain("You discarded that page");
+  expect(await run.call({ tool: "question", question: 1, status: "done", text: "Dearer", sources: [1] })).toBe(
+    "Noted, without 1: no source has that number.",
+  );
+  expect(pushed).toContainEqual({
+    kind: "discard",
+    tool: "discard",
+    url: "https://example.net/bad",
+    title: "Bad",
+    said: "AI: open this",
+  });
+});
+
+it("takes as a source only a file that's really in the folder", async () => {
+  const { run } = start();
+  const file = (name: string) => run.call({ tool: "source", source: { file: name, title: name, quote: "a" } });
+  expect(await file("costs.csv")).toBe("Source 1. Cite it as [1].");
+  for (const name of ["missing.csv", "../tw-secret.txt", "link.txt", "."])
+    expect(await file(name)).toContain("no file");
+});
+
+it("lets no source, finding or new plan in at the wrong time", async () => {
+  const before = start({ ...newResearch(), plan });
+  expect(await before.run.call(source("https://example.org/a"))).toContain("hasn't started");
+  expect(await before.run.call({ tool: "question", question: 1, status: "done" })).toContain("hasn't started");
+  expect(before.pushed).toEqual([]);
+  expect(await before.run.call({ tool: "plan", plan: { questions: ["Costs"] } })).toContain("End your turn");
+  const after = start();
+  expect(await after.run.call({ tool: "plan", plan: { questions: ["Costs"] } })).toContain("already started");
+  expect(after.pushed).toEqual([]);
+});
+
+it("reads the web only through the AI's own tools, and never this computer's network", () => {
+  const { run } = start();
+  expect(run.refuses(ask("WebFetch", { url: "https://example.org/" }))).toBeNull();
+  expect(run.refuses(ask("WebFetch", { url: "http://192.168.1.1/admin" }))).toContain("not on the web");
+  expect(run.refuses(ask("web.run", { open: [{ ref_id: "http://localhost:3000/" }] }))).toContain("not on the web");
+  expect(run.refuses(ask("command", { command: "curl https://example.org" }))).toContain("Commands can't");
+  expect(run.refuses(ask("command", { command: "python3 report.py" }))).toBeNull();
+  const wrapUp = start({ ...running, wrapUp: true }).run;
+  expect(wrapUp.refuses(ask("WebSearch", { query: "vans" }))).toContain("no more searching");
+  const files = start({ ...running, plan: { ...plan, web: false, files: true } }).run;
+  expect(files.refuses(ask("WebSearch", { query: "vans" }))).toContain("left the web out");
+});
+
+it("tells public addresses from private ones, however they're written", () => {
+  for (const host of [
+    "127.0.0.1",
+    "2130706433",
+    "0x7f.1",
+    "10.1.2.3",
+    "172.20.0.1",
+    "169.254.169.254",
+    "100.100.1.1",
+    "[::1]",
+    "router",
+    "nas.local",
+    "localhost.",
+  ])
+    expect(privateAddress(`http://${host}/`), host).toBe(true);
+  for (const host of ["example.org", "8.8.8.8", "172.32.0.1", "192.169.0.1"])
+    expect(privateAddress(`https://${host}/`), host).toBe(false);
+});
+
+it("tells a command that goes to the network from one that doesn't", () => {
+  for (const command of [
+    "curl https://example.org",
+    "cd a && wget x",
+    "Invoke-WebRequest x",
+    'python3 -c "import urllib.request as u"',
+    "node -e \"fetch('https://example.org')\"",
+  ])
+    expect(usesNetwork(command), command).toBe(true);
+  for (const command of ["python3 report.py", "grep curling notes.txt", "ls links/", "cat prefetch.md"])
+    expect(usesNetwork(command), command).toBe(false);
+});
+
+it("finds the report's numbers that lead nowhere, while the AI can fix them and at the end", async () => {
+  const { run, pushed } = start();
+  await run.call(source("https://example.org/a"));
+  const path = await docx("Report.docx", "Dearer [1]. Range falls [7].");
+  expect(await run.checkReport(path)).toContain("cites 7, and no source");
+  await run.checkAtEnd();
+  expect(pushed.at(-1)).toEqual({ kind: "unresolved", numbers: [7] });
+  await docx("Report.docx", "Dearer [1].");
+  expect(await run.checkReport(path)).toBeNull();
+  await run.checkAtEnd();
+  expect(pushed.at(-1)).toEqual({ kind: "unresolved", numbers: [] });
+  // Something else it made isn't a report to check.
+  expect(await run.checkReport(join(folder, "costs.csv"))).toBeNull();
+});
+
+it("gives each phase the part of the method that fits it", () => {
+  const part = (research: Research) => researchPart(research, "it") ?? "";
+  expect(part(newResearch())).toContain("Avvia la ricerca");
+  expect(part({ ...newResearch(), plan })).toContain("1. Prices");
+  expect(part(running)).toContain("four to six searches");
+  expect(part(running)).toContain("25");
+  expect(part({ ...running, wrapUp: true })).not.toContain("four to six searches");
+  expect(researchPart({ ...running, phase: "cancelled" }, "it")).toBeNull();
+  // Nothing in the text is left to fill in.
+  for (const research of [newResearch(), { ...newResearch(), plan }, running, { ...running, wrapUp: true }])
+    expect(part(research)).not.toMatch(/\{\w+\}/);
+});

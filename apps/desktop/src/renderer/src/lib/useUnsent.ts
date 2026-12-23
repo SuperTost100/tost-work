@@ -7,9 +7,10 @@ import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
  */
 const kept = new Map<string, unknown>();
 
-const isEmpty = (value: unknown) => value === "" || value === 0 || (Array.isArray(value) && value.length === 0);
+const isEmpty = (value: unknown) =>
+  value === "" || value === 0 || value === false || (Array.isArray(value) && value.length === 0);
 
-/** State kept under `key` while the screen holding it is closed. An empty value ("", 0 or []) is dropped. */
+/** State kept under `key` while the screen holding it is closed. An empty value ("", 0, false or []) is dropped. */
 export function useUnsent<T>(key: string, empty: T): [T, Dispatch<SetStateAction<T>>] {
   const [value, setValue] = useState<T>(() => (kept.has(key) ? (kept.get(key) as T) : empty));
   useEffect(() => {

@@ -45,12 +45,13 @@ import {
   sameRun,
 } from "../../shared/modelChoice";
 import { applyEvent, resume } from "../../shared/reduce";
+import { goingOn, mayResearch, newResearch, type Research, researchOpen } from "../../shared/research";
 import { canSummarise, type SummaryOutcome } from "../../shared/summaries";
 import { inside } from "../files";
 import type { Guard } from "../guard";
 import type { Copied } from "../moveQuickEdit";
 import type { Store } from "../store/store";
-import { CliTooOld, SandboxNotReady, StartsHeld, UserError, userMessage } from "../userError";
+import { CliTooOld, Offline, SandboxNotReady, StartsHeld, UserError, userMessage } from "../userError";
 import { noteText } from "./activity";
 import type { Engine } from "./engine";
 import { continuation, shortenedPrompt } from "./handover";
@@ -83,6 +84,8 @@ export interface NewTask {
   choice?: Choice;
   /** The skill the user chose for it, by folder name. */
   skill?: string;
+  /** The user asked for a deep research (#124). */
+  research?: boolean;
   /** For a run of a job: the job, and the title its tasks carry. */
   jobId?: string;
   title?: string;
@@ -309,6 +312,7 @@ export class TaskRunner {
       effort: input.effort ?? PRESET_MODELS[DEFAULT_PICK.preset].codex.effort,
       ...(input.choice ? { choice: input.choice } : {}),
       ...(input.skill ? { skill: input.skill } : {}),
+      ...(input.research ? { research: newResearch() } : {}),
       status: "draft",
       steps: [],
       files: [],
@@ -318,6 +322,7 @@ export class TaskRunner {
           text: input.brief,
           at,
           ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+          ...(input.research ? { research: true } : {}),
         },
       ],
       question: null,
@@ -492,6 +497,7 @@ export class TaskRunner {
                 error: message,
                 ...(notReady ? { sandboxNotReady: notReady } : {}),
                 ...updateCli,
+                ...(err instanceof Offline ? { hold: { why: "offline" as const } } : {}),
               },
               this.now(),
             ),
@@ -579,7 +585,7 @@ export class TaskRunner {
    */
   updateDraft(
     taskId: string,
-    input: { brief: string; projectId: string | null; workdir: string; attachments: string[]; skill?: string },
+    input: Pick<NewTask, "brief" | "projectId" | "workdir" | "skill" | "research"> & { attachments: string[] },
   ): Task {
     const task = this.mustGet(taskId);
     if (task.status !== "draft") throw new UserError("error.alreadyStarted");
@@ -593,18 +599,24 @@ export class TaskRunner {
       task.title === taskTitle(task.brief, task.attachments) ? taskTitle(brief, input.attachments) : task.title;
     const at = this.now();
     const [first, ...rest] = task.messages;
-    const { attachments: _old, ...message } = first ?? { from: "user" as const, text: "", at };
-    const { skill: _skill, ...kept } = task;
+    const { attachments: _old, research: _was, ...message } = first ?? { from: "user" as const, text: "", at };
+    const { skill: _skill, research: _research, ...kept } = task;
     return this.save({
       ...kept,
       ...(input.skill ? { skill: input.skill } : {}),
+      ...(input.research ? { research: newResearch() } : {}),
       title,
       brief,
       projectId: input.projectId,
       workdir: input.workdir,
       attachments: input.attachments,
       messages: [
-        { ...message, text: brief, ...(input.attachments.length ? { attachments: input.attachments } : {}) },
+        {
+          ...message,
+          text: brief,
+          ...(input.attachments.length ? { attachments: input.attachments } : {}),
+          ...(input.research ? { research: true } : {}),
+        },
         ...rest,
       ],
       updatedAt: at,
@@ -622,7 +634,8 @@ export class TaskRunner {
       const attachments = task.attachments.map((path) => (inside(from, path) ? join(to, relative(from, path)) : path));
       // From the old folder's chips to the same places in the new one.
       const brief = eachMention(placeMentions(task.brief, from), (path) => mentionText(wholePath(path, slashed(to))));
-      this.updateDraft(task.id, { brief, projectId, workdir: to, attachments, skill: task.skill });
+      const { skill, research } = task;
+      this.updateDraft(task.id, { brief, projectId, workdir: to, attachments, skill, research: !!research });
     }
   }
 
@@ -787,6 +800,7 @@ export class TaskRunner {
       workdir,
       attachments,
       skill: task.skill,
+      research: researchOpen(task),
     });
     this.closeSummaryHint(taskId);
     return this.save({
@@ -801,11 +815,8 @@ export class TaskRunner {
     return this.save({ ...this.mustGet(taskId), summaryHintClosed: true });
   }
 
-  /**
-   * Adds the user's next instruction to a task that isn't working, with any files attached to it. Call `launch` with
-   * `withFiles(text, files)` to run it.
-   */
-  followUp(taskId: string, text: string, files: string[] = []): Task {
+  /** The task, when a run can start on it now: it isn't working, waiting for an answer or having its files handled. */
+  private mayRunAgain(taskId: string): Task {
     const task = this.mustGet(taskId);
     if (this.running.has(taskId)) throw new UserError("error.anyStillWorking");
     // A run started now could write to a file the restore is about to put back.
@@ -813,6 +824,43 @@ export class TaskRunner {
     if (this.moving.has(taskId)) throw new UserError("error.moving");
     if (task.question || task.approval) throw new UserError("error.waitingAnswer");
     if (task.status === "draft") throw new UserError("error.startFirst");
+    return task;
+  }
+
+  /**
+   * Runs a deep research (#124) with a message of Tost Work's own, once `change` has put its state right. Nothing is
+   * saved when the task can't run now, or when `change` throws.
+   */
+  runResearch(
+    taskId: string,
+    prompt: string,
+    change: (research: Research) => Research,
+    to: RunsOn | null = this.mustGet(taskId).next ?? null,
+  ): Task {
+    const task = this.mayRunAgain(taskId);
+    if (!task.research) throw new UserError("error.noResearch");
+    const saved = this.save({ ...task, research: change(task.research), updatedAt: this.now() });
+    this.launch(taskId, prompt, to);
+    return saved;
+  }
+
+  /** Changes a deep research that isn't being worked on, such as its plan. Its place in Recent stays where it was. */
+  saveResearch(taskId: string, change: (task: Task & { research: Research }) => Task): Task {
+    const task = this.mustGet(taskId);
+    if (!task.research) throw new UserError("error.noResearch");
+    if (this.running.has(taskId)) throw new UserError("error.anyStillWorking");
+    return this.save(change({ ...task, research: task.research }));
+  }
+
+  /**
+   * Adds the user's next instruction to a task that isn't working, with any files attached to it. Call `launch` with
+   * `withFiles(text, files)` to run it. `asResearch` starts a deep research with it.
+   */
+  followUp(taskId: string, text: string, files: string[] = [], asResearch = false): Task {
+    const task = this.mayRunAgain(taskId);
+    const starts = asResearch && mayResearch(task);
+    // What the user writes goes ahead of what held a research up.
+    const research = starts ? newResearch() : task.research && goingOn(task.research);
     const at = this.now();
     // The old review checked the old brief, so it goes until the agent writes a new one. The new run's work hasn't
     // been looked at yet either.
@@ -823,6 +871,7 @@ export class TaskRunner {
     const folderBack = restored && task.folder ? { to: task.folder.at, ...(left ? { left } : {}) } : null;
     return this.save({
       ...rest,
+      ...(research ? { research } : {}),
       ...(reviewedAt ? { reviewedBefore: reviewedAt } : {}),
       review: null,
       error: null,
@@ -836,6 +885,7 @@ export class TaskRunner {
           followUp: true,
           ...(files.length ? { attachments: files } : {}),
           ...(folderBack ? { folderBack } : {}),
+          ...(starts ? { research: true } : {}),
         },
       ],
       updatedAt: at,

@@ -31,6 +31,7 @@ export function Project({
   modelPicker,
   skillPicker,
   offers,
+  research,
   projectAi,
   folderThere,
   onChooseFolder,
@@ -69,6 +70,8 @@ export function Project({
   skillPicker?: React.ReactNode;
   /** What "/" and "@" list in the box. */
   offers?: BoxOffers;
+  /** The task about to start is a deep research (#124). */
+  research?: { onRemove: () => void } | null;
   /** The row with the AI the project's new tasks start on. */
   projectAi?: React.ReactNode;
   /** Whether the project's folder is there. Missing in a window without the app behind it. */
@@ -143,6 +146,7 @@ export function Project({
               onSubmit={onStart}
               label={t("composer.newIn", { name: project.name })}
               offers={offers}
+              research={research}
               attach={attach}
               sendLabel={t("composer.start")}
               minHeight={56}

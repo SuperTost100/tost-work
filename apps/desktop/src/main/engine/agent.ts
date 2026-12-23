@@ -45,6 +45,7 @@ import {
   nearestEffort,
   pickOn,
 } from "../../shared/modelChoice";
+import type { ResearchHold } from "../../shared/research";
 import { type SandboxReadiness, sandboxFor } from "../../shared/sandbox";
 import type { SummaryOutcome } from "../../shared/summaries";
 import { CLAUDE_FOLDER_MIN_VERSION, checkClaudeFolder } from "../claudeFolder";
@@ -52,8 +53,9 @@ import { HOOK_TOKEN_ENV, HOOK_URL_ENV } from "../codexHook";
 import type { TaskLog } from "../debugLog";
 import { freeName, inside } from "../files";
 import type { GuideForAi } from "../guide";
+import type { ResearchCall } from "../mcp/research";
 import type { HookAnswer, SectionToSuggest, ToolHandler } from "../mcp/server";
-import { CliTooOld, SandboxNotReady, UserError } from "../userError";
+import { CliTooOld, Offline, SandboxNotReady, UserError } from "../userError";
 import { activitiesOf, noteText } from "./activity";
 import { gateRequest, hookCall, opensShell, pathsFor } from "./codexGate";
 import {
@@ -88,6 +90,8 @@ import {
   projectPart,
 } from "./instructions";
 import { type Listed, listFolder, pathKey, sameStamp, stampOf, takesLong, untilStop } from "./listing";
+import { CLAUDE_HELPER_TOOLS, CLAUDE_WEB_TOOLS, ResearchRun } from "./research";
+import { researchPart } from "./researchText";
 import { type AppLog, OVERWRITE_NOTE, withFiles } from "./runner";
 import { startAgain } from "./startAgain";
 import { ConversationLength, contextFull, summarise } from "./summarise";
@@ -496,7 +500,7 @@ interface Provisional {
 /** The tool server's session calls, so the engine can open one per run. */
 export interface ToolSessions {
   /** `sections` are the ones the agent may suggest once the work is done. */
-  open(taskId: string, sections?: SectionToSuggest[]): { url: string; token: string };
+  open(taskId: string, sections?: SectionToSuggest[], research?: boolean): { url: string; token: string };
   close(token: string): void;
 }
 
@@ -583,6 +587,8 @@ interface Live {
   read: { guide: boolean; skill: boolean };
   /** The section the agent suggested with its review. It goes on the task only as the run ends. */
   suggestion: Suggestion | null;
+  /** The deep research this run works on (#124), with what it may do. */
+  research: ResearchRun | null;
 }
 
 /** The paths, kinds and new paths of a file change, from Codex's item or from the hook's patch. */
@@ -1296,7 +1302,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const provider = task.provider ?? "codex";
     const codex = provider === "codex";
     // Without a connection Codex retries for minutes before it gives up, so the task fails straight away instead.
-    if (!this.online()) throw new Error(this.offline(provider));
+    if (!this.online()) throw new Offline(this.offline(provider));
     // On Linux a sandbox that can't start would fail Claude Code with its own error, and leave Codex running with
     // every command failing. So the task fails here, saying what to install.
     const sandbox = sandboxFor(provider, this.platform);
@@ -1346,7 +1352,11 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const tools = this.tools;
     // One suggestion for the whole task, and none where nobody is there to read it, as in a trial or a job's run.
     const sections = trial || task.jobId || task.suggestion ? [] : this.sectionsFor(task);
-    const session = tools.open(task.id, sections);
+    const research =
+      !trial && task.research && task.research.phase !== "cancelled"
+        ? new ResearchRun(task.research, workdir, (change) => channel.push({ type: "research", change }))
+        : null;
+    const session = tools.open(task.id, sections, !!research);
     const release = () => {
       stopped.removeEventListener("abort", onStop);
       tools.close(session.token);
@@ -1422,6 +1432,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       sections,
       read: { guide: false, skill: false },
       suggestion: null,
+      research,
     };
     this.live.set(task.id, live);
     // What the task owns is saved on the task as it is: files the user saved since the last run are no longer in it.
@@ -1556,22 +1567,37 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       ...(tellProject && !movedNow.length ? [projectNote(ofProject)] : []),
       ...(resumed && fewerQuestions !== !!task.fewerQuestions ? [fewerQuestionsNote(fewerQuestions)] : []),
       ...(resumed && guide && !task.guideTold && !movedNow.length ? [guideNote(guide.index)] : []),
-    ].join("\n\n");
+      ...(research ? [researchPart(task.research, this.language())] : []),
+    ]
+      .filter((part) => part !== null)
+      .join("\n\n");
     const request: RunRequest = {
       selection: { provider, model: task.model, effort, cwd: workdir, access },
       prompt,
       system,
       env,
       ...(apiKey ? { apiKey } : {}),
-      // Web search, without asking before each site. Codex searches OpenAI's web index: its live search needs a looser
-      // access level than supervised. Claude Code has its own search tool, which the policy allows. Both pass on what
-      // their subagents write, for the activity, and the tool calls they make, for the debug view and the check that
-      // each Codex step was allowed.
+      // Web search, without asking before each site. Codex searches OpenAI's copy of the web, and in a deep research
+      // (#124) the pages as they are now: both run on OpenAI's servers, so nothing here opens a page. Claude Code has
+      // its own search tool, which the policy allows. A research that may not search yet has no web tools at all,
+      // because Codex's hook doesn't see every search and Claude Code opens some sites without asking. Both pass on
+      // what their subagents write, for the activity, and the tool calls they make, for the debug view and the check
+      // that each Codex step was allowed.
       providerOptions: codex
-        ? { codex: { webSearch: "cached" as const, ...SUBAGENTS } }
-        : { claude: { ...SUBAGENTS, disallowedTools: UNUSED_CLAUDE_TOOLS } },
-      // While debug is on, every line the CLI prints, for the log. It costs nothing while off.
-      verbose: this.verbose(),
+        ? { codex: { webSearch: !research ? "cached" : research.searches ? "live" : "disabled", ...SUBAGENTS } }
+        : {
+            claude: {
+              ...SUBAGENTS,
+              disallowedTools: [
+                ...UNUSED_CLAUDE_TOOLS,
+                ...(research && !research.searches ? CLAUDE_WEB_TOOLS : []),
+                ...(research?.planning ? CLAUDE_HELPER_TOOLS : []),
+              ],
+            },
+          },
+      // While debug is on, every line the CLI prints, for the log. It costs nothing while off. A research on Codex
+      // needs them too, to know which pages it opened (ResearchRun.saw); the log still writes them only while debug is on.
+      verbose: this.verbose() || (codex && !!research?.searches),
       // Shell commands run in each CLI's sandbox, so they can't write outside the folder. Codex at full stays in it
       // with this, and with no approvals it never runs a command outside it. A sandbox that can't start fails the run
       // rather than letting it go unconfined, except for Claude Code on Windows, which has none: there it runs
@@ -1617,12 +1643,14 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       await this.serial(live, () => this.settleAll(live));
       const after = live.before && (await listFolder(live.workdir, live.log, live.signal));
       await this.unseen(live, after);
+      await research?.checkAtEnd();
       record(await this.ownAtEnd(live, after));
     };
     const pump = (async () => {
       try {
         for await (const event of stream) {
           log.write(event);
+          research?.saw(event);
           if (codex && event.type === "tool.start" && GATED.has(event.name) && !live.allowed.has(event.id)) {
             if (!unchecked) {
               unchecked = event.id;
@@ -1775,7 +1803,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     limits: Set<string>,
     resetAt: string | undefined,
     words: FailureWords = TASK_WORDS,
-  ): Promise<{ error: string; signIn?: AgentProvider }> {
+  ): Promise<{ error: string; signIn?: AgentProvider; hold?: Pick<ResearchHold, "why" | "until"> }> {
     const message = err instanceof Error ? err.message : String(err);
     const code = (err as { code?: unknown } | null)?.code;
     if (onAccount && isSignInError(message, typeof code === "string" ? code : undefined)) {
@@ -1785,7 +1813,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       this.signIn(provider, false);
       return { error: this.signInExpired(provider, words), signIn: provider };
     }
-    if (isNetworkError(message)) return { error: this.offline(provider, words) };
+    if (isNetworkError(message)) return { error: this.offline(provider, words), hold: { why: "offline" } };
     // A model the plan has no usage credits for: waiting won't help, another model or credits will.
     if (onAccount && isCreditsError(message))
       return { error: translate(this.language(), words.credits, { ai: AI_NAME[provider] }) };
@@ -1795,7 +1823,9 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     // them.
     if (onAccount && (isLimitError(message) || limits.has(message.trim()) || (limits.size > 0 && code === "429"))) {
       const until = resetAt ? new Date(resetAt) : (codexResetAt(message) ?? claudeResetAt(message));
-      return { error: this.limitReached(provider, until, words) };
+      // Where a deep research stops, and when it can go on (#124).
+      const ahead = until && until > new Date() ? { until: until.toISOString() } : {};
+      return { error: this.limitReached(provider, until, words), hold: { why: "limit", ...ahead } };
     }
     // Any other error keeps the CLI's words.
     return { error: message };
@@ -1923,6 +1953,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     if (action === "overwrite") for (const path of paths) if (await this.mayChange(live, path)) free.push(path);
     const asked = paths.filter((path) => !free.includes(path));
     if (!asked.length) return noApprovalNeeded(free);
+    const kept = live.research?.refusesChange();
+    if (kept) return kept;
     const id = randomUUID();
     this.approvals.set(id, { taskId, action, paths: asked });
     live.channel.push({ type: "approval", approval: { id, action, paths: asked } });
@@ -1935,7 +1967,10 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
    * of that name is at the top of the task's folder, but the choice of path stays with it. A relative path is taken
    * from the task's folder, and a file outside the folder isn't listed, since the task may change only what's inside.
    */
-  async reportFile(taskId: string, report: { path: string; kind: "add" | "update" | "delete" }): Promise<void> {
+  async reportFile(
+    taskId: string,
+    report: { path: string; kind: "add" | "update" | "delete" },
+  ): Promise<string | null> {
     const live = this.mustLive(taskId);
     const change = { ...report, path: fromFolder(live.workdir, report.path) };
     if (await outside(live.workdir, change.path))
@@ -1948,6 +1983,13 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       );
     }
     live.channel.push({ type: "file", change: { ...change, role: "made" } });
+    return change.kind === "delete" ? null : ((await live.research?.checkReport(change.path)) ?? null);
+  }
+
+  /** Something the agent says about its deep research (#124). */
+  async research(taskId: string, call: ResearchCall): Promise<string> {
+    const { research } = this.mustLive(taskId);
+    return research ? research.call(call) : "This task isn't a deep research.";
   }
 
   /** Makes a PDF next to an Office file in the task's folder, under a free name, and adds it to the task. */
@@ -2023,6 +2065,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     live.log.write({ type: "hook", id: call.id, tool: call.tool, decision: allowed ? "allow" : "deny" });
     if (!allowed) return { decision: "deny", reason: live.signal.aborted ? "This task was stopped." : reason };
     live.allowed.add(call.id);
+    if (!("refuse" in request) && request.other) live.research?.hooked(request.other);
     return { decision: "allow" };
   }
 
@@ -2044,6 +2087,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const live = this.live.get(taskId);
     if (!live) return { decision: "deny", message: "This task isn't running any more." };
     if (request.tool.startsWith("mcp:")) return "allow";
+    const refused = live.research?.refuses(request);
+    if (refused) return { decision: "deny", message: refused };
     if (live.listOnly && (request.tool === "command" || request.tool === "file_change"))
       return { decision: "deny", message: LIST_ONLY };
     // Claude Code's own question tool can't reach the user from here, so questions go through ask_user.
@@ -2100,6 +2145,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       for (const target of [c.path, c.movedTo])
         if (target && (await agentSettings(live.workdir, target))) return SETTINGS_REFUSED;
     const deletes = changes.filter((c) => c.kind === "delete").map((c) => c.path);
+    const kept = deletes.length ? live.research?.refusesChange() : null;
+    if (kept) return { decision: "deny", message: kept };
     // The user allowed replacing these, not deleting them: a model sometimes deletes a file to add it again in a later
     // patch, which would put a delete card after the overwrite card the user just answered.
     const replaced = deletes.filter((path) => live.replacing.has(pathKey(path)));
@@ -2467,6 +2514,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   /** Asks before files that were already there are replaced, unless there are none. */
   private async overwrite(taskId: string, live: Live, overwrites: string[]): Promise<ApprovalDecision> {
     if (!overwrites.length) return "allow";
+    const kept = live.research?.refusesChange();
+    if (kept) return { decision: "deny", message: kept };
     const decided = (await this.askApproval(taskId, "overwrite", overwrites)) ?? "refuse";
     if (decided !== "allow") return { decision: "deny", message: OVERWRITE_NOTE[decided](overwrites.join(", ")) };
     // A copy is kept now, so a second try at the same change in this run doesn't ask again: Codex refuses a patch that

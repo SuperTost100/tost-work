@@ -1,6 +1,7 @@
 import { askedAboutApp, guideRead } from "./guideAi";
 import { type EngineEvent, MAX_ACTIVITY, MAX_LINE_IDS, type Task } from "./model";
 import { aiOf } from "./modelChoice";
+import { applyResearch, endedResearch, heldResearch } from "./research";
 import { summarisedSince, withContext, withSummary } from "./summaries";
 
 /** Applies one engine event to a task. Pure, so the main process and the tests share it. */
@@ -15,6 +16,8 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
   switch (event.type) {
     case "session":
       return startedOn(next, event.sessionId);
+    case "research":
+      return task.research ? { ...next, research: applyResearch(task.research, event.change, at) } : task;
     case "plan":
       return { ...next, steps: event.steps };
     case "fewerQuestions":
@@ -146,8 +149,11 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
     case "done":
       // A run that ends with a question or approval still open is waiting for the user, not finished.
       if (task.question || task.approval) return { ...next, status: "needs-you" };
+      // So is a research whose plan the user hasn't started.
+      if (task.research?.phase === "plan" && task.research.plan) return { ...next, status: "needs-you" };
       return {
         ...next,
+        ...(task.research ? { research: endedResearch(task.research, at) } : {}),
         status: "done",
         question: null,
         approval: null,
@@ -167,6 +173,7 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
         ...(event.signIn ? { signIn: event.signIn } : {}),
         ...(event.updateCli ? { updateCli: event.updateCli } : {}),
         ...(event.contextFull ? { contextFull: event.contextFull } : {}),
+        ...(event.hold && task.research ? { research: heldResearch(task.research, event.hold, at) } : {}),
       };
     }
     case "stopped":

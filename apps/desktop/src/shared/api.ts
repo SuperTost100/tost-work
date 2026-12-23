@@ -20,6 +20,7 @@ import type {
   Task,
 } from "./model";
 import type { ModelChoices, ModelPick } from "./modelChoice";
+import type { PlanUse, ResearchAction, ResearchPlan } from "./research";
 import type { SandboxReadiness } from "./sandbox";
 import type { SkillByAi, Trial, TrialInput, WritingProgress } from "./skillAi";
 import type { SkillFromTask, SkillUpdate, SkillUpdateInput } from "./skillFromTask";
@@ -49,6 +50,8 @@ export interface NewTaskInput {
   pick?: ModelPick;
   /** The skill the user chose for it, by folder name. Missing leaves the choice to the AI. */
   skill?: string;
+  /** Starts it as a deep research (#124). */
+  research?: boolean;
 }
 
 /** The files of a project's or a task's folder that "@" in the task box lists. */
@@ -393,8 +396,11 @@ export interface TostWorkApi {
     answer(id: string, answers: Answer[], attachments?: string[]): Promise<Task>;
     /** The user's decision on the overwrite or delete the task asked for. */
     decide(id: string, decision: Decision): Promise<Task>;
-    /** Sends another instruction to a task that finished or stopped, and runs it again. */
-    followUp(id: string, text: string, attachments?: string[]): Promise<Task>;
+    /**
+     * Sends another instruction to a task that finished or stopped, and runs it again. `research` starts a deep
+     * research with it, in a task that has none.
+     */
+    followUp(id: string, text: string, attachments?: string[], research?: boolean): Promise<Task>;
     /** Asks for a folder, every time, and copies the files the task made into it. Null when the user cancels. */
     saveCopy(id: string): Promise<SaveResult | null>;
     stop(id: string): Promise<void>;
@@ -448,6 +454,17 @@ export interface TostWorkApi {
      * note in the activity, so the next piece starts a new draft. Returns a function that stops listening.
      */
     onText(listener: (taskId: string, text: string, restart?: boolean) => void): () => void;
+  };
+  /** A task's deep research (#124), from the "/" list. */
+  research: {
+    /** Keeps the plan as the user left it on the card. */
+    savePlan(id: string, plan: ResearchPlan): Promise<Task>;
+    /** Starts the research on this plan. Nothing is searched before. */
+    start(id: string, plan: ResearchPlan): Promise<Task>;
+    /** What a button of the research's cards does. */
+    act(id: string, action: ResearchAction): Promise<Task>;
+    /** How much of the AI's plan is used now. Null on the course key, and when it can't be read. */
+    use(id: string): Promise<PlanUse | null>;
   };
   files: {
     /** Opens the system file picker. Resolves to the chosen paths, empty when the user cancels. */
@@ -756,6 +773,10 @@ export const IPC = {
   tasksCloseSummaryHint: "tasks:close-summary-hint",
   tasksDecide: "tasks:decide",
   tasksFollowUp: "tasks:follow-up",
+  researchSavePlan: "research:save-plan",
+  researchStart: "research:start",
+  researchAct: "research:act",
+  researchUse: "research:use",
   tasksSaveCopy: "tasks:save-copy",
   tasksMenu: "tasks:menu",
   tasksRename: "tasks:rename",
