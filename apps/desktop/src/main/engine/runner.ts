@@ -758,6 +758,7 @@ export class TaskRunner {
     if (!approval) throw new UserError("error.noDecision");
     if (this.deciding.has(taskId)) throw new UserError("error.deciding");
     if (this.restoring.has(taskId)) throw new UserError("error.waitRestore");
+    this.checkFolderFree(task);
     // A delete has no new name to save under, so dropping the change is the same as keeping the files.
     const choice: Decision = approval.action === "delete" && decision === "discard" ? "refuse" : decision;
     const allow = choice === "allow";
@@ -888,11 +889,18 @@ export class TaskRunner {
     }
   }
 
+  /** Throws while another task's folder restore is at work on the same files, which it has copied and checked by then. */
+  private checkFolderFree(task: Task): void {
+    if ([...this.restoringFolders.values()].some((r) => overlap(r.folder, task.workdir)))
+      throw new UserError("error.folderBusy");
+  }
+
   /** Puts back the newest kept copy of a file. The version it replaces is kept too, so restoring can be undone. */
   async restore(taskId: string, path: string): Promise<Task> {
     const task = this.mustGet(taskId);
     if (this.running.has(taskId)) throw new UserError("error.waitFinishRestore");
     if (this.restoring.has(taskId)) throw new UserError("error.restoring");
+    this.checkFolderFree(task);
     // It would save the task again after its project's records are gone.
     if (task.projectId && this.removing.has(task.projectId)) throw new UserError("error.projectRemoving");
     // Stop can end the run while a decision still copies or trashes files; the restore waits for it.
@@ -1249,6 +1257,8 @@ export class TaskRunner {
       busyStatus(task.status) ||
       toReview(task) ||
       !!task.interrupted ||
+      // A restore or an undo that was cut short needs its copy until it's known what it did.
+      !!task.folder?.doing ||
       this.running.has(task.id) ||
       this.queued.has(task.id) ||
       this.deciding.has(task.id) ||

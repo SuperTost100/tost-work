@@ -778,6 +778,59 @@ describe("when something goes wrong", () => {
     expect(saved(task).folder?.restored).toBeUndefined();
   });
 
+  it("can still finish an undo when the process that writes stops halfway", async () => {
+    await put("offer.docx", "v1");
+    script = async function* () {
+      yield* command(async () => {
+        await writeFile(join(work, "offer.docx"), "the agent's");
+        await put("out/a.txt", "made");
+      });
+      yield done;
+    };
+    const { runner, snapshots } = app();
+    const task = newTask(runner);
+    await runner.start(task.id);
+    await runner.restoreFolder(task.id);
+    const inside = snapshots as unknown as { ask: (question: object) => Promise<unknown> };
+    const ask = inside.ask.bind(snapshots);
+    const dying = vi.spyOn(inside, "ask").mockImplementation(async (question) => {
+      if (!("apply" in question)) return ask(question);
+      await mkdir(join(work, "out"));
+      throw new Error("The folder's copy ended early (SIGKILL)");
+    });
+    const { stayed } = await runner.undoFolder(task.id);
+    expect(names(stayed.map((f) => f.path))).toEqual(["offer.docx", "out/a.txt"]);
+    dying.mockRestore();
+    await runner.undoFolder(task.id);
+    expect(await picture()).toEqual(['offer.docx "the agent\'s"', "out/", 'out/a.txt "made"']);
+  });
+
+  it("puts no single file back while the folder it's in is being restored for another task", async () => {
+    await put("offer.docx", "v1");
+    await put("prices.xlsx", "p1");
+    script = async function* () {
+      yield* command(() => writeFile(join(work, "prices.xlsx"), "the first agent's"));
+      yield made("prices.xlsx", "update");
+      yield done;
+    };
+    let refused: unknown;
+    const { runner } = app({
+      trash: async (path) => {
+        const [copy] = saved(first).kept ?? [];
+        refused = await runner.restore(first.id, copy?.path ?? "").catch((err: unknown) => err);
+        await trash(path);
+      },
+    });
+    const first = newTask(runner);
+    await runner.start(first.id);
+    script = change;
+    const second = newTask(runner);
+    await runner.start(second.id);
+    await runner.restoreFolder(second.id);
+    expect(refused).toMatchObject({ key: "error.folderBusy" });
+    expect(await read("prices.xlsx")).toBe("the first agent's");
+  });
+
   it("starts no new message while it can't tell what a cut restore did, and keeps its copies", async () => {
     await put("offer.docx", "v1");
     script = change;

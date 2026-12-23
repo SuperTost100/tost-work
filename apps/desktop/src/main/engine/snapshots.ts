@@ -802,9 +802,11 @@ export class Snapshots {
       const { diff, fold } = await this.diff(task, dir);
       const key = keyFor(fold);
       const now = new Map(diff.map((d) => [key(d.path), d]));
+      const differed = new Set(earlier.map((d) => key(d.path)));
       for (const i of clean) {
         const d = now.get(key(i.path));
-        if (d && !d.touched && !isAs(d.now, i.to)) failed.set(i.path, "cut");
+        // One that's no longer among the differences is back. One that never was is still as the undo found it.
+        if (!(d ? isAs(d.now, i.to) : differed.has(key(i.path)))) failed.set(i.path, "cut");
       }
     }
     return failed;

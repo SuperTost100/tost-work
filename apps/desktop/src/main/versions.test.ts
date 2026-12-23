@@ -253,6 +253,20 @@ describe("the clean-up of earlier versions", () => {
     expect(await left(task)).toBe(0);
   });
 
+  it("keeps a folder's copy while a restore that was cut short isn't worked out", async () => {
+    const task = await taskWith({}, []);
+    const dir = `folder-${NOW - 400 * DAY}-0123abcd`;
+    await mkdir(join(kept, task.id, dir, "files"), { recursive: true });
+    await writeFile(join(kept, task.id, dir, "manifest.json"), JSON.stringify({ entries: [] }));
+    const folder = { msg: 0, at: new Date(NOW).toISOString(), dir, files: [], changed: 1 };
+    store.saveTask({ ...saved(task), folder: { ...folder, doing: "undo" } });
+    await versions().cleanUp();
+    expect(await left(task)).toBe(1);
+    store.saveTask({ ...saved(task), folder });
+    await versions().cleanUp();
+    expect(await left(task)).toBe(0);
+  });
+
   it("keeps a folder's copy that was finished while the clean-up looked", async () => {
     const task = await taskWith({}, []);
     const copy = join(kept, task.id, `folder-${NOW - DAY}-0123abcd`);
