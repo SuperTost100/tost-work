@@ -10,7 +10,7 @@ ChatGPT and Claude subscriptions have a usage limit, set by OpenAI and Anthropic
 
 2. **Open the task**
 
-   It's in **Recent tasks**, with a red warning.
+   It's in **Recent tasks**, with a red warning. If it isn't there any more, look for it with **Search** (`mod K`).
 
 3. **Write a message**
 

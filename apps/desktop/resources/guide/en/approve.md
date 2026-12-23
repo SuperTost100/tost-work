@@ -1,6 +1,6 @@
 # When the AI asks to replace or delete a file
 
-The AI makes new files without asking. Before it replaces a file that was already there, or deletes one, it stops and shows you a card. The task turns to **needs you**, and the AI waits for your decision, for hours if need be.
+The AI makes new files without asking. Before it replaces a file that was already there, or deletes one, it stops and shows you a card, except in [a few cases](approve.md#notasked). The task turns to **needs you**, and the AI waits for your decision, for hours if need be.
 
 ## If it wants to replace a file {#replace}
 

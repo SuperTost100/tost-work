@@ -10,7 +10,7 @@ Gli abbonamenti ChatGPT e Claude hanno un limite di utilizzo, deciso da OpenAI e
 
 2. **Apri l'attività**
 
-   È tra le **Attività recenti**, con un avviso rosso.
+   È tra le **Attività recenti**, con un avviso rosso. Se non c'è più, cercala con **Cerca** (`mod K`).
 
 3. **Scrivi un messaggio**
 

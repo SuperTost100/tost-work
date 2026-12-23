@@ -35,7 +35,7 @@ A job is a task that runs by itself: every Monday, every morning, on the 1st of 
 
 ## Good to know {#limits}
 
-- **It can stop and wait for you.** A job asks you a question only if it can't do without the answer, and it always asks before [replacing or deleting a file](approve.md) that was already there. Until you answer, the next runs are skipped.
+- **It can stop and wait for you.** A job asks you a question only if it can't do without the answer, and before [replacing or deleting a file](approve.md) that was already there, except in [a few cases](approve.md#notasked). Until you answer, the next runs are skipped.
 - **It uses the project's AI.** If the project has none of its own, it uses **Balanced** on the [default AI](connect.md#default).
 - **Day 31** becomes the last day of the month in shorter months.
 - **Jobs isn't in the sidebar.** It shows from **Intermediate** up, and you can [turn on this one section](window.md#levels).

@@ -44,7 +44,7 @@ Quello che fai con la chiave viene addebitato sul conto a cui appartiene la chia
 
 ## Se ne colleghi più di una {#default}
 
-Le attività nuove usano l'**AI predefinita**, che scegli in fondo alla stessa pagina. All'inizio è l'ultima che hai collegato. Per usarne un'altra in una sola attività o in un progetto, leggi [Veloce, Equilibrato o Approfondito](models.md).
+**Veloce**, **Equilibrato** e **Approfondito** usano l'**AI predefinita**, che scegli in fondo alla stessa pagina. All'inizio è l'ultima che hai collegato. Se per un'attività hai scelto un modello preciso, le successive tengono quello finché non torni alle tre scelte. Per usarne un'altra in una sola attività o in un progetto, leggi [Veloce, Equilibrato o Approfondito](models.md).
 
 ## Quando non si riesce {#cant}
 
