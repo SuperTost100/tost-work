@@ -508,7 +508,7 @@ const en = {
     'Each run saves new files with the date in their name, so the ones from earlier runs stay as they are, unless you say how to name them in "What to do each time".',
   "jobs.try.body": "Run it once now and look at what it makes. Its schedule stays as it is.",
   "jobs.try.run": "Save and run once",
-  "jobs.try.started": "It's running. It shows in Recent like any task.",
+  "jobs.try.started": "It's running. It shows in Recent tasks like any other.",
   "jobs.try.open": "Open it",
   "jobs.save": "Save",
   "jobs.saveNew": "Save job",
@@ -1295,12 +1295,12 @@ const en = {
   "sandbox.missing.socat": "socat isn't installed",
   "sandbox.missing.userns": "the system doesn't let bubblewrap create user namespaces",
   "unconfined.note":
-    "On Windows, Claude isn't limited to the task's folder yet. When it edits files itself it works only there and asks before changing or deleting one, but the other commands it runs could change files without asking, or read and write elsewhere on your PC. ChatGPT stays inside the folder.",
+    "On Windows, Claude isn't limited to the task's folder yet. When it edits files itself it works only there and asks before changing or deleting one, but the other commands it runs could change files without asking, also elsewhere on your PC. ChatGPT's commands can write only in the task's folder and in temporary folders.",
   "unconfined.title": "Claude on Windows isn't limited to the task's folder",
   "unconfined.p1":
-    "Anthropic hasn't turned on the protection that keeps Claude's commands inside the task's folder on Windows yet. For now those commands could also read or write elsewhere on your PC, which matters most if a document or a web page tries to trick the AI.",
+    "Anthropic hasn't turned on the protection that keeps Claude's commands from writing outside the task's folder on Windows yet. For now those commands could also change files elsewhere on your PC, which matters most if a document or a web page tries to trick the AI.",
   "unconfined.p2":
-    "When Claude edits files itself, it works only in the task's folder and asks before it changes or deletes a file that already exists. Commands that delete files are refused, but other commands aren't checked this way and could change a file without asking. ChatGPT stays inside the folder on Windows too.",
+    "When Claude edits files itself, it works only in the task's folder and asks before it changes or deletes a file that already exists. Commands that delete files are refused, but other commands aren't checked this way and could change a file without asking. On Windows too, ChatGPT's commands can write only in the task's folder and in temporary folders.",
   "unconfined.go": "Continue",
   "error.updateRestarting":
     "Tost Work is restarting to install an update, so the task didn't start. Send it again once Tost Work has opened.",
@@ -1308,9 +1308,9 @@ const en = {
     "Claude didn't start, because on Windows it isn't limited to the task's folder and you haven't accepted the notice that says so. Start a task on Claude in Tost Work to read it.",
   "sandbox.title": "The AIs' sandbox isn't ready",
   "sandbox.p":
-    "The AIs run their commands in a sandbox built on `bubblewrap`, which keeps them inside the task's folder. Tost Work can't install it from an AppImage: run these commands in a terminal.",
+    "The AIs run their commands in a sandbox built on `bubblewrap`, which lets them write only in the task's folder and in temporary folders. Tost Work can't install it from an AppImage: run these commands in a terminal.",
   "sandbox.pManual":
-    "The AIs run their commands in a sandbox built on `bubblewrap`, which keeps them inside the task's folder. Tost Work can't set it up from an AppImage, so it has to be done on the system, as described below.",
+    "The AIs run their commands in a sandbox built on `bubblewrap`, which lets them write only in the task's folder and in temporary folders. Tost Work can't set it up from an AppImage, so it has to be done on the system, as described below.",
   "sandbox.tag.bwrap": "bubblewrap: missing",
   "sandbox.tag.socat": "socat: missing",
   "sandbox.tag.apparmor": "AppArmor: blocks bwrap",
@@ -1848,7 +1848,7 @@ const it: Record<MessageKey, string> = {
     'Ogni volta salva file nuovi con la data nel nome, così quelli delle volte prima restano come sono, a meno che tu non dica come chiamarli in "Cosa fare ogni volta".',
   "jobs.try.body": "Fallo girare una volta adesso e guarda cosa produce. Gli orari restano come sono.",
   "jobs.try.run": "Salva ed esegui ora",
-  "jobs.try.started": "È partito. Lo trovi tra le Recenti come ogni attività.",
+  "jobs.try.started": "È partito. Lo trovi in Attività recenti come ogni altra attività.",
   "jobs.try.open": "Aprila",
   "jobs.save": "Salva",
   "jobs.saveNew": "Salva il lavoro",
@@ -1876,7 +1876,7 @@ const it: Record<MessageKey, string> = {
   "task.working": "Ci sto lavorando",
   "task.review": "Confrontalo con la tua richiesta",
   "task.asked": "Cosa hai chiesto",
-  "task.decided": "Cosa ha deciso da solo",
+  "task.decided": "Cosa ha deciso da sola",
   "task.checkYourself": "Da controllare",
   "task.stopped": "Hai interrotto questa attività.",
   "task.interrupted": "Tost Work si è chiuso mentre l'attività era in corso.",
@@ -2643,22 +2643,22 @@ const it: Record<MessageKey, string> = {
   "sandbox.missing.socat": "socat non è installato",
   "sandbox.missing.userns": "il sistema non permette a bubblewrap di creare user namespace",
   "unconfined.note":
-    "Su Windows Claude non è ancora limitato alla cartella dell'attività. Quando modifica i file direttamente lavora solo lì e prima di cambiarne o eliminarne uno chiede il permesso, ma gli altri comandi che lancia potrebbero cambiare file senza chiedere, o leggere e scrivere altrove nel PC. ChatGPT resta dentro la cartella.",
+    "Su Windows Claude non è ancora limitato alla cartella dell'attività. Quando modifica i file direttamente lavora solo lì e prima di cambiarne o eliminarne uno chiede il permesso, ma gli altri comandi che lancia potrebbero cambiare file senza chiedere, anche altrove nel PC. I comandi di ChatGPT possono scrivere solo nella cartella dell'attività e in quelle temporanee.",
   "unconfined.title": "Claude su Windows non è limitato alla cartella dell'attività",
   "unconfined.p1":
-    "Anthropic non ha ancora attivato su Windows la protezione che tiene i comandi di Claude dentro la cartella dell'attività. Per ora quei comandi potrebbero leggere o scrivere anche altrove nel PC, e questo conta soprattutto se un documento o una pagina web prova a ingannare l'AI.",
+    "Anthropic non ha ancora attivato su Windows la protezione che impedisce ai comandi di Claude di scrivere fuori dalla cartella dell'attività. Per ora quei comandi potrebbero cambiare file anche altrove nel PC, e questo conta soprattutto se un documento o una pagina web prova a ingannare l'AI.",
   "unconfined.p2":
-    "Quando modifica i file direttamente, Claude lavora solo nella cartella dell'attività e chiede il permesso prima di cambiare o eliminare un file che esiste già. I comandi che eliminano file vengono rifiutati, mentre gli altri comandi non hanno questo controllo e potrebbero cambiare un file senza chiedere. ChatGPT, anche su Windows, resta dentro la cartella.",
+    "Quando modifica i file direttamente, Claude lavora solo nella cartella dell'attività e chiede il permesso prima di cambiare o eliminare un file che esiste già. I comandi che eliminano file vengono rifiutati, mentre gli altri comandi non hanno questo controllo e potrebbero cambiare un file senza chiedere. I comandi di ChatGPT, anche su Windows, possono scrivere solo nella cartella dell'attività e in quelle temporanee.",
   "unconfined.go": "Continua",
   "error.updateRestarting":
     "Tost Work si sta riavviando per installare un aggiornamento, quindi l'attività non è partita. Inviala di nuovo quando Tost Work si sarà riaperto.",
   "error.unconfinedNotOk":
     "Claude non è partito, perché su Windows non è limitato alla cartella dell'attività e non hai ancora accettato l'avviso che lo spiega. Avvia un'attività con Claude in Tost Work per leggerlo.",
-  "sandbox.title": "Il sandbox delle AI non è pronto",
+  "sandbox.title": "La sandbox delle AI non è pronta",
   "sandbox.p":
-    "Le AI lanciano i loro comandi in un sandbox basato su `bubblewrap`, che li tiene dentro la cartella dell'attività. Da un AppImage Tost Work non può installarlo: esegui questi comandi in un terminale.",
+    "Le AI lanciano i loro comandi in una sandbox basata su `bubblewrap`, che li fa scrivere solo nella cartella dell'attività e in quelle temporanee. Da un AppImage Tost Work non può installarlo: esegui questi comandi in un terminale.",
   "sandbox.pManual":
-    "Le AI lanciano i loro comandi in un sandbox basato su `bubblewrap`, che li tiene dentro la cartella dell'attività. Da un AppImage Tost Work non può configurarlo, quindi va sistemato nel sistema come descritto qui sotto.",
+    "Le AI lanciano i loro comandi in una sandbox basata su `bubblewrap`, che li fa scrivere solo nella cartella dell'attività e in quelle temporanee. Da un AppImage Tost Work non può configurarlo, quindi va sistemato nel sistema come descritto qui sotto.",
   "sandbox.tag.bwrap": "bubblewrap: manca",
   "sandbox.tag.socat": "socat: manca",
   "sandbox.tag.apparmor": "AppArmor: blocca bwrap",
@@ -2674,13 +2674,13 @@ const it: Record<MessageKey, string> = {
   "sandbox.copied": "Copiato",
   "sandbox.check": "Controlla di nuovo",
   "sandbox.checking": "Controllo…",
-  "sandbox.still": "Ancora non pronto.",
-  "sandbox.later": "Puoi collegare un'AI adesso: le attività partiranno quando il sandbox sarà pronto.",
-  "sandbox.ok.title": "Il sandbox è pronto",
+  "sandbox.still": "Ancora non pronta.",
+  "sandbox.later": "Puoi collegare un'AI adesso: le attività partiranno quando la sandbox sarà pronta.",
+  "sandbox.ok.title": "La sandbox è pronta",
   "sandbox.ok.p": "bubblewrap e socat sono installati e bubblewrap riesce ad avviarsi.",
-  "sandbox.task.head": "L'attività non è partita: il sandbox non è pronto",
+  "sandbox.task.head": "L'attività non è partita: la sandbox non è pronta",
   "sandbox.task.p":
-    "{ai} lancia i suoi comandi in un sandbox, che ha bisogno di {needs}. Su questo computer {missing}. Sistemalo in un terminale e riprova.",
+    "{ai} lancia i suoi comandi in una sandbox, che ha bisogno di {needs}. Su questo computer {missing}. Sistemalo in un terminale e riprova.",
   "sandbox.task.retry": "Controlla e riprova",
 };
 
