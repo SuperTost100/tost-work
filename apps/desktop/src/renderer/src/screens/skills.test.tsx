@@ -221,6 +221,11 @@ describe("skills", () => {
       return create(...args);
     });
     await click("Save");
+    // Emptied again while it's being saved, it still isn't free for another new skill.
+    fireEvent.change(field("Skill name"), { target: { value: "New skill" } });
+    await newSkill();
+    expect(screen.getByText(/^You already have a new skill in progress/)).toBeTruthy();
+    fireEvent.change(field("Skill name"), { target: { value: "Reminders" } });
     fireEvent.change(field("When to use it"), { target: { value: "Typed meanwhile." } });
     // What the save has already taken can't change until it's done.
     for (const name of ["Delete the draft", "Add a file"])

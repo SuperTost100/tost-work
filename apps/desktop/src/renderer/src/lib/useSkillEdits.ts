@@ -124,11 +124,12 @@ export function useSkillEdits(api: TostWorkApi | undefined, untitled: string) {
     set(id === NEW_SKILL ? { byId, fresh: null } : { byId });
     if (id === NEW_SKILL) setAlready(false);
   };
-  /** Whether there's something to lose in it: changed fields, a description for the AI, files, or the AI at work. */
+  /** Whether there's something to lose in it: changed fields, a description for the AI, files, the AI at work or a save. */
   const kept = (skill: Skill): boolean => {
     const edit = now.current.byId[skill.id];
     return (
       writingNow.current?.id === skill.id ||
+      saving === skill.id ||
       (skill.id === NEW_SKILL && skill.files.length > 0) ||
       (edit !== undefined && (edit.describe.trim() !== "" || !sameDraft(edit.draft, draftOf(skill))))
     );
