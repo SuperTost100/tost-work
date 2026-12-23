@@ -188,7 +188,8 @@ export class Trials {
     const run: Run = { trial, folder, workdir, controller, ended: new Promise((r) => (done = r)) };
     this.runs.set(id, run);
     this.ending.add(run.ended);
-    const skill = { id: skillId, title: task.title, description: input.draft.description, folder: skillDir };
+    const { description, steps } = input.draft;
+    const skill = { id: skillId, title: task.title, description, steps, folder: skillDir };
     void this.follow(run, task, skill).finally(() => {
       this.release(use);
       this.ending.delete(run.ended);
@@ -204,7 +205,7 @@ export class Trials {
   private async follow(
     run: Run,
     start: Task,
-    skill: { id: string; title: string; description: string; folder: string },
+    skill: { id: string; title: string; description: string; steps: string; folder: string },
   ) {
     let task = start;
     const show = (next: Task) => {

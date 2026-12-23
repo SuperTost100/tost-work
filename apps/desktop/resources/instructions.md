@@ -130,7 +130,7 @@ The user's skills: their own instructions for kinds of work they do often. Each 
 
 # The skill the user chose
 
-For this task the user chose the skill "{{title}}". Read {{file}} before you go on and follow it in everything it covers, even where another skill's description seems to fit the work better. You can still read the guides above and the user's other skills where the work needs them.
+For this task the user chose the skill "{{title}}". {{follow}} in everything it covers, even where another skill's description seems to fit the work better. You can still read the guides above and the user's other skills where the work needs them.
 
 # A skill's trial
 

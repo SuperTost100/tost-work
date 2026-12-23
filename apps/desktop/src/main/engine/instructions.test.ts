@@ -187,6 +187,14 @@ describe("instructionsFor", () => {
       'For this task the user chose the skill "Price table". Read /Docs/Skills/price-table/SKILL.md before you go on and follow it',
     );
     expect(text).toContain("You can still read the guides above and the user's other skills");
+    // Its text comes with it, unless it's too long for the instructions.
+    const price = { title: "Price table", description: "", folder: "/Docs/Skills/price-table", chosen: true };
+    const withText = (steps: string) => instructionsFor(task, project, "it", null, undefined, [{ ...price, steps }]);
+    expect(withText("- Add {{title}} as it is.\n")).toContain(
+      "Its text is below, as it is in /Docs/Skills/price-table/SKILL.md",
+    );
+    expect(withText("- Add {{title}} as it is.\n")).toContain("<skill>\n- Add {{title}} as it is.\n</skill>");
+    expect(withText("è".repeat(17 * 1024))).toContain("Read /Docs/Skills/price-table/SKILL.md before you go on");
     const auto = instructionsFor(task, project, "it", null, undefined, [
       { ...skills[1], chosen: false },
     ] as typeof skills);

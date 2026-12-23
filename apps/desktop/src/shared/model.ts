@@ -415,6 +415,12 @@ export interface Task {
    * choice the run couldn't follow, such as a skill switched off in the project since, isn't one.
    */
   skillsChosen?: string[];
+  /**
+   * The chosen skill the conversation was last told to follow, by folder name, with when that skill had last changed. The
+   * next run compares it, so a conversation that goes on is told of another choice or an edited skill. Missing when it
+   * was told of none, and on tasks from before.
+   */
+  skillTold?: { id: string; updatedAt: string };
   /** What the agent did, a line per tool call, across every run. Missing on tasks from before. */
   activity?: Activity[];
   /**
@@ -478,6 +484,8 @@ export type EngineEvent =
   | { type: "plan"; steps: Step[] }
   /** Whether this run was told to ask fewer questions. */
   | { type: "fewerQuestions"; on: boolean }
+  /** The chosen skill this run's conversation was told to follow, or null for none. */
+  | { type: "skillTold"; skill: { id: string; updatedAt: string } | null }
   /** The run follows the skill the user chose for the task: it's there and on in the task's project. */
   | { type: "chosen"; skill: string }
   /**
