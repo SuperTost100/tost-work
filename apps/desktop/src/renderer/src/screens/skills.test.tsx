@@ -164,6 +164,12 @@ describe("skills", () => {
     fireEvent.change(field("Skill name"), { target: { value: "Reminders" } });
     await waitFor(async () => expect(await api.skills.unsaved()).toContain("Reminders"));
     view.unmount();
+    // What the closed window left can come after the list of skills.
+    const { unsaved } = api.skills;
+    vi.spyOn(api.skills, "unsaved").mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return unsaved();
+    });
     render(<Root api={api} />);
     await click("Skills");
     expect(((await screen.findByLabelText("Skill name")) as HTMLInputElement).value).toBe("Reminders");

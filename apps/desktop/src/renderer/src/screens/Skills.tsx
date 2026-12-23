@@ -268,7 +268,8 @@ export function Skills({
       alive = false;
     };
   }, [api, settle]);
-  useEffect(load, [load]);
+  const { ready } = edits;
+  useEffect(() => (ready ? load() : undefined), [ready, load]);
   // A save that ended after Skills was left and opened again: the open skill isn't in the list read before it.
   const missing = !!skills && !!openId && openId !== NEW_SKILL && !skills.some((s) => s.id === openId);
   useEffect(() => (missing ? load() : undefined), [missing, load]);
