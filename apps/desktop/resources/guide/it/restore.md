@@ -4,7 +4,7 @@ Prima che l'AI sostituisca un tuo file, Tost Work ne tiene una copia, e prima di
 
 ## Un solo file {#one}
 
-Vale per i file che c'erano già prima dell'attività e che l'AI ha sostituito. Un file che l'attività ha creato non ha una versione precedente: per quello c'è il ripristino della cartella, più sotto.
+Vale per i file che c'erano già quando l'AI li ha sostituiti, compresi quelli che la stessa attività aveva creato in una risposta precedente. Un file appena creato non ha una versione precedente: per quello c'è il ripristino della cartella, più sotto.
 
 1. **Apri l'attività che ha cambiato il file**
 
@@ -38,25 +38,27 @@ Riporta indietro tutto quello che l'AI ha fatto ai file dopo il tuo ultimo messa
 
 3. **Premi Ripristina la cartella**
 
-   La conversazione resta. Se cambi idea, **Annulla** nella stessa riga rimette i file dell'AI.
+   La conversazione resta. Se cambi idea, **Annulla** nella stessa riga rimette i file dell'AI, finché non invii un altro messaggio.
 
 Tutti e due tornano indietro di un solo passo: il file a prima dell'ultima sostituzione, la cartella a prima del tuo ultimo messaggio.
 
-> **Consiglio:** Non serve fare una copia a mano prima di chiedere una modifica. Quando l'AI vuole sostituire un tuo file, Tost Work te lo chiede e tiene la copia, e nella stessa scheda puoi scegliere **Salva come nuovo file** per tenerli tutti e due.
+> **Consiglio:** non serve fare una copia a mano prima di chiedere una modifica. Quando l'AI vuole sostituire un tuo file, Tost Work te lo chiede e tiene la copia, e nella stessa scheda puoi scegliere **Salva come nuovo file** per tenerli tutti e due.
 
 ## Quando non si può {#cant}
 
 - **La cartella pesa più di 2 GB o ha troppi file.** Tost Work non riesce a copiarla prima di ogni messaggio, quindi la riga dice che non si può ripristinare. I singoli file sostituiti si ripristinano lo stesso.
+- **Sul disco c'è poco spazio.** Anche in questo caso la cartella non viene copiata, e la riga lo dice.
 - **Un'altra attività sta lavorando nella stessa cartella.** Potrai ripristinarla quando si ferma.
+- **Sotto il file c'è scritto Nessuna versione precedente.** L'ha cambiato un programma usato dall'AI, e Tost Work non è riuscito a tenerne una copia.
 - **Le versioni precedenti sono state eliminate.** Tost Work le tiene per 90 giorni e fino a 5 GB di spazio, e non elimina mai quelle di un'attività che lavora, che aspetta te o che è ancora da vedere. I due limiti si cambiano in Impostazioni, sotto **Attività e file**.
 
 [Apri Attività e file](app:settings-tasks)
 
 ## Altri casi {#other}
 
-- Un file che l'AI ha eliminato è nel Cestino del computer, da dove lo recuperi come ogni altro file.
+- Un file che hai lasciato eliminare all'AI è nel Cestino del computer, da dove lo recuperi come ogni altro file.
 - In una [modifica veloce](quick.md) l'originale non viene toccato: l'AI lavora su una copia finché non premi **Salva una copia**.
-- Anche le skill tengono le versioni: in **Skill**, nella colonna a destra, sotto **Versioni** ognuna ha il suo **Ripristina**.
+- Anche le skill tengono le versioni: in **Skill**, nella colonna a destra, sotto **Versioni** ognuna ha il suo **Ripristina**, tranne quella in uso.
 
 ## Continua con {#next}
 

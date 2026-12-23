@@ -4,7 +4,7 @@ Before the AI replaces one of your files, Tost Work keeps a copy of it, and befo
 
 ## One file {#one}
 
-This is for files that were there before the task and that the AI replaced. A file the task made has no earlier version: for that there's the folder's restore, further down.
+This is for files that were already there when the AI replaced them, the ones the same task had made in an earlier answer included. A file that has just been made has no earlier version: for that there's the folder's restore, further down.
 
 1. **Open the task that changed the file**
 
@@ -34,29 +34,31 @@ This takes back everything the AI did to the files after your last message, the 
 
 2. **Read what will change**
 
-   The card lists the files in three groups: the ones that go back to how they were, the ones that go to the Trash because the AI made them, and the ones that stay as they are, for example because you changed them after the AI. Nothing changes until you confirm.
+   The card lists the files in three groups: the ones that go back to how they were, the ones that go to the Trash (the Recycle Bin on Windows) because the AI made them, and the ones that stay as they are, for example because you changed them after the AI. Nothing changes until you confirm.
 
 3. **Press Restore the folder**
 
-   The conversation stays. If you change your mind, **Undo** in the same row puts the AI's files back.
+   The conversation stays. If you change your mind, **Undo** in the same row puts the AI's files back, until you send another message.
 
 Both go back one step only: the file to before it was last replaced, the folder to before your last message.
 
-> **Tip:** You don't need to make a copy by hand before asking for a change. When the AI wants to replace one of your files, Tost Work asks you and keeps the copy, and in the same card you can choose **Save as new file** to keep both.
+> **Tip:** you don't need to make a copy by hand before asking for a change. When the AI wants to replace one of your files, Tost Work asks you and keeps the copy, and in the same card you can choose **Save as new file** to keep both.
 
 ## When it can't be done {#cant}
 
 - **The folder is larger than 2 GB or has too many files.** Tost Work can't copy it before each message, so the row says it can't be restored. Single replaced files can still be restored.
+- **The disk is low on space.** The folder isn't copied in this case either, and the row says so.
 - **Another task is working in the same folder.** You can restore it when that task stops.
+- **Under the file it says No earlier version.** A program the AI used changed it, and Tost Work couldn't keep a copy.
 - **The earlier versions have been removed.** Tost Work keeps them for 90 days and up to 5 GB of space, and never removes those of a task that is working, waiting for you or still to check. You change the two limits in Settings, under **Tasks and files**.
 
 [Open Tasks and files](app:settings-tasks)
 
 ## Other cases {#other}
 
-- A file the AI deleted is in the computer's Trash, where you get it back like any other file.
+- A file you let the AI delete is in the computer's Trash (the Recycle Bin on Windows), where you get it back like any other file.
 - In a [quick edit](quick.md) your original isn't touched: the AI works on a copy until you press **Save a copy**.
-- Skills keep their versions too: in **Skills**, in the column on the right, each one under **Versions** has its own **Restore**.
+- Skills keep their versions too: in **Skills**, in the column on the right, each one under **Versions** has its own **Restore**, except the one in use.
 
 ## Read next {#next}
 
