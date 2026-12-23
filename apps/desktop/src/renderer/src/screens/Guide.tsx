@@ -98,6 +98,11 @@ export function Guide({
     const current = list.current?.querySelector('[aria-current="page"]');
     if (id) current?.scrollIntoView?.({ block: "nearest" });
   }, [id]);
+  // What a new search found starts from its first row, however far down the list was.
+  const search = (words: string) => {
+    setQuery(words);
+    if (list.current) list.current.scrollTop = 0;
+  };
   const rowButtons = () => [...(list.current?.querySelectorAll<HTMLButtonElement>("button[data-row]") ?? [])];
   const onRowKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     const buttons = rowButtons();
@@ -121,7 +126,7 @@ export function Guide({
       open(hits[0].id);
     } else if (e.key === "Escape" && query) {
       e.preventDefault();
-      setQuery("");
+      search("");
     }
   };
   const rowProps = (name: string) => ({
@@ -190,7 +195,7 @@ export function Guide({
               autoComplete="off"
               spellCheck={false}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => search(e.target.value)}
               onKeyDown={onFieldKey}
             />
             {query && (
@@ -200,7 +205,7 @@ export function Guide({
                 aria-label={t("guide.clear")}
                 title={t("guide.clear")}
                 onClick={() => {
-                  setQuery("");
+                  search("");
                   field.current?.focus();
                 }}
               >

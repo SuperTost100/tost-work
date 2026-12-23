@@ -8345,6 +8345,10 @@ progress.upbar::-webkit-progress-value {
   margin: 0;
   box-shadow: none;
 }
+/* The box is narrower here than on any page, so a file's name gives way to the buttons after it. */
+.gfig .attached {
+  max-width: min(240px, 100%);
+}
 .gfig .under {
   margin-bottom: 0;
 }
@@ -8551,7 +8555,10 @@ progress.upbar::-webkit-progress-value {
   height: 16px;
   color: var(--t3);
 }
-/* In a row of the side column, at the size of the row's own lines. */
+/* In a row of the side column, at the size of the row's own lines, with the row's icon beside the first of them. */
+.setrow:has(.ghelp) {
+  align-items: flex-start;
+}
 .setrow .ghelp {
   margin-top: 6px;
   font-size: 13px;
