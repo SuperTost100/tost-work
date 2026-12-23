@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { type Funnel, FunnelError } from "cli-funnel";
 import type { ActivityKind, Decision, EngineEvent, Level, Review } from "../../shared/model";
 import { DEFAULT_PICK, limitChoices, type ModelPick, pickOn, SAMPLE_CHOICES } from "../../shared/modelChoice";
+import { FROM_TASK_SCHEMA, UPDATE_SCHEMA } from "../../shared/skillFromTask";
 import type { TaskLog } from "../debugLog";
 import { freeName } from "../files";
 import type { ReportFunnel } from "../reportResult";
@@ -128,6 +129,65 @@ const FAKE_SKILL = {
     decided: ["the new due date, 7 days away", "the bank details at the end"],
   },
 };
+
+/**
+ * What the AI answers when it writes a skill from a task (#165). A line that would come from the user has the id of the
+ * message it's about, taken from the prompt: the answer to the AI's question, then the corrections in turn.
+ */
+const FROM_TASK = {
+  it: {
+    name: "Proposte da appunti",
+    when: "Quando l'utente chiede una proposta commerciale per un cliente partendo dagli appunti di una chiamata o di un incontro.",
+    steps: (answer: string, first: string, second: string) =>
+      `## Prima di scrivere\n\n1. Leggi gli appunti che l'utente allega e il modello di proposta che trovi nella cartella del progetto.\n2. Se gli appunti non dicono chi paga l'**assicurazione del trasporto**, scrivi che la paga il cliente.${answer}\n\n## La proposta\n\n- Segui le sezioni del modello, nello stesso ordine.\n- Nella sezione dei prezzi proponi **tre opzioni**, ognuna con i suoi tempi.${first}\n- Metti le **spese di viaggio** come voce a parte, fuori dal totale.${second}\n- Scrivi i prezzi senza IVA e dillo sotto la tabella.\n- L'offerta vale 30 giorni dalla data della proposta.\n\n## Alla fine\n\n- Salva la proposta in Word nella cartella del progetto, con il nome del cliente nel nome del file.\n- Di' all'utente quali dati hai copiato da appunti scritti a mano, perché li controlli.`,
+    client: "il nome del cliente",
+    files: "i nomi dei file",
+    decided: ["l'offerta vale 30 giorni"],
+    similar: "Proposte commerciali",
+  },
+  en: {
+    name: "Proposals from notes",
+    when: "When the user asks for a sales proposal for a client from the notes of a call or a meeting.",
+    steps: (answer: string, first: string, second: string) =>
+      `## Before you write\n\n1. Read the notes the user attaches and the proposal template you find in the project's folder.\n2. If the notes don't say who pays the **transport insurance**, write that the client pays it.${answer}\n\n## The proposal\n\n- Follow the template's sections, in the same order.\n- In the prices section offer **three options**, each with its own timing.${first}\n- Put the **travel costs** as a separate item, outside the total.${second}\n- Write the prices without VAT and say so under the table.\n- The offer is valid for 30 days from the date of the proposal.\n\n## At the end\n\n- Save the proposal as a Word file in the project's folder, with the client's name in the file name.\n- Tell the user which details you copied from handwritten notes, so they can check them.`,
+    client: "the client's name",
+    files: "the files' names",
+    decided: ["the offer is valid for 30 days"],
+    similar: "Sales proposals",
+  },
+};
+
+function fakeFromTask(prompt: string, language: "it" | "en") {
+  const { name, when, steps, client, files, similar, decided } = FROM_TASK[language];
+  const marker = (found: string | undefined) => (found ? ` [[${found}]]` : "");
+  const messages = [...prompt.matchAll(/^\[(m\d+) · The user\]/gm)].map((m) => m[1]);
+  const answered = /^\[(m\d+) · The user's answer/m.exec(prompt)?.[1];
+  const names = prompt.match(/Ferraris Trasporti|Alpi Logistica/g) ?? [];
+  const given = /^Files the user gave with the request:\n((?:> .*\n?)+)/m.exec(prompt)?.[1] ?? "";
+  return {
+    name,
+    when,
+    steps: steps(marker(answered), marker(messages[0]), marker(messages[1])),
+    similar: new RegExp(`^\\[(s\\d+)[^\\n]*\\]\\n> ${similar}:`, "m").exec(prompt)?.[1] ?? "",
+    leftOut: [
+      { what: client, values: [...new Set(names)] },
+      { what: files, values: given.split("\n").map((l) => l.replace(/^> /, "")) },
+    ],
+    decided,
+  };
+}
+
+/** The draft's marked lines, each put in the skill after the line it goes with in the sample skill. */
+function fakeUpdate(prompt: string) {
+  const [skill = "", draft = ""] = prompt.split("The draft:");
+  const last = (pattern: RegExp) => [...skill.matchAll(pattern)].at(-1)?.[1] ?? "end";
+  const additions = [...draft.matchAll(/^> *(\d+\.|-) (.*) \[\[(m\d+)\]\]$/gm)].map(([, mark, text, message]) => ({
+    after: mark === "-" ? last(/^> (L\d+) *\| - .*(?:IVA|VAT)/gm) : last(/^> (L\d+) *\| \d+\. /gm),
+    text,
+    message,
+  }));
+  return { additions, against: [] };
+}
 
 const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
@@ -345,13 +405,21 @@ export class FakeEngine implements Engine, AnswersOnce {
    * A skill written from a description, the same one whatever the description says, in Italian when the app is. It
    * comes as a real AI writes it, a field at a time. A description with "[fail]" in it fails, to try the error.
    */
-  async answerOnce({ pick, system, prompt, signal, onStart, onText }: OnceRequest): Promise<OnceAnswer | null> {
+  async answerOnce({ pick, system, prompt, schema, signal, onStart, onText }: OnceRequest): Promise<OnceAnswer | null> {
     const { provider, model, effort } = await this.defaults(pick);
     onStart?.(provider);
-    const italian = system.includes("in Italian when");
-    const json = JSON.stringify(italian ? FAKE_SKILL.it : FAKE_SKILL.en);
+    const language = system.includes("Use Italian when") ? "it" : "en";
+    const json = JSON.stringify(
+      schema?.name === UPDATE_SCHEMA.name
+        ? fakeUpdate(prompt)
+        : schema?.name === FROM_TASK_SCHEMA.name
+          ? fakeFromTask(prompt, language)
+          : FAKE_SKILL[language],
+    );
     // Cut where each field's text ends, so the window sees them arrive one by one.
-    const cuts = ['"when"', '"steps"', '"decided"', ""].map((key) => (key ? json.indexOf(key) : json.length));
+    const cuts = ['"when"', '"steps"', '"decided"', ""]
+      .map((key) => (key ? json.indexOf(key) : json.length))
+      .filter((cut) => cut >= 0);
     let sent = 0;
     for (const cut of cuts) {
       await sleep(this.stepMs, signal);
@@ -359,7 +427,7 @@ export class FakeEngine implements Engine, AnswersOnce {
       onText?.(json.slice(sent, cut));
       sent = cut;
     }
-    if (prompt.includes("[fail]")) throw new Error("The fake engine fails when the description asks it to.");
+    if (prompt.includes("[fail]")) throw new Error("The fake engine fails when the text asks it to.");
     return { text: json, structured: JSON.parse(json), provider, model, effort };
   }
 

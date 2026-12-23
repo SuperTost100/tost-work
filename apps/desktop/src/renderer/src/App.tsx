@@ -12,6 +12,7 @@ import { AppResetDialog, ProjectResetDialog } from "@/components/ResetDialog";
 import { SavedToast } from "@/components/SavedToast";
 import { SearchDialog } from "@/components/SearchDialog";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
+import { fromTask, MakeSkillDialog, MakeSkillRow } from "@/components/SkillFromTask";
 import { choosable, hasOwnSkill, SkillPicker } from "@/components/SkillPicker";
 import { useClaudeGate } from "@/components/Unconfined";
 import { WelcomeCard } from "@/components/WelcomeCard";
@@ -22,7 +23,7 @@ import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
 import { isSlash } from "@/lib/shortcut";
 import { useAsk, useConfirm } from "@/lib/useConfirm";
-import { useSkillEdits } from "@/lib/useSkillEdits";
+import { NEW_SKILL, useSkillEdits } from "@/lib/useSkillEdits";
 import { useT } from "@/lib/useT";
 import { useUpdates } from "@/lib/useUpdates";
 import { About, type AboutPage } from "@/screens/About";
@@ -51,6 +52,7 @@ import {
   type Task as TaskT,
 } from "../../shared/model";
 import type { ModelPick } from "../../shared/modelChoice";
+import { skillFrom } from "../../shared/skillFromTask";
 
 /** The main process accepts up to 20 attachments per task. */
 
@@ -62,7 +64,8 @@ type Route =
   | { name: "home" }
   | { name: "projects" }
   | { name: "project"; id: string }
-  | { name: "task"; id: string }
+  /** `at` opens it at one of its messages, by its place. */
+  | { name: "task"; id: string; at?: number }
   | { name: "profile" }
   /**
    * `visit` opens the group again when Settings is already open, as the menu's "Check for updates" does. `ai` opens AI
@@ -136,7 +139,11 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     if (!debugOn) return;
     // The visit count is no id: only names and ids go to the log.
     const { name, ...ids } =
-      route.name === "settings" ? { name: route.name, ...(route.group ? { group: route.group } : {}) } : route;
+      route.name === "settings"
+        ? { name: route.name, ...(route.group ? { group: route.group } : {}) }
+        : route.name === "task"
+          ? { name: route.name, id: route.id }
+          : route;
     api?.debug.screen({ name, ...ids });
   }, [route, debugOn, api]);
   // The project whose "Add job" opened Jobs, so the builder starts in it.
@@ -376,6 +383,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     else if (action === "start") void startSaved(id);
     else if (action === "review") void api.tasks.markReviewed(id).then(addTask, report);
     else if (action === "unreview") void api.tasks.markUnreviewed(id).then(addTask, report);
+    else if (action === "make-skill") makeSkillFrom(id);
     else if (action === "delete") void deleteTask(id);
     else if (action === "move-new") setMoveToNew(id);
     else if (action?.startsWith("move:")) askToMove(id, action.slice("move:".length));
@@ -422,6 +430,18 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     setSkillsFor(null);
     setSkillToOpen(id);
     setRoute({ name: "soon", section: "skills" });
+  };
+  // The task a skill is about to be made from (#165): the small box asks what to keep first. This is the one way in, for
+  // the task's panel, its menu, and whatever else offers it.
+  const [makeSkillOf, setMakeSkillOf] = useState<string | null>(null);
+  const makeSkillFrom = (taskId: string) =>
+    void loadTask(taskId).then((found) => (found ? setMakeSkillOf(taskId) : setError(t("task.gone"))), report);
+  const makeSkillTask = tasks.find((x) => x.id === makeSkillOf) ?? null;
+  const writeSkillFrom = (task: TaskT, keep: string) => {
+    if (skillEdits.busyWith()) return;
+    setMakeSkillOf(null);
+    skillEdits.write(skillEdits.start({ from: fromTask(task, keep) }), undefined);
+    openSkill(NEW_SKILL);
   };
   const skillsSummary = (projectId: string) => {
     const { mine, only, on } = projectSkills(skills, projectId);
@@ -714,13 +734,13 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   }, [route]);
   const opening = useRef(0);
   const openLoaded = useCallback(
-    (id: string) => {
+    (id: string, at?: number) => {
       const ticket = ++opening.current;
       const from = routeNow.current;
       loadTask(id).then(
         (found) => {
           if (ticket !== opening.current || routeNow.current !== from) return;
-          if (found) setRoute({ name: "task", id });
+          if (found) setRoute({ name: "task", id, at });
           else setError(t("task.gone"));
         },
         (err: unknown) => ticket === opening.current && report(err),
@@ -900,6 +920,13 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           level={current.level}
           onModel={(pick) => api.tasks.setModel(task.id, pick).then(addTask, report)}
           skills={ownSkills}
+          makeSkillRow={
+            skillsOn && skillFrom(task) !== "none" ? (
+              <MakeSkillRow task={task} skills={skills} onMake={() => makeSkillFrom(task.id)} onOpen={openSkill} />
+            ) : undefined
+          }
+          onMakeSkill={skillsOn ? () => makeSkillFrom(task.id) : undefined}
+          openAt={route.at}
           onSkill={(skill) => void api.tasks.setSkill(task.id, skill).then(addTask, report)}
           skillOffers={skillOffers}
           projects={projects}
@@ -972,6 +999,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         edits={skillEdits}
         openFirst={skillToOpen}
         onOpenedFirst={clearSkillToOpen}
+        onOpenTask={(id, at) => void openLoaded(id, at)}
       />
     );
   } else if (route.section === "jobs" && api && sectionStillOn) {
@@ -1130,6 +1158,17 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           onClose={() => setSkillsFor(null)}
         />
       )}
+      <MakeSkillDialog
+        task={makeSkillTask}
+        held={makeSkillTask && skillEdits.busyWith()}
+        onWrite={(keep) => makeSkillTask && writeSkillFrom(makeSkillTask, keep)}
+        onOpenDraft={() => {
+          setMakeSkillOf(null);
+          skillEdits.open(NEW_SKILL);
+          openSkill(NEW_SKILL);
+        }}
+        onClose={() => setMakeSkillOf(null)}
+      />
       {api && (
         <SearchDialog
           api={api}

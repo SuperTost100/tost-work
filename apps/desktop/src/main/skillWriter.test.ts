@@ -1,8 +1,11 @@
 /** @vitest-environment node */
 import { EventEmitter } from "node:events";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { Skill, Task } from "../shared/model";
+import { SAMPLE_CHOICES } from "../shared/modelChoice";
+import type { WritingProgress } from "../shared/skillAi";
 import type { OnceAnswer, OnceRequest } from "./engine/engine";
-import { SkillWriter, writerPrompt, writerSystem } from "./skillWriter";
+import { SkillWriter, taskPick, writerPrompt, writerSystem } from "./skillWriter";
 import { UserError } from "./userError";
 
 const JSON_ANSWER = JSON.stringify({
@@ -209,5 +212,171 @@ describe("the skill writer", () => {
       () => "advanced",
     );
     await expect(failing.write("w2", "x", undefined, () => {})).rejects.toThrow("no models");
+  });
+});
+
+const at = "2026-12-20T14:30:00Z";
+const TASK = {
+  title: "Proposta per Ferraris Trasporti",
+  provider: "claude",
+  messages: [
+    { from: "user", text: "Prepara la proposta per Ferraris Trasporti.", at },
+    { from: "agent", text: "Fatto: proposta-ferraris.docx.", at },
+    { from: "user", text: "Metti tre opzioni.", at },
+  ],
+  attachments: ["/u/appunti-chiamata-ferraris.docx"],
+  files: [],
+  review: null,
+  skillsUsed: ["proposte-commerciali"],
+} as unknown as Task;
+const SALES = {
+  id: "proposte-commerciali",
+  title: "Proposte commerciali",
+  description: "Quando l'utente chiede una proposta.",
+  steps: "- Scrivi un solo prezzo.\n- Senza IVA.",
+} as Skill;
+const answer = (steps: string, over = {}) =>
+  JSON.stringify({
+    name: "Proposte",
+    when: "Quando l'utente chiede una proposta.",
+    steps,
+    similar: "s1",
+    leftOut: [{ what: "il nome del cliente", values: ["Ferraris Trasporti"] }],
+    decided: ["la validità"],
+    ...over,
+  });
+
+describe("a skill from a task", () => {
+  /** An engine that gives these answers in turn. */
+  const answering = (answers: (string | Error)[]) => {
+    const asked: OnceRequest[] = [];
+    const engine = {
+      answerOnce: async (request: OnceRequest): Promise<OnceAnswer | null> => {
+        asked.push(request);
+        request.onStart?.("claude");
+        const text = answers[asked.length - 1] ?? "";
+        if (text instanceof Error) throw text;
+        request.onText?.(text);
+        return { text, provider: "claude", model: "m", effort: "high" };
+      },
+    };
+    const writer = new SkillWriter(
+      engine,
+      () => "it",
+      () => "intermediate",
+      undefined,
+      async () => SAMPLE_CHOICES,
+    );
+    return { writer, asked };
+  };
+
+  it("comes with its marks, the messages behind them, what was left out and the similar skill", async () => {
+    const { writer, asked } = answering([answer("- Proponi **tre opzioni**. [[m1]]\n- Senza IVA.")]);
+    const progress: WritingProgress[] = [];
+    const draft = await writer.fromTask("w", { task: TASK, keep: "", skills: async () => [SALES] }, (p) =>
+      progress.push(p),
+    );
+    expect(draft).toEqual({
+      provider: "claude",
+      title: "Proposte",
+      description: "Quando l'utente chiede una proposta.",
+      steps: "- Proponi **tre opzioni**.\n- Senza IVA.",
+      marks: [{ key: "proponitreopzioni", n: 0, source: "m1" }],
+      sources: [{ id: "m1", message: 2, at, text: "Metti tre opzioni." }],
+      decided: ["la validità"],
+      leftOut: ["il nome del cliente"],
+      stillIn: [],
+      similar: "proposte-commerciali",
+    });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.pick).toMatchObject({ ai: "claude" });
+    expect(asked[0]?.system).toContain("Use Italian when you can't tell");
+    expect(asked[0]?.system).not.toContain("<!--");
+    expect(asked[0]?.prompt).toContain("[s1 · the task followed it]");
+    // The window never sees the AI's ids.
+    expect(JSON.stringify(progress)).not.toContain("[[");
+  });
+
+  it("asks once more when the client's name is still in it", async () => {
+    const { writer, asked } = answering([
+      answer("- Per Ferraris Trasporti proponi tre opzioni. [[m1]]"),
+      answer("- Per il cliente proponi tre opzioni. [[m1]]", { leftOut: [], decided: [] }),
+    ]);
+    const progress: WritingProgress[] = [];
+    const draft = await writer.fromTask("w", { task: TASK, keep: "", skills: async () => [] }, (p) => progress.push(p));
+    expect(asked[1]?.prompt).toContain("> Ferraris Trasporti");
+    expect(asked[1]?.prompt).toContain("tre opzioni. [[m1]]");
+    expect(draft).toMatchObject({
+      steps: "- Per il cliente proponi tre opzioni.",
+      marks: [{ source: "m1" }],
+      leftOut: ["il nome del cliente"],
+      stillIn: [],
+      decided: ["la validità"],
+      // An id for a skill that wasn't in the list is no skill.
+      similar: null,
+    });
+    expect(progress.at(-1)).toMatchObject({ cleaning: true, fields: { title: "Proposte" } });
+  });
+
+  it("keeps the draft and names the words when they can't be taken out", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { writer } = answering([answer("- Per Ferraris Trasporti, tre opzioni."), new Error("limit")]);
+    const draft = await writer.fromTask("w", { task: TASK, keep: "", skills: async () => [] }, () => {});
+    expect(draft).toMatchObject({ leftOut: [], stillIn: ["Ferraris Trasporti"] });
+    expect(quiet).toHaveBeenCalledOnce();
+    quiet.mockRestore();
+  });
+
+  it("ends as a stop when Stop makes the second request fail", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    let asked = 0;
+    const writer = new SkillWriter(
+      {
+        answerOnce: async (request: OnceRequest): Promise<OnceAnswer | null> => {
+          if (asked++) {
+            writer.stop("w");
+            throw new Error("no models");
+          }
+          request.onStart?.("claude");
+          return { text: answer("- Per Ferraris Trasporti."), provider: "claude", model: "m", effort: "high" };
+        },
+      },
+      () => "it",
+      () => "intermediate",
+    );
+    expect(await writer.fromTask("w", { task: TASK, keep: "", skills: async () => [] }, () => {})).toBeNull();
+    quiet.mockRestore();
+  });
+
+  it("puts what the user wants to keep first, and leaves in a name they asked for", async () => {
+    const { writer, asked } = answering([answer("- Per Ferraris Trasporti, tre opzioni.")]);
+    const keep = "Solo per Ferraris Trasporti";
+    const draft = await writer.fromTask("w", { task: TASK, keep, skills: async () => [] }, () => {});
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.prompt).toContain(`What the user wants to keep, in their own words for you:\n> ${keep}`);
+    expect(draft).toMatchObject({ leftOut: [], stillIn: [] });
+  });
+
+  it("adds the new lines to a skill, and names the ones they go against", async () => {
+    const additions = [{ after: "L1", text: "Proponi **tre opzioni**.", message: "m1" }];
+    const { writer, asked } = answering([JSON.stringify({ additions, against: ["L1", "L9"] })]);
+    const update = await writer.update(
+      "w",
+      { skill: SALES, draft: { ...SALES, steps: "- Proponi tre opzioni. [[m1]]" }, ids: ["m1"], task: TASK },
+      () => {},
+    );
+    expect(update).toEqual({
+      provider: "claude",
+      steps: "- Scrivi un solo prezzo.\n- Proponi **tre opzioni**.\n- Senza IVA.",
+      marks: [{ key: "proponitreopzioni", n: 0, source: "m1" }],
+      against: ["Scrivi un solo prezzo."],
+    });
+    expect(asked[0]?.prompt).toContain("> L1  | - Scrivi un solo prezzo.");
+  });
+
+  it("runs on the AI that did the task, and on the default one when that AI is gone", () => {
+    expect(taskPick(TASK, SAMPLE_CHOICES)).toMatchObject({ ai: "claude" });
+    expect(taskPick({ provider: "codex" }, SAMPLE_CHOICES)).toMatchObject({ ai: "chatgpt" });
+    expect(taskPick({ provider: "codex", auth: "key" }, SAMPLE_CHOICES)).toEqual({ preset: "thorough" });
   });
 });
