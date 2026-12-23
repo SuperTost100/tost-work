@@ -199,6 +199,21 @@ describe("the clean-up of earlier versions", () => {
     expect(await left(task)).toBe(2);
   });
 
+  it("keeps the copies of a quick edit on its way into a project", async () => {
+    const task = await taskWith({}, [120]);
+    store.saveProject({ id: "p1", name: "Listini", description: "", folder: work, instructions: "", createdAt: "" });
+    let arrive = () => {};
+    const copying = new Promise<void>((resolve) => (arrive = resolve));
+    const moving = runner.moveToProject(task.id, "p1", async () => {
+      await copying;
+      return { apply: (t) => t, now: (path) => path, undo: async () => {}, clean: async () => {} };
+    });
+    expect(await versions().free()).toMatchObject({ freed: 0, space: { open: { versions: 1 } } });
+    arrive();
+    await moving;
+    expect(await left(task)).toBe(1);
+  });
+
   it("counts a copy it couldn't delete, and takes it the next time", async () => {
     const task = await taskWith({}, [120]);
     const log = vi.fn();
