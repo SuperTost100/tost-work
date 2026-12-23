@@ -13,6 +13,7 @@ L'Applicazione conserva nella propria cartella dati le seguenti informazioni:
 - le impostazioni, i progetti, le attività con la relativa cronologia e i lavori pianificati;
 - quanto l'Utente scrive nella sezione "Su di te";
 - le copie dei file modificati da un'attività, che consentono di ripristinare l'originale;
+- le fonti delle ricerche approfondite, conservate insieme all'attività: il titolo e l'indirizzo di ciascuna pagina, oppure il file dell'Utente da cui provengono, e il passaggio utilizzato;
 - i log scritti mentre è attiva l'opzione "Mostra dettagli tecnici e debug": il log dell'Applicazione e un log dettagliato di ogni attività, che contiene il testo dei file e delle richieste dell'Utente. Disattivando l'opzione non se ne scrivono di nuovi, ma quelli già scritti restano nella cartella dati; il log di un'attività viene eliminato insieme all'attività;
 - nelle versioni di prova (dev, alpha e beta), il registro degli eventi, che indica che cosa è accaduto e quando, senza il testo delle attività, i nomi dei file né i dati degli account. Le righe più vecchie di sette giorni sono eliminate all'avvio dell'Applicazione;
 - la chiave API dell'Utente, cifrata con l'archivio sicuro del sistema operativo. Se il sistema non dispone di tale archivio, la chiave è conservata solo fino alla chiusura dell'Applicazione.
@@ -33,6 +34,8 @@ Le attività sono svolte da Codex CLI, prodotto da OpenAI, o da Claude Code, pro
 - le ricerche sul web effettuate dall'intelligenza artificiale.
 
 Gli stessi dati sono trasmessi quando l'Utente prova una skill o ne affida la scrittura all'intelligenza artificiale. Se l'Utente fa proseguire un'attività a un'altra intelligenza artificiale, anche la società che la produce riceve la conversazione svolta fino a quel momento.
+
+Quando un'attività è svolta da Claude Code, le pagine web che l'intelligenza artificiale apre sono richieste direttamente dal computer dell'Utente. I siti visitati ne ricevono pertanto l'indirizzo IP, come avviene con un browser.
 
 Codex CLI conserva le credenziali di accesso nella cartella dati dell'Applicazione. Claude Code le conserva nella stessa cartella oppure, su alcuni sistemi come macOS, nell'archivio sicuro del sistema operativo. L'uscita dall'account nelle Impostazioni le rimuove in entrambi i casi, e si raccomanda di effettuarla prima di eliminare l'Applicazione. Codex CLI e Claude Code possono inoltre trasmettere a OpenAI e ad Anthropic dati sull'uso che l'Utente ne fa, come avviene anche al di fuori dell'Applicazione.
 

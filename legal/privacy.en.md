@@ -13,6 +13,7 @@ The App keeps the following information in its data folder:
 - settings, projects, tasks with their history, and scheduled jobs;
 - what the User writes in the "About you" section;
 - copies of the files a task changed, which allow the original to be restored;
+- the sources of deep research tasks, kept with the task: the title and address of each page, or the User's file they come from, and the passage used;
 - the logs written while the "Show technical details and debug" option is on: the App's log and a detailed log of each task, which contains the text of the User's files and requests. Turning the option off stops new logs, but those already written stay in the data folder; a task's log is deleted together with the task;
 - in test versions (dev, alpha and beta), the events log, which states what happened and when, without the text of tasks, file names or account details. Lines older than seven days are deleted when the App starts;
 - the User's API key, encrypted with the operating system's secure storage. If the system offers no such storage, the key is kept only until the App is closed.
@@ -33,6 +34,8 @@ Tasks are carried out by Codex CLI, made by OpenAI, or by Claude Code, made by A
 - the web searches made by the artificial intelligence.
 
 The same data is sent when the User tries out a skill or has the artificial intelligence write one. If the User has another artificial intelligence continue a task, the company that makes it also receives the conversation held up to that point.
+
+When a task is carried out by Claude Code, the web pages the artificial intelligence opens are requested directly from the User's computer. The websites visited therefore receive the User's IP address, as they do with a browser.
 
 Codex CLI keeps the User's sign-in in the App's data folder. Claude Code keeps it in the same folder or, on some systems such as macOS, in the operating system's secure storage. Signing out in Settings removes it in either case, and the User is advised to sign out before deleting the App. Codex CLI and Claude Code may also send OpenAI and Anthropic data on how the User uses them, as they do outside the App.
 
