@@ -130,8 +130,8 @@ export function usePlanDraft(api: TostWorkApi, task: Task, onError: (err: unknow
   const saving = useRef<Promise<boolean> | null>(null);
   const flush = async (): Promise<boolean> => {
     clearTimeout(timer.current);
-    // One on its way ends first: if it fails, its plan waits here again and nothing goes on without it.
-    if (saving.current && !(await saving.current)) return false;
+    // The ones on their way end first: if one fails, its plan waits here again and nothing goes on without it.
+    while (saving.current) if (!(await saving.current)) return false;
     const plan = unsaved.current;
     unsaved.current = null;
     if (!plan) return true;

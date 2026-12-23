@@ -223,6 +223,30 @@ it("waits for a save on its way before it starts, and doesn't start when that on
   expect(start).not.toHaveBeenCalled();
 });
 
+it("waits for every save on its way, also one that starts while it waits", async () => {
+  const { api } = await planned();
+  const ends: { done: () => void; fail: (err: Error) => void }[] = [];
+  const save = vi.spyOn(api.research, "savePlan").mockImplementation(
+    (id) =>
+      new Promise((resolve, reject) => {
+        ends.push({ done: () => void api.tasks.get(id).then((task) => task && resolve(task)), fail: reject });
+      }),
+  );
+  const start = vi.spyOn(api.research, "start");
+  await write(questions()[0] as HTMLElement, "Prices in 2027");
+  await waitFor(() => expect(save).toHaveBeenCalledOnce());
+  await write(questions()[1] as HTMLElement, "Range in winter");
+  // Long enough for the second change to be waiting for the first one's save too.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+  await click("Start the research");
+  await act(async () => ends[0]?.done());
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  expect(start).not.toHaveBeenCalled();
+  await act(async () => ends[1]?.fail(new Error("The disk is full")));
+  await screen.findByText(/The disk is full/);
+  expect(start).not.toHaveBeenCalled();
+});
+
 it("doesn't save a change to a plan the user has just given up", async () => {
   const { api } = await planned();
   const save = vi.spyOn(api.research, "savePlan");
