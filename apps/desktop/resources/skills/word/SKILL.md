@@ -42,7 +42,28 @@ Business users expect a Word file they can open, edit and send. Make one with th
    officecli set "Proposta Alpi Logistica.docx" / --prop author="Giulia Rossi" --prop lastModifiedBy="Giulia Rossi" --prop title="Proposta per Alpi Logistica"
    ```
 
-4. Adjust what Markdown can't express with `set` on the element, for example `--prop align=center`, `--prop pageBreakBefore=true` on a heading that should start a page, or `--prop bold=true` on a run.
+4. Give the text room, because the new file has no space between paragraphs, and set off the header row of each table. `tr[1]` is that row, and each of its cells needs its own line:
+
+   ```bash
+   officecli batch "Proposta Alpi Logistica.docx" <<'JSON'
+   [
+     {"command":"set","path":"/styles/Normal","props":{"spaceBefore":"4pt","spaceAfter":"4pt"}},
+     {"command":"set","path":"/styles/Heading2","props":{"spaceBefore":"14pt","spaceAfter":"4pt"}},
+     {"command":"set","path":"/body/tbl[1]/tr[1]/tc[1]","props":{"bold":"true","fill":"DEEAF6"}},
+     {"command":"set","path":"/body/tbl[1]/tr[1]/tc[2]","props":{"bold":"true","fill":"DEEAF6"}},
+     {"command":"set","path":"/body/tbl[1]/tr[1]/tc[3]","props":{"bold":"true","fill":"DEEAF6"}}
+   ]
+   JSON
+   ```
+
+   If one line fails, none is applied: name only styles, tables and cells that are there. When there are `###` headings, give `Heading3` 10pt before and 3pt after. Leave this step out for a page with a layout of its own, such as an invitation or a notice.
+5. An address in Markdown stays plain text, and a Markdown link loses its address. For a link that opens, leave the address out of the Markdown and add it at the end of its paragraph, all of them in one `batch` when there are several:
+
+   ```bash
+   officecli add "Proposta Alpi Logistica.docx" "/body/p[12]" --type hyperlink --prop url="https://example.com/listino" --prop text="https://example.com/listino"
+   ```
+
+6. Adjust what Markdown can't express with `set` on the element, for example `--prop align=center`, `--prop pageBreakBefore=true` on a heading that should start a page, or `--prop bold=true` on a run.
 
 ## Editing a document that already exists
 
