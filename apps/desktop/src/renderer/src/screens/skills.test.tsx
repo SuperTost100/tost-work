@@ -169,6 +169,25 @@ describe("skills", () => {
     expect(((await screen.findByLabelText("Skill name")) as HTMLInputElement).value).toBe("Reminders");
   });
 
+  it("brings a saved skill's unsaved changes back in a window opened again", async () => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true });
+    await api.skills.create("Brand voice");
+    await api.skills.create("Price table");
+    const view = render(<Root api={api} />);
+    await click("Skills");
+    await click(/^Price table/);
+    fireEvent.change(field("Skill name"), { target: { value: "Prices" } });
+    await waitFor(async () => expect(await api.skills.unsaved()).toContain("Prices"));
+    view.unmount();
+    render(<Root api={api} />);
+    await click("Skills");
+    expect(((await screen.findByLabelText("Skill name")) as HTMLInputElement).value).toBe("Prices");
+    await click("Save");
+    await waitFor(async () => expect((await own(api)).sort()).toEqual(["Brand voice", "Prices"]));
+    // Nothing is left to bring back.
+    expect(await api.skills.unsaved()).toBeNull();
+  });
+
   it("keeps the draft when saving it fails", async () => {
     const api = createMemoryApi({ name: "Giulia", setupDone: true });
     await api.skills.create("Old one");

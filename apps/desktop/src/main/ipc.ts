@@ -598,9 +598,9 @@ export function registerIpc(
       files: paths(files, "files", SKILL_FILES_MAX),
     });
   });
-  // The new skill the user hasn't saved, kept while the app runs so closing the window doesn't lose it. It's the window's
+  // What the user hasn't saved in Skills, kept while the app runs so closing the window doesn't lose it. It's the window's
   // own text, never read here, and quitting drops it.
-  const UNSAVED_MAX = 1_000_000;
+  const UNSAVED_MAX = 10_000_000;
   let unsaved: string | null = null;
   handle(IPC.skillsUnsaved, () => unsaved);
   handle(IPC.skillsKeepUnsaved, (_e, value: unknown) => {

@@ -6947,16 +6947,23 @@ progress.upbar::-webkit-progress-value {
   width: 12px;
   height: 12px;
 }
-/* Who writes a new skill, the first thing on its page: the same switch as elsewhere, a little larger. */
+/* Who writes a new skill, the first thing on its page: the same switch as elsewhere, a little larger. In a column too
+   narrow for both choices, one goes under the other. */
 .editor .seg.way {
   display: flex;
+  flex-wrap: wrap;
   width: fit-content;
   max-width: 100%;
   margin: 20px 0 0;
   padding: 4px;
   border-radius: 11px;
 }
+.editor .way label {
+  display: flex;
+  flex: 1 0 auto;
+}
 .editor .way label > span {
+  flex: 1;
   height: 32px;
   padding: 0 14px;
   border-radius: 8px;

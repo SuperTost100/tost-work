@@ -432,7 +432,7 @@ export interface TostWorkApi {
     list(): Promise<Skill[]>;
     /** Makes a skill with this title and, if given, its text, the projects it's kept in and files to copy into it. */
     create(title: string, more?: NewSkill): Promise<Skill>;
-    /** The new skill the user hasn't saved, as the window last kept it, or null. It lasts until the app quits. */
+    /** What the user hasn't saved in Skills, as the window last kept it, or null. It lasts until the app quits. */
     unsaved(): Promise<string | null>;
     keepUnsaved(value: string | null): Promise<void>;
     /**

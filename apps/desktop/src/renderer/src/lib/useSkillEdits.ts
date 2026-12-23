@@ -58,8 +58,8 @@ type Writing = { runId: string; id: string; ai: string; fields: SkillPartial };
 
 /**
  * The skills being edited. It lives above Skills, so what the user typed stays while they open another skill or another
- * section, and the AI goes on writing meanwhile. The new skill also survives a closed window: the main process keeps
- * it until the app quits. Nothing is on the disk until Save.
+ * section, and the AI goes on writing meanwhile. It also survives a closed window: the main process keeps it until the
+ * app quits. Nothing is on the disk until Save.
  */
 export function useSkillEdits(api: TostWorkApi | undefined, untitled: string) {
   const [state, setState] = useState<Edits>({ fresh: null, openId: null, byId: {} });
@@ -87,15 +87,17 @@ export function useSkillEdits(api: TostWorkApi | undefined, untitled: string) {
     [api],
   );
 
-  // The new skill a closed window left, before anything is kept over it.
+  // What a closed window left, before anything is kept over it.
   const [restored, setRestored] = useState(false);
   useEffect(() => {
     let alive = true;
     void api?.skills.unsaved().then((kept) => {
       if (!alive) return;
-      if (kept && !now.current.fresh) {
-        const { fresh, edit } = JSON.parse(kept) as { fresh: Skill; edit: SkillEdit };
-        set({ fresh, openId: NEW_SKILL, byId: { ...now.current.byId, [NEW_SKILL]: edit } });
+      if (kept) {
+        const left = JSON.parse(kept) as Edits;
+        // Anything already typed in this window is newer.
+        const { fresh, openId, byId } = now.current;
+        set({ fresh: fresh ?? left.fresh, openId: openId ?? left.openId, byId: { ...left.byId, ...byId } });
       }
       setRestored(true);
     });
@@ -103,11 +105,9 @@ export function useSkillEdits(api: TostWorkApi | undefined, untitled: string) {
       alive = false;
     };
   }, [api, set]);
-  const { fresh } = state;
-  const freshEdit = state.byId[NEW_SKILL];
   useEffect(() => {
-    if (restored) void api?.skills.keepUnsaved(fresh && freshEdit ? JSON.stringify({ fresh, edit: freshEdit }) : null);
-  }, [api, restored, fresh, freshEdit]);
+    if (restored) void api?.skills.keepUnsaved(Object.keys(state.byId).length ? JSON.stringify(state) : null);
+  }, [api, restored, state]);
 
   const [already, setAlready] = useState(false);
   const of = (skill: Skill): SkillEdit => state.byId[skill.id] ?? editOf(skill);
@@ -133,7 +133,7 @@ export function useSkillEdits(api: TostWorkApi | undefined, untitled: string) {
   };
 
   return {
-    fresh,
+    fresh: state.fresh,
     openId: state.openId,
     openNow: () => now.current.openId,
     open: useCallback((openId: string | null) => set({ openId }), [set]),
