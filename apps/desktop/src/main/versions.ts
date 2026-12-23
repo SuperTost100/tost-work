@@ -5,7 +5,7 @@ import type { Settings, Task } from "../shared/model";
 import { GB } from "../shared/sizeText";
 import type { AppLog, TaskRunner } from "./engine/runner";
 import type { Manifest } from "./engine/snapshotHelper";
-import { SNAPSHOT } from "./engine/snapshots";
+import { SNAPSHOT, type Undo } from "./engine/snapshots";
 import type { Store } from "./store/store";
 
 /** One earlier version on disk: a file in `<kept>/<task id>/`, or the copy of the whole folder, which is a folder. */
@@ -66,7 +66,10 @@ async function folderCopy(path: string): Promise<Pick<Version, "at" | "parts" | 
   const list = await readFile(join(path, "manifest.json"), "utf8").catch(gone);
   if (list !== null) {
     const { entries } = JSON.parse(list) as Manifest;
-    const copies = entries.filter((e) => e.blob);
+    // A restore adds copies of what it replaced, for its undo, which only its own list names.
+    const undo = await readFile(join(path, "undo.json"), "utf8").catch(gone);
+    const replaced = undo === null ? [] : (JSON.parse(undo) as Undo).items.flatMap((i) => i.before ?? []);
+    const copies = [...entries, ...replaced].filter((e) => e.blob);
     return { at, parts: new Map(copies.map((e) => [partKey(e.blobIno, join(files, e.blob ?? "")), e.size])) };
   }
   const parts = new Map<string, number>();

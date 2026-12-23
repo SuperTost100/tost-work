@@ -51,7 +51,7 @@ import { CliTooOld, SandboxNotReady, StartsHeld, UserError, userMessage } from "
 import { noteText } from "./activity";
 import type { Engine } from "./engine";
 import { folderThere, sameAsCopies, takesLong, untilStop } from "./listing";
-import { overlap, type Snapshots, Watch, type Work } from "./snapshots";
+import { byRival, overlap, type Snapshots, Watch, type Work } from "./snapshots";
 
 /**
  * Throws when a project task's folder isn't there any more, or isn't a folder, which happens when it was moved or
@@ -401,7 +401,11 @@ export class TaskRunner {
         // In front, because an AI that takes the task over finds the user's message at the end (handover.ts).
         if (copied.restored && followUp !== null) followUp = `${FOLDER_RESTORED_NOTE()}\n\n${followUp}`;
       }
-      const events = copied ? this.engine.run({ task, project, workdir, followUp, signal: controller.signal }) : [];
+      const byAnother = (path: string, since: number) =>
+        byRival(watch.work, this.rivals(taskId, watch.work), path, since);
+      const events = copied
+        ? this.engine.run({ task, project, workdir, followUp, signal: controller.signal, byAnother })
+        : [];
       for await (const sent of events) {
         for (const u of carried.splice(0)) u.next = false;
         if (this.watched(taskId, watch, sent)) continue;
@@ -755,8 +759,9 @@ export class TaskRunner {
     try {
       const kept: KeptCopy[] = [];
       const trashed: string[] = [];
-      // A deletion the user allowed is the agent's change, so putting the folder back undoes it.
-      const deleted = this.watchOf(taskId) ?? new Watch(task.workdir);
+      // What the user allowed is the agent's change, so putting the folder back undoes it.
+      const working = this.watchOf(taskId);
+      const deleted = working ?? new Watch(task.workdir);
       // Files in the Trash are gone from the task too, whatever the engine reports next, and even after a Stop. A file
       // with a kept copy is listed as changed straight away, so its earlier version can be restored even when the
       // agent never reports the file, or reports it as new.
@@ -778,7 +783,10 @@ export class TaskRunner {
                 await this.guard.trash(task, path);
                 deleted.name(path);
                 trashed.push(path);
-              } else kept.push(await this.guard.keep(task, path, "overwrite"));
+              } else {
+                kept.push(await this.guard.keep(task, path, "overwrite"));
+                working?.name(path);
+              }
             } catch (err) {
               // A file that isn't there has nothing to delete or keep a copy of: the decision still holds for it. One
               // the task made is recorded as deleted, so the task stops listing a file that's gone.
@@ -927,7 +935,11 @@ export class TaskRunner {
     if (event.type === "command") watch.command(event.on, event.at);
     else if (event.type === "approval") watch.pause();
     else if (event.type === "withdrawn") watch.carryOn();
-    else if (event.type === "kept") watch.name(event.copy.path);
+    // A file a command named, which anyone working in the folder can have changed: with another task there, only the
+    // time it changed tells whose it is.
+    else if (event.type === "kept") {
+      if (!this.rivals(taskId, watch.work).length) watch.name(event.copy.path);
+    }
     // One found by comparing the folder at the end isn't named by the agent: anyone can have changed it.
     else if (event.type === "file" && !event.unkept && event.change.role === "made") {
       watch.name(event.change.path);

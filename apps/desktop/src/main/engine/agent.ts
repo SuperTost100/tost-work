@@ -459,6 +459,8 @@ export interface Copies {
 /** A copy kept before a command that named a user's file, until the run shows whether the file changed. */
 interface Provisional {
   copy: KeptCopy;
+  /** When the copying began, in milliseconds. */
+  at: number;
   /** How the file looked when it was copied. */
   stamp: FileStamp;
   /** The commands that named it and haven't ended yet, by call id. */
@@ -524,6 +526,9 @@ interface Live {
   task: Task;
   /** The folder as it was when the run started, from `listFolder`. A file that isn't in it was made by this run. */
   before: Map<string, Listed> | null;
+  /** When `before` was read, in milliseconds. */
+  since: number;
+  byAnother: RunContext["byAnother"];
   /** The user's files when the run started, by name: every file in `before` that wasn't the task's own. */
   theirs: FileNames | null;
   /** Copies kept before commands that named a user's file, by path, until the file changes or the run ends. */
@@ -1232,7 +1237,15 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     return { ai, provider, lists: read.filter((l) => l !== null) };
   }
 
-  async *run({ task, project, workdir, followUp, signal: stopped, trial }: RunContext): AsyncIterable<EngineEvent> {
+  async *run({
+    task,
+    project,
+    workdir,
+    followUp,
+    signal: stopped,
+    trial,
+    byAnother,
+  }: RunContext): AsyncIterable<EngineEvent> {
     if (!this.tools) throw new Error("The tool server isn't attached");
     const provider = task.provider ?? "codex";
     const codex = provider === "codex";
@@ -1326,6 +1339,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     // The folder as it is before the CLI starts, so no file the run makes is in it, with how each file looked, for the
     // check at the run's end. A cloud or network folder can take minutes to list, and the run starts that much later,
     // so past two seconds the task says what it's doing.
+    const since = Date.now();
     const listing = listFolder(workdir, log, signal);
     if (await takesLong(listing)) yield { type: "activity", kind: "folder" };
     const before = await listing;
@@ -1344,6 +1358,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       replacing,
       own,
       before,
+      since,
+      byAnother,
       theirs,
       startOwn: new Set(own),
       provisional: new Map(),
@@ -1510,7 +1526,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const wrapUp = async () => {
       await this.serial(live, () => this.settleAll(live));
       const after = live.before && (await listFolder(live.workdir, live.log, live.signal));
-      this.unseen(live, after);
+      await this.unseen(live, after);
       record(await this.ownAtEnd(live, after));
     };
     const pump = (async () => {
@@ -2072,8 +2088,12 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
         const kept = live.provisional.get(path);
         if (kept) {
           // A file that changed since its copy, by a step that didn't name it, keeps that copy as its earlier version.
-          if (!(await this.settled(live, path, kept, false))) kept.running.add(id);
-          continue;
+          if (await this.settled(live, path, kept, false)) continue;
+          if (live.provisional.has(path)) {
+            kept.running.add(id);
+            continue;
+          }
+          // Another task changed it: this command starts from what that one left, which gets a copy of its own.
         }
         const entry = await stat(path).catch((err: NodeJS.ErrnoException) => {
           if (err.code === "ENOENT" || err.code === "ENOTDIR") return null;
@@ -2085,9 +2105,10 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
           continue;
         }
         try {
+          const at = Date.now();
           const copy = await copies.keep(live.task, path, "overwrite");
           const stamp = { mtimeMs: entry.mtimeMs, size: entry.size };
-          live.provisional.set(path, { copy, stamp, running: new Set([id]) });
+          live.provisional.set(path, { copy, at, stamp, running: new Set([id]) });
           copied.push(path);
         } catch (err) {
           // Gone meanwhile: nothing to keep. Any other failure leaves the file to the card, where the user decides.
@@ -2166,7 +2187,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
    * Whether a copied file changed since its copy was kept. One that changed or is gone keeps the copy as its earlier
    * version and is listed as changed or deleted by the task, exactly as after an allowed card, and the task may change
    * it again in this run without another copy. At the run's end (`ending`) the copy of a file that didn't change is
-   * dropped; before that it stays, for the next command that names the file.
+   * dropped; before that it stays, for the next command that names the file. The copy of a file that another task
+   * changed goes too, since that task has the earlier version.
    */
   private async settled(live: Live, path: string, kept: Provisional, ending: boolean): Promise<boolean> {
     const now = await stampOf(path);
@@ -2178,6 +2200,10 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       return false;
     }
     live.provisional.delete(path);
+    if (await live.byAnother?.(path, kept.at)) {
+      await this.drop(live, kept.copy);
+      return false;
+    }
     const gone = !(await lstat(path).catch((err: NodeJS.ErrnoException) => {
       if (err.code === "ENOENT") return null;
       throw err;
@@ -2212,15 +2238,17 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   /**
    * Lists the user's files that changed or went during the run with neither a card nor a copy: a script that walked
    * the folder, or code that built a file's name. There's no earlier version to give back, but the user sees what
-   * changed. Needs both listings, so a run with too many files, or one that Stop ended, lists none.
+   * changed. Needs both listings, so a run with too many files, or one that Stop ended, lists none. What another task
+   * changed meanwhile is that task's.
    */
-  private unseen(live: Live, after: Map<string, Listed> | null): void {
+  private async unseen(live: Live, after: Map<string, Listed> | null): Promise<void> {
     if (!live.before || !after) return;
     for (const [key, was] of live.before) {
       const { path, stamp } = was;
       if (!stamp || live.startOwn.has(path) || live.made.has(path) || live.trashed.has(path)) continue;
       const now = after.get(key);
       if (now?.stamp && sameStamp(stamp, now.stamp)) continue;
+      if (await live.byAnother?.(path, live.since)) continue;
       live.channel.push({
         type: "file",
         change: { path, kind: now ? "update" : "delete", role: "made" },

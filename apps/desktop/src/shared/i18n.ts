@@ -1181,6 +1181,8 @@ const en = {
   "error.folderNoRoom": "There isn't enough free space on the disk to restore the folder. Nothing was changed",
   "error.folderNotSaved":
     "Tost Work couldn't copy the files it was about to replace, so it left the folder as it is. A file may be open in another app",
+  "error.folderFileNotSaved":
+    "Tost Work couldn't make a copy of {file} before replacing it, so it left the folder as it is. If the file is open in another app, close it and try again",
   "error.taskName": "A task needs a name",
   "error.stopBeforeDelete": "Stop the task before deleting it",
   "error.moving": "This task is moving to a project. Try again in a moment.",
@@ -2457,6 +2459,8 @@ const it: Record<MessageKey, string> = {
   "error.folderNoRoom": "Sul disco non c'è abbastanza spazio per ripristinare la cartella. Non è cambiato niente",
   "error.folderNotSaved":
     "Tost Work non è riuscito a copiare i file che stava per sostituire, quindi ha lasciato la cartella com'è. Forse un file è aperto in un'altra app",
+  "error.folderFileNotSaved":
+    "Tost Work non è riuscito a fare una copia di {file} prima di sostituirlo, quindi ha lasciato la cartella com'è. Se il file è aperto in un'altra app, chiudilo e riprova",
   "error.taskName": "Dai un nome all'attività",
   "error.stopBeforeDelete": "Interrompi l'attività prima di eliminarla",
   "error.moving": "Questa attività si sta spostando in un progetto. Riprova tra un momento.",

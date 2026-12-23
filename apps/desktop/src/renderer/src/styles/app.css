@@ -1973,11 +1973,14 @@ textarea {
   background: var(--paper);
   overflow: hidden;
 }
+.rp,
+.wc {
+  container: panel / inline-size;
+}
 .rp {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  container: panel / inline-size;
 }
 .rp .body {
   padding: 6px 16px 16px;
@@ -2205,15 +2208,39 @@ textarea {
   .model-row .act {
     margin-left: 22px;
   }
-  /* A file with Restore: the name gets the row's whole width, and the button goes under it, in line with the name. */
-  .fileline:has(.kept) {
+}
+/* A file's buttons go under its name when they'd leave it too little room, in line with it: one button in a narrow
+   panel, and two, as a quick edit's Restore and Open, in most. */
+@container panel (max-width: 260px) {
+  .fileline:has(> .tbtn) {
     flex-wrap: wrap;
     row-gap: 0;
   }
-  .fileline > .grow:has(.kept) {
+  .fileline:has(> .tbtn) > .grow {
     flex: 1 0 calc(100% - 42px);
   }
-  .fileline .grow:has(.kept) ~ .tbtn {
+  .fileline > .grow + .tbtn {
+    margin: 0 0 0 36px;
+    padding: 0 6px;
+  }
+  /* Both fit on one line in the narrowest panel, in Italian too. */
+  .fileline > .tbtn + .tbtn {
+    margin: 0 0 0 -8px;
+    padding: 0 6px;
+  }
+  .fileline > .tbtn + .tbtn .ic {
+    display: none;
+  }
+}
+@container panel (max-width: 340px) {
+  .fileline:has(> .tbtn + .tbtn) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .fileline:has(> .tbtn + .tbtn) > .grow {
+    flex: 1 0 calc(100% - 42px);
+  }
+  .fileline:has(> .tbtn + .tbtn) > .grow + .tbtn {
     margin: 0 0 0 36px;
   }
 }

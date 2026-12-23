@@ -616,7 +616,9 @@ describe("when something goes wrong", () => {
     const theirs = await picture();
     const files = join(kept, task.id, saved(task).folder?.dir ?? "", "files");
     await chmod(files, 0o555);
-    await expect(runner.restoreFolder(task.id)).rejects.toThrow(/left the folder as it is/);
+    await expect(runner.restoreFolder(task.id)).rejects.toThrow(
+      /couldn't make a copy of (offer\.docx|made\.txt|other\.txt) before replacing it, so it left the folder as it is/,
+    );
     await chmod(files, 0o755);
     expect(await picture()).toEqual(theirs);
     expect(saved(task).folder?.restored).toBeUndefined();
@@ -766,6 +768,31 @@ describe("the copy before each message", () => {
     expect(saved(one).folder?.removed).toBe(true);
     expect(saved(two).folder?.removed).toBeUndefined();
     await expect(runner.folderPlan(one.id)).rejects.toThrow(/have been removed/);
+  });
+
+  it("counts the copies a restore makes for its undo, and lets them go once undone", async () => {
+    await put("list.txt", "short");
+    script = async function* () {
+      yield* shell("printf 'a much longer list' > list.txt");
+      yield done;
+    };
+    const { runner } = app();
+    const task = newTask(runner);
+    await runner.start(task.id);
+    const files = async () => {
+      const dir = join(kept, task.id, saved(task).folder?.dir ?? "", "files");
+      const sizes = await Promise.all((await readdir(dir)).map(async (name) => (await stat(join(dir, name))).size));
+      return sizes.reduce((a, b) => a + b, 0);
+    };
+    for (let round = 0; round < 2; round++) {
+      await runner.restoreFolder(task.id);
+      expect(await files()).toBe(5 + 18);
+      expect(spaceOf(await versionsIn(kept))).toBe(5 + 18);
+      await runner.undoFolder(task.id);
+      expect(await read("list.txt")).toBe("a much longer list");
+      expect(await files()).toBe(5);
+      expect(spaceOf(await versionsIn(kept))).toBe(5);
+    }
   });
 
   it("leaves the user's version alone when it couldn't be copied again before the agent went on", async () => {

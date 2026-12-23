@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { access, link, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { access, link, lstat, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, relative, sep } from "node:path";
 import type { FolderFailure, FolderPlan, FolderRestored, FolderStay, KeptCopy, Task } from "../../shared/model";
 import { GB } from "../../shared/sizeText";
@@ -42,7 +42,7 @@ export interface Work {
   to?: number;
   /** When the agent ran commands, which can change files they don't name. Null while one runs. */
   windows: [from: number, to: number | null][];
-  /** The files the agent named as its own work, or the user let it delete, each with when. */
+  /** The files the agent named as its own work, or the user let it replace or delete, each with when. */
   named: Map<string, number>;
   /**
    * Set when the app closed during the run: the last moment it knew of, and whether a command was running then. What
@@ -117,7 +117,7 @@ interface Changes {
 }
 
 /** What `undo.json` in a snapshot holds while the folder is restored: each path as the agent left it, and as it is now. */
-interface Undo {
+export interface Undo {
   at: string;
   items: { path: string; before: Entry | null; wanted: Entry | null; after: Entry | null; shown: boolean }[];
 }
@@ -179,6 +179,18 @@ function claim(work: Work, path: string, at: number, gone: boolean): Claim {
   if (gone || !work.cut || at <= work.cut.at) return null;
   // A command that was running when the app closed can have worked on for as long as it liked.
   return work.cut.busy || at <= work.cut.at + 60_000 ? "unclear" : null;
+}
+
+/**
+ * Whether a file that changed after `since` is another run's work: one of `rivals` named it since then, or the user let
+ * it replace the file, or it changed while only a rival's command ran. The rival has the file's earlier version.
+ */
+export async function byRival(work: Work, rivals: Work[], path: string, since: number): Promise<boolean> {
+  if (!rivals.length) return false;
+  const key = pathKey(path);
+  if (rivals.some((r) => [...r.named].some(([named, at]) => at >= since && pathKey(named) === key))) return true;
+  const now = await lstat(path).catch(() => null);
+  return !!now && !inWindow(work, now.ctimeMs) && rivals.some((r) => inWindow(r, now.ctimeMs));
 }
 
 /**
@@ -587,6 +599,7 @@ export class Snapshots {
     const undo: Undo = { at, items: [...(had?.items ?? []).filter((i) => !redone.has(i.path)), ...items] };
     // Before the first change, so a crash from here on can be told from what is on disk.
     await this.write(dir, "undo.json", undo);
+    if (had) await this.dropCopies(dir, had, undo);
     const failed = await this.carryOut(task, dir, sorted, before);
     return this.finish(task, dir, undo, failed);
   }
@@ -623,11 +636,13 @@ export class Snapshots {
     const left = undo.items.filter((i) => locked.has(i.path));
     if (!left.length) {
       await rm(join(dir, "undo.json"), { force: true });
+      await this.dropCopies(dir, undo);
       return { stayed };
     }
     // What couldn't be undone yet, as a file open in Word, can be tried again.
     const rest = { at: undo.at, items: left };
     await this.write(dir, "undo.json", rest);
+    await this.dropCopies(dir, undo, rest);
     return { restored: lists(task, rest, new Map()), stayed };
   }
 
@@ -664,7 +679,20 @@ export class Snapshots {
     const left = undo.items.filter((i) => back.has(join(task.workdir, i.path)));
     if (left.length) return { at: restored.at, back: restored.back, trashed: restored.trashed };
     await rm(join(dir, "undo.json"), { force: true });
+    await this.dropCopies(dir, undo);
     return undefined;
+  }
+
+  /** Deletes the copies made for an undo that `left`, what can still be undone, doesn't need. */
+  private async dropCopies(dir: string, undo: Undo, left?: Undo): Promise<void> {
+    const blobs = (u?: Undo) => (u?.items ?? []).flatMap((i) => i.before?.blob ?? []);
+    const needed = new Set(blobs(left));
+    for (const blob of blobs(undo))
+      if (!needed.has(blob))
+        // One that can't be deleted only takes space, until the task's earlier versions go.
+        await rm(join(dir, "files", blob), { force: true }).catch((err: unknown) =>
+          this.deps.log("warn", "A copy made for an undo stays", err),
+        );
   }
 
   /** Copies everything the items replace or remove, as it is now. Throws, with nothing changed, when it can't. */
@@ -677,8 +705,9 @@ export class Snapshots {
       return new Map(paths.map((path, i) => [path, saved[i] ?? null]));
     } catch (err) {
       this.deps.log("warn", `Task ${task.id}: the files to replace couldn't be copied, so nothing was restored`, err);
-      const { code } = err as NodeJS.ErrnoException;
-      throw new UserError(code === "ENOSPC" || code === "EDQUOT" ? "error.folderNoRoom" : "error.folderNotSaved");
+      const { code, file } = err as NodeJS.ErrnoException & { file?: string };
+      if (code === "ENOSPC" || code === "EDQUOT") throw new UserError("error.folderNoRoom");
+      throw file ? new UserError("error.folderFileNotSaved", { file }) : new UserError("error.folderNotSaved");
     }
   }
 
@@ -814,7 +843,7 @@ export class Snapshots {
         helper.on("exit", (code, killed) => reject(new Error(`The folder's copy ended early (${killed ?? code})`)));
         helper.send(question);
       });
-      if ("failed" in answer) throw Object.assign(new Error(answer.failed), { code: answer.code });
+      if ("failed" in answer) throw Object.assign(new Error(answer.failed), { code: answer.code, file: answer.path });
       return answer;
     } catch (err) {
       if (done.signal.aborted && !signal?.aborted && ("diff" in question || "same" in question))

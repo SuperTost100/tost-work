@@ -137,7 +137,8 @@ export type SnapshotAnswer =
   | { same: boolean[] }
   | { saved: (Entry | null)[] }
   | { applied: Done[] }
-  | { failed: string; code?: string };
+  /** `path` is the file it failed on, when there is one. */
+  | { failed: string; code?: string; path?: string };
 
 /** How many files are copied or read at once. */
 const AT_ONCE = 16;
@@ -157,8 +158,12 @@ process.on("disconnect", () => process.kill(process.pid, "SIGKILL"));
 process.on("message", (question: SnapshotQuestion) => {
   answer(question).then(
     (a) => process.send?.(a),
-    (err: NodeJS.ErrnoException) =>
-      process.send?.({ failed: err instanceof Error ? err.message : String(err), code: err?.code }),
+    (err: NodeJS.ErrnoException & { file?: string }) =>
+      process.send?.({
+        failed: err instanceof Error ? err.message : String(err),
+        code: err?.code,
+        path: err?.file,
+      }),
   );
 });
 
@@ -512,7 +517,7 @@ async function save({ folder, dir, paths }: Save): Promise<SnapshotAnswer> {
       const now = await look(real, path);
       if (now?.kind !== "file") return now;
       const copy = await copyIn(real, now, files);
-      if (!copy?.blob) throw new Error(`${path} couldn't be copied`);
+      if (!copy?.blob) throw Object.assign(new Error(`${path} couldn't be copied`), { file: path });
       made.push(copy.blob);
       return { ...now, ...copy };
     });
