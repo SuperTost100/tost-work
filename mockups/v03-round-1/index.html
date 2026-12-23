@@ -1,0 +1,1009 @@
+<!doctype html>
+<html lang="it" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tost Work 0.3 · mockup, round 1</title>
+<!--
+  Built on mockups/v02-round-5: the same page around the window, the same way of choosing a state.
+  The screens are the app's own markup, captured from the built app (0.2.0-alpha, commit e0e9b12) on the fake engine and
+  drawn by the app's own stylesheet: styles/app.css is a copy of apps/desktop/src/renderer/src/styles/app.css, with the
+  fonts and icons it uses in assets/. Only the parts marked "new" in the script are the proposal.
+  The Italian is in the page, the English in data-en attributes, or in the script for the parts it draws.
+-->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles/app.css">
+<style>
+  /* ===== 1. The page around the mockup ===== */
+  html, body { height: auto; }
+  body { overflow: auto; background: var(--side); }
+  [hidden] { display: none !important; }
+  .mk-bar { position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 10px 24px; background: var(--paper); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--t2); }
+  .mk-bar .grow { flex: 1; }
+  .mk-bar .grp { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+  .mk-bar button, .mk-chips button { height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line); white-space: nowrap; }
+  .mk-bar button:hover, .mk-chips button:hover { border-color: var(--t3); }
+  .mk-bar button.on, .mk-chips button.on { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+  /* On a phone the tabs stay on one row that scrolls sideways, so the bar that stays on top is two rows tall. */
+  @media (max-width: 720px) {
+    .mk-bar { padding: 8px 14px; }
+    .mk-bar #tabs { flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .mk-bar .grow { display: none; }
+    .mk-wrap { padding: 20px 14px 60px; }
+    .mk-chips > span { min-width: 100%; }
+  }
+  .mk-wrap { max-width: 1328px; margin: 0 auto; padding: 28px 24px 80px; }
+  .mk-wrap > h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
+  .mk-lead { color: var(--t2); font-size: 15px; max-width: 860px; margin: 8px 0 18px; }
+  .mk-q { max-width: 860px; margin: 0 0 26px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .mk-q summary { padding: 10px 0; font-weight: 600; font-size: 15px; cursor: pointer; }
+  .mk-q ol { margin: 0 0 14px; padding-left: 26px; display: grid; gap: 8px; color: var(--t2); font-size: 14px; }
+  .mk-q li b { color: var(--ink); font-weight: 600; }
+  .mk-q li em { font-style: normal; color: var(--ink); }
+  .mk-feature h2 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .mk-feature p { color: var(--t2); font-size: 14px; max-width: 860px; margin: 4px 0 12px; }
+  .mk-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; font-size: 13px; color: var(--t2); }
+  .mk-chips > span { min-width: 124px; color: var(--t3); }
+  .mk-scroll { overflow-x: auto; margin-top: 14px; padding-bottom: 8px; }
+  .mk-stage { position: relative; }
+
+  /* ===== 2. The window: 1280×800 as on a Mac ===== */
+  /* Fixed parts of the app (cards, toasts) stay inside the window, since `contain` makes it their containing block. */
+  .mk-win { position: relative; width: 1280px; height: 800px; contain: layout paint; border-radius: 10px; overflow: hidden; background: var(--canvas); box-shadow: 0 0 0 1px var(--line), 0 10px 40px rgba(0, 0, 0, 0.12); }
+  .mk-win .app { height: 800px; }
+  .mk-say { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: 560px; padding: 9px 14px; border-radius: 10px; background: var(--bubble); color: #f4f1ea; font-size: 14px; text-align: center; z-index: 90; pointer-events: none; }
+  body.bare { background: var(--canvas); }
+  body.bare .mk-bar, body.bare .mk-wrap > :not(.mk-scroll) { display: none; }
+  body.bare .mk-wrap { max-width: none; margin: 0; padding: 0; }
+  body.bare .mk-scroll { margin: 0; padding: 0; overflow: hidden; }
+  body.bare .mk-win { border-radius: 0; box-shadow: none; }
+
+  /* ===== 3. Drawn by macOS, not by the app: the window buttons and the task's menu ===== */
+  .mk-lights { position: absolute; left: 11px; top: 16px; display: flex; gap: 8px; z-index: 5; }
+  .mk-lights i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.16); }
+  .mk-lights i:nth-child(1) { background: #ff5f57; }
+  .mk-lights i:nth-child(2) { background: #febc2e; }
+  .mk-lights i:nth-child(3) { background: #28c840; }
+  .mk-native { position: absolute; z-index: 80; min-width: 232px; padding: 5px; border-radius: 9px; background: rgba(244, 243, 241, 0.96); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.22), 0 12px 34px rgba(0, 0, 0, 0.24); font: 400 13px / 1.3 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #262626; cursor: default; }
+  .mk-native div { display: flex; align-items: center; gap: 12px; height: 24px; padding: 0 10px; border-radius: 5px; white-space: nowrap; }
+  .mk-native div span { margin-left: auto; font-size: 10px; opacity: 0.7; }
+  .mk-native div.hl { background: #3a82f7; color: #fff; }
+  .mk-native hr { height: 1px; margin: 5px 10px; border: 0; background: rgba(0, 0, 0, 0.12); }
+  :root[data-theme="dark"] .mk-native { background: rgba(48, 46, 44, 0.97); color: #e9e6e1; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.18), 0 12px 34px rgba(0, 0, 0, 0.5); }
+  :root[data-theme="dark"] .mk-native hr { background: rgba(255, 255, 255, 0.14); }
+
+  /* ===== 4. New in 0.3: what the app's stylesheet would gain ===== */
+  .mk-win .dlg-backdrop { z-index: 70; }
+  .mk-win .modal { z-index: 71; }
+  .mk-win .toasts { z-index: 60; }
+  /* The app's menus open under their button; here the script puts them there. */
+  .mk-win .menu.float { position: absolute; z-index: 60; }
+  .menu.float .menu-item:not([aria-disabled="true"]):hover { background: var(--hover); }
+  .menu.float .menu-item[aria-disabled="true"] { opacity: 0.45; }
+  .menu.float .menu-check { flex: none; }
+  .rp .setrow.press.open .act, .top .tbtn.open { background: var(--sel); color: var(--ink); }
+
+  /* 1 · The model's menu in a started task says when the change counts, as the skill's menu does. */
+  .model-menu .menu-note { flex: none; margin-top: 5px; padding-top: 9px; border-top: 1px solid var(--line-2); line-height: 1.45; }
+  .model-menu .menu-label .why { float: right; color: var(--t3); font-weight: 400; }
+  /* 1 · A line in the conversation where another AI takes over, and 5 · where the folder went back. */
+  .turn-note { display: flex; align-items: center; gap: 12px; margin: 26px 0 0; font-size: 13px; line-height: 1.45; color: var(--t3); text-align: center; }
+  .turn-note::before, .turn-note::after { content: ""; flex: 1; min-width: 24px; height: 1px; background: var(--line); }
+  .turn-note span { max-width: 430px; }
+
+  /* 2 and 4 · The new Settings page: a meter for the space the earlier versions take. */
+  .srow .lbl .meter { display: block; width: 260px; max-width: 100%; height: 6px; margin: 9px 0 3px; border-radius: 3px; background: var(--sel); overflow: hidden; }
+  .srow .lbl .meter i { display: block; height: 100%; border-radius: 3px; background: var(--taupe); }
+  .srow .lbl .freed { color: var(--ink); }
+  .sbody .srow .btn:disabled { opacity: 0.5; }
+
+  /* 3 · Move to a project: the button in the quick edit's top bar. */
+  .top .tbtn.move { margin-right: 6px; }
+  .top .tbtn:disabled { opacity: 0.45; }
+
+  /* 5 · The whole folder, at the end of the files it changed: the same row and the same word as a file's Restore. */
+  .rp .setrow.folder-row { margin-top: 4px; border-top: 1px solid var(--line-2); border-bottom: 0; width: 100%; text-align: left; }
+  .rp .setrow.folder-row .v { white-space: normal; line-height: 1.4; }
+  .rp .setrow.folder-row.off .k { color: var(--t2); }
+  .rp .setrow.folder-row.off > .ic { color: var(--t3); }
+  /* 5 · B: the same action under the answer, beside "Mark as checked". */
+  .reviewed-row.with-undo { justify-content: space-between; }
+  /* The cards that list what happens to each file: the name, then what the AI did to it. */
+  .resetmodal .fate .fl span i { font-style: normal; color: var(--t3); }
+  .resetmodal .fate .back .fic, .resetmodal .fate .moves .fic { color: var(--t2); }
+
+  /* The Word page the app draws for a file, with invented text in place of the document's own. */
+  .pv-docx section.docx.mk-doc { padding: 36px 56px 26px; background: #fff; color: #000; font: 13px / 1.6 "Helvetica Neue", Arial, sans-serif; }
+  .mk-doc h4 { margin: 0 0 14px; font-size: 20px; font-weight: 700; color: #2f5496; }
+  .mk-doc h5 { margin: 16px 0 4px; font-size: 14px; font-weight: 700; color: #2f5496; }
+  .mk-doc p { margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<header class="mk-bar">
+  <span class="grp" id="tabs">
+    <button type="button" data-tab="model" data-en="1 · Change a task's model">1 · Cambiare il modello</button>
+    <button type="button" data-tab="ask" data-en="2 · Fewer questions">2 · Meno domande</button>
+    <button type="button" data-tab="move" data-en="3 · Move a quick edit">3 · Spostare una modifica veloce</button>
+    <button type="button" data-tab="clean" data-en="4 · Old earlier versions">4 · Versioni precedenti vecchie</button>
+    <button type="button" data-tab="undo" data-en="5 · Restore the whole folder">5 · Ripristinare tutta la cartella</button>
+  </span>
+  <span class="grow"></span>
+  <span class="grp">
+    <button type="button" data-lang="it">Italiano</button>
+    <button type="button" data-lang="en">English</button>
+  </span>
+  <span class="grp">
+    <button type="button" data-theme-set="light" data-en="Light">Chiaro</button>
+    <button type="button" data-theme-set="dark" data-en="Dark">Scuro</button>
+  </span>
+</header>
+
+<div class="mk-wrap">
+  <h1 data-en="The first five features of 0.3, to look at before they're built">Le prime cinque novità della 0.3, da vedere prima di costruirle</h1>
+  <p class="mk-lead" data-en="As in the earlier rounds, the screens are today's app, drawn by its own styles in the Mac layout, with invented data. The new parts are clickable: choose a feature at the top, then a state below, or use the screen itself.">Come nei round precedenti, le schermate sono quelle dell'app di oggi, disegnate dai suoi stili nella versione per Mac, con dati inventati. Le parti nuove si cliccano: scegli una novità in alto, poi uno stato qui sotto, oppure usa direttamente lo schermo.</p>
+
+  <details class="mk-q" open>
+    <summary data-en="Open questions (15), each with my recommendation">Domande aperte (15), ognuna con il mio consiglio</summary>
+    <ol>
+      <li><b data-en="The model.">Modello.</b> <span data-en="In the task's panel the model's row gets &quot;Change&quot;, like the Skill row under it, and opens the task box's own menu: Fast, Balanced, Thorough and &quot;Choose the model…&quot;. The menu opens beside the panel, so the window never cuts it. The change counts from your next message, also while the task is working, and the row says so until then.">Nel pannello dell'attività la riga del modello ha «Cambia», come la riga Skill sotto, e apre lo stesso menu della casella delle attività: Veloce, Equilibrato, Approfondito e «Scegli il modello…». Il menu si apre di fianco al pannello, così la finestra non lo taglia mai. Il cambio vale dal tuo prossimo messaggio, anche mentre l'attività lavora, e la riga lo dice fino ad allora.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The model.">Modello.</b> <span data-en="The menu is the same at every level, as under the task box: the three choices and the full list for everyone, and &quot;Maximum&quot; reasoning only at Expert. In a started task the three choices stay on the AI the task is already on, so Thorough on a Claude task is Claude's.">Il menu è uguale a ogni livello, come sotto la casella delle attività: le tre scelte e l'elenco completo per tutti, e il ragionamento «Massimo» solo a Esperto. In un'attività avviata le tre scelte restano sull'AI su cui l'attività lavora già, quindi Approfondito in un'attività di Claude è quello di Claude.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The model.">Modello.</b> <span data-en="Moving to the other AI: A, the full list offers its models too. ChatGPT and Claude can't open each other's conversations, so Tost Work hands the new one your messages and the answers, and it reads the files in the folder. It doesn't know the steps the first AI took, such as the files it opened. A line in the conversation marks the change. Or B, a started task stays on its AI, and the other AI's models show in the list switched off.">Passare all'altra AI: A, l'elenco completo offre anche i suoi modelli. ChatGPT e Claude non possono aprire l'uno la conversazione dell'altro, quindi Tost Work passa alla nuova i tuoi messaggi e le risposte, e lei legge i file della cartella. Non conosce i passaggi fatti dalla prima, per esempio quali file ha aperto. Una riga nella conversazione segna il cambio. Oppure B, un'attività avviata resta sulla sua AI, e i modelli dell'altra si vedono nell'elenco ma spenti.</span> <em data-en="Recommended: A, because running out of one subscription's limits halfway through a task is when you need the other AI.">Consiglio: A, perché finire i limiti di un abbonamento a metà di un'attività è proprio il momento in cui serve l'altra AI.</em></li>
+      <li><b data-en="Fewer questions.">Meno domande.</b> <span data-en="A switch, &quot;Ask fewer questions&quot;, off by default, on a new Settings page, &quot;Tasks and files&quot;, between &quot;Notifications and startup&quot; and &quot;Updates and reset&quot;. It's the same for every project and every level. The earlier versions of questions 9 and 10 are on the same page.">Un interruttore, «Fai meno domande», spento all'inizio, in una nuova pagina delle Impostazioni, «Attività e file», tra «Notifiche e avvio» e «Aggiornamenti e reset». Vale per tutti i progetti e a ogni livello. Nella stessa pagina ci sono le versioni precedenti delle domande 9 e 10.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="Fewer questions.">Meno domande.</b> <span data-en="With it on, the AI asks only when a wrong guess would cost you work, money or data, which is the rule scheduled jobs already follow. It decides the rest and lists each choice with its reason under &quot;What it decided on its own&quot;, in the check at the end. You change a choice by replying. It counts from the next message of every task, the open ones too, and never touches the cards that ask before a file is replaced or deleted.">Quando è acceso, l'AI chiede solo se una scelta sbagliata ti farebbe perdere lavoro, soldi o dati, che è la regola già seguita dai lavori pianificati. Il resto lo decide, ed elenca ogni scelta con il suo motivo sotto «Cosa ha deciso da solo», nel confronto finale. Per cambiare una scelta le rispondi. Vale dal prossimo messaggio di ogni attività, anche di quelle già aperte, e non tocca mai le conferme prima di sostituire o eliminare un file.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="Move a quick edit.">Spostare una modifica veloce.</b> <span data-en="&quot;Move to a project&quot; sits in the quick edit's top bar, before its tag, and in the task's menu, where it opens the list of projects. Both list your projects and &quot;New project…&quot;. It's off while the task is working or waiting for you.">«Sposta in un progetto» sta nella barra in alto della modifica veloce, prima dell'etichetta, e nel menu dell'attività, dove apre l'elenco dei progetti. Tutti e due elencano i tuoi progetti e «Nuovo progetto…». È spento mentre l'attività lavora o aspetta te.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="Move a quick edit.">Spostare una modifica veloce.</b> <span data-en="A card says what happens before anything moves. The file as the AI changed it, and any file it made, go into the project's folder. A name already taken there gets a number (&quot;preventivo-ferraris 2.docx&quot;), and nothing is ever replaced. Your original stays where it is, untouched.">Prima di spostare, una scheda dice cosa succede. Il file com'è dopo le modifiche dell'AI, e i file che ha creato, vanno nella cartella del progetto. Un nome già usato lì prende un numero («preventivo-ferraris 2.docx»), e niente viene mai sostituito. Il tuo originale resta dov'è, senza modifiche.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="Move a quick edit.">Spostare una modifica veloce.</b> <span data-en="After the move it's a task of the project like any other: it follows the project's instructions and skills from the next message, it's in the project's list and on the board, and &quot;Save a copy&quot; goes away because the files are already in the folder. It can't be moved back out, or on to another project.">Dopo lo spostamento è un'attività del progetto come le altre: dal prossimo messaggio segue le istruzioni e le skill del progetto, compare nel suo elenco e in bacheca, e «Salva una copia» sparisce perché i file sono già nella cartella. Non si può riportare fuori, né spostare in un altro progetto.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="Earlier versions.">Versioni precedenti.</b> <span data-en="Which limit removes the old ones: A, two limits, an age (90 days to start with) and a total size (5 GB to start with), and whichever is reached first removes the oldest. Or B, the age alone.">Quale limite elimina quelle vecchie: A, due limiti, un'età (90 giorni all'inizio) e uno spazio totale (5 GB all'inizio), e il primo che viene superato elimina le più vecchie. Oppure B, solo l'età.</span> <em data-en="Recommended: A, because a week of work on videos or large spreadsheets fills the disk long before 90 days pass.">Consiglio: A, perché una settimana di lavoro su video o fogli grandi riempie il disco molto prima che passino 90 giorni.</em></li>
+      <li><b data-en="Earlier versions.">Versioni precedenti.</b> <span data-en="The page shows how much space they take, and &quot;Free up space…&quot; removes at once all the ones that can go, after a card that says how many and how much. The versions of a task that is working, waiting for you or still &quot;to check&quot; are never removed, by the limits or by the button.">La pagina dice quanto spazio occupano, e «Libera spazio…» elimina subito tutte quelle che si possono eliminare, dopo una scheda che dice quante sono e quanto pesano. Le versioni di un'attività che lavora, aspetta te o è ancora «da vedere» non vengono mai eliminate, né dai limiti né dal pulsante.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="Earlier versions.">Versioni precedenti.</b> <span data-en="In a task, a file whose earlier version has been removed says &quot;Earlier version removed&quot; under its name and has no Restore. The file itself isn't touched.">In un'attività, un file la cui versione precedente è stata eliminata dice «Versione precedente eliminata» sotto il nome e non ha più Ripristina. Il file in sé non viene toccato.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The whole folder.">Tutta la cartella.</b> <span data-en="One idea for going back, with one word. &quot;Restore&quot; on a file puts that file back, as today. &quot;The whole folder · Restore…&quot; puts back every file the AI changed or deleted after your last message, and moves the ones it made to the Trash. Where it sits: A, at the end of the files in the task's panel, under each file's own Restore, or B, under the answer in the conversation, beside &quot;Mark as checked&quot;?">Un'idea sola per tornare indietro, con una parola sola. «Ripristina» su un file rimette quel file, come oggi. «Tutta la cartella · Ripristina…» rimette ogni file che l'AI ha modificato o eliminato dopo il tuo ultimo messaggio, e sposta nel Cestino quelli che ha creato. Dove sta: A, in fondo ai file nel pannello dell'attività, sotto il Ripristina di ogni file, o B, sotto la risposta nella conversazione, accanto a «Segna come controllata»?</span> <em data-en="Recommended: A, because both ways back are then in one place and read as the same thing at two sizes.">Consiglio: A, perché così i due modi di tornare indietro stanno nello stesso posto e si leggono come la stessa cosa in due misure.</em></li>
+      <li><b data-en="The whole folder.">Tutta la cartella.</b> <span data-en="It goes back to before your last message only, not to earlier ones. A card lists what comes back, what goes to the Trash and what stays. A file you changed yourself after the AI is left as it is, and the card names it. Afterwards &quot;Undo&quot; puts the AI's work back, the conversation stays, and a line in it says the folder went back.">Si torna solo a prima del tuo ultimo messaggio, non a quelli precedenti. Una scheda elenca cosa torna, cosa va nel Cestino e cosa resta. Un file che hai modificato tu dopo l'AI resta com'è, e la scheda lo nomina. Dopo, «Annulla» rimette il lavoro dell'AI, la conversazione resta, e una riga al suo interno dice che la cartella è tornata indietro.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The whole folder.">Tutta la cartella.</b> <span data-en="Tost Work copies the folder before each message only when it's up to 2 GB. A larger folder has no &quot;The whole folder&quot;: the row says why, and each file the AI asked to replace keeps its own Restore, as today.">Tost Work copia la cartella prima di ogni messaggio solo se pesa fino a 2 GB. Una cartella più grande non ha «Tutta la cartella»: la riga dice perché, e ogni file che l'AI ha chiesto di sostituire tiene il suo Ripristina, come oggi.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The whole folder.">Tutta la cartella.</b> <span data-en="The folder's copies are earlier versions like the others: they count in the space shown in question 10 and follow the limits of question 9. So on an old task that is already checked the row can say that its earlier versions have been removed.">Le copie della cartella sono versioni precedenti come le altre: contano nello spazio della domanda 10 e seguono i limiti della domanda 9. Quindi in un'attività vecchia e già controllata la riga può dire che le versioni precedenti sono state eliminate.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+    </ol>
+  </details>
+
+  <section class="mk-feature" data-show="model">
+    <h2 data-en="1 · Change a task's model from its panel (#145)">1 · Cambiare il modello di un'attività dal suo pannello (#145)</h2>
+    <p data-en="Today the task's panel says which model it runs on, and only a new task can run on another. With this feature the row has &quot;Change&quot;, like the Skill row under it, and opens the menu you know from the task box. The change counts from your next message. Try it: click the row, pick a choice, then send a message.">Oggi il pannello dell'attività dice su quale modello lavora, e solo un'attività nuova può usarne un altro. Con questa novità la riga ha «Cambia», come la riga Skill sotto, e apre il menu che conosci dalla casella delle attività. Il cambio vale dal tuo prossimo messaggio. Prova: clicca la riga, scegli una voce, poi invia un messaggio.</p>
+    <div class="mk-chips">
+      <span data-en="In the panel">Nel pannello</span>
+      <button type="button" data-go="model:panel" data-en="The row">La riga</button>
+      <button type="button" data-go="model:menu" data-en="The menu">Il menu</button>
+      <button type="button" data-go="model:picked" data-en="Changed, not used yet">Cambiato, non ancora usato</button>
+      <button type="button" data-go="model:sent" data-en="At the next message">Al messaggio dopo</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="The other AI">L'altra AI</span>
+      <button type="button" data-variant="a" data-en="A · it can take over">A · può subentrare</button>
+      <button type="button" data-variant="b" data-en="B · the task stays on its AI">B · l'attività resta sulla sua AI</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="The full list">L'elenco completo</span>
+      <button type="button" data-go="model:all" data-en="Choose the model…">Scegli il modello…</button>
+      <button type="button" data-go="model:other" data-hide="var-b" data-en="Claude chosen">Scelto Claude</button>
+      <button type="button" data-go="model:othersent" data-hide="var-b" data-en="Claude answers">Risponde Claude</button>
+      <button type="button" data-go="model:expert" data-en="Expert: Maximum too">Esperto: anche Massimo</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="ask">
+    <h2 data-en="2 · A Settings switch for fewer questions (#176)">2 · Un interruttore nelle Impostazioni per meno domande (#176)</h2>
+    <p data-en="Today the AI asks whenever the request leaves a real choice open, up to 16 questions a round. That stays the default. With the switch on it asks only what it truly can't decide, decides the rest and says what it chose and why in the check at the end. The cards that protect your files don't change. Try it: turn the switch on, then look at the same task both ways.">Oggi l'AI chiede ogni volta che la richiesta lascia aperta una scelta vera, fino a 16 domande per volta. Resta così se non tocchi niente. Con l'interruttore acceso chiede solo quello che proprio non può decidere, decide il resto e nel confronto finale dice cosa ha scelto e perché. Le conferme che proteggono i tuoi file non cambiano. Prova: accendi l'interruttore, poi guarda la stessa attività nei due modi.</p>
+    <div class="mk-chips">
+      <span data-en="In Settings">Nelle Impostazioni</span>
+      <button type="button" data-go="ask:setting" data-en="Off, as today">Spento, come oggi</button>
+      <button type="button" data-go="ask:on" data-en="On">Acceso</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="The same task">La stessa attività</span>
+      <button type="button" data-go="ask:today" data-en="Off: four questions">Spento: quattro domande</button>
+      <button type="button" data-go="ask:fewer" data-en="On: the one it can't decide">Acceso: l'unica che non può decidere</button>
+      <button type="button" data-go="ask:decided" data-en="On: what it decided">Acceso: cosa ha deciso</button>
+      <button type="button" data-go="ask:approval" data-en="On: it still asks before replacing">Acceso: chiede ancora prima di sostituire</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="move">
+    <h2 data-en="3 · Move a quick edit into a project (#156)">3 · Spostare una modifica veloce in un progetto (#156)</h2>
+    <p data-en="A quick edit works outside projects, on a copy of one file, and its result stays in a temporary folder until you save a copy. With this feature you can turn it into a task of a project: the changed file goes into the project's folder and the conversation carries on there. Your original is never touched. Try it: click &quot;Move to a project&quot;, choose the project, then &quot;Move&quot;.">Una modifica veloce lavora fuori dai progetti, su una copia di un solo file, e il risultato resta in una cartella temporanea finché non salvi una copia. Con questa novità puoi farla diventare un'attività di un progetto: il file modificato va nella cartella del progetto e la conversazione continua lì. Il tuo originale non viene mai toccato. Prova: clicca «Sposta in un progetto», scegli il progetto, poi «Sposta».</p>
+    <div class="mk-chips">
+      <span data-en="The action">L'azione</span>
+      <button type="button" data-go="move:bar" data-en="In the top bar">Nella barra in alto</button>
+      <button type="button" data-go="move:native" data-en="In the task's menu">Nel menu dell'attività</button>
+      <button type="button" data-go="move:busy" data-en="While it works">Mentre lavora</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="The move">Lo spostamento</span>
+      <button type="button" data-go="move:pick" data-en="Choose the project">Scegli il progetto</button>
+      <button type="button" data-go="move:confirm" data-en="What happens">Cosa succede</button>
+      <button type="button" data-go="move:clash" data-en="A name already taken">Nome già usato</button>
+      <button type="button" data-go="move:done" data-en="In the project">Nel progetto</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="clean">
+    <h2 data-en="4 · Clean up old earlier versions (#32)">4 · Fare pulizia delle versioni precedenti vecchie (#32)</h2>
+    <p data-en="When a task replaces or deletes a file, Tost Work keeps the earlier version so that &quot;Restore&quot; can put it back. Today nothing ever removes these copies, so they fill the disk. With this feature Settings shows how much space they take and removes the old ones by itself, and you can free the space at once. Try it: change a limit, then &quot;Free up space…&quot;.">Quando un'attività sostituisce o elimina un file, Tost Work tiene la versione precedente, così «Ripristina» può rimetterla. Oggi niente elimina mai queste copie, che quindi riempiono il disco. Con questa novità le Impostazioni dicono quanto spazio occupano ed eliminano da sole quelle vecchie, e puoi liberare lo spazio subito. Prova: cambia un limite, poi «Libera spazio…».</p>
+    <div class="mk-chips">
+      <span data-en="In Settings">Nelle Impostazioni</span>
+      <button type="button" data-go="clean:setting" data-en="The limits">I limiti</button>
+      <button type="button" data-go="clean:confirm" data-en="Free up space…">Libera spazio…</button>
+      <button type="button" data-go="clean:after" data-en="Afterwards">Dopo</button>
+      <button type="button" data-go="clean:empty" data-en="None kept yet">Ancora nessuna</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="Which limits">Quali limiti</span>
+      <button type="button" data-variant="a" data-en="A · age and space">A · età e spazio</button>
+      <button type="button" data-variant="b" data-en="B · age only">B · solo l'età</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="In a task">In un'attività</span>
+      <button type="button" data-go="clean:kept" data-en="Earlier version kept, as today">Versione precedente tenuta, come oggi</button>
+      <button type="button" data-go="clean:gone" data-en="Earlier version removed">Versione precedente eliminata</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="undo">
+    <h2 data-en="5 · Put the whole folder back as it was before a message (#31)">5 · Rimettere tutta la cartella com'era prima di un messaggio (#31)</h2>
+    <p data-en="Today &quot;Restore&quot; exists only for a file the AI asked to replace. A file it changes or deletes in a way Tost Work can't see coming has no earlier version. With this feature Tost Work copies the task's folder before each message, so every file has one, and a row at the end of the files puts the whole folder back. Try it: click &quot;Restore…&quot; on the last row, read the card, confirm, then &quot;Undo&quot;.">Oggi «Ripristina» c'è solo per un file che l'AI ha chiesto di sostituire. Un file che modifica o elimina in un modo che Tost Work non può prevedere non ha una versione precedente. Con questa novità Tost Work copia la cartella dell'attività prima di ogni messaggio, quindi ogni file ne ha una, e una riga in fondo ai file rimette tutta la cartella. Prova: clicca «Ripristina…» sull'ultima riga, leggi la scheda, conferma, poi «Annulla».</p>
+    <div class="mk-chips">
+      <span data-en="In the task">Nell'attività</span>
+      <button type="button" data-go="undo:entry" data-en="The row">La riga</button>
+      <button type="button" data-go="undo:list" data-en="What comes back">Cosa torna</button>
+      <button type="button" data-go="undo:done" data-en="Folder restored">Cartella ripristinata</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="Where">Dove</span>
+      <button type="button" data-variant="a" data-en="A · at the end of the files">A · in fondo ai file</button>
+      <button type="button" data-variant="b" data-en="B · under the answer">B · sotto la risposta</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="When it can't">Quando non si può</span>
+      <button type="button" data-go="undo:changed" data-en="A file you changed afterwards">Un file modificato da te dopo</button>
+      <button type="button" data-go="undo:toobig" data-en="Folder too large">Cartella troppo grande</button>
+      <button type="button" data-go="undo:running" data-en="While it works">Mentre lavora</button>
+      <button type="button" data-go="undo:expired" data-en="Earlier versions removed">Versioni precedenti eliminate</button>
+    </div>
+  </section>
+
+  <div class="mk-scroll">
+    <div class="mk-stage">
+      <div class="mk-win" id="win">
+        <div class="mk-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="app mac">
+          <aside class="side">
+            <div class="chrome">
+              <span class="lights-space"></span>
+              <span class="grow"></span>
+              <button type="button" class="iconbtn" title="Comprimi la barra laterale (⌘B)" aria-label="Comprimi la barra laterale" data-en-title="Collapse sidebar (⌘B)" data-en-aria-label="Collapse sidebar" data-say="same"><span aria-hidden="true" class="ic" data-i="layout-leftbar-close"></span></button>
+            </div>
+            <div class="brand">
+              <svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true"><rect width="64" height="64" rx="14" fill="var(--ink)"></rect><path d="M14 17h36v6H35v26h-6V23H14z" fill="var(--canvas)"></path></svg>
+              <b>Tost Work</b>
+            </div>
+            <div class="search">
+              <span aria-hidden="true" class="ic" data-i="search"></span>
+              <input data-nav="search" role="combobox" aria-label="Cerca attività e progetti" aria-expanded="false" aria-autocomplete="list" placeholder="Cerca" maxlength="200" value="" data-en-aria-label="Search tasks and projects" data-en-placeholder="Search">
+            </div>
+            <nav aria-label="Sections">
+              <button type="button" data-nav="home" class="nav" data-say="same" title="Nuova attività (⌘N)" data-en="New task" data-en-title="New task (⌘N)"><span aria-hidden="true" class="ic" data-i="edit"></span>Nuova attività</button>
+              <button type="button" data-nav="projects" class="nav" data-say="same" data-en="Projects"><span aria-hidden="true" class="ic" data-i="folder"></span>Progetti</button>
+              <button type="button" data-nav="skills" class="nav" data-say="same" data-en="Skills"><span aria-hidden="true" class="ic" data-i="magic-2"></span>Skill</button>
+              <button type="button" data-nav="jobs" class="nav" data-say="same" data-en="Jobs"><span aria-hidden="true" class="ic" data-i="calendar"></span>Lavori pianificati</button>
+              <button type="button" data-nav="board" class="nav" data-say="same" data-en="Board"><span aria-hidden="true" class="ic" data-i="task"></span>Bacheca</button>
+            </nav>
+            <h4 data-en="Recent tasks">Attività recenti</h4>
+            <!-- Drawn by the script: the tasks this mockup opens. -->
+            <div id="recents" style="display: contents"></div>
+            <span class="spacer"></span>
+            <div class="me">
+              <button type="button" data-nav="profile" class="who-btn" data-say="same" title="Su di te" aria-label="Tost, Su di te" data-en-title="About you" data-en-aria-label="Tost, About you"><span class="avatar">T</span><span class="who grow truncate">Tost</span></button>
+              <button type="button" data-nav="settings" class="iconbtn" id="open-settings" title="Impostazioni (⌘,)" aria-label="Impostazioni" data-en-title="Settings (⌘,)" data-en-aria-label="Settings"><span aria-hidden="true" class="ic" data-i="settings-3"></span></button>
+            </div>
+          </aside>
+
+          <!-- Drawn by the script: a task, a quick edit or Settings. -->
+          <main class="main" id="main"></main>
+        </div>
+
+        <!-- Drawn by the script: the open menu, the card, the toast and the system's menu. -->
+        <div id="over" style="display: contents"></div>
+        <div class="mk-say" id="say" role="status" hidden></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+  // Each state: the level it's shown at (Intermediate unless it says) and where a narrow page scrolls to (x, from
+  // 0 = left to 1 = right). Tasks keep their panel in view, Settings its page.
+  const TASK = { x: 1 };
+  const SET = { x: 0.6 };
+  const FEATURES = {
+    model: { panel: TASK, menu: TASK, picked: TASK, sent: TASK, all: TASK, other: TASK, othersent: TASK, expert: { ...TASK, level: "expert" } },
+    ask: { setting: SET, on: SET, today: { x: 0.5 }, fewer: { x: 0.5 }, decided: { x: 0.5 }, approval: { x: 0.5 } },
+    move: { bar: TASK, native: { x: 0 }, busy: TASK, pick: TASK, confirm: { x: 0.5 }, clash: { x: 0.5 }, done: TASK },
+    clean: { setting: SET, confirm: SET, after: SET, empty: SET, kept: TASK, gone: TASK },
+    undo: { entry: TASK, list: { x: 0.5 }, done: TASK, changed: { x: 0.5 }, toobig: TASK, running: TASK, expired: TASK },
+  };
+  // The features that have a B, and the states of A that B doesn't have.
+  const HAS_B = ["model", "clean", "undo"];
+  const ONLY_A = { model: ["other", "othersent"] };
+  const first = (feature) => Object.keys(FEATURES[feature])[0];
+  const S = { feature: "model", state: "panel", lang: "it", theme: "light", bare: false, variant: "a" };
+
+  // ----- Language: the Italian is in the page, the English in data-en (text) and data-en-<attribute>.
+  const ATTRS = ["title", "aria-label", "placeholder"];
+  const textNodes = (el) => [...el.childNodes].filter((n) => n.nodeType === 3 && n.nodeValue.trim());
+  for (const el of $$("[data-en]")) el.dataset.it = textNodes(el).map((n) => n.nodeValue).join("¦");
+  for (const at of ATTRS) for (const el of $$(`[data-en-${at}]`)) el.setAttribute(`data-it-${at}`, el.getAttribute(at) ?? "");
+  const paint = (el) => {
+    if (el.dataset.en !== undefined) {
+      const parts = (S.lang === "en" ? el.dataset.en : el.dataset.it).split("¦");
+      const nodes = textNodes(el);
+      if (nodes.length) nodes.forEach((n, i) => (n.nodeValue = parts[i] ?? ""));
+      else el.append(parts[0]);
+    }
+    for (const at of ATTRS) {
+      const v = el.getAttribute(`data-${S.lang}-${at}`);
+      if (v !== null) el.setAttribute(at, v);
+    }
+  };
+  const tr = (it, en) => (S.lang === "en" ? en : it);
+  const two = (pair) => (Array.isArray(pair) ? pair[S.lang === "en" ? 1 : 0] : pair);
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  // Italian puts a name in «guillemets», English in double quotes.
+  const q = (s) => tr(`«${s}»`, `"${s}"`);
+
+  // ----- Icons: MingCute files drawn as masks, as the app's Icon component does.
+  const icons = (root = document) => {
+    for (const el of $$(".ic[data-i]", root)) el.style.maskImage = el.style.webkitMaskImage = `url("assets/icons/${el.dataset.i}.svg")`;
+  };
+  const ic = (name, cls = "", size = 0) => `<span aria-hidden="true" class="ic${cls ? ` ${cls}` : ""}" data-i="${name}"${size ? ` style="width: ${size}px; height: ${size}px;"` : ""}></span>`;
+  const PULSE = '<span class="pulse" aria-hidden="true"><i></i><i></i><i></i></span>';
+  const thumbOf = (name) => `<span class="thumb${/\.xlsx$/.test(name) ? " sheet" : ""}">${"<i></i>".repeat(/\.xlsx$/.test(name) ? 9 : 5)}</span>`;
+
+  // ===== The invented data. Every text is [Italian, English]. =====
+  const PROJECT = "Alpi Logistica";
+  const FOLDER = "/Users/tost/Documents/Alpi Logistica";
+  const PROJECTS = [PROJECT, ["Note spese del trimestre", "Q3 expense reports"], ["Newsletter di ottobre", "October newsletter"]];
+  const TITLE = {
+    ferraris: ["Scrivi una proposta per Ferraris Trasporti dagli appunti della chiamata", "Write a proposal for Ferraris Trasporti from the notes of the call"],
+    update: ["Aggiorna la proposta di Ferraris con il listino 2027", "Update the Ferraris proposal with the 2027 price list"],
+    quick: ["Correggi i refusi e scrivi le date per esteso", "Fix the typos and write the dates out in full"],
+    contract: ["Traduci in inglese il contratto di noleggio", "Translate the rental contract into English"],
+  };
+  const QUICK_FILE = "preventivo-ferraris.docx";
+  const NOTES = "appunti-chiamata-ferraris.docx";
+  const DOC = (title, parts) => `<h4>${title}</h4>${parts.map(([h, p]) => `<h5>${h}</h5><p>${p}</p>`).join("")}`;
+  const PROPOSAL = [
+    DOC("Proposta per Ferraris Trasporti", [
+      ["1. Premessa", "Ferraris Trasporti ci ha chiesto di ridurre i tempi di preparazione delle offerte di trasporto, che oggi richiedono in media due giorni lavorativi."],
+      ["2. Obiettivi", "Portare la preparazione di un'offerta standard sotto le quattro ore, senza cambiare i gestionali in uso."],
+      ["3. Ambito e tempi", "Il progetto si svolge in tre fasi: analisi delle offerte degli ultimi sei mesi, costruzione delle skill e affiancamento del team commerciale."],
+    ]),
+    DOC("Proposal for Ferraris Trasporti", [
+      ["1. Background", "Ferraris Trasporti asked us to cut the time it takes to prepare a transport offer, which today is two working days on average."],
+      ["2. Goals", "Bring a standard offer under four hours, without changing the software in use."],
+      ["3. Scope and timing", "The project has three phases: a review of the last six months of offers, building the skills, and working alongside the sales team."],
+    ]),
+  ];
+  const QUOTE = [
+    DOC("Preventivo per Ferraris Trasporti", [
+      ["Validità", "Il preventivo è valido fino al 12 gennaio 2027. I prezzi sono senza IVA."],
+      ["Consegna", "Il corso si tiene in tre giornate: 19 gennaio, 26 gennaio e 2 febbraio 2027, nella sede del cliente."],
+      ["Pagamento", "Bonifico a 30 giorni dalla data della fattura."],
+    ]),
+    DOC("Quote for Ferraris Trasporti", [
+      ["Validity", "The quote is valid until 12 January 2027. Prices are without VAT."],
+      ["Delivery", "The course runs over three days: 19 January, 26 January and 2 February 2027, at the client's offices."],
+      ["Payment", "Bank transfer within 30 days of the invoice date."],
+    ]),
+  ];
+
+  // What the mockup holds besides the state's name: the switch for fewer questions, the two limits of the earlier
+  // versions, and whether the toast after a move is still up.
+  let M;
+  const fresh = () => ({ askOn: false, age: "90", size: "5", toast: true });
+  const config = () => FEATURES[S.feature][S.state];
+  const level = () => config().level ?? "intermediate";
+  const is = (...states) => states.includes(S.state);
+
+  // ===== The sidebar's recent tasks =====
+  const paintRecents = (open, marks = {}) => {
+    const review = `<span class="st review" role="img" aria-label="${tr("da vedere", "to check")}" title="${tr("da vedere", "to check")}"><i class="dot"></i></span>`;
+    const run = `<span class="st run" role="img" aria-label="${tr("al lavoro", "working")}" title="${tr("al lavoro", "working")}"><svg class="spinner" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" opacity="0.25"></circle><path d="M8 2a6 6 0 0 1 6 6"></path></svg></span>`;
+    const need = `<span class="st need" role="img" aria-label="${tr("tocca a te", "needs you")}" title="${tr("tocca a te", "needs you")}">${ic("hand")}</span>`;
+    const st = { review, run, need, none: "" };
+    $("#recents").innerHTML = ["quick", "update", "ferraris", "contract"]
+      .map((id) => {
+        const title = two(TITLE[id]);
+        const mark = st[marks[id] ?? (id === "contract" ? "none" : "review")];
+        return `<div class="rec split${id === open ? " on" : ""}" data-rec="${id}"><button type="button" class="open" data-say="opentask"><span class="truncate grow">${esc(title)}</span>${mark}</button><button type="button" class="more" data-say="taskmenu" aria-label="${tr("Altro per", "More for")} ${esc(title)}" title="${tr("Altro per", "More for")} ${esc(title)}">${ic("more-1")}</button></div>`;
+      })
+      .join("");
+  };
+
+  // ===== The parts of a task's screen, as the app draws them =====
+  const msgTools = (time) => `<div class="msg-tools"><button type="button" class="iconbtn" data-say="same" title="${tr("Copia", "Copy")}" aria-label="${tr("Copia", "Copy")}">${ic("copy-2")}</button><time class="sent">${time}</time></div>`;
+  const mine = (text, time, files = [], later = false) =>
+    `<div class="msg mine"${later ? ' style="margin-top: 18px;"' : ""}><div class="you"><div class="you-text"><p>${esc(two(text))}</p></div>${files.length ? `<div class="outs" style="justify-content: flex-end; flex-wrap: wrap;">${files.map((f) => `<span class="out">${ic("file")}${f}</span>`).join("")}</div>` : ""}</div>${msgTools(time)}</div>`;
+  const worked = (time) => `<div class="answered worked"><button type="button" aria-expanded="false" data-say="same">${ic("time")}${tr(`Ha lavorato per ${time}`, `Worked for ${time}`)}${ic("down", "chev")}</button></div>`;
+  const agent = (paras, time) => `<div class="msg"><div class="agent">${paras.map((p) => `<p>${esc(two(p))}</p>`).join("")}</div>${msgTools(time)}</div>`;
+  const artifact = (files, body) =>
+    `<div class="artifact"><div class="head">${files.length > 1 ? `<div class="ftabs" role="tablist">${files.map((f, i) => `<button type="button" role="tab" aria-selected="${i === 0}"${i === 0 ? ' class="on"' : ""} data-say="same">${f}</button>`).join("")}</div>` : `<b>${files[0]}</b>`}<span class="grow"></span><button type="button" class="tbtn" data-say="same" title="${tr("Mostra nella cartella", "Show in folder")}">${ic("folder-open")}<span class="lbl">${tr("Mostra nella cartella", "Show in folder")}</span></button><button type="button" class="tbtn" data-say="same" title="${tr("Apri", "Open")}">${ic("external-link")}<span class="lbl">${tr("Apri", "Open")}</span></button></div><div class="page pv"><div class="pv-docx"><section class="docx mk-doc">${two(body)}</section></div></div></div>`;
+  const steps = (now, items) =>
+    `<div class="steps"><p class="t3" style="font-size: 13px; margin: 0px;">${tr(`Passo ${now} di ${items.length}`, `Step ${now} of ${items.length}`)}</p>${items.map((t, i) => `<div${i === now - 1 ? ' class="now"' : ""}>${ic(i < now - 1 ? "check" : i === now - 1 ? "pencil" : "time")}${esc(two(t))}</div>`).join("")}</div>`;
+  const activity = (lines) =>
+    `<div class="answered activity"><button type="button" aria-expanded="true" data-say="same">${ic("history")}${tr("Cosa sta facendo", "What it's doing")}${ic("down", "chev")}</button><ol aria-live="polite">${lines.map(([icon, text]) => `<li>${ic(icon)}<span class="truncate">${esc(two(text))}</span></li>`).join("")}</ol></div>`;
+  const markChecked = () => `<button type="button" class="btn dark" data-say="same">${ic("check")}${tr("Segna come controllata", "Mark as checked")}</button>`;
+  const chk = (icon, cls, [text, sub]) => `<div class="chk">${ic(icon, cls)}<span>${esc(two(text))}${sub ? `<span class="sub">${esc(two(sub))}</span>` : ""}</span><span></span></div>`;
+  const review = ({ asked, decided, check = [] }, extra = "") =>
+    `<div class="check-h"><b>${tr("Confrontalo con la tua richiesta", "Check it against your brief")}</b><span class="grow"></span>${extra}${markChecked()}</div>` +
+    `<div class="grp-k">${tr("Cosa hai chiesto", "What you asked")}</div>${asked.map((a) => chk("check", "ok", a)).join("")}` +
+    `<div class="grp-k">${tr("Cosa ha deciso da solo", "What it decided on its own")}</div>${decided.map((d) => chk("question", "", d)).join("")}` +
+    (check.length ? `<div class="grp-k">${tr("Da controllare", "To check")}</div>${check.map((c) => chk("eye-2", "", c)).join("")}` : "");
+  const turnNote = (text) => `<p class="turn-note"><span>${esc(two(text))}</span></p>`;
+  const attach = () => `<button type="button" class="iconbtn" data-say="same" title="${tr("Allega file", "Attach files")}" aria-label="${tr("Allega file", "Attach files")}">${ic("add")}</button><span class="atts"></span>`;
+  const composer = (placeholder, text = "") =>
+    `<div class="composer"><div class="composer-text" style="--text-min: 24px;"><div class="md-editor brief"><div class="md-body"><span class="md-placeholder" aria-hidden="true"${text ? " hidden" : ""}>${placeholder}</span><div><div class="milkdown"><div contenteditable="true" role="textbox" aria-multiline="true" aria-label="${placeholder}" translate="no" class="ProseMirror editor" id="reply" spellcheck="false"><p>${text ? esc(text) : '<br class="ProseMirror-trailingBreak">'}</p></div></div></div></div></div></div><div class="in">${attach()}<button type="button" class="send" id="send" title="${tr("Invia (⌘↩)", "Send (⌘↩)")}" aria-label="${tr("Invia", "Send")}"${text ? "" : " disabled"}>${ic("arrow-up")}</button></div></div>`;
+  const working = () => `<div class="working" role="status">${PULSE}<span class="truncate">${tr("Ci sto lavorando", "Working on it")}</span></div>`;
+  const question = ({ at, total, text, options }) =>
+    `<div class="composer asking"><div class="q" tabindex="-1">${total > 1 ? `<span class="qnav"><span class="grow">${tr(`Domanda ${at} di ${total}`, `Question ${at} of ${total}`)}</span><button type="button" class="iconbtn" aria-label="${tr("Indietro", "Back")}" title="${tr("Indietro", "Back")}" disabled>${ic("left")}</button><button type="button" class="iconbtn" aria-label="${tr("Avanti", "Forward")}" title="${tr("Avanti", "Forward")}" disabled>${ic("right")}</button></span>` : ""}${esc(two(text))}</div>${options.map((o, i) => `<button type="button" class="o" data-say="answer"><span class="n">${i + 1}</span>${esc(two(o))}</button>`).join("")}<textarea aria-label="${tr("Oppure rispondi con parole tue", "Or answer in your own words")}" placeholder="${tr("Oppure rispondi con parole tue", "Or answer in your own words")}" style="min-height: 44px;"></textarea><div class="in">${attach()}<button type="button" class="send" title="${tr("Invia (⌘↩)", "Send (⌘↩)")}" aria-label="${tr("Invia", "Send")}" disabled>${ic("arrow-up")}</button></div></div>`;
+  const approval = (name) =>
+    `<section class="composer asking approve" aria-label="${tr("tocca a te", "needs you")}"><div class="q">${tr(`L'attività vuole sostituire ${name}`, `The task wants to replace ${name}`)}<span class="d">${tr("Se lo consenti, viene tenuta una copia del file attuale e potrai ripristinarla.", "If you allow it, a copy of the current file is kept and you can restore it.")}</span></div><div class="acts"><button type="button" class="tbtn discard" data-say="same">${tr("Non salvare", "Don't save")}</button><button type="button" class="btn" data-say="same">${tr("Consenti di sostituire", "Allow overwrite")}</button><button type="button" class="btn dark" data-say="same">${tr("Salva come nuovo file", "Save as new file")}</button></div></section>`;
+
+  // The side panel's rows.
+  const fileline = (name, { sub = "", action = "", pick = true } = {}) => {
+    const inner = `${thumbOf(name)}<span class="grow"><span class="nm truncate" style="display: block;">${name}</span>${sub ? `<span class="sb">${sub}</span>` : ""}</span>`;
+    return `<div class="fileline">${pick ? `<button type="button" class="pick-file grow" data-say="same">${inner}</button>` : inner}${action}</div>`;
+  };
+  const keptSub = (text) => `<span class="kept"><span class="truncate">${text}</span></span>`;
+  const restoreBtn = (key = "restore") => `<button type="button" class="tbtn" data-say="${key}">${tr("Ripristina", "Restore")}</button>`;
+  const undoBtn = (attr = 'data-say="undofile"') => `<button type="button" class="tbtn" ${attr}>${tr("Annulla", "Undo")}</button>`;
+  const setrow = (icon, k, v) => `<div class="setrow">${ic(icon)}<span class="grow"><span class="k">${k}</span><span class="v">${v}</span></span></div>`;
+  const skillOf = (name) => `<div class="setrow">${ic("magic-2")}<span class="grow truncate">${name}</span></div>`;
+  const skillRow = () => `<button type="button" class="setrow press skill-row" aria-haspopup="menu" aria-expanded="false" data-say="skillrow">${ic("magic-2")}<span class="grow"><span class="k">Skill</span><span class="v">${tr("Automatica: le sceglie l'AI", "Automatic: the AI picks them")}</span></span><span class="act">${tr("Cambia", "Change")}</span></button>`;
+  const savesTo = () => `<div class="setrow">${ic("folder")}<span class="grow"><span class="k">${tr("Salva in", "Saves to")}</span><span class="v path" title="${FOLDER}"><span dir="ltr">${FOLDER}</span></span></span></div>`;
+  const MODELS = {
+    balanced: [["Equilibrato", "Balanced"], ["GPT-6.1 Terra · medio", "GPT-6.1 Terra · medium"]],
+    thorough: [["Approfondito", "Thorough"], ["GPT-6.2 Sol · alto", "GPT-6.2 Sol · high"]],
+    claude: [["Personalizzato", "Custom"], ["Claude Sonnet 5.5 · alto", "Claude Sonnet 5.5 · high"]],
+  };
+  /** The model's row as it is today: what the task runs on, and nothing to press. */
+  const modelToday = (id = "balanced") => setrow("chip", two(MODELS[id][0]), two(MODELS[id][1]));
+  /** new · 1 · The same row with "Change", as the Skill row under it has. `pending`: chosen after the last run started. */
+  const modelRow = (id, pending, open) =>
+    `<button type="button" class="setrow press model-row${open ? " open" : ""}" aria-haspopup="menu" aria-expanded="${open}" id="model-row">${ic("chip")}<span class="grow"><span class="k">${two(MODELS[id][0])}</span><span class="v">${two(MODELS[id][1])}</span>${pending ? `<span class="v">${tr("dal prossimo messaggio", "from your next message")}</span>` : ""}</span><span class="act">${tr("Cambia", "Change")}</span></button>`;
+  const panel = (rows) => `<aside class="rp"><div class="body">${rows}</div></aside><button type="button" class="result-row" data-say="same">${ic("flag")}<span class="grow">${tr("Segnala questo risultato", "Report this result")}</span></button>`;
+  const settingsRows = (model) => `<h3>${tr("Impostazioni dell'attività", "Task settings")}</h3>${model}${skillRow()}${savesTo()}`;
+  const skillsFollowed = (...names) => `<h3>${tr("Skill seguite", "Skills it followed")}</h3>${names.map((n) => skillOf(two(n))).join("")}`;
+  const SK = { proposals: ["Proposte commerciali", "Sales proposals"], word: ["Documenti Word", "Word documents"], pdf: ["File PDF", "PDF files"] };
+
+  const tag = (text, mineTag = true) => `<span class="tag${mineTag ? " mine" : ""}">${text}</span>`;
+  const stopBtn = () => `<button type="button" class="tbtn" data-say="same" title="${tr("Interrompi", "Stop")} (⌘.)">${ic("stop")}${tr("Interrompi", "Stop")}</button>`;
+  const crumbProject = (title) => `<button type="button" class="link crumb-project" title="${PROJECT}" data-say="same">${PROJECT}</button><span class="t3">/</span><h1 class="retitle"><span class="truncate">${esc(two(title))}</span></h1>`;
+  /** A task's screen: the top bar, the conversation with what stands at its foot, and the side column. */
+  const taskPage = ({ crumb, acts, col, foot, side, quick = false }) =>
+    `<div class="top"><span class="crumb">${crumb}</span><span class="grow"></span>${acts}</div><div class="${quick ? "qe" : "task"}"><div class="mid"><div class="scroll" id="conv"><div class="col">${col}</div><div class="foot"><div class="col">${foot}</div></div></div></div><div class="side-col">${side}</div></div>`;
+
+  // ===== Overlays: the app's menu, the app's card, its toast, and the system's menu =====
+  const item = (label, { checked = false, attr = "", off = false } = {}) =>
+    `<div role="menuitemradio" tabindex="-1" aria-checked="${checked}"${off ? ' aria-disabled="true"' : ""} class="menu-item" ${off ? "" : attr}>${label}${checked ? `<span aria-hidden="true" class="menu-check">${ic("check")}</span>` : ""}</div>`;
+  /** The task box's menu: the three choices, each with the model behind it, and the way to the full list. */
+  const presetMenu = (checked, note) => {
+    const preset = (id, icon, name, d, line) =>
+      `<div role="menuitemradio" tabindex="-1" aria-checked="${id === checked}"${id === checked ? ' data-checked=""' : ""} class="menu-item model-item" ${id === "fast" ? 'data-say="fast"' : `data-pick="${id}"`}>${ic(icon, "model-icon")}<span class="model-text"><b>${two(name)}</b><span class="model-d">${two(d)}</span><span class="model-line">${two(line)}</span></span>${id === checked ? `<span aria-hidden="true" class="menu-check">${ic("check")}</span>` : ""}</div>`;
+    return (
+      `<div class="menu model-menu float" role="menu" id="menu" data-anchor="#model-row" data-side="left"><div role="group">` +
+      preset("fast", "flash", ["Veloce", "Fast"], ["Risponde in fretta. Per lavori semplici: una mail, un riassunto, una correzione.", "Answers quickly. For simple jobs: an email, a summary, a correction."], ["GPT-6 Luna · medio", "GPT-6 Luna · medium"]) +
+      preset("balanced", "balance", MODELS.balanced[0], ["Il giusto per quasi tutto.", "The right amount of thinking for almost everything."], MODELS.balanced[1]) +
+      preset("thorough", "brain", MODELS.thorough[0], ["Più lento, ma ragiona di più. Per documenti lunghi e lavori difficili. Consuma prima i limiti del tuo abbonamento.", "Slower, but it thinks harder. For long documents and difficult jobs. It uses up your subscription's limits sooner."], MODELS.thorough[1]) +
+      `</div><div class="menu-sep"></div><div role="menuitem" tabindex="-1" class="menu-item model-more" data-pick="all">${ic("chip")}${tr("Scegli il modello…", "Choose the model…")}${ic("right", "menu-check")}</div><p class="menu-note">${note}</p></div>`
+    );
+  };
+  /** The full list of the same menu: every AI signed in with its models, then the reasoning level. */
+  const fullMenu = (expert) => {
+    const b = S.variant === "b";
+    const levels = [["Basso", "Low"], ["Medio", "Medium"], ["Alto", "High"], ["Molto alto", "Very high"], ...(expert ? [["Massimo", "Maximum"]] : [])];
+    return (
+      `<div class="menu model-menu all float" role="menu" id="menu" data-anchor="#model-row" data-side="left"><div role="menuitem" tabindex="-1" class="menu-item model-back" data-pick="back">${ic("left")}${tr("Torna alle tre scelte", "Back to the three choices")}</div><div class="menu-sep"></div><div role="group" class="model-scroll">` +
+      `<div role="presentation"><div class="menu-label">ChatGPT</div>${item("GPT-6.2 Sol", { attr: 'data-pick="thorough"' })}${item("GPT-6.1 Terra", { checked: true, attr: 'data-pick="balanced"' })}${item("GPT-6 Luna", { attr: 'data-say="luna"' })}</div>` +
+      `<div role="presentation"><div class="menu-label">Claude${b ? `<span class="why">${tr("solo in una nuova attività", "only in a new task")}</span>` : ""}</div>${["Claude Opus 5.5", "Claude Sonnet 5.5", "Claude Haiku 5.5"].map((m) => item(m, { attr: m.includes("Sonnet") ? 'data-pick="claude"' : 'data-say="otherclaude"', off: b })).join("")}</div>` +
+      `</div><div class="menu-sep"></div><div class="menu-label">${tr("Ragionamento", "Reasoning")}</div><div role="group" class="model-levels">${levels.map((l, i) => `<div role="menuitemradio" tabindex="-1" aria-checked="${i === 1}"${i === 1 ? ' data-checked=""' : ""} class="model-level" data-say="level">${two(l)}</div>`).join("")}</div>` +
+      `<p class="menu-note">${b ? tr("Vale dal prossimo messaggio che invii.", "It counts from the next message you send.") : tr("Vale dal prossimo messaggio che invii. Un'altra AI legge la conversazione e i file, non i passaggi già fatti.", "It counts from the next message you send. Another AI reads the conversation and the files, not the steps already taken.")}</p></div>`
+    );
+  };
+  /** The app's project menu, as under the task box, without "No project". */
+  const projectMenu = () =>
+    `<div class="menu float" role="menu" id="menu" data-anchor="#move-btn" data-align="end">${PROJECTS.map((p, i) => `<div role="menuitem" tabindex="-1" class="menu-item" ${i === 0 ? "data-move-to" : 'data-say="otherproject"'}>${two(p)}</div>`).join("")}<div class="menu-sep"></div><div role="menuitem" tabindex="-1" class="menu-item" data-say="newproject">${ic("add")}${tr("Nuovo progetto…", "New project…")}</div></div>`;
+  /** The app's own card, with the lists the reset card has: what happens to each thing, group by group. */
+  const card = ({ title, lede, groups, yes, danger = false, id }) =>
+    `<div class="dlg-backdrop" data-close></div><div class="modal confirmmodal resetmodal" role="alertdialog" aria-modal="true" aria-labelledby="card-title" id="card"><div class="cb"><b id="card-title">${title}</b><div class="detail"><p class="t2">${lede}</p></div><div class="fate">${groups.map((g) => `<div class="k">${g.k}</div><ul class="${g.cls}">${g.items.map((line) => `<li class="fl">${ic(g.icon, "fic", 15)}<span>${line}</span></li>`).join("")}</ul>`).join("")}</div></div><div class="mf"><span class="grow"></span><button type="button" class="btn" data-close>${tr("Annulla", "Cancel")}</button><button type="button" class="btn ${danger ? "danger fill" : "dark"}" data-yes="${id}">${yes}</button></div></div>`;
+  const toast = (text, button, key) =>
+    `<div class="toasts"><div class="toast saved">${ic("check")}<span class="grow">${text}</span><button type="button" class="btn" data-say="${key}">${button}</button><button type="button" class="iconbtn" data-toast-close aria-label="${tr("Chiudi", "Close")}">${ic("close")}</button></div></div>`;
+  /** A file's name in a card's list, then what was done to it. */
+  const did = (name, what) => `${name} <i>· ${what}</i>`;
+
+  // ===== 1 · Change a task's model =====
+  const FOLLOW = ["Rivedi la sezione dei prezzi: voglio tre opzioni, ognuna con i suoi tempi.", "Rework the prices section: I want three options, each with its own timing."];
+  const ferrarisStart = () =>
+    mine(TITLE.ferraris, "14:31", [NOTES]) +
+    worked(tr("1 min 12 s", "1 min 12 s")) +
+    agent([["Ho scritto la proposta in sei sezioni dal modello, con la tabella dei prezzi senza IVA. Le spese di viaggio non sono comprese, perché gli appunti non ne parlano.", "I wrote the proposal in six sections from the template, with the price table without VAT. Travel costs aren't included, because the notes don't mention them."]], "14:32");
+  const ferrarisFiles = () => `<h3>${tr("Creati da questa attività", "Made by this task")}</h3>${fileline("proposta-ferraris.docx")}${fileline("prezzi-ferraris.xlsx")}`;
+  const viewModel = () => {
+    const chosen = is("picked", "sent") ? "thorough" : is("other", "othersent") ? "claude" : "balanced";
+    const pending = is("picked", "other");
+    const open = is("menu", "all", "expert");
+    const running = is("sent");
+    let col = ferrarisStart();
+    if (running)
+      col +=
+        mine(FOLLOW, "14:40", [], true) +
+        steps(2, [["Rileggere la proposta e la tabella dei prezzi", "Read the proposal and the price table again"], ["Scrivere le tre opzioni con i tempi", "Write the three options with their timing"], ["Aggiornare prezzi-ferraris.xlsx", "Update prezzi-ferraris.xlsx"]]);
+    else if (is("othersent"))
+      col +=
+        mine(FOLLOW, "14:40", [], true) +
+        // new · 1 · A: where another AI takes over, and what it knows
+        turnNote(["Da qui risponde Claude. Ha letto la conversazione e i file della cartella.", "From here Claude answers. It read the conversation and the files in the folder."]) +
+        worked(tr("58 s", "58 s")) +
+        agent([["La sezione dei prezzi ora ha tre opzioni, ognuna con i suoi tempi: base in 4 settimane, completa in 7, con affiancamento in 10. Ho aggiornato anche la tabella in prezzi-ferraris.xlsx.", "The prices section now has three options, each with its timing: basic in 4 weeks, full in 7, with coaching in 10. I updated the table in prezzi-ferraris.xlsx too."]], "14:41") +
+        artifact(["proposta-ferraris.docx", "prezzi-ferraris.xlsx"], PROPOSAL) +
+        `<div class="agent row reviewed-row">${markChecked()}</div>`;
+    else col += artifact(["proposta-ferraris.docx", "prezzi-ferraris.xlsx"], PROPOSAL) + `<div class="agent row reviewed-row">${markChecked()}</div>`;
+    const reply = running ? tr("Scrivi pure il prossimo messaggio: potrai inviarlo quando si ferma", "Write your next message: you can send it when it stops") : tr("Scrivi cosa fare adesso", "Say what to do next");
+    const main = taskPage({
+      crumb: crumbProject(TITLE.ferraris),
+      acts: running ? stopBtn() : tag(tr("da vedere", "to check")),
+      col,
+      foot: (running ? working() : "") + composer(reply, pending ? two(FOLLOW) : ""),
+      side: panel(ferrarisFiles() + skillsFollowed(SK.proposals, SK.word) + settingsRows(modelRow(chosen, pending, open))),
+    });
+    const next = tr("Vale dal prossimo messaggio che invii.", "It counts from the next message you send.");
+    return { main, recent: "ferraris", marks: running ? { ferraris: "run" } : {}, over: is("menu") ? presetMenu("balanced", next) : is("all", "expert") ? fullMenu(is("expert")) : "" };
+  };
+
+  // ===== 2 and 4 · The new Settings page, "Tasks and files" =====
+  const SNAV = [
+    ["layers", ["Livello e sezioni", "Level and sections"]],
+    ["key-2", ["Account AI", "AI accounts"]],
+    ["translate", ["Lingua e aspetto", "Language and appearance"]],
+    ["notification", ["Notifiche e avvio", "Notifications and startup"]],
+    // new · 2 and 4 · the page the two settings live on
+    ["chat-3", ["Attività e file", "Tasks and files"], true],
+    ["refresh-2", ["Aggiornamenti e reset", "Updates and reset"]],
+  ];
+  const choice = (name, label, options, value) =>
+    `<div class="choice" role="radiogroup" aria-label="${label}">${options.map(([v, text]) => `<label><input class="sr" type="radio" name="${name}" value="${v}"${v === value ? " checked" : ""}><span${v === value ? ' class="on"' : ""}>${two(text)}</span></label>`).join("")}</div>`;
+  const settingsPage = () => {
+    const b = S.feature === "clean" && S.variant === "b";
+    const after = is("after");
+    const empty = is("empty");
+    const limit = M.size === "none" || b ? null : Number(M.size);
+    const used = after ? 0.2 : 1.8;
+    const gb = (n) => `${String(n).replace(".", tr(",", "."))} GB`;
+    const count = after ? tr("16 versioni di 6 attività ancora aperte", "16 versions of 6 tasks still open") : tr("214 versioni di 37 attività", "214 versions of 37 tasks");
+    const over = limit !== null && used > limit;
+    const space = empty
+      ? tr("Nessuna per ora. Compaiono quando un'attività sostituisce o elimina un file.", "None yet. They appear when a task replaces or deletes a file.")
+      : `${gb(used)}${limit !== null ? ` ${tr("su", "of")} ${gb(limit)}` : ""} · ${count}${over ? tr(", sopra il limite fino alla prossima pulizia", ", over the limit until the next clean-up") : ""}`;
+    const meter = !empty && limit !== null ? `<span class="meter" aria-hidden="true"><i style="width: ${Math.min(100, Math.round((used / limit) * 100))}%"></i></span>` : "";
+    const nav = SNAV.map(([icon, name, on]) => `<button type="button"${on ? ' class="on" aria-current="true"' : ' data-say="settingsnav"'}>${ic(icon)}${two(name)}</button>`).join("");
+    return (
+      `<div class="top"><span class="crumb"><b>${tr("Impostazioni", "Settings")}</b></span></div><div class="settings"><nav class="snav" aria-label="${tr("Impostazioni", "Settings")}">${nav}` +
+      `<span class="off" aria-disabled="true">${ic("plugin-2")}${tr("Integrazioni", "Integrations")}<span class="lock">${ic("lock")}</span></span>` +
+      `<button type="button" class="report" data-say="settingsnav">${ic("bug")}${tr("Segnala un problema", "Report a problem")}</button><button type="button" class="news" data-say="settingsnav">${ic("sparkles")}${tr("Novità", "What's new")}</button><button type="button" class="about" data-say="settingsnav">${ic("information")}${tr("Informazioni", "About")}</button></nav>` +
+      `<div class="scontent"><div class="sbody"><section aria-labelledby="settings-tasks"><h1 id="settings-tasks">${tr("Attività e file", "Tasks and files")}</h1>` +
+      // new · 2 · the switch for fewer questions
+      `<div class="sgroup first"><h2>${tr("Domande", "Questions")}</h2><div class="srow"><div class="lbl"><b>${tr("Fai meno domande", "Ask fewer questions")}</b><span>${tr("L'AI ti chiede solo quello che non può decidere da sola. Il resto lo decide, e a lavoro finito ti dice cosa ha scelto e perché. Le conferme prima di sostituire o eliminare un file restano.", "The AI asks you only what it can't decide by itself. It decides the rest, and when the work is done it tells you what it chose and why. The cards that ask before a file is replaced or deleted stay.")}</span></div><button type="button" role="switch" aria-checked="${M.askOn}" aria-label="${tr("Fai meno domande", "Ask fewer questions")}" class="switch${M.askOn ? " on" : ""}" id="ask-switch"></button></div></div>` +
+      // new · 4 · the space the earlier versions take, and the limits that remove the old ones
+      `<div class="sgroup"><h2>${tr("Versioni precedenti dei file", "Earlier versions of files")}</h2>` +
+      `<div class="srow"><div class="lbl"><b>${tr("Spazio occupato", "Space used")}</b><span>${space}</span>${meter}${after ? `<span class="freed" role="status">${tr("Liberati 1,6 GB.", "1.6 GB freed.")}</span>` : ""}</div><button type="button" class="btn" id="free-btn"${after || empty ? " disabled" : ""}>${tr("Libera spazio…", "Free up space…")}</button></div>` +
+      `<div class="srow"><div class="lbl"><b>${tr("Tienile per", "Keep them for")}</b><span>${tr("Passato questo tempo, vengono eliminate da sole.", "After this long, they're removed by themselves.")}</span></div>${choice("age", tr("Tienile per", "Keep them for"), [["30", ["30 giorni", "30 days"]], ["90", ["90 giorni", "90 days"]], ["365", ["1 anno", "1 year"]], ["none", ["Sempre", "Always"]]], M.age)}</div>` +
+      (b ? "" : `<div class="srow"><div class="lbl"><b>${tr("Spazio massimo", "Largest size")}</b><span>${tr("Superato questo spazio, vengono eliminate le più vecchie.", "Past this size, the oldest are removed.")}</span></div>${choice("size", tr("Spazio massimo", "Largest size"), [["1", "1 GB"], ["5", "5 GB"], ["20", "20 GB"], ["none", ["Nessuno", "None"]]], M.size)}</div>`) +
+      `<p class="t3 note">${tr("Servono a «Ripristina» nelle attività. Tost Work fa pulizia all'avvio e poi una volta al giorno, e non elimina mai le versioni di un'attività che lavora, aspetta te o è ancora da vedere.", "They're what \"Restore\" in a task puts back. Tost Work cleans up when it starts and then once a day, and never removes the versions of a task that is working, waiting for you or still to check.")}</p></div>` +
+      `</section></div></div></div>`
+    );
+  };
+  const freeCard = () =>
+    card({
+      id: "free",
+      danger: true,
+      title: tr("Eliminare le versioni precedenti?", "Remove the earlier versions?"),
+      lede: tr("Si liberano 1,6 GB. Dopo, nelle attività a cui appartengono non c'è più «Ripristina».", "This frees 1.6 GB. Afterwards the tasks they belong to no longer have \"Restore\"."),
+      yes: tr("Elimina", "Remove"),
+      groups: [
+        { k: tr("Vengono eliminate", "Removed"), cls: "goes", icon: "close", items: [tr("198 versioni precedenti di 31 attività già controllate", "198 earlier versions of 31 tasks already checked")] },
+        { k: tr("Restano", "Stay"), cls: "stays", icon: "check", items: [tr("I file nelle tue cartelle, come sono adesso", "The files in your folders, as they are now"), tr("16 versioni di 6 attività ancora aperte, 0,2 GB", "16 versions of 6 tasks still open, 0.2 GB")] },
+      ],
+    });
+
+  // ===== 2 · The same task with the switch off and on =====
+  const INSURANCE = {
+    text: ["Gli appunti non dicono chi paga l'assicurazione del trasporto. Cosa scrivo nella proposta?", "The notes don't say who pays the transport insurance. What should the proposal say?"],
+    options: [["La paga il cliente", "The client pays it"], ["È compresa nel nostro prezzo", "It's included in our price"], ["La lascio fuori e la segno come punto aperto", "Leave it out and mark it as open"]],
+  };
+  const viewAsk = () => {
+    if (is("setting", "on")) return { main: settingsPage(), settings: true };
+    const asking = is("today", "fewer");
+    const waiting = is("approval");
+    const head = mine(TITLE.ferraris, "14:31", [NOTES]);
+    const plan = [["Leggere gli appunti della chiamata", "Read the notes of the call"], ["Aprire il modello della proposta", "Open the proposal template"], ["Scrivere ambito e tempi", "Draft scope and timing"], ["Costruire la tabella dei prezzi", "Build the price table"], ["Salvare il file Word", "Save the Word file"]];
+    const reading = [["eye-2", [`Leggo ${NOTES}`, `Reading ${NOTES}`]], ["magic-2", ["Leggo la skill Proposte commerciali", "Reading the Sales proposals skill"]], ["eye-2", ["Leggo modello-proposta.docx", "Reading modello-proposta.docx"]]];
+    let col;
+    let foot;
+    if (asking) {
+      col = head + steps(3, plan) + activity([...reading, ["question", ["Ti faccio una domanda", "Asking you a question"]]]);
+      // Off: a round of four. On: the one question whose answer changes the price.
+      foot = question({ ...INSURANCE, at: 1, total: is("today") ? 4 : 1 });
+    } else if (waiting) {
+      col = head + steps(5, plan) + activity([...reading, ["file-new", ["Scrivo proposta-ferraris.docx", "Writing proposta-ferraris.docx"]], ["shield", ["Aspetto il tuo via libera", "Waiting for your go-ahead"]]]);
+      foot = approval("proposta-ferraris.docx");
+    } else {
+      col =
+        head +
+        worked(tr("1 min 40 s", "1 min 40 s")) +
+        agent([["Ho scritto la proposta in sei sezioni dal modello, con la tabella dei prezzi senza IVA. Qui sotto trovi le tre scelte che ho fatto senza chiedertele: se una non va, dimmelo e la cambio.", "I wrote the proposal in six sections from the template, with the price table without VAT. Below are the three choices I made without asking you: if one is wrong, tell me and I'll change it."]], "14:33") +
+        review({
+          asked: [[["Una proposta dagli appunti della chiamata", "A proposal from the notes of the call"]], [["Il nostro modello, con tutte le sezioni compilate", "Our template, with every section filled in"]]],
+          decided: [
+            [["L'offerta vale 30 giorni", "The offer is valid for 30 days"], ["Gli appunti non lo dicono, e le tue ultime tre proposte valgono 30 giorni", "The notes don't say, and your last three proposals are valid for 30 days"]],
+            [["Le spese di viaggio non sono comprese", "Travel costs aren't included"], ["Gli appunti non ne parlano", "The notes don't mention them"]],
+            [["Pagamento a 30 giorni dalla fattura", "Payment within 30 days of the invoice"], ["È la condizione scritta nel modello", "It's the term written in the template"]],
+          ],
+          check: [[["La partita IVA del cliente", "The client's VAT number"], ["Copiata da appunti scritti a mano", "Copied from handwritten notes"]]],
+        });
+      foot = composer(tr("Scrivi cosa fare adesso", "Say what to do next"));
+    }
+    const made = asking ? `<h3>${tr("Creati da questa attività", "Made by this task")}</h3><p class="empty">${tr("I file che crea compariranno qui.", "The files it makes will show up here.")}</p>` : waiting ? `<h3>${tr("Creati da questa attività", "Made by this task")}</h3>${fileline("prezzi-ferraris.xlsx")}` : ferrarisFiles();
+    return {
+      main: taskPage({ crumb: crumbProject(TITLE.ferraris), acts: asking || waiting ? tag(tr("tocca a te", "needs you")) + stopBtn() : tag(tr("da vedere", "to check")), col, foot, side: panel(made + skillsFollowed(SK.proposals, SK.word) + settingsRows(modelToday())) }),
+      recent: "ferraris",
+      marks: asking || waiting ? { ferraris: "need" } : {},
+    };
+  };
+
+  // ===== 3 · Move a quick edit into a project =====
+  const viewMove = () => {
+    const moved = is("done");
+    const busy = is("busy");
+    const head = mine(TITLE.quick, "16:04", [QUICK_FILE]);
+    const answer =
+      worked(tr("38 s", "38 s")) +
+      agent([["Ho corretto 6 refusi e scritto le date per esteso, per esempio «12 gennaio 2027». Il tuo file originale resta com'è finché non salvi una copia.", "I fixed 6 typos and wrote the dates out in full, for example \"12 January 2027\". Your original file stays as it is until you save a copy."]], "16:05") +
+      artifact([QUICK_FILE], QUOTE) +
+      review({ asked: [[["Refusi corretti e date per esteso", "Typos fixed and dates written out in full"]]], decided: [[["Impaginazione e caratteri come nell'originale", "Layout and fonts as in the original"]]] });
+    const col = busy ? head + steps(2, [["Leggere il file", "Read your file"], ["Fare le modifiche", "Make the changes"], ["Controllare il risultato", "Check the result"]]) : head + answer;
+    const foot = (busy ? working() : "") + composer(busy ? tr("Scrivi pure il prossimo messaggio: potrai inviarlo quando si ferma", "Write your next message: you can send it when it stops") : moved ? tr("Scrivi cosa fare adesso", "Say what to do next") : tr("Chiedi un'altra modifica", "Ask for another change"));
+    // new · 3 · the action, in the top bar before the tag
+    const moveBtn = `<button type="button" class="tbtn move${is("pick") ? " open" : ""}" id="move-btn" aria-haspopup="menu" aria-expanded="${is("pick")}"${busy ? ` disabled title="${tr("Potrai spostarla quando si ferma", "You can move it when it stops")}"` : ""}>${ic("folder")}${tr("Sposta in un progetto", "Move to a project")}</button>`;
+    const quickSide = `<aside class="wc"><div class="head"><b class="grow">${tr("Cosa è cambiato", "What changed")}</b></div><div class="body">${busy ? `<p class="empty" style="margin-top: 14px;">${tr("I file che crea compariranno qui.", "The files it makes will show up here.")}</p>` : `<h3>${tr("Modificati", "Edited")}</h3>${fileline(QUICK_FILE, { pick: false, action: `<button type="button" class="tbtn" data-say="same">${ic("external-link")}${tr("Apri", "Open")}</button>` })}`}</div><div class="foot2"><span class="t3 note" role="status">${tr("L'originale resta com'è", "Your original isn't touched")}</span><button type="button" class="btn dark" data-say="same"${busy ? " disabled" : ""}>${ic("download-2")}${tr("Salva una copia", "Save a copy")}</button></div></aside>${busy ? "" : `<button type="button" class="result-row" data-say="same">${ic("flag")}<span class="grow">${tr("Segnala questo risultato", "Report this result")}</span></button>`}`;
+    const main = moved
+      ? // After the move: a task of the project, with the panel every project task has.
+        taskPage({ crumb: crumbProject(TITLE.quick), acts: tag(tr("da vedere", "to check")), col, foot, side: panel(`<h3>${tr("Creati e modificati da questa attività", "Made and changed by this task")}</h3>${fileline(QUICK_FILE)}` + skillsFollowed(SK.word) + settingsRows(modelToday())) })
+      : taskPage({
+          quick: true,
+          crumb: `<b>${tr("Modifica veloce", "Quick edit")}</b><span class="t3">·</span><span class="t3 truncate">${QUICK_FILE}${tr(", fuori dai progetti", ", not in a project")}</span>`,
+          acts: moveBtn + (busy ? stopBtn() : tag(tr("da vedere", "to check"))),
+          col,
+          foot,
+          side: quickSide,
+        });
+    const clash = is("clash");
+    let over = "";
+    if (is("pick")) over = projectMenu();
+    if (is("confirm", "clash"))
+      over = card({
+        id: "move",
+        title: tr(`Spostare questa attività in ${PROJECT}?`, `Move this task to ${PROJECT}?`),
+        lede: tr("Diventa un'attività del progetto: da qui in poi lavora nella sua cartella, con le sue istruzioni e le sue skill.", "It becomes a task of the project: from here on it works in the project's folder, with its instructions and its skills."),
+        yes: tr("Sposta", "Move"),
+        groups: [
+          {
+            k: tr("Vanno nella cartella del progetto", "Go into the project's folder"),
+            cls: "moves",
+            icon: "folder",
+            items: [clash ? tr(`${QUICK_FILE} con le modifiche dell'AI, salvato come «preventivo-ferraris 2.docx» perché lì c'è già un file con questo nome`, `${QUICK_FILE} with the AI's changes, saved as "preventivo-ferraris 2.docx" because a file with this name is already there`) : tr(`${QUICK_FILE}, con le modifiche dell'AI`, `${QUICK_FILE}, with the AI's changes`)],
+          },
+          { k: tr("Restano dove sono", "Stay where they are"), cls: "stays", icon: "check", items: [tr("Il tuo originale in Scaricati, senza modifiche", "Your original in Downloads, unchanged"), ...(clash ? [tr(`Il ${QUICK_FILE} che è già nel progetto`, `The ${QUICK_FILE} already in the project`)] : []), tr("La conversazione, che continua nel progetto", "The conversation, which carries on in the project")] },
+        ],
+      });
+    if (moved && M.toast) over = toast(tr(`Spostata in ${PROJECT}`, `Moved to ${PROJECT}`), tr("Mostra nella cartella", "Show in folder"), "reveal");
+    // The task's menu is the system's: here as a right-click on its row in Recent opens it, with the projects one step in.
+    if (is("native"))
+      over =
+        `<div class="mk-native" id="native" data-under="quick" role="presentation"><div>${tr("Rinomina", "Rename")}</div><div>${tr("Mostra nella cartella", "Show in folder")}</div><hr><div>${tr("Segna come controllata", "Mark as checked")}</div><div class="hl">${tr("Sposta in un progetto", "Move to a project")}<span>▶</span></div><hr><div>${tr("Elimina…", "Delete…")}</div></div>` +
+        `<div class="mk-native" id="native-sub" role="presentation">${PROJECTS.map((p, i) => `<div${i === 0 ? ' class="hl"' : ""}>${two(p)}</div>`).join("")}<hr><div>${tr("Nuovo progetto…", "New project…")}</div></div>`;
+    return { main, over, recent: "quick", marks: busy ? { quick: "run" } : {} };
+  };
+
+  // ===== 4 and 5 · A task that changed the user's files =====
+  const UPDATE_ANSWER = [
+    "Ho aggiornato i prezzi di proposta-ferraris.docx con il listino 2027 e ho salvato anche una versione in PDF. Ho eliminato listino-2026.xlsx, che il nuovo listino sostituisce.",
+    "I updated the prices in proposta-ferraris.docx with the 2027 list and saved a PDF version too. I deleted listino-2026.xlsx, which the new list replaces.",
+  ];
+  const AT = "15:02";
+  const updateTask = ({ files, col = "", extra = "", running = false, checked = false }) =>
+    taskPage({
+      crumb: crumbProject(TITLE.update),
+      acts: running ? stopBtn() : checked ? "" : tag(tr("da vedere", "to check")),
+      col: mine(TITLE.update, AT, ["listino-2027.xlsx"]) + (running ? steps(2, [["Leggere il listino 2027", "Read the 2027 price list"], ["Aggiornare i prezzi della proposta", "Update the proposal's prices"], ["Salvare la versione in PDF", "Save the PDF version"]]) : worked(tr("52 s", "52 s")) + agent([UPDATE_ANSWER], "15:03") + (col || artifact(["proposta-ferraris.docx", "proposta-ferraris-2027.pdf"], PROPOSAL)) + (checked ? "" : `<div class="agent row reviewed-row${extra ? " with-undo" : ""}">${extra}${markChecked()}</div>`)),
+      foot: (running ? working() : "") + composer(running ? tr("Scrivi pure il prossimo messaggio: potrai inviarlo quando si ferma", "Write your next message: you can send it when it stops") : tr("Scrivi cosa fare adesso", "Say what to do next")),
+      side: panel(`<h3>${running ? tr("Creati da questa attività", "Made by this task") : tr("Creati e modificati da questa attività", "Made and changed by this task")}</h3>${files}` + skillsFollowed(SK.word, SK.pdf) + settingsRows(modelToday())),
+    });
+  /** new · 5 · The row at the end of the files: the whole folder, with the word each file's row uses. */
+  const folderRow = ({ v, act = tr("Ripristina…", "Restore…"), off = false, attr = "id=\"folder-row\"" }) =>
+    off
+      ? `<div class="setrow folder-row off">${ic("history")}<span class="grow"><span class="k">${tr("Tutta la cartella", "The whole folder")}</span><span class="v">${v}</span></span></div>`
+      : `<button type="button" class="setrow press folder-row" ${attr}>${ic("history")}<span class="grow"><span class="k">${tr("Tutta la cartella", "The whole folder")}</span><span class="v">${v}</span></span><span class="act">${act}</span></button>`;
+  const BEFORE = () => tr("Com'era prima del tuo ultimo messaggio", "As it was before your last message");
+  const earlier = () => keptSub(tr("Versione precedente", "Earlier version"));
+
+  const viewClean = () => {
+    if (is("setting", "confirm", "after", "empty")) return { main: settingsPage(), settings: true, over: is("confirm") ? freeCard() : "" };
+    // Today a file the AI asked to replace keeps its earlier version. The deleted one went to the Trash through its card.
+    const files = is("kept")
+      ? fileline("proposta-ferraris.docx", { sub: earlier(), action: restoreBtn() }) + fileline("proposta-ferraris-2027.pdf")
+      : // new · 4 · the earlier version is gone, so the row says so and has no Restore
+        fileline("proposta-ferraris.docx", { sub: keptSub(tr("Versione precedente eliminata", "Earlier version removed")) }) + fileline("proposta-ferraris-2027.pdf");
+    return { main: updateTask({ files, checked: is("gone") }), recent: "update", marks: is("gone") ? { update: "none" } : {} };
+  };
+
+  const viewUndo = () => {
+    const b = S.variant === "b";
+    const done = is("done");
+    const big = is("toobig");
+    const running = is("running");
+    const expired = is("expired");
+    const deleted = keptSub(tr("Eliminato dall'AI", "Deleted by the AI"));
+    let files;
+    if (running) files = `<p class="empty">${tr("I file che crea compariranno qui.", "The files it makes will show up here.")}</p>`;
+    else if (done)
+      files =
+        fileline("proposta-ferraris.docx", { sub: keptSub(tr("Ripristinata", "Restored")) }) +
+        fileline("listino-2026.xlsx", { sub: keptSub(tr("Ripristinato", "Restored")) }) +
+        fileline("proposta-ferraris-2027.pdf", { sub: keptSub(tr("Nel Cestino", "In the Trash")), pick: false });
+    else if (expired)
+      files = fileline("proposta-ferraris.docx", { sub: keptSub(tr("Versione precedente eliminata", "Earlier version removed")) }) + fileline("listino-2026.xlsx", { sub: deleted, pick: false }) + fileline("proposta-ferraris-2027.pdf");
+    else if (big)
+      // Without the folder's copy: Restore only where the AI asked first, and nothing for a file it deleted by itself.
+      files = fileline("proposta-ferraris.docx", { sub: earlier(), action: restoreBtn() }) + fileline("listino-2026.xlsx", { sub: deleted, pick: false }) + fileline("proposta-ferraris-2027.pdf");
+    else files = fileline("proposta-ferraris.docx", { sub: earlier(), action: restoreBtn() }) + fileline("listino-2026.xlsx", { sub: deleted, action: restoreBtn(), pick: false }) + fileline("proposta-ferraris-2027.pdf");
+    // new · 5 · A: the row under the files. B has the same action under the answer instead.
+    if (running) files += b ? "" : folderRow({ v: tr("Potrai ripristinarla quando l'attività si ferma", "You can restore it when the task stops"), off: true });
+    else if (big) files += folderRow({ v: tr("Non si può ripristinare: la cartella pesa 38 GB, troppo per copiarla prima di ogni messaggio.", "It can't be restored: the folder is 38 GB, too large to copy before each message."), off: true });
+    else if (expired) files += folderRow({ v: tr("Non si può più ripristinare: le versioni precedenti di questa attività sono state eliminate.", "It can no longer be restored: this task's earlier versions have been removed."), off: true });
+    else if (done) files += b ? "" : folderRow({ v: tr(`Ripristinata com'era alle ${AT}`, `Restored as it was at ${AT}`), act: tr("Annulla", "Undo"), attr: "data-undo-back" });
+    else if (!b) files += folderRow({ v: BEFORE() });
+    const undoB = `<button type="button" class="tbtn undo" ${done ? "data-undo-back" : 'id="folder-row"'}>${ic("history")}${done ? tr("Annulla il ripristino", "Undo the restore") : tr("Ripristina la cartella…", "Restore the folder…")}</button>`;
+    const col = done ? turnNote([`Hai ripristinato la cartella com'era alle ${AT}. Le modifiche di questa risposta ai file sono annullate.`, `You restored the folder as it was at ${AT}. This answer's changes to the files are undone.`]) : "";
+    const main = updateTask({ files, col, running, checked: expired, extra: b && !big ? undoB : "" });
+    const changed = is("changed");
+    let over = "";
+    if (is("list", "changed"))
+      over = card({
+        id: "undo",
+        danger: true,
+        title: tr(`Ripristinare la cartella com'era alle ${AT}?`, `Restore the folder as it was at ${AT}?`),
+        lede: tr("Torna indietro quello che l'AI ha fatto ai file dopo il tuo ultimo messaggio. La conversazione resta, e dopo puoi annullare.", "What the AI did to the files after your last message goes back. The conversation stays, and you can undo this afterwards."),
+        yes: tr("Ripristina la cartella", "Restore the folder"),
+        groups: [
+          { k: tr("Tornano com'erano", "Go back to how they were"), cls: "back", icon: "history", items: [...(changed ? [] : [did("proposta-ferraris.docx", tr("modificato dall'AI", "changed by the AI"))]), did("listino-2026.xlsx", tr("eliminato dall'AI", "deleted by the AI"))] },
+          { k: tr("Vanno nel Cestino", "Go to the Trash"), cls: "goes", icon: "delete-2", items: [did("proposta-ferraris-2027.pdf", tr("creato dall'AI", "made by the AI"))] },
+          ...(changed ? [{ k: tr("Restano come sono", "Stay as they are"), cls: "stays", icon: "check", items: [did("proposta-ferraris.docx", tr("l'hai modificato tu alle 15:20, dopo l'AI", "you changed it at 15:20, after the AI"))] }] : []),
+        ],
+      });
+    return { main, over, recent: "update", marks: running ? { update: "run" } : expired ? { update: "none" } : {} };
+  };
+
+  // ----- A line about what a button does outside the mockup.
+  const SAY = {
+    same: ["Questo c'è già oggi e non cambia.", "This exists today and doesn't change."],
+    opentask: ["Apre l'attività, come oggi.", "Opens the task, as today."],
+    taskmenu: ["Apre il menu dell'attività, che è quello del sistema. Lo vedi in «3 · Nel menu dell'attività».", "Opens the task's menu, which is the system's. See it in \"3 · In the task's menu\"."],
+    skillrow: ["Apre il menu delle skill, come oggi. La riga del modello qui sopra diventa come questa.", "Opens the skills menu, as today. The model's row above becomes like this one."],
+    restore: ["Rimette la versione precedente di questo file, come oggi.", "Puts this file's earlier version back, as today."],
+    undofile: ["Rimette la versione dell'AI di questo file, come oggi.", "Puts the AI's version of this file back, as today."],
+    fast: ["Sceglie Veloce allo stesso modo. Prova con Approfondito.", "Picks Fast in the same way. Try Thorough."],
+    luna: ["Sceglie GPT-6 Luna, sulla stessa AI: la conversazione continua com'è.", "Picks GPT-6 Luna, on the same AI: the conversation carries on as it is."],
+    otherclaude: ["Sceglie questo modello di Claude. Prova con Claude Sonnet 5.5.", "Picks this Claude model. Try Claude Sonnet 5.5."],
+    level: ["Cambia il ragionamento del modello scelto, dal prossimo messaggio.", "Changes the chosen model's reasoning, from the next message."],
+    answer: ["Risponde alla domanda, come oggi.", "Answers the question, as today."],
+    settingsnav: ["Questa pagina delle Impostazioni non cambia in questo round.", "This Settings page doesn't change in this round."],
+    otherproject: ["Sposterebbe l'attività in questo progetto. Prova con Alpi Logistica.", "It would move the task to this project. Try Alpi Logistica."],
+    newproject: ["Apre la scheda «Nuovo progetto», come oggi, e poi sposta l'attività lì.", "Opens the \"New project\" card, as today, and then moves the task there."],
+    reveal: ["Mostra il file nella cartella del progetto.", "Shows the file in the project's folder."],
+    limit: ["Il limite vale dalla prossima pulizia.", "The limit counts from the next clean-up."],
+  };
+  let sayTimer = 0;
+  const say = (key) => {
+    const el = $("#say");
+    el.textContent = tr(...SAY[key]);
+    el.hidden = false;
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(() => (el.hidden = true), 3400);
+  };
+
+  // ----- Moving between states.
+  /** Opens a state as its button and its link show it. `keep`: what stays of the mockup's own state. */
+  function go(feature, state, keep = {}) {
+    if (!FEATURES[feature]?.[state]) state = first(feature);
+    // A and B are two drawings of one feature, so another feature starts from A.
+    if (feature !== S.feature || !HAS_B.includes(feature)) S.variant = "a";
+    if (S.variant === "b" && ONLY_A[feature]?.includes(state)) state = "all";
+    S.feature = feature;
+    S.state = state;
+    M = { ...fresh(), ...keep };
+    if (feature === "ask" && state !== "setting" && state !== "today") M.askOn = true;
+    render();
+  }
+
+  function render() {
+    const view = { model: viewModel, ask: viewAsk, move: viewMove, clean: viewClean, undo: viewUndo }[S.feature]();
+    const on = new Set([S.feature, `var-${S.variant}`, `lvl-${level()}`]);
+    const any = (list) => list.split(" ").some((token) => on.has(token));
+    for (const el of $$("[data-show]")) el.hidden = !any(el.dataset.show);
+    for (const el of $$("[data-hide]")) el.hidden = any(el.dataset.hide);
+
+    $("#say").hidden = true;
+    document.documentElement.dataset.theme = S.theme;
+    document.documentElement.lang = S.lang;
+    document.body.classList.toggle("bare", S.bare);
+    for (const el of $$("[data-en], [data-en-title], [data-en-aria-label], [data-en-placeholder]")) paint(el);
+    $("#main").innerHTML = view.main;
+    $("#over").innerHTML = view.over ?? "";
+    paintRecents(view.recent, view.marks);
+    $("#open-settings").classList.toggle("on", !!view.settings);
+    icons();
+    chrome();
+    fit();
+    // After the layout is final: a conversation stays at its end, as in the app, and a menu sits under its button.
+    const conv = $("#conv");
+    const note = conv && $(".turn-note", conv);
+    if (conv) conv.scrollTop = note ? Math.min(conv.scrollHeight, note.offsetTop - 150) : conv.scrollHeight;
+    place();
+  }
+  /** Puts the open menu under its button, and the system's menu beside the row it was opened on. */
+  function place() {
+    const win = $("#win").getBoundingClientRect();
+    const k = 1280 / win.width;
+    const at = (el) => {
+      const r = el.getBoundingClientRect();
+      return { left: (r.left - win.left) * k, right: (r.right - win.left) * k, top: (r.top - win.top) * k, bottom: (r.bottom - win.top) * k };
+    };
+    const menu = $("#menu");
+    if (menu) {
+      const anchor = $(menu.dataset.anchor);
+      const a = at(anchor);
+      const w = menu.offsetWidth;
+      if (menu.dataset.side === "left") {
+        // Beside the panel, level with its row and moved up as far as it needs to stay whole: the model's menu is
+        // taller than the room under a row that sits halfway down the window.
+        const h = menu.offsetHeight;
+        menu.style.left = `${at(anchor.closest(".rp")).left - w - 8}px`;
+        menu.style.top = `${Math.max(52, Math.min(800 - h - 10, (a.top + a.bottom) / 2 - h / 2))}px`;
+      } else {
+        const top = a.bottom + 4;
+        menu.style.top = `${top}px`;
+        menu.style.left = `${Math.max(8, Math.min(1280 - w - 8, menu.dataset.align === "end" ? a.right - w : a.left))}px`;
+        menu.style.maxHeight = `${800 - top - 10}px`;
+      }
+    }
+    const native = $("#native");
+    if (native) {
+      const row = at($(`[data-rec="${native.dataset.under}"]`));
+      native.style.left = `${row.left + 150}px`;
+      native.style.top = `${row.top + 18}px`;
+      const sub = $("#native-sub");
+      const hl = at($(".hl", native));
+      sub.style.left = `${row.left + 150 + native.offsetWidth - 3}px`;
+      sub.style.top = `${hl.top - 5}px`;
+    }
+  }
+  /** The page around the window: which buttons are on, and the link. */
+  function chrome() {
+    for (const b of $$("[data-tab]")) b.classList.toggle("on", b.dataset.tab === S.feature);
+    // On a phone the tabs scroll sideways, so the open one is brought into view.
+    const tab = $("[data-tab].on");
+    if (tab) $("#tabs").scrollLeft = tab.offsetLeft - $("#tabs").offsetLeft - 40;
+    for (const b of $$("[data-lang]")) b.classList.toggle("on", b.dataset.lang === S.lang);
+    for (const b of $$("[data-theme-set]")) b.classList.toggle("on", b.dataset.themeSet === S.theme);
+    for (const b of $$("[data-variant]")) b.classList.toggle("on", b.dataset.variant === S.variant);
+    for (const b of $$(".mk-chips [data-go]")) b.classList.toggle("on", b.dataset.go === `${S.feature}:${S.state}`);
+    const extra = [...(S.variant === "a" ? [] : [S.variant]), ...(S.bare ? ["bare"] : [])];
+    history.replaceState(null, "", `#${[S.feature, S.state, S.lang, S.theme, ...extra].join("/")}`);
+  }
+  // The window keeps its size and shrinks to fit the page, down to 68%; under that it scrolls sideways.
+  function fit() {
+    const win = $("#win");
+    const scroll = $(".mk-scroll");
+    const k = S.bare ? 1 : Math.max(Math.min(1, scroll.clientWidth / 1280), 0.68);
+    win.style.zoom = k;
+    $(".mk-stage").style.width = `${1280 * k}px`;
+    scroll.scrollLeft = (1280 * k - scroll.clientWidth) * (config().x ?? 0.5);
+  }
+  addEventListener("resize", () => (fit(), place()));
+
+  // ----- Clicks.
+  const CLICKS = "[data-tab], [data-lang], [data-theme-set], [data-variant], [data-go], [data-say], [data-pick], [data-close], [data-yes], [data-move-to], [data-undo-back], [data-toast-close], #model-row, #send, #ask-switch, #free-btn, #move-btn, #folder-row, #open-settings";
+  /** Where a state goes when its menu or card is closed. */
+  const CLOSED = { menu: "panel", all: "panel", expert: "panel", pick: "bar", native: "bar", confirm: "bar", clash: "bar", list: "entry", changed: "entry" };
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest(CLICKS);
+    // A click anywhere else closes the open menu, as in the app.
+    if (($("#menu") || $("#native")) && !e.target.closest("#menu, .mk-native, #model-row, #move-btn, .mk-bar, .mk-chips")) return go(S.feature, S.feature === "clean" ? "setting" : CLOSED[S.state]);
+    if (!el || el.disabled || el.getAttribute("aria-disabled") === "true") return;
+    if (el.dataset.tab) return go(el.dataset.tab, first(el.dataset.tab));
+    if (el.dataset.lang) return void ((S.lang = el.dataset.lang), go(S.feature, S.state, M));
+    if (el.dataset.themeSet) return void ((S.theme = el.dataset.themeSet), render());
+    if (el.dataset.variant) return void ((S.variant = el.dataset.variant), go(S.feature, S.state, M));
+    if (el.dataset.go) return go(...el.dataset.go.split(":"));
+    if (el.dataset.say) return say(el.dataset.say);
+    if (el.id === "open-settings") return go("ask", "setting");
+
+    // 1 · The model's row, its menu, and the message that uses the new model.
+    if (el.id === "model-row") return go("model", is("menu", "all", "expert") ? "panel" : "menu");
+    if (el.dataset.pick) return go("model", { all: "all", back: "menu", balanced: "panel", thorough: "picked", claude: "other" }[el.dataset.pick]);
+    if (el.id === "send" && S.feature === "model") return go("model", is("other") ? "othersent" : "sent");
+    // 2 · The switch.
+    if (el.id === "ask-switch") return go(S.feature, S.feature === "ask" ? (M.askOn ? "setting" : "on") : S.state, { ...M, askOn: !M.askOn });
+    // 3 · The move.
+    if (el.id === "move-btn") return go("move", is("pick") ? "bar" : "pick");
+    if (el.dataset.moveTo !== undefined) return go("move", "confirm");
+    if (el.dataset.toastClose !== undefined) return void ((M.toast = false), render());
+    // 4 · Free up space.
+    if (el.id === "free-btn") return go("clean", "confirm", M);
+    // 5 · The whole folder.
+    if (el.id === "folder-row") return go("undo", "list");
+    if (el.dataset.undoBack !== undefined) return go("undo", "entry");
+    // The app's card: its two buttons and a click beside it.
+    if (el.dataset.close !== undefined) return go(S.feature, S.feature === "clean" ? "setting" : CLOSED[S.state], M);
+    if (el.dataset.yes) return go(S.feature, { move: "done", free: "after", undo: "done" }[el.dataset.yes], M);
+  });
+  // 4 · The two limits.
+  document.addEventListener("change", (e) => {
+    const input = e.target.closest(".choice input");
+    if (!input) return;
+    M[input.name] = input.value;
+    render();
+    say("limit");
+  });
+  // The reply box: its hint goes when there's text, and Send comes on.
+  document.addEventListener("input", (e) => {
+    if (e.target.id !== "reply") return;
+    const has = !!e.target.textContent.trim();
+    $(".md-placeholder", e.target.closest(".md-body")).hidden = has;
+    $("#send").disabled = !has;
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && CLOSED[S.state]) go(S.feature, S.feature === "clean" ? "setting" : CLOSED[S.state], M);
+    if (e.key === "Enter" && !e.shiftKey && e.target.id === "reply") {
+      e.preventDefault();
+      $("#send").click();
+    }
+  });
+
+  // ----- Start from the link: #feature/state/language/theme, then "b" for the other layout and "bare" for the window
+  // alone.
+  const fromLink = () => {
+    const [feature, state, ...rest] = location.hash.slice(1).split("/");
+    if (rest.includes("en") || rest.includes("it")) S.lang = rest.includes("en") ? "en" : "it";
+    if (rest.includes("dark") || rest.includes("light")) S.theme = rest.includes("dark") ? "dark" : "light";
+    const f = FEATURES[feature] ? feature : "model";
+    S.feature = f;
+    S.variant = rest.includes("b") && HAS_B.includes(f) ? "b" : "a";
+    S.bare = rest.includes("bare");
+    go(f, state);
+  };
+  // A link pasted into the same tab changes only the hash, so the page follows it without a reload.
+  addEventListener("hashchange", fromLink);
+  fromLink();
+</script>
+</body>
+</html>
