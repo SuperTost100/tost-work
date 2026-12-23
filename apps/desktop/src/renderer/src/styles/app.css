@@ -1973,11 +1973,14 @@ textarea {
   background: var(--paper);
   overflow: hidden;
 }
+.rp,
+.wc {
+  container: panel / inline-size;
+}
 .rp {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  container: panel / inline-size;
 }
 .rp .body {
   padding: 6px 16px 16px;
@@ -2206,6 +2209,41 @@ textarea {
     margin-left: 22px;
   }
 }
+/* A file's buttons go under its name when they'd leave it too little room, in line with it: one button in a narrow
+   panel, and two, as a quick edit's Restore and Open, in most. */
+@container panel (max-width: 260px) {
+  .fileline:has(> .tbtn) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .fileline:has(> .tbtn) > .grow {
+    flex: 1 0 calc(100% - 42px);
+  }
+  .fileline > .grow + .tbtn {
+    margin: 0 0 0 36px;
+    padding: 0 6px;
+  }
+  /* Both fit on one line in the narrowest panel, in Italian too. */
+  .fileline > .tbtn + .tbtn {
+    margin: 0 0 0 -8px;
+    padding: 0 6px;
+  }
+  .fileline > .tbtn + .tbtn .ic {
+    display: none;
+  }
+}
+@container panel (max-width: 340px) {
+  .fileline:has(> .tbtn + .tbtn) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .fileline:has(> .tbtn + .tbtn) > .grow {
+    flex: 1 0 calc(100% - 42px);
+  }
+  .fileline:has(> .tbtn + .tbtn) > .grow + .tbtn {
+    margin: 0 0 0 36px;
+  }
+}
 .setrow .act:hover {
   background: var(--hover);
   color: var(--ink);
@@ -2220,6 +2258,54 @@ textarea {
   color: inherit;
   text-align: left;
   cursor: pointer;
+}
+/* The whole folder, after the task's files (#31). Its line can be a reason, so it's read whole. */
+.rp .setrow.folder-row {
+  margin-top: 4px;
+  border-top: 1px solid var(--line-2);
+  border-bottom: 0;
+}
+/* In a narrow panel the button goes under the text, which would get a few letters a line next to it. */
+.rp .setrow.folder-row {
+  flex-wrap: wrap;
+}
+.setrow.folder-row .grow {
+  flex: 1 1 104px;
+}
+.setrow.folder-row .act {
+  margin-left: auto;
+}
+.setrow.folder-row .v {
+  white-space: normal;
+  line-height: 1.4;
+}
+.setrow.folder-row.off .k {
+  color: var(--t2);
+}
+.setrow.folder-row.off > .ic {
+  color: var(--t3);
+}
+/* A line across the conversation for something the user did there that isn't a message. */
+.turn-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 26px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--t3);
+  text-align: center;
+}
+.turn-note::before,
+.turn-note::after {
+  content: "";
+  flex: 1;
+  min-width: 24px;
+  height: 1px;
+  background: var(--line);
+}
+.turn-note span {
+  max-width: 430px;
 }
 .chk .act {
   font-size: 13px;
@@ -6990,12 +7076,23 @@ progress.upbar::-webkit-progress-value {
 .resetmodal .fate .gone .fic {
   color: var(--t3);
 }
-.resetmodal .fate .moves .fic {
+.resetmodal .fate .moves .fic,
+.resetmodal .fate .back .fic {
   color: var(--t2);
 }
 /* The card that moves a quick edit into a project has two or three lists, each a group of its own. */
 .resetmodal .fate > .fate + .fate {
   margin-top: 8px;
+}
+/* What became of a file, after its name. */
+.resetmodal .fate .fl span i {
+  font-style: normal;
+  color: var(--t3);
+}
+/* The card for the whole folder: a run can change many files, so its list scrolls and the buttons stay in view. */
+.foldermodal .fate {
+  max-height: min(380px, calc(100vh - 320px));
+  overflow-y: auto;
 }
 .resetmodal .fate .fl > span {
   min-width: 0;

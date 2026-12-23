@@ -819,6 +819,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           api={api}
           task={task}
           project={project}
+          folderBusy={tasks.some((t) => t.id !== task.id && t.workdir === task.workdir && t.status === "running")}
           debug={current.debug}
           onAnswer={(answers, files) =>
             claudeGate({ taskId: task.id }, () => api.tasks.answer(task.id, answers, files)).then(

@@ -9,6 +9,9 @@ import type {
   Decision,
   EngineEvent,
   FileChange,
+  FolderCopy,
+  FolderFailure,
+  FolderPlan,
   KeptCopy,
   Project,
   Task,
@@ -20,6 +23,7 @@ import {
   answersText,
   BRIEF_MAX,
   busyStatus,
+  lastInstruction,
   questionItems,
   toReview,
 } from "../../shared/model";
@@ -46,7 +50,8 @@ import type { Store } from "../store/store";
 import { CliTooOld, SandboxNotReady, StartsHeld, UserError, userMessage } from "../userError";
 import { noteText } from "./activity";
 import type { Engine } from "./engine";
-import { folderThere, sameAsCopies, untilStop } from "./listing";
+import { folderThere, sameAsCopies, takesLong, untilStop } from "./listing";
+import { byRival, overlap, type Snapshots, Watch, type Work } from "./snapshots";
 
 /**
  * Throws when a project task's folder isn't there any more, or isn't a folder, which happens when it was moved or
@@ -155,6 +160,20 @@ export const RESUME_PROMPT =
 export const RESUME_HANDED =
   "Note from Tost Work: it closed before the user's last request in the record was finished. Check in the folder what was already done, then finish that request.";
 
+/**
+ * What the agent hears with the user's next message after they put the folder back. It names no "you", because the
+ * agent that hears it may have just taken the task over from the one that did the work.
+ */
+export const FOLDER_RESTORED_NOTE = (left: string[] = [], platform = process.platform) =>
+  `Since the last answer the user had Tost Work put the task's folder back as it was before their previous message. What the task changed or deleted after that message is as it was before, and what it made is in the ${trashName(platform)}.${left.length ? ` These stayed as they were before the restore: ${left.slice(0, 50).join(", ")}${left.length > 50 ? `, and ${left.length - 50} more` : ""}.` : ""} Look at the folder again before relying on any of those files, and don't redo that work unless the user asks.`;
+
+/** The task's files once its last message's changes are undone: as they were listed before that message. */
+function rolledBack(task: Task, folder: FolderCopy): FileChange[] {
+  const { back = [], trashed = [] } = folder.restored ?? {};
+  const undone = (path: string) => back.includes(path) || trashed.some((t) => t === path || inside(t, path));
+  return task.files.flatMap((f) => (undone(f.path) ? folder.files.filter((was) => was.path === f.path) : [f]));
+}
+
 /** A line in the app's debug log. */
 export type AppLog = (level: "info" | "warn" | "error", message: string, detail?: unknown) => void;
 
@@ -194,6 +213,12 @@ export class TaskRunner {
   private starting = new Set<string>();
   /** Starts on their way: reading their AI's defaults or copying their files, with their task not made or saved yet. */
   private preparing = new Set<Promise<unknown>>();
+  /** What is known of who changed each folder, for the runs now and those that overlapped them, the latest last. */
+  private watches: { taskId: string; watch: Watch }[] = [];
+  /** The folders being put back, by task: a run in the same folder waits for them. */
+  private restoringFolders = new Map<string, { folder: string; done: Promise<void> }>();
+  /** What a run or a restore that was cut short left to work out, by task. */
+  private settling = new Map<string, Promise<boolean>>();
 
   constructor(
     private store: Store,
@@ -213,6 +238,8 @@ export class TaskRunner {
      * the data. It holds new tasks, runs and jobs alike (see prepareStart).
      */
     private held: () => MessageKey | null = () => null,
+    /** The copies of the folders before each message. Null where there are none, as in most tests. */
+    private snapshots: Snapshots | null = null,
   ) {}
 
   private refuseHeld(): void {
@@ -328,6 +355,9 @@ export class TaskRunner {
     const carried = (this.unconfirmed.get(taskId) ?? []).filter((u) => u.next);
     let release = () => {};
     this.ended.set(taskId, new Promise<void>((resolve) => (release = resolve)));
+    const watch = new Watch(workdir);
+    // Whether what the run changed in the folder is worked out.
+    let settled = true;
     try {
       this.refuseHeld();
       this.mayRun(task);
@@ -361,14 +391,36 @@ export class TaskRunner {
       const checked =
         task.projectId === null ||
         (await untilStop(taskFolderThere(workdir, project, controller.signal), controller.signal));
+      // Before the engine, so before anything the agent changes. Null when Stop came first.
+      const copied = checked ? await this.copyFolder(taskId, watch, controller.signal) : null;
       // The run never started, so a task stopped by quitting keeps its mark and Resume stays on it.
-      if (!checked) task = this.save(applyEvent(this.mustGet(taskId), { type: "stopped" }, this.now()));
-      const events = checked ? this.engine.run({ task, project, workdir, followUp, signal: controller.signal }) : [];
+      if (!copied) task = this.save(applyEvent(this.mustGet(taskId), { type: "stopped" }, this.now()));
+      else {
+        task = this.mustGet(taskId);
+        settled = !task.folder?.dir;
+        // In front, because an AI that takes the task over finds the user's message at the end (handover.ts).
+        if (task.folderBackUntold && followUp !== null)
+          followUp = `${FOLDER_RESTORED_NOTE(task.folderBackUntold)}\n\n${followUp}`;
+      }
+      const byAnother = (path: string, since: number) =>
+        byRival(watch.work, this.rivals(taskId, watch.work), path, since);
+      const events = copied
+        ? this.engine.run({ task, project, workdir, followUp, signal: controller.signal, byAnother })
+        : [];
       for await (const sent of events) {
         for (const u of carried.splice(0)) u.next = false;
+        // From here the AI has the message, and the note in front of it. A run that fails before that tells no one.
+        if ((sent.type === "session" || sent.type === "done") && this.mustGet(taskId).folderBackUntold) {
+          const { folderBackUntold: _told, ...rest } = this.mustGet(taskId);
+          this.save(rest);
+        }
+        if (this.watched(taskId, watch, sent)) continue;
         // The run's files are settled by now, and the task still shows as running while they're checked.
         if (sent.type === "done" || sent.type === "failed" || sent.type === "stopped")
           await this.unlistUnchanged(taskId, controller.signal);
+        // A stopped task shows as stopped at once, and its folder is looked at after.
+        if (sent.type === "done" || sent.type === "failed")
+          settled = await this.settleFolder(taskId, watch, controller.signal);
         // A reply already waits for the next run, so this run's end isn't the task's: it stays running.
         if (sent.type === "done" && this.queued.has(taskId)) continue;
         // The user answered or decided while the agent was still writing its last words. Those words were written
@@ -441,6 +493,9 @@ export class TaskRunner {
             ...replay,
           });
     } finally {
+      if (!settled) await this.settleFolder(taskId, watch);
+      watch.end();
+      this.forgetWatches(taskId);
       this.running.delete(taskId);
       this.drafts.delete(taskId);
       this.ended.delete(taskId);
@@ -669,6 +724,10 @@ export class TaskRunner {
     // The old review checked the old brief, so it goes until the agent writes a new one. The new run's work hasn't
     // been looked at yet either.
     const { reviewedAt: _reviewed, ...rest } = task;
+    // The line that says the folder was put back stays in the conversation, above this message.
+    const { restored } = task.folder ?? {};
+    const left = restored?.failed?.map((f) => f.path);
+    const folderBack = restored && task.folder ? { to: task.folder.at, ...(left ? { left } : {}) } : null;
     return this.save({
       ...rest,
       review: null,
@@ -676,7 +735,14 @@ export class TaskRunner {
       attachments: joined(task.attachments, files),
       messages: [
         ...task.messages,
-        { from: "user", text, at, followUp: true, ...(files.length ? { attachments: files } : {}) },
+        {
+          from: "user",
+          text,
+          at,
+          followUp: true,
+          ...(files.length ? { attachments: files } : {}),
+          ...(folderBack ? { folderBack } : {}),
+        },
       ],
       updatedAt: at,
     });
@@ -692,6 +758,7 @@ export class TaskRunner {
     if (!approval) throw new UserError("error.noDecision");
     if (this.deciding.has(taskId)) throw new UserError("error.deciding");
     if (this.restoring.has(taskId)) throw new UserError("error.waitRestore");
+    this.checkFolderFree(task);
     // A delete has no new name to save under, so dropping the change is the same as keeping the files.
     const choice: Decision = approval.action === "delete" && decision === "discard" ? "refuse" : decision;
     const allow = choice === "allow";
@@ -699,6 +766,9 @@ export class TaskRunner {
     try {
       const kept: KeptCopy[] = [];
       const trashed: string[] = [];
+      // What the user allowed is the agent's change, so putting the folder back undoes it.
+      const working = this.watchOf(taskId);
+      const deleted = working ?? new Watch(task.workdir);
       // Files in the Trash are gone from the task too, whatever the engine reports next, and even after a Stop. A file
       // with a kept copy is listed as changed straight away, so its earlier version can be restored even when the
       // agent never reports the file, or reports it as new.
@@ -718,8 +788,12 @@ export class TaskRunner {
             try {
               if (approval.action === "delete") {
                 await this.guard.trash(task, path);
+                deleted.name(path);
                 trashed.push(path);
-              } else kept.push(await this.guard.keep(task, path, "overwrite"));
+              } else {
+                kept.push(await this.guard.keep(task, path, "overwrite"));
+                working?.name(path);
+              }
             } catch (err) {
               // A file that isn't there has nothing to delete or keep a copy of: the decision still holds for it. One
               // the task made is recorded as deleted, so the task stops listing a file that's gone.
@@ -745,6 +819,13 @@ export class TaskRunner {
           throw err;
         }
       }
+      if (trashed.length && !this.running.has(taskId)) {
+        // The run that asked is over, so what it changed is worked out by now, or is first.
+        await this.settleLeft(taskId);
+        deleted.end();
+        this.watches.push({ taskId, watch: deleted });
+        await this.settleFolder(taskId, deleted);
+      }
       const listed = new Map(kept.map(({ path }) => [path, this.mustGet(taskId).files.find((f) => f.path === path)]));
       const current = record(this.mustGet(taskId));
       // Stop can land while the copies or the Trash are being done. Then the task stays as it is, with the copies
@@ -755,6 +836,7 @@ export class TaskRunner {
       this.log("info", `Task ${taskId}: the user decided "${choice}" on the ${approval.action}`, {
         paths: approval.paths,
       });
+      this.watchOf(taskId)?.carryOn();
       const live = this.engine.decide(taskId, approval.id, choice);
       if (kept.length) {
         const waiting = this.unconfirmed.get(taskId) ?? [];
@@ -807,11 +889,18 @@ export class TaskRunner {
     }
   }
 
+  /** Throws while another task's folder restore is at work on the same files, which it has copied and checked by then. */
+  private checkFolderFree(task: Task): void {
+    if ([...this.restoringFolders.values()].some((r) => overlap(r.folder, task.workdir)))
+      throw new UserError("error.folderBusy");
+  }
+
   /** Puts back the newest kept copy of a file. The version it replaces is kept too, so restoring can be undone. */
   async restore(taskId: string, path: string): Promise<Task> {
     const task = this.mustGet(taskId);
     if (this.running.has(taskId)) throw new UserError("error.waitFinishRestore");
     if (this.restoring.has(taskId)) throw new UserError("error.restoring");
+    this.checkFolderFree(task);
     // It would save the task again after its project's records are gone.
     if (task.projectId && this.removing.has(task.projectId)) throw new UserError("error.projectRemoving");
     // Stop can end the run while a decision still copies or trashes files; the restore waits for it.
@@ -837,10 +926,325 @@ export class TaskRunner {
       await this.guard.restore(task, latest);
       // Read the task again: it may have changed while the files were copied.
       const fresh = this.mustGet(taskId);
-      const kept = current ? [...(fresh.kept ?? []), current] : (fresh.kept ?? []);
-      return this.save({ ...fresh, kept, updatedAt: this.now() });
+      if (current) return this.save({ ...fresh, kept: [...(fresh.kept ?? []), current], updatedAt: this.now() });
+      // The file was gone, so it's simply back: there's nothing an Undo could bring back in its place.
+      return this.save({
+        ...fresh,
+        kept: fresh.kept?.map((k) => (k.copy === latest.copy ? { ...k, back: true } : k)),
+        files: fresh.files.map((f) => (f.path === path && f.kind === "delete" ? { ...f, kind: "update" } : f)),
+        updatedAt: this.now(),
+      });
     } finally {
       this.restoring.delete(taskId);
+    }
+  }
+
+  /** The notes of the task's run, while it works. */
+  private watchOf(taskId: string): Watch | undefined {
+    return this.running.has(taskId) ? this.watches.findLast((w) => w.taskId === taskId)?.watch : undefined;
+  }
+
+  /** Notes what an event says about who changes the folder. Yes when it says nothing else. */
+  private watched(taskId: string, watch: Watch, event: EngineEvent): boolean {
+    if (event.type === "command") watch.command(event.on, event.at);
+    else if (event.type === "approval") watch.pause();
+    else if (event.type === "withdrawn") watch.carryOn();
+    // A file a command named, which anyone working in the folder can have changed: with another task there, only the
+    // time it changed tells whose it is.
+    else if (event.type === "kept") {
+      if (!this.rivals(taskId, watch.work).length) watch.name(event.copy.path);
+    }
+    // One found by comparing the folder at the end isn't named by the agent: anyone can have changed it.
+    else if (event.type === "file" && !event.unkept && event.change.role === "made") {
+      watch.name(event.change.path);
+      if (event.from) watch.name(event.from);
+    } else return false;
+    this.noteWork(taskId, watch);
+    return event.type === "command";
+  }
+
+  /** The notes being written now, and the run whose notes have changed since. A new run may have begun by then. */
+  private noting = new Map<string, Watch | null>();
+
+  /** Writes a run's notes to disk, so they outlive a crash. One write at a time, and the last one has them all. */
+  private noteWork(taskId: string, watch: Watch): void {
+    const task = this.mustGet(taskId);
+    if (!this.snapshots || !task.folder?.dir) return;
+    if (this.noting.has(taskId)) {
+      this.noting.set(taskId, watch);
+      return;
+    }
+    this.noting.set(taskId, null);
+    this.snapshots
+      .note(task, watch.work)
+      .catch((err: unknown) => this.log("warn", `Task ${taskId}: couldn't note what it changes`, err))
+      .finally(() => {
+        const again = this.noting.get(taskId);
+        this.noting.delete(taskId);
+        // Not for a run that has ended: the task may have a newer copy by now, for another run.
+        if (again && again === this.watchOf(taskId)) this.noteWork(taskId, again);
+      });
+  }
+
+  /** Drops the notes no run can need any more: those of runs that ended before every run still working began. */
+  private forgetWatches(ending: string): void {
+    const working = this.watches.filter((w) => w.watch.work.to === undefined && w.taskId !== ending);
+    const oldest = Math.min(...working.map((w) => w.watch.work.from));
+    this.watches = this.watches.filter(({ watch: { work } }) => work.to === undefined || work.to >= oldest);
+  }
+
+  /** The other tasks' runs in the same folder that were working during this one. */
+  private rivals(taskId: string, work: Work): Work[] {
+    return this.watches
+      .filter((w) => w.taskId !== taskId && overlap(w.watch.work.folder, work.folder))
+      .map((w) => w.watch.work)
+      .filter((w) => w.to === undefined || w.to >= work.from);
+  }
+
+  /**
+   * Copies the task's folder as it is before the agent touches it (#31). A run that carries on with the same message,
+   * as after an answer, keeps going back to before that message. A folder that can't be copied doesn't stop the task:
+   * it says why it can't be restored. No when Stop came first.
+   */
+  private async copyFolder(taskId: string, watch: Watch, signal: AbortSignal): Promise<boolean> {
+    const { snapshots } = this;
+    if (!snapshots || this.mustGet(taskId).projectId === null) return true;
+    // What the last run or restore left unsettled comes first, and so does a restore in the same folder.
+    const busy = [...this.restoringFolders.values()].filter((r) => overlap(r.folder, watch.work.folder));
+    const before = Promise.all([this.settleLeft(taskId), ...busy.map((r) => r.done)]);
+    const ready = await untilStop(before, signal);
+    if (!ready) return false;
+    let task = this.mustGet(taskId);
+    const { folder } = task;
+    // A new copy would replace the only one that can still finish what was cut short.
+    if (folder?.doing && !ready[0]) throw new UserError("error.folderNotAnswering", { folder: task.workdir });
+    if (folder?.restored) {
+      const left = [...(folder.restored.failed ?? []).map((f) => f.path), ...(folder.restored.stays ?? [])];
+      const untold = left.map((path) => (inside(task.workdir, path) ? relative(task.workdir, path) : path));
+      task = this.save({ ...task, files: rolledBack(task, folder), folderBackUntold: untold });
+    }
+    const msg = lastInstruction(task.messages);
+    const at = task.messages[msg]?.at ?? task.createdAt;
+    const carry =
+      !!folder?.dir &&
+      folder.msg === msg &&
+      !folder.removed &&
+      !folder.restored &&
+      !folder.doing &&
+      folder.changed !== undefined &&
+      !(await snapshots.missing(task));
+    const files = carry ? folder.files : task.files;
+    // From here on, so the other tasks in the folder know of this one, and what changes during the copy is looked at.
+    this.watches.push({ taskId, watch });
+    const others = this.store
+      .listAllTasks()
+      .filter((t) => t.id !== taskId && t.workdir === task.workdir)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .flatMap((t) => snapshots.place(t) ?? [])
+      .slice(0, 2);
+    try {
+      const taking = snapshots.take(task, { carry, others, signal });
+      if (await takesLong(taking))
+        this.save(applyEvent(this.mustGet(taskId), { type: "activity", kind: "folder" }, this.now()));
+      const copy = await taking;
+      this.save({ ...this.mustGet(taskId), folder: { msg, at, ...copy, files } });
+      return true;
+    } catch (err) {
+      if (!signal.aborted) throw err;
+      // Nothing has run, so with an earlier message's copy gone there's still nothing to undo.
+      if (!carry) {
+        await snapshots.forget(task).catch((left: unknown) => this.log("warn", "An old copy of a folder stays", left));
+        this.save({ ...this.mustGet(taskId), folder: { msg, at, files, changed: 0 } });
+      }
+      return false;
+    }
+  }
+
+  /**
+   * Works out what the run changed in the folder, once it ended, and gives each file of the user's it changed or
+   * deleted in a way the app couldn't see coming an earlier version of its own. No when it couldn't, as when Stop came
+   * or the folder doesn't answer: the task then can't be restored until `settleLeft` works it out.
+   */
+  private async settleFolder(taskId: string, watch: Watch | Work, signal?: AbortSignal, rivals?: Work[]) {
+    const { snapshots } = this;
+    const work = watch instanceof Watch ? watch.work : watch;
+    try {
+      for (let known = -1; known !== work.named.size; ) {
+        const task = this.mustGet(taskId);
+        if (!snapshots || !task.folder?.dir || task.folder.removed) return true;
+        // A deletion the user allows meanwhile is noted while the folder is compared: then it's compared again.
+        known = work.named.size;
+        const { changed, recovered } = await snapshots.settle(task, work, rivals ?? this.rivals(taskId, work), signal);
+        const latest = this.mustGet(taskId);
+        if (!latest.folder) return true;
+        const had = new Set(recovered.map((r) => r.path));
+        const unkept = latest.unkept?.filter((path) => !had.has(path));
+        const { unkept: _all, ...rest } = latest;
+        this.save({
+          ...rest,
+          ...(unkept?.length ? { unkept } : {}),
+          folder: { ...latest.folder, changed },
+          files: [
+            ...latest.files.filter((f) => !had.has(f.path)),
+            ...recovered.map(({ path, kind }) => ({ path, kind, role: "made" as const })),
+          ],
+          ...(recovered.length ? { kept: [...(latest.kept ?? []), ...recovered.map((r) => r.copy)] } : {}),
+        });
+      }
+      return true;
+    } catch (err) {
+      if (!signal?.aborted) this.log("warn", `Task ${taskId}: couldn't tell what it changed in its folder`, err);
+      return false;
+    }
+  }
+
+  /**
+   * Works out what a run or a restore that was cut short did, as when the app closed during it. Reads only. No when it
+   * couldn't for now, as with a folder on a drive that isn't there.
+   */
+  private settleLeft(taskId: string): Promise<boolean> {
+    const under = this.settling.get(taskId);
+    if (under) return under;
+    const work = this.settleNow(taskId).finally(() => this.settling.delete(taskId));
+    this.settling.set(taskId, work);
+    return work;
+  }
+
+  private async settleNow(taskId: string): Promise<boolean> {
+    const { snapshots } = this;
+    const task = this.mustGet(taskId);
+    const { folder } = task;
+    if (!snapshots || !folder?.dir || folder.removed) return true;
+    try {
+      if (await snapshots.missing(task)) {
+        this.save({ ...task, folder: { ...folder, removed: true } });
+        return true;
+      }
+      if (folder.changed === undefined) {
+        const last = this.watches.findLast((w) => w.taskId === taskId)?.watch.work;
+        const others = last
+          ? undefined
+          : this.store
+              .listAllTasks()
+              .filter((t) => t.id !== taskId && t.folder?.dir && !t.folder.removed && overlap(t.workdir, task.workdir));
+        const noted = await Promise.all((others ?? []).map((t) => snapshots.noted(t)));
+        await this.settleFolder(taskId, last ?? (await snapshots.noted(task)), undefined, others && noted);
+      } else if (folder.doing) {
+        const restored = await snapshots.recover(task);
+        const { doing: _cut, restored: _before, ...rest } = this.mustGet(taskId).folder ?? folder;
+        this.save({ ...this.mustGet(taskId), folder: { ...rest, ...(restored ? { restored } : {}) } });
+      }
+      return true;
+    } catch (err) {
+      this.log("warn", `Task ${taskId}: couldn't tell what was changed in its folder before Tost Work closed`, err);
+      // Notes that a power cut left broken never get better, and mustn't hold the task up for good.
+      return err instanceof SyntaxError;
+    }
+  }
+
+  /** When the app starts: works out what the runs and restores it closed during did to their folders. */
+  async settleFolders(): Promise<void> {
+    for (const { id, folder } of this.store.listAllTasks())
+      if (folder?.dir && !folder.removed && (folder.doing || folder.changed === undefined) && !this.running.has(id))
+        await this.settleLeft(id);
+  }
+
+  /** The task, once its folder can be put back now. Throws the reason when it can't. */
+  private async restorable(taskId: string): Promise<{ task: Task; snapshots: Snapshots }> {
+    const check = () => {
+      const task = this.mustGet(taskId);
+      if (this.running.has(taskId) || this.queued.has(taskId) || busyStatus(task.status))
+        throw new UserError("error.waitFinishRestore");
+      if (this.restoring.has(taskId)) throw new UserError("error.restoring");
+      // It would save the task again after its project's records are gone.
+      if (task.projectId && this.removing.has(task.projectId)) throw new UserError("error.projectRemoving");
+      if (this.deciding.has(taskId)) throw new UserError("error.waitDecision");
+      if (task.folder?.removed) throw new UserError("error.folderRemoved");
+      if (!this.snapshots || !task.folder?.dir || task.folder.msg !== lastInstruction(task.messages))
+        throw new UserError("error.folderNoCopy");
+      // Another task's agent reads and writes the same files, and would take what comes back for its own work.
+      for (const id of new Set([...this.running.keys(), ...this.deciding, ...this.restoring])) {
+        const other = this.store.getTask(id);
+        if (other && overlap(other.workdir, task.workdir)) throw new UserError("error.folderBusy");
+      }
+      return { task, snapshots: this.snapshots };
+    };
+    check();
+    await this.settleLeft(taskId);
+    const ready = check();
+    if (ready.task.folder?.doing || ready.task.folder?.changed === undefined)
+      throw new UserError("error.folderNotAnswering", { folder: ready.task.workdir });
+    return ready;
+  }
+
+  /** Whether another task in the same folder lists the file as changed, and worked since this one's message. */
+  private elsewhere(task: Task): (path: string) => boolean {
+    const others = this.store
+      .listAllTasks()
+      .filter((t) => t.id !== task.id && t.updatedAt > (task.folder?.at ?? "") && overlap(t.workdir, task.workdir));
+    return (path) => others.some((t) => t.files.some((f) => f.path === path && f.role === "made"));
+  }
+
+  /** What putting the folder back would do now, for the card that asks first. */
+  async folderPlan(taskId: string): Promise<FolderPlan> {
+    const { task, snapshots } = await this.restorable(taskId);
+    return snapshots.plan(task, this.elsewhere(task));
+  }
+
+  /** Puts the folder back as it was before the user's last message (#31). The task says what came back and what didn't. */
+  restoreFolder(taskId: string): Promise<Task> {
+    return this.changeFolder(taskId, "restore", async (task, snapshots) => ({
+      restored: await snapshots.restore(task, this.elsewhere(task)),
+    })).then(({ task }) => task);
+  }
+
+  /** Undoes the restore. `stayed` are the files it left alone, with why. */
+  undoFolder(taskId: string): Promise<{ task: Task; stayed: { path: string; why: FolderFailure }[] }> {
+    return this.changeFolder(taskId, "undo", (task, snapshots) => snapshots.undo(task));
+  }
+
+  private async changeFolder(
+    taskId: string,
+    doing: "restore" | "undo",
+    work: (
+      task: Task,
+      snapshots: Snapshots,
+    ) => Promise<{ restored?: FolderCopy["restored"]; stayed?: { path: string; why: FolderFailure }[] }>,
+  ): Promise<{ task: Task; stayed: { path: string; why: FolderFailure }[] }> {
+    const { task, snapshots } = await this.restorable(taskId);
+    const { folder } = task;
+    // A second restore only finishes one that left something behind.
+    if (!folder || (doing === "undo" ? !folder.restored : folder.restored && !folder.restored.failed))
+      throw new UserError("error.folderNoCopy");
+    let release = () => {};
+    this.restoring.add(taskId);
+    this.restoringFolders.set(taskId, {
+      folder: task.workdir,
+      done: new Promise<void>((resolve) => (release = resolve)),
+    });
+    try {
+      // Saved first, so a crash from here on is found when the app starts again.
+      this.save({ ...task, folder: { ...folder, doing } });
+      const { restored, stayed = [] } = await work(task, snapshots);
+      const { doing: _done, restored: _before, ...rest } = this.mustGet(taskId).folder ?? folder;
+      const saved = this.save({
+        ...this.mustGet(taskId),
+        folder: { ...rest, ...(restored ? { restored } : {}) },
+        updatedAt: this.now(),
+      });
+      this.log("info", `Task ${taskId}: ${doing === "undo" ? "the restore was undone" : "the folder was restored"}`, {
+        ...(restored ? { back: restored.back.length, trashed: restored.trashed.length, failed: restored.failed } : {}),
+        ...(stayed.length ? { stayed } : {}),
+      });
+      return { task: saved, stayed };
+    } catch (err) {
+      // What it did before it failed is on disk: the task says so, now or when the folder answers again.
+      await this.settleLeft(taskId);
+      throw err;
+    } finally {
+      this.restoring.delete(taskId);
+      this.restoringFolders.delete(taskId);
+      release();
     }
   }
 
@@ -853,6 +1257,8 @@ export class TaskRunner {
       busyStatus(task.status) ||
       toReview(task) ||
       !!task.interrupted ||
+      // A restore or an undo that was cut short needs its copy until it's known what it did.
+      !!task.folder?.doing ||
       this.running.has(task.id) ||
       this.queued.has(task.id) ||
       this.deciding.has(task.id) ||
@@ -873,8 +1279,14 @@ export class TaskRunner {
     const task = this.store.getTask(taskId);
     if (!task) return true;
     if (this.keepsVersions(task)) return false;
-    if (task.kept?.some((k) => !k.removed && names.has(basename(k.copy))))
-      this.save({ ...task, kept: task.kept.map((k) => (names.has(basename(k.copy)) ? { ...k, removed: true } : k)) });
+    const files = task.kept?.some((k) => !k.removed && names.has(basename(k.copy)));
+    const folder = task.folder?.dir && !task.folder.removed && names.has(task.folder.dir);
+    if (files || folder)
+      this.save({
+        ...task,
+        ...(files ? { kept: task.kept?.map((k) => (names.has(basename(k.copy)) ? { ...k, removed: true } : k)) } : {}),
+        ...(folder && task.folder ? { folder: { ...task.folder, removed: true } } : {}),
+      });
     return true;
   }
 

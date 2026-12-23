@@ -1,18 +1,26 @@
-import { lstat, readdir, rm } from "node:fs/promises";
+import { lstat, readdir, readFile, rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { VersionsCount, VersionsFreed, VersionsSpace } from "../shared/api";
 import type { Settings, Task } from "../shared/model";
 import { GB } from "../shared/sizeText";
 import type { AppLog, TaskRunner } from "./engine/runner";
+import type { Manifest } from "./engine/snapshotHelper";
+import { SNAPSHOT, type Undo } from "./engine/snapshots";
 import type { Store } from "./store/store";
 
-/** One earlier version on disk: a file in `<kept>/<task id>/`. */
+/** One earlier version on disk: a file in `<kept>/<task id>/`, or the copy of the whole folder, which is a folder. */
 export interface Version {
   taskId: string;
   path: string;
   /** When it was kept, in milliseconds. */
   at: number;
-  size: number;
+  /**
+   * The files it's made of, each with its size, by what tells one file on disk from another. Copies of a file that
+   * didn't change between two messages are one file on disk, which goes only with the last version that has it.
+   */
+  parts: Map<string, number>;
+  /** The copy of a folder that was cut short, as by a crash: nothing can be restored from it. */
+  partial?: true;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -33,14 +41,55 @@ export async function versionsIn(keptDir: string): Promise<Version[]> {
     if (!folder.isDirectory()) continue;
     const at = join(keptDir, folder.name);
     for (const entry of (await readdir(at, { withFileTypes: true }).catch(gone)) ?? []) {
-      if (!entry.isFile()) continue;
       const path = join(at, entry.name);
+      if (entry.isDirectory() && SNAPSHOT.test(entry.name)) {
+        found.push({ taskId: folder.name, path, ...(await folderCopy(path)) });
+        continue;
+      }
+      if (!entry.isFile()) continue;
       const info = await lstat(path).catch(gone);
-      if (info) found.push({ taskId: folder.name, path, at: keptAt(entry.name) ?? info.mtimeMs, size: info.size });
+      if (!info) continue;
+      const parts = new Map([[partKey(info.ino, path), info.size]]);
+      found.push({ taskId: folder.name, path, at: keptAt(entry.name) ?? info.mtimeMs, parts });
     }
   }
   return found.sort((a, b) => a.at - b.at);
 }
+
+/** A disk that numbers no files gives them all 0. */
+const partKey = (ino: number | undefined, path: string) => (ino ? String(ino) : path);
+
+/** Whether the copy of a folder has its list, which is written last. */
+const isWhole = async (path: string) => (await lstat(join(path, "manifest.json")).catch(gone)) !== null;
+
+/** What the copy of a folder is made of: its own list, or for one that was cut short, what is on disk. */
+async function folderCopy(path: string): Promise<Pick<Version, "at" | "parts" | "partial">> {
+  const at = Number(SNAPSHOT.exec(basename(path))?.[1]);
+  const files = join(path, "files");
+  const list = await readFile(join(path, "manifest.json"), "utf8").catch(gone);
+  if (list !== null) {
+    const { entries } = JSON.parse(list) as Manifest;
+    // A restore adds copies of what it replaced, for its undo, which only its own list names.
+    const undo = await readFile(join(path, "undo.json"), "utf8").catch(gone);
+    const replaced = undo === null ? [] : (JSON.parse(undo) as Undo).items.flatMap((i) => i.before ?? []);
+    const copies = [...entries, ...replaced].filter((e) => e.blob);
+    return { at, parts: new Map(copies.map((e) => [partKey(e.blobIno, join(files, e.blob ?? "")), e.size])) };
+  }
+  const parts = new Map<string, number>();
+  for (const name of (await readdir(files).catch(gone)) ?? []) {
+    const info = await lstat(join(files, name)).catch(gone);
+    if (info) parts.set(partKey(info.ino, join(files, name)), info.size);
+  }
+  return { at, parts, partial: true };
+}
+
+/** The space these versions take on disk, counting once what they share. */
+export const spaceOf = (versions: Version[]): number => {
+  const parts = new Map(versions.flatMap((v) => [...v.parts]));
+  let size = 0;
+  for (const part of parts.values()) size += part;
+  return size;
+};
 
 /** When a copy was made, from the time its name starts with (guard.ts), or null for a name without one. */
 function keptAt(name: string): number | null {
@@ -59,20 +108,26 @@ export function pastLimits(
   now: number,
 ): Version[] {
   const { days, max } = limits;
-  let left = versions.reduce((sum, v) => sum + v.size, 0);
+  let left = spaceOf(versions);
+  const holders = new Map<string, number>();
+  for (const v of versions) for (const part of v.parts.keys()) holders.set(part, (holders.get(part) ?? 0) + 1);
   const going: Version[] = [];
   for (const v of [...versions].sort((a, b) => a.at - b.at)) {
     const old = days !== null && now - v.at > days * DAY;
     const over = max !== null && left > max;
     if (stays(v) || !(old || over)) continue;
     going.push(v);
-    left -= v.size;
+    for (const [part, size] of v.parts) {
+      const others = (holders.get(part) ?? 1) - 1;
+      holders.set(part, others);
+      if (!others) left -= size;
+    }
   }
   return going;
 }
 
 const count = (versions: Version[]): VersionsCount => ({
-  size: versions.reduce((sum, v) => sum + v.size, 0),
+  size: spaceOf(versions),
   versions: versions.length,
   tasks: new Set(versions.map((v) => v.taskId)).size,
 });
@@ -94,7 +149,7 @@ export class Versions {
     private deps: {
       kept: string;
       store: Pick<Store, "listAllTasks" | "getSettings">;
-      runner: Pick<TaskRunner, "keepsVersions" | "versionsGoing">;
+      runner: Pick<TaskRunner, "keepsVersions" | "versionsGoing" | "isRunning">;
       log: AppLog;
       now?: () => number;
       remove?: (path: string) => Promise<void>;
@@ -112,8 +167,10 @@ export class Versions {
   /** The copies the tasks say are gone, by path: one still on disk couldn't be deleted, and no task can use it. */
   private left(): (version: Version) => boolean {
     const gone = new Set<string>();
-    for (const t of this.deps.store.listAllTasks())
+    for (const t of this.deps.store.listAllTasks()) {
       for (const k of t.kept ?? []) if (k.removed) gone.add(join(this.deps.kept, t.id, basename(k.copy)));
+      if (t.folder?.removed && t.folder.dir) gone.add(join(this.deps.kept, t.id, t.folder.dir));
+    }
     return ({ path }) => gone.has(path);
   }
 
@@ -123,7 +180,9 @@ export class Versions {
     const left = this.left();
     const open = new Map<string, boolean>();
     return (version) => {
-      const { taskId } = version;
+      const { taskId, partial } = version;
+      // Of no use to anyone, unless it's being made right now.
+      if (partial) return this.deps.runner.isRunning(taskId);
       const task = tasks.get(taskId);
       if (!task || left(version)) return false;
       if (!open.has(taskId)) open.set(taskId, this.deps.runner.keepsVersions(task));
@@ -137,7 +196,11 @@ export class Versions {
     this.shown = new Set(versions.filter((v) => !stays(v)).map((v) => v.path));
     return {
       ...count(versions),
-      free: count(versions.filter((v) => !stays(v))),
+      // What goes is the space that isn't also a version's that stays.
+      free: {
+        ...count(versions.filter((v) => !stays(v))),
+        size: spaceOf(versions) - spaceOf(versions.filter(stays)),
+      },
       open: count(versions.filter(stays)),
     };
   }
@@ -156,7 +219,10 @@ export class Versions {
       if (!this.shown) await this.look();
       const versions = await versionsIn(this.deps.kept);
       const stays = this.stays();
-      const done = await this.removeAll(versions.filter((v) => this.shown?.has(v.path) && !stays(v)));
+      const done = await this.removeAll(
+        versions.filter((v) => this.shown?.has(v.path) && !stays(v)),
+        versions,
+      );
       this.deps.log("info", "Earlier versions removed by the user", done);
       return { ...done, space: await this.look() };
     });
@@ -172,9 +238,13 @@ export class Versions {
       const limits = { days: versionsDays, max: versionsGb === null ? null : versionsGb * GB };
       const versions = await versionsIn(this.deps.kept);
       const left = this.left();
-      const again = versions.filter(left);
-      const rest = versions.filter((v) => !left(v));
-      const done = await this.removeAll([...again, ...pastLimits(rest, this.stays(), limits, now)]);
+      const stays = this.stays();
+      const unused = (v: Version) => left(v) || (!!v.partial && !stays(v));
+      const rest = versions.filter((v) => !unused(v));
+      const done = await this.removeAll(
+        [...versions.filter(unused), ...pastLimits(rest, stays, limits, now)],
+        versions,
+      );
       this.cleaned = now;
       if (done.freed || done.failed) this.deps.log("info", "Earlier versions past the limits removed", done);
     });
@@ -185,28 +255,33 @@ export class Versions {
    * started working since, or is restoring a file, keeps its versions. A copy that can't be deleted, such as one a
    * virus scanner has open on Windows, is counted, and the next clean-up tries it again.
    */
-  private async removeAll(versions: Version[]): Promise<{ freed: number; failed: number }> {
-    const remove = this.deps.remove ?? ((path: string) => rm(path, { force: true }));
-    let freed = 0;
+  private async removeAll(versions: Version[], all: Version[]): Promise<{ freed: number; failed: number }> {
+    const remove = this.deps.remove ?? ((path: string) => rm(path, { recursive: true, force: true }));
+    const gone = new Set<Version>();
     let failed = 0;
     const left = this.left();
     const byTask = new Map<string, Version[]>();
     for (const v of versions) byTask.set(v.taskId, [...(byTask.get(v.taskId) ?? []), v]);
     for (const [taskId, going] of byTask) {
-      // The task heard of the ones left from an earlier try, so those go even when the others must stay after all.
-      const fresh = going.filter((v) => !left(v));
+      // No task counts on a copy that was cut short, or on one left from an earlier try, which its task heard of then.
+      // Those go even when the others must stay after all.
+      const unused = (v: Version) => v.partial || left(v);
+      const fresh = going.filter((v) => !unused(v));
       const may = !fresh.length || this.deps.runner.versionsGoing(taskId, new Set(fresh.map((v) => basename(v.path))));
-      for (const v of may ? going : going.filter(left))
+      for (const v of may ? going : going.filter(unused)) {
+        // It may have been made whole since the folder was read. While the task works, or if it's whole, it stays.
+        if (v.partial && (this.deps.runner.isRunning(taskId) || (await isWhole(v.path)))) continue;
         await remove(v.path).then(
           () => {
-            freed += v.size;
+            gone.add(v);
           },
           (err: unknown) => {
             failed++;
             this.deps.log("warn", "An earlier version couldn't be removed", err);
           },
         );
+      }
     }
-    return { freed, failed };
+    return { freed: spaceOf(all) - spaceOf(all.filter((v) => !gone.has(v))), failed };
   }
 }

@@ -11,6 +11,7 @@ import { ResultReportDialog, ResultReportRow } from "@/components/ResultReportDi
 import { TaskSandboxNotice } from "@/components/SandboxNotice";
 import { choosable, SkillPicker } from "@/components/SkillPicker";
 import { TaskTag } from "@/components/TaskTag";
+import { FolderNote, folderFate, WholeFolder } from "@/components/WholeFolder";
 import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
 import { keyed } from "@/lib/keys";
@@ -78,12 +79,28 @@ function MadeFile({
   const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
+  // The whole folder was put back (#31), and this file with it: until that's undone, the row only says so.
+  const fate = folderFate(task, path);
+  if (fate === "trash") return <FileLine path={path} sub={t("folder.file.trash")} />;
+  if (fate === "back") return <FileLine path={path} onOpen={onOpen} onSelect={onSelect} sub={t("folder.file.back")} />;
   const copies = (task.kept ?? []).filter((k) => k.path === path);
-  if (copies.length === 0)
-    return <FileLine path={path} onOpen={onOpen} onSelect={onSelect} sub={unkept ? t("kept.none") : undefined} />;
+  const deleted = task.files.some((f) => f.path === path && f.kind === "delete");
+  const latest = copies.at(-1);
+  if (!latest) {
+    const sub = deleted ? t("folder.file.deleted") : unkept ? t("kept.none") : undefined;
+    return <FileLine path={path} onOpen={onOpen} onSelect={onSelect} sub={sub} />;
+  }
   // The copy was removed to free space (#32): nothing to put back, and the file itself is untouched.
-  if (copies.at(-1)?.removed)
-    return <FileLine path={path} onOpen={onOpen} onSelect={onSelect} sub={t("kept.removed")} />;
+  if (latest.removed)
+    return (
+      <FileLine
+        path={path}
+        onOpen={onOpen}
+        onSelect={onSelect}
+        sub={t(deleted ? "folder.file.deleted" : "kept.removed")}
+      />
+    );
+  if (latest.back) return <FileLine path={path} onOpen={onOpen} onSelect={onSelect} sub={t("folder.file.back")} />;
   // Each restore swaps the file with its last kept copy, so an odd number of restores since the agent's last
   // overwrite means the older version is in place.
   const sinceOverwrite = copies.length - 1 - copies.map((k) => k.reason).lastIndexOf("overwrite");
@@ -96,7 +113,9 @@ function MadeFile({
       onSelect={onSelect}
       sub={
         <span className="kept" role={error ? "alert" : undefined}>
-          <span className="truncate">{error ?? (restored ? t("kept.restored") : t("kept.note"))}</span>
+          <span className="truncate">
+            {error ?? t(restored ? "kept.restored" : deleted ? "folder.file.deleted" : "kept.note")}
+          </span>
         </span>
       }
       action={
@@ -1055,6 +1074,7 @@ export function Task({
   api,
   task,
   project,
+  folderBusy = false,
   debug = false,
   onAnswer,
   onFollowUp,
@@ -1085,6 +1105,8 @@ export function Task({
   api: TostWorkApi;
   task: TaskT;
   project: Project | null;
+  /** Another task is working in this one's folder, which then can't be put back. */
+  folderBusy?: boolean;
   /** Settings' debug switch: the technical details strip, and activity lines that open onto their tool calls. */
   debug?: boolean;
   /** Resolves true once the answer is sent, false when it failed and the draft should stay. */
@@ -1176,7 +1198,11 @@ export function Task({
   const quick = task.projectId === null;
   const made = task.files.filter((f) => f.role === "made");
   // A file the task deleted stays listed in the side panel, but there's nothing left to preview.
-  const previewed = made.filter((f) => f.kind !== "delete");
+  const gone = (f: FileChange) => {
+    const fate = folderFate(task, f.path);
+    return fate ? fate === "trash" : f.kind === "delete";
+  };
+  const previewed = made.filter((f) => !gone(f));
   const draft = useDraft(api, task.id, task.messages.length, task.status === "running");
   // How much of the draft shows, for the message it becomes: that one types on from there instead of starting over.
   const draftShown = useRef({ at: -1, n: 0 });
@@ -1523,6 +1549,9 @@ export function Task({
                 </div>
                 {turnsOf(task.messages).map((r) => (
                   <Fragment key={r.start}>
+                    {task.messages[r.start]?.folderBack && (
+                      <FolderNote task={task} {...(task.messages[r.start]?.folderBack ?? { to: "" })} />
+                    )}
                     {r.start > 0 && note(r.start)}
                     {turn(r)}
                   </Fragment>
@@ -1552,6 +1581,9 @@ export function Task({
                     onPick={setPicked}
                     onError={onError}
                   />
+                )}
+                {task.folder?.restored && (
+                  <FolderNote task={task} to={task.folder.at} left={task.folder.restored.failed?.map((f) => f.path)} />
                 )}
                 {task.status === "stopped" &&
                   (task.interrupted && task.sandboxNotReady ? (
@@ -1722,10 +1754,11 @@ export function Task({
                         path={f.path}
                         unkept={task.unkept?.includes(f.path)}
                         onRestore={onRestore}
-                        onSelect={f.kind === "delete" ? undefined : () => showFile(f.path)}
+                        onSelect={gone(f) ? undefined : () => showFile(f.path)}
                       />
                     )}
                   />
+                  <WholeFolder api={api} task={task} busy={folderBusy} onError={onError} />
                   {used.length > 0 && <h3>{t("task.used")}</h3>}
                   {used.map(({ path, attached }) => (
                     <FileLine key={path} path={path} sub={attached ? t("task.attachedFile") : undefined} />

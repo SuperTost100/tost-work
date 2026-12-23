@@ -833,6 +833,9 @@ export function registerIpc(
   handle(IPC.filesRestore, (_e, taskId: unknown, path: unknown) =>
     runner.restore(text(taskId, "taskId", 100), absolutePath(path, "path")),
   );
+  handle(IPC.filesFolderPlan, (_e, taskId: unknown) => runner.folderPlan(text(taskId, "taskId", 100)));
+  handle(IPC.filesRestoreFolder, (_e, taskId: unknown) => runner.restoreFolder(text(taskId, "taskId", 100)));
+  handle(IPC.filesUndoFolder, (_e, taskId: unknown) => runner.undoFolder(text(taskId, "taskId", 100)));
   handle(IPC.filesVersions, () => versions.space());
   handle(IPC.filesFreeVersions, () => versions.free());
 }

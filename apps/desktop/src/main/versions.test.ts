@@ -1,5 +1,6 @@
 /** @vitest-environment node */
-import { mkdir, mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { writeFileSync } from "node:fs";
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, truncate, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +9,7 @@ import { FakeEngine } from "./engine/fake";
 import { TaskRunner } from "./engine/runner";
 import { fileGuard } from "./guard";
 import { Store } from "./store/store";
-import { pastLimits, type Version, Versions, versionsIn } from "./versions";
+import { pastLimits, spaceOf, type Version, Versions, versionsIn } from "./versions";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 23, 12);
@@ -66,7 +67,7 @@ describe("versionsIn", () => {
     await writeFile(join(kept, "t1", `${NOW - DAY}-0123abcd-a.txt`), "12345");
     await writeFile(join(kept, "t1", "b.txt"), "123");
     await utimes(join(kept, "t1", "b.txt"), new Date(NOW - 5 * DAY), new Date(NOW - 5 * DAY));
-    expect((await versionsIn(kept)).map(({ taskId, at, size }) => ({ taskId, at, size }))).toEqual([
+    expect((await versionsIn(kept)).map((v) => ({ taskId: v.taskId, at: v.at, size: spaceOf([v]) }))).toEqual([
       { taskId: "t1", at: NOW - 5 * DAY, size: 3 },
       { taskId: "t1", at: NOW - DAY, size: 5 },
     ]);
@@ -87,7 +88,7 @@ describe("pastLimits", () => {
     taskId,
     path: `${days}`,
     at: NOW - days * DAY,
-    size,
+    parts: new Map([[`${taskId} ${days}`, size]]),
   });
   const none = () => false;
   const paths = (list: Version[]) => list.map((x) => x.path);
@@ -177,6 +178,7 @@ describe("the clean-up of earlier versions", () => {
     const task = await taskWith({}, [120]);
     const all = versions({
       runner: {
+        isRunning: (id) => runner.isRunning(id),
         keepsVersions: (t) => runner.keepsVersions(t),
         versionsGoing: (id, names) => {
           store.saveTask({ ...saved(task), status: "running" });
@@ -232,6 +234,70 @@ describe("the clean-up of earlier versions", () => {
     store.saveTask({ ...saved(task), status: "running" });
     await versions().cleanUp();
     expect(await left(task)).toBe(0);
+  });
+
+  it("does the same for the copy of a whole folder", async () => {
+    const task = await taskWith({}, []);
+    const dir = `folder-${NOW - DAY}-0123abcd`;
+    const copy = join(kept, task.id, dir);
+    await mkdir(join(copy, "files"), { recursive: true });
+    await writeFile(join(copy, "files", "0"), "offer");
+    const entry = { path: "offer.txt", kind: "file", size: 5, mtimeMs: 1, blob: "0" };
+    await writeFile(join(copy, "manifest.json"), JSON.stringify({ entries: [entry] }));
+    store.saveTask({ ...saved(task), folder: { msg: 0, files: [], dir, at: new Date(NOW - DAY).toISOString() } });
+    const locked = versions({ remove: () => Promise.reject(Object.assign(new Error("busy"), { code: "EBUSY" })) });
+    expect(await locked.free()).toMatchObject({ freed: 0, failed: 1 });
+    expect(saved(task).folder?.removed).toBe(true);
+    store.saveTask({ ...saved(task), status: "running" });
+    await versions().cleanUp();
+    expect(await left(task)).toBe(0);
+  });
+
+  it("keeps a folder's copy while a restore that was cut short isn't worked out", async () => {
+    const task = await taskWith({}, []);
+    const dir = `folder-${NOW - 400 * DAY}-0123abcd`;
+    await mkdir(join(kept, task.id, dir, "files"), { recursive: true });
+    await writeFile(join(kept, task.id, dir, "manifest.json"), JSON.stringify({ entries: [] }));
+    const folder = { msg: 0, at: new Date(NOW).toISOString(), dir, files: [], changed: 1 };
+    store.saveTask({ ...saved(task), folder: { ...folder, doing: "undo" } });
+    await versions().cleanUp();
+    expect(await left(task)).toBe(1);
+    store.saveTask({ ...saved(task), folder });
+    await versions().cleanUp();
+    expect(await left(task)).toBe(0);
+  });
+
+  it("keeps a folder's copy that was finished while the clean-up looked", async () => {
+    const task = await taskWith({}, []);
+    const copy = join(kept, task.id, `folder-${NOW - DAY}-0123abcd`);
+    await mkdir(join(copy, "files"), { recursive: true });
+    // The run ends between the look at the disk and the removal, with its copy whole.
+    const ending = {
+      keepsVersions: () => true,
+      versionsGoing: () => false,
+      isRunning: () => {
+        writeFileSync(join(copy, "manifest.json"), JSON.stringify({ entries: [] }));
+        return false;
+      },
+    };
+    await versions({ runner: ending }).cleanUp();
+    expect(await left(task)).toBe(1);
+  });
+
+  it("counts the copy a task is making now towards the limit", async () => {
+    store.saveSettings({ ...store.getSettings(), versionsGb: 1 });
+    const old = await taskWith({}, [2, 1]);
+    const busy = await taskWith({ status: "running" }, []);
+    const files = join(kept, busy.id, `folder-${NOW}-0123abcd`, "files");
+    await mkdir(files, { recursive: true });
+    await writeFile(join(files, "0"), "");
+    // As large as the limit, without taking the space.
+    await truncate(join(files, "0"), 1024 ** 3);
+    const isRunning = (id: string) => id === busy.id;
+    const going = { isRunning, keepsVersions: (t: Task) => isRunning(t.id), versionsGoing: () => true };
+    await versions({ runner: going }).cleanUp();
+    expect(await left(old)).toBe(0);
+    expect(await left(busy)).toBe(1);
   });
 
   it("removes only what was shown, not the versions of a task that closed since", async () => {
