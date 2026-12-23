@@ -1,0 +1,1585 @@
+<!doctype html>
+<html lang="it" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tost Work 0.3 · mockup, round 2</title>
+<!--
+  Built on mockups/v03-round-1: the same page around the window, the same way of choosing a state.
+  The screens are the app's own markup, captured from the built app (0.2.1-dev, branch bump-0.2.1-dev at 53a941f) on
+  the fake engine and drawn by the app's own stylesheet: styles/app.css is a copy of
+  apps/desktop/src/renderer/src/styles/app.css, with the fonts and icons it uses in assets/. Only the parts marked
+  "new" in the script are the proposal.
+  The Italian is in the page, the English in data-en attributes, or in the script for the parts it draws.
+-->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles/app.css">
+<style>
+  /* ===== 1. The page around the mockup ===== */
+  html, body { height: auto; }
+  body { overflow: auto; background: var(--side); }
+  [hidden] { display: none !important; }
+  .mk-bar { position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 10px 24px; background: var(--paper); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--t2); }
+  .mk-bar .grow { flex: 1; }
+  .mk-bar .grp { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+  .mk-bar button, .mk-chips button { height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line); white-space: nowrap; }
+  .mk-bar button:hover, .mk-chips button:hover { border-color: var(--t3); }
+  .mk-bar button.on, .mk-chips button.on { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+  /* On a phone the tabs stay on one row that scrolls sideways, so the bar that stays on top is two rows tall. */
+  @media (max-width: 720px) {
+    .mk-bar { padding: 8px 14px; }
+    .mk-bar #tabs { flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .mk-bar .grow { display: none; }
+    .mk-wrap { padding: 20px 14px 60px; }
+    .mk-chips > span { min-width: 100%; }
+  }
+  .mk-wrap { max-width: 1328px; margin: 0 auto; padding: 28px 24px 80px; }
+  .mk-wrap > h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
+  .mk-lead { color: var(--t2); font-size: 15px; max-width: 860px; margin: 8px 0 18px; }
+  .mk-q { max-width: 860px; margin: 0 0 26px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .mk-q summary { padding: 10px 0; font-weight: 600; font-size: 15px; cursor: pointer; }
+  .mk-q ol { margin: 0 0 14px; padding-left: 26px; display: grid; gap: 8px; color: var(--t2); font-size: 14px; }
+  .mk-q li b { color: var(--ink); font-weight: 600; }
+  .mk-q li em { font-style: normal; color: var(--ink); }
+  .mk-feature h2 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .mk-feature p { color: var(--t2); font-size: 14px; max-width: 860px; margin: 4px 0 12px; }
+  .mk-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; font-size: 13px; color: var(--t2); }
+  .mk-chips > span { min-width: 124px; color: var(--t3); }
+  .mk-scroll { overflow-x: auto; margin-top: 14px; padding-bottom: 8px; }
+  .mk-stage { position: relative; }
+
+  /* ===== 2. The window: 1280×800 as on a Mac ===== */
+  /* Fixed parts of the app (cards, toasts) stay inside the window, since `contain` makes it their containing block. */
+  .mk-win { position: relative; width: 1280px; height: 800px; contain: layout paint; border-radius: 10px; overflow: hidden; background: var(--canvas); box-shadow: 0 0 0 1px var(--line), 0 10px 40px rgba(0, 0, 0, 0.12); }
+  /* --frame: what the system draws above the app in a state that shows it, the Mac's menu bar or the Windows frame. */
+  .mk-win .app { height: calc(800px - var(--frame, 0px)); margin-top: var(--frame, 0px); }
+  .mk-say { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: 560px; padding: 9px 14px; border-radius: 10px; background: var(--bubble); color: #f4f1ea; font-size: 14px; text-align: center; z-index: 90; pointer-events: none; }
+  body.bare { background: var(--canvas); }
+  body.bare .mk-bar, body.bare .mk-wrap > :not(.mk-scroll) { display: none; }
+  body.bare .mk-wrap { max-width: none; margin: 0; padding: 0; }
+  body.bare .mk-scroll { margin: 0; padding: 0; overflow: hidden; }
+  body.bare .mk-win { border-radius: 0; box-shadow: none; }
+
+  /* ===== 3. Drawn by the system, not by the app: the window buttons, the menu bar and its menus ===== */
+  .mk-lights { position: absolute; left: 11px; top: calc(16px + var(--frame, 0px)); display: flex; gap: 8px; z-index: 5; }
+  .mk-lights i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.16); }
+  .mk-lights i:nth-child(1) { background: #ff5f57; }
+  .mk-lights i:nth-child(2) { background: #febc2e; }
+  .mk-lights i:nth-child(3) { background: #28c840; }
+  .mk-native { position: absolute; z-index: 80; min-width: 232px; padding: 5px; border-radius: 9px; background: rgba(244, 243, 241, 0.96); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.22), 0 12px 34px rgba(0, 0, 0, 0.24); font: 400 13px / 1.3 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #262626; cursor: default; }
+  .mk-native div { display: flex; align-items: center; gap: 12px; height: 24px; padding: 0 10px; border-radius: 5px; white-space: nowrap; }
+  .mk-native div span { margin-left: auto; padding-left: 18px; font-size: 12px; opacity: 0.7; }
+  .mk-native div.hl { background: #3a82f7; color: #fff; }
+  .mk-native div.hl span { opacity: 0.9; }
+  .mk-native div.find { height: 26px; margin-bottom: 4px; padding: 0 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.06); color: #8a8a8a; }
+  .mk-native hr { height: 1px; margin: 5px 10px; border: 0; background: rgba(0, 0, 0, 0.12); }
+  :root[data-theme="dark"] .mk-native { background: rgba(48, 46, 44, 0.97); color: #e9e6e1; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.18), 0 12px 34px rgba(0, 0, 0, 0.5); }
+  :root[data-theme="dark"] .mk-native hr { background: rgba(255, 255, 255, 0.14); }
+  :root[data-theme="dark"] .mk-native div.find { background: rgba(255, 255, 255, 0.1); color: #a5a19b; }
+  /* The Mac's menu bar, at the top of the screen, over the window. */
+  .mk-menubar { position: absolute; inset: 0 0 auto 0; z-index: 79; display: flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; background: rgba(232, 229, 224, 0.94); font: 400 13px / 1 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #262626; cursor: default; }
+  .mk-menubar span { padding: 4px 9px; border-radius: 4px; white-space: nowrap; }
+  .mk-menubar span.app-name { font-weight: 700; }
+  .mk-menubar span.open { background: rgba(0, 0, 0, 0.12); }
+  :root[data-theme="dark"] .mk-menubar { background: rgba(52, 49, 46, 0.96); color: #e9e6e1; }
+  :root[data-theme="dark"] .mk-menubar span.open { background: rgba(255, 255, 255, 0.16); }
+  /* The Windows frame: the title bar, and under it the menu bar, which shows only after Alt. */
+  .mk-titlebar { position: absolute; inset: 0 0 auto 0; z-index: 79; display: flex; align-items: center; height: 32px; padding-left: 12px; background: #f3f3f3; font: 400 12px / 1 "Segoe UI", system-ui, Arial, sans-serif; color: #1f1f1f; cursor: default; }
+  .mk-titlebar svg { margin-right: 8px; }
+  .mk-titlebar .ctl { margin-left: auto; display: flex; }
+  .mk-titlebar .ctl i { display: grid; place-items: center; width: 46px; height: 32px; font-style: normal; font-size: 10px; }
+  .mk-winmenu { position: absolute; inset: 32px 0 auto 0; z-index: 79; display: flex; align-items: center; height: 22px; padding: 0 4px; background: #fbfbfb; border-bottom: 1px solid #e3e3e3; font: 400 12px / 1 "Segoe UI", system-ui, Arial, sans-serif; color: #1f1f1f; cursor: default; }
+  .mk-winmenu span { padding: 5px 8px; white-space: nowrap; }
+  .mk-winmenu span u { text-decoration-thickness: 1px; text-underline-offset: 2px; }
+  .mk-winmenu span.open { background: #dcdcdc; }
+  .mk-native.win { min-width: 250px; padding: 3px; border-radius: 4px; background: #f9f9f9; box-shadow: 0 0 0 1px #c8c8c8, 0 6px 16px rgba(0, 0, 0, 0.2); font: 400 12px / 1.3 "Segoe UI", system-ui, Arial, sans-serif; }
+  .mk-native.win div { height: 26px; border-radius: 3px; }
+  .mk-native.win div.hl { background: #e2e2e2; color: #1f1f1f; }
+  :root[data-theme="dark"] .mk-titlebar { background: #202020; color: #f2f2f2; }
+  :root[data-theme="dark"] .mk-winmenu { background: #2b2b2b; border-color: #3a3a3a; color: #f2f2f2; }
+  :root[data-theme="dark"] .mk-winmenu span.open { background: #454545; }
+  :root[data-theme="dark"] .mk-native.win { background: #2b2b2b; color: #f2f2f2; box-shadow: 0 0 0 1px #454545, 0 6px 16px rgba(0, 0, 0, 0.5); }
+  :root[data-theme="dark"] .mk-native.win div.hl { background: #454545; color: #f2f2f2; }
+  .mk-win.win .mk-lights, .mk-win.win .lights-space { display: none; }
+
+  /* ===== 4. New in 0.3: what the app's stylesheet would gain ===== */
+  .mk-win .dlg-backdrop { z-index: 70; }
+  .mk-win .modal, .mk-win .dlg { z-index: 71; }
+  .mk-win .toasts { z-index: 60; }
+  /* The app's menus open under their button; here the script puts them there. */
+  .mk-win .menu.float { position: absolute; z-index: 60; }
+  .menu.float .menu-item:not([aria-disabled="true"]):hover { background: var(--hover); }
+  .rp .setrow.press.open .act { background: var(--sel); color: var(--ink); }
+  /* The app sizes these from the browser's window. Here the window is the 1280×800 frame, whatever the page's width. */
+  .mk-win .home-col { padding-top: calc((800px - var(--frame, 0px)) / 2 - 186px); }
+  .mk-win .skills { grid-template-columns: 240px minmax(0, 1fr) 260px; }
+  .mk-win .skills.trying { grid-template-columns: minmax(0, 1fr) 320px; }
+  .mk-win .editor { padding: 28px 44px 64px; }
+  /* ProseMirror sets this on its box when it starts. */
+  .mk-win .ProseMirror { white-space: break-spaces; word-wrap: break-word; }
+  .top .tbtn:disabled, .rp .setrow.off { opacity: 0.55; }
+
+  /* 1 · The hint in the empty task box, on its own line where the box is tall and after the placeholder where it isn't. */
+  .md-placeholder-hint.inline { display: inline; margin: 0 0 0 14px; }
+  /* 1 · The list under the caret: the Skills editor's "/" menu, with groups, a second line of text and the keys. */
+  .mk-win .menu.tb-list { z-index: 60; width: 328px; transform: none; }
+  .tb-list .menu-item > .ic { flex: none; width: 16px; height: 16px; color: var(--t2); }
+  .tb-list .menu-item .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tb-list .menu-item .where { flex: none; font-size: 13px; color: var(--t3); white-space: nowrap; }
+  .tb-list .menu-note { line-height: 1.45; }
+  .tb-list .menu-label + .menu-note { padding-top: 0; }
+  .tb-keys { display: flex; align-items: center; gap: 5px; margin: 5px 0 0; padding: 8px 10px 4px; border-top: 1px solid var(--line-2); font-size: 12px; color: var(--t3); white-space: nowrap; }
+  .tb-keys .sp { width: 6px; }
+  .tb-keys kbd, .keys-dlg kbd, .keys-page kbd { padding: 2px 5px; border-radius: 4px; background: var(--panel); color: var(--t2); font: 500 11px / 1.2 "IBM Plex Mono", ui-monospace, monospace; }
+  .tb-keys kbd + kbd { margin-left: -2px; }
+  /* 1 · A file named in the text: in the box, and in the message once it's sent. */
+  .mention { display: inline-flex; align-items: center; gap: 4px; margin: 0 1px; padding: 0 7px 0 5px; border-radius: 6px; background: var(--panel); line-height: 1.45; white-space: nowrap; vertical-align: baseline; }
+  .mention .ic { width: 14px; height: 14px; flex: none; color: var(--t3); }
+  .you .mention { background: var(--canvas); cursor: pointer; }
+  /* 1 · The skill chosen for the next message, in the box of a started task, where no button sits under it. */
+  .attached.skill-chip .ic:first-child { color: var(--taupe); }
+
+  /* 2 · The task the AI writes the skill from, in the place of the description box. */
+  .ai-box .from-task { display: flex; gap: 11px; padding: 15px 16px 4px; }
+  .from-task > .ic { flex: none; width: 18px; height: 18px; margin-top: 21px; color: var(--taupe); }
+  .from-task .k { display: block; font-size: 13px; color: var(--t3); }
+  .from-task b { display: block; font-size: 15px; font-weight: 600; line-height: 1.4; }
+  .from-task .v { display: block; margin-top: 2px; font-size: 13px; color: var(--t2); }
+  /* 2 · What the draft says about where it came from: a short list in the AI's note. */
+  .ai-note .facts { display: grid; gap: 5px; margin: 9px 0 0; padding: 0; list-style: none; }
+  .ai-note .facts li { display: flex; gap: 9px; }
+  .ai-note .facts li::before { content: ""; flex: none; width: 3px; margin: 4px 0; border-radius: 2px; background: var(--line); }
+  .ai-note .facts li.yours::before { background: var(--need); }
+  .ai-note .link { color: var(--ink); text-decoration: underline; text-decoration-color: var(--taupe); text-underline-offset: 3px; cursor: pointer; }
+  /* 2 · A line of the steps that comes from the user's corrections: a band, and at its end the way to the message. */
+  .ProseMirror li.yours > p { position: relative; margin-left: -5px; padding: 1px 30px 1px 5px; border-radius: 5px; background: color-mix(in srgb, var(--need) 13%, transparent); }
+  .ProseMirror li.yours .src { position: absolute; right: 4px; top: 50%; display: grid; place-items: center; width: 24px; height: 24px; margin-top: -12px; border-radius: 6px; color: var(--need); }
+  .ProseMirror li.yours .src:hover, .ProseMirror li.yours .src.open { background: color-mix(in srgb, var(--need) 16%, transparent); }
+  .ProseMirror li.yours .src .ic { width: 15px; height: 15px; }
+  .menu.src-pop { width: 300px; padding: 12px 14px; font-size: 14px; }
+  .src-pop .k { display: block; margin-bottom: 4px; font-size: 13px; color: var(--t3); }
+  .src-pop p { margin: 0 0 10px; line-height: 1.45; }
+  .src-pop .tbtn { margin-left: -8px; }
+  /* 2 · The similar skill the user already has: a card over the draft, before anything else. */
+  .similar { display: flex; gap: 12px; margin: 18px 0 0; padding: 14px 16px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--line), var(--page-shadow); font-size: 14px; line-height: 1.5; color: var(--t2); }
+  .similar > .ic { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--need); }
+  .similar b { color: var(--ink); font-weight: 600; }
+  .similar .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
+  .similar .acts .btn { height: 30px; padding: 0 12px; font-size: 13px; }
+  /* 2 · A: the action's row in the panel says in two lines what it's for, as the folder's row does. */
+  .rp .setrow.mk .v { white-space: normal; line-height: 1.4; }
+  /* 2 · B: the action beside "Mark as checked". */
+  .check-h .tbtn.mkskill { margin-right: 6px; }
+
+  /* 3 · The keyboard shortcuts' card: the app's dialog, wider, in two columns. */
+  .dlg.keys-dlg { width: min(860px, calc(100% - 48px)); max-height: calc(100% - 40px); overflow: auto; gap: 0; padding: 20px 26px 18px; }
+  .keys-head { display: flex; align-items: center; gap: 10px; }
+  .keys-head .dlg-title { margin: 0; }
+  .keys-cols { columns: 2; column-gap: 44px; margin-top: 12px; }
+  .keys-cols section { break-inside: avoid; padding-bottom: 14px; }
+  .keys-cols h3 { margin: 0 0 2px; font-size: 13px; font-weight: 500; color: var(--t3); }
+  .kr { display: flex; align-items: center; gap: 12px; min-height: 31px; border-bottom: 1px solid var(--line-2); font-size: 14px; }
+  .kr .what { flex: 1; min-width: 0; }
+  .kr .what i { font-style: normal; color: var(--t3); }
+  .kr .ks { flex: none; display: flex; align-items: center; gap: 3px; font-size: 12px; color: var(--t3); }
+  .kr .ks span { margin: 0 3px; }
+  .keys-dlg kbd, .keys-page kbd { min-width: 22px; padding: 3px 6px; font-size: 12px; text-align: center; }
+  .keys-foot { margin: 0; font-size: 13px; color: var(--t3); }
+  /* 3 · B: the same list as a page, like "What's new". */
+  .keys-page .keys-cols { margin-top: 22px; }
+  /* 3 · The row in Settings: the first of the rows at the foot of the list. */
+  .snav .keys-nav { margin-top: auto; }
+  .snav .keys-nav ~ .report { margin-top: 0; }
+  .snav button.keys-nav.hl { background: var(--hover); }
+
+  /* The Word page the app draws for a file, with invented text in place of the document's own. */
+  .pv-docx section.docx.mk-doc { padding: 36px 56px 26px; background: #fff; color: #000; font: 13px / 1.6 "Helvetica Neue", Arial, sans-serif; }
+  .mk-doc h4 { margin: 0 0 14px; font-size: 20px; font-weight: 700; color: #2f5496; }
+  .mk-doc h5 { margin: 16px 0 4px; font-size: 14px; font-weight: 700; color: #2f5496; }
+  .mk-doc p { margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<header class="mk-bar">
+  <span class="grp" id="tabs">
+    <button type="button" data-tab="slash" data-en="1 · A list while you type">1 · Un elenco mentre scrivi</button>
+    <button type="button" data-tab="skill" data-en="2 · A skill from a task">2 · Una skill da un'attività</button>
+    <button type="button" data-tab="keys" data-en="3 · Keyboard shortcuts">3 · Scorciatoie da tastiera</button>
+  </span>
+  <span class="grow"></span>
+  <span class="grp">
+    <button type="button" data-lang="it">Italiano</button>
+    <button type="button" data-lang="en">English</button>
+  </span>
+  <span class="grp">
+    <button type="button" data-theme-set="light" data-en="Light">Chiaro</button>
+    <button type="button" data-theme-set="dark" data-en="Dark">Scuro</button>
+  </span>
+</header>
+
+<div class="mk-wrap">
+  <h1 data-en="Three more features of 0.3, to look at before they're built">Altre tre novità della 0.3, da vedere prima di costruirle</h1>
+  <p class="mk-lead" data-en="As in the first round, the screens are today's app, drawn by its own styles in the Mac layout, with invented data. The new parts are clickable: choose a feature at the top, then a state below, or use the screen itself. In the first feature you can type in the task box.">Come nel primo round, le schermate sono quelle dell'app di oggi, disegnate dai suoi stili nella versione per Mac, con dati inventati. Le parti nuove si cliccano: scegli una novità in alto, poi uno stato qui sotto, oppure usa direttamente lo schermo. Nella prima novità puoi scrivere nella casella delle attività.</p>
+
+  <details class="mk-q" open>
+    <summary data-en="Open questions (15), each with my recommendation">Domande aperte (15), ognuna con il mio consiglio</summary>
+    <ol>
+      <li><b data-en="The list while you type.">Elenco mentre scrivi.</b> <span data-en="Typing &quot;/&quot; in the task box opens a list of your skills, and typing &quot;@&quot; opens a list of the files in the project's folder. It works in every box that starts or continues a task: on Home, on a project's page, in a started task and in a quick edit. Every level has it, Beginner included, because it shows only when you type the character.">Scrivendo «/» nella casella delle attività si apre un elenco delle tue skill, e scrivendo «@» un elenco dei file nella cartella del progetto. Funziona in ogni casella che avvia o continua un'attività: nella Home, nella pagina di un progetto, in un'attività avviata e in una modifica veloce. C'è a ogni livello, anche a Principiante, perché compare solo quando scrivi il carattere.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The list while you type.">Elenco mentre scrivi.</b> <span data-en="Choosing a skill from the &quot;/&quot; list does the same as the Skill button: it becomes the one skill the task follows. The &quot;/&quot; and what you typed after it leave the text. On Home the button under the box then shows the skill's name. In a started task and in a quick edit, which have no button under the box, a chip inside the box shows it until you send, with an × that goes back to Automatic.">Scegliere una skill dall'elenco di «/» fa la stessa cosa del pulsante Skill: diventa l'unica skill che l'attività segue. Lo «/» e quello che hai scritto dopo spariscono dal testo. Nella Home il nome della skill compare nel pulsante sotto la casella. In un'attività avviata e in una modifica veloce, che non hanno un pulsante sotto la casella, lo mostra un'etichetta dentro la casella finché non invii, con una × per tornare ad Automatica.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The list while you type.">Elenco mentre scrivi.</b> <span data-en="What the &quot;/&quot; list holds besides your skills: A, a few actions that already have a button, under the skills: attach a file, choose the project, choose the model, and in a finished task &quot;Make a skill from this task&quot;. Or B, only your skills.">Cosa contiene l'elenco di «/» oltre alle tue skill: A, sotto le skill alcune azioni che hanno già un pulsante: allegare un file, scegliere il progetto, scegliere il modello e, in un'attività finita, «Crea una skill da questa attività». Oppure B, solo le tue skill.</span> <em data-en="Recommended: A, because someone who typed &quot;/&quot; has their hands on the keyboard, and the actions sit under the skills, where they aren't in the way.">Consiglio: A, perché chi ha scritto «/» ha le mani sulla tastiera, e le azioni stanno sotto le skill, dove non danno fastidio.</em></li>
+      <li><b data-en="The list while you type.">Elenco mentre scrivi.</b> <span data-en="Choosing a file from the &quot;@&quot; list puts its name in the text as a chip, which stays in the message after you send it. The file isn't copied: the AI already works in the project's folder, and the chip tells it which file you mean. The &quot;+&quot; button stays for a file that is somewhere else. In a started task the list begins with that task's files. Without a project there's no folder, so the list offers the files you attached, or tells you to attach one.">Scegliere un file dall'elenco di «@» mette il suo nome nel testo come etichetta, che resta nel messaggio dopo l'invio. Il file non viene copiato: l'AI lavora già nella cartella del progetto, e l'etichetta le dice di quale file parli. Il pulsante «+» resta per un file che sta da un'altra parte. In un'attività avviata l'elenco comincia dai file di quell'attività. Senza un progetto non c'è una cartella, quindi l'elenco propone i file che hai allegato, oppure ti dice di allegarne uno.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The list while you type.">Elenco mentre scrivi.</b> <span data-en="The list opens only when &quot;/&quot; or &quot;@&quot; starts a word, at the start of the box or after a space. So a date like 24/12, a path like Documenti/2026 and an email address never open it. When nothing matches what you type, the list says so and closes at the next space, and the text stays as you typed it. Escape closes it too. While the list is open, Enter chooses from it and doesn't send the message.">L'elenco si apre solo quando «/» o «@» comincia una parola, all'inizio della casella o dopo uno spazio. Quindi una data come 24/12, un percorso come Documenti/2026 e un indirizzo email non lo aprono mai. Se niente corrisponde a quello che scrivi, l'elenco lo dice e si chiude al primo spazio, e il testo resta come l'hai scritto. Lo chiude anche Esc. Mentre l'elenco è aperto, Invio sceglie dall'elenco e non invia il messaggio.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="The list while you type.">Elenco mentre scrivi.</b> <span data-en="People find it from a fainter line in the empty box, &quot;Type / to use a skill, @ to point to a file&quot;, as the Skills editor already does for headings and lists. No new button goes into the box. In the Skills editor &quot;/&quot; keeps what it does today, which is turning a line into a heading, a list or code, because there you format a text and here you give a task.">Lo si scopre da una riga più chiara nella casella vuota, «Digita / per usare una skill, @ per indicare un file», come fa già l'editor delle skill per titoli ed elenchi. Nella casella non entra nessun pulsante nuovo. Nell'editor delle skill «/» continua a fare quello che fa oggi, cioè trasformare una riga in titolo, elenco o codice, perché lì formatti un testo e qui dai un'attività.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="A skill from a task.">Skill da un'attività.</b> <span data-en="Where &quot;Make a skill from this task&quot; sits in a task that has finished: A, a row in the task's side panel, under &quot;Skills it followed&quot;, or B, a button beside &quot;Mark as checked&quot; at the end of the conversation. Either way it's also in the task's menu.">Dove sta «Crea una skill da questa attività» in un'attività finita: A, una riga nel pannello dell'attività, sotto «Skill seguite», oppure B, un pulsante accanto a «Segna come controllata» in fondo alla conversazione. In tutti e due i casi c'è anche nel menu dell'attività.</span> <em data-en="Recommended: A, because it sits with the skills, it's still there after the task is checked, and it doesn't compete with &quot;Mark as checked&quot;.">Consiglio: A, perché sta insieme alle skill, resta anche dopo che l'attività è controllata e non fa concorrenza a «Segna come controllata».</em></li>
+      <li><b data-en="A skill from a task.">Skill da un'attività.</b> <span data-en="The action opens Skills with a new draft, and the AI starts writing it at once, without asking anything first. It reads a copy of the conversation: your request, your corrections, your answers to its questions and what it made. The task doesn't change and gets no new message. The draft is the one &quot;Have the AI write it&quot; already makes: it stays until you save it, it's for every project unless you choose otherwise, and &quot;Try it&quot; works on it, starting with the files you gave that task.">L'azione apre Skill con una nuova bozza, e l'AI comincia subito a scriverla, senza chiederti niente prima. Legge una copia della conversazione: la tua richiesta, le tue correzioni, le tue risposte alle sue domande e quello che ha prodotto. L'attività non cambia e non riceve nessun messaggio nuovo. La bozza è quella che «Falla scrivere all'AI» crea già oggi: resta finché non la salvi, vale per tutti i progetti se non scegli altro, e «Prova» funziona, partendo dai file che avevi dato a quell'attività.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="A skill from a task.">Skill da un'attività.</b> <span data-en="The draft says which task it came from, with a link back to it. In &quot;What to do&quot;, the lines that come from your corrections and your answers are marked, and a click on a mark shows the message it came from. The marks are there while it's a draft and aren't part of the skill.">La bozza dice da quale attività viene, con un collegamento per tornarci. In «Cosa fare» le righe che vengono dalle tue correzioni e dalle tue risposte sono segnate, e un clic sul segno mostra il messaggio da cui vengono. I segni ci sono finché è una bozza e non fanno parte della skill.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="A skill from a task.">Skill da un'attività.</b> <span data-en="The AI leaves out what belonged to that one job: the client's name, the amounts, the dates and the names of the files. In their place it writes where to find them next time. The draft lists what it left out, beside what it decided by itself.">L'AI lascia fuori quello che valeva solo per quel lavoro: il nome del cliente, gli importi, le date e i nomi dei file. Al loro posto scrive dove trovarli la prossima volta. La bozza elenca cosa ha lasciato fuori, accanto a quello che ha deciso da sola.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="A skill from a task.">Skill da un'attività.</b> <span data-en="When you already have a skill for the same kind of work, the draft says so before anything else and offers &quot;Update&quot; that skill, beside &quot;Keep it as a new skill&quot;. Updating has the AI add the new rules to the skill you have. You see them marked, nothing is saved until you press Save, and Save makes a new version, so Restore brings the earlier one back.">Quando hai già una skill per lo stesso tipo di lavoro, la bozza lo dice prima di tutto e propone di aggiornare quella skill, accanto a «Tienila come nuova skill». Con l'aggiornamento l'AI aggiunge le regole nuove alla skill che hai già. Le vedi segnate, niente è salvato finché non premi Salva, e Salva crea una nuova versione, quindi con Ripristina torni a quella di prima.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="Keyboard shortcuts.">Scorciatoie da tastiera.</b> <span data-en="&quot;Keyboard shortcuts&quot; is the first item of the Help menu. On Windows and Linux the menu bar stays hidden until you press Alt, so the same item is also in Settings, with &quot;Report a problem&quot;, &quot;What's new&quot; and &quot;About&quot;, on every system.">«Scorciatoie da tastiera» è la prima voce del menu Aiuto. Su Windows e Linux la barra dei menu resta nascosta finché non premi Alt, quindi la stessa voce c'è anche nelle Impostazioni, insieme a «Segnala un problema», «Novità» e «Informazioni», su ogni sistema.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="Keyboard shortcuts.">Scorciatoie da tastiera.</b> <span data-en="How the list opens: A, a card over the screen you're on, which Escape closes, or B, a page of its own, like &quot;What's new&quot;.">Come si apre l'elenco: A, una scheda sopra la schermata in cui sei, che si chiude con Esc, oppure B, una pagina a sé, come «Novità».</span> <em data-en="Recommended: A, because you look a shortcut up in the middle of something, and the card leaves that where it was.">Consiglio: A, perché una scorciatoia la cerchi mentre stai facendo altro, e la scheda lascia quel lavoro dov'era.</em></li>
+      <li><b data-en="Keyboard shortcuts.">Scorciatoie da tastiera.</b> <span data-en="The card has its own shortcut, which opens and closes it: ⌘/ on a Mac and Ctrl+/ on Windows and Linux, as in ChatGPT and Slack. On an Italian keyboard &quot;/&quot; is Shift+7, so there you press ⌘ Shift 7. It's the only new shortcut I'd add in this round.">La scheda ha una sua scorciatoia, che la apre e la chiude: ⌘/ su Mac e Ctrl+/ su Windows e Linux, come in ChatGPT e Slack. Sulla tastiera italiana «/» si fa con Maiusc+7, quindi lì premi ⌘ Maiusc 7. È l'unica scorciatoia nuova che aggiungerei in questo round.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+      <li><b data-en="Keyboard shortcuts.">Scorciatoie da tastiera.</b> <span data-en="The card lists only the shortcuts that work today, in five groups by place: everywhere, the task box, a task, Skills and the search. The keys are written as on the computer you're using: ⌘N on a Mac, Ctrl+N on Windows and Linux. The system's own shortcuts, such as copy, paste and undo, get one line at the end.">La scheda elenca solo le scorciatoie che funzionano oggi, in cinque gruppi per posto: ovunque, la casella delle attività, un'attività, Skill e la ricerca. I tasti sono scritti come sul computer che stai usando: ⌘N su Mac, Ctrl+N su Windows e Linux. Le scorciatoie del sistema, come copia, incolla e annulla, hanno una riga sola in fondo.</span> <em data-en="Recommended: yes.">Consiglio: sì.</em></li>
+    </ol>
+  </details>
+
+  <section class="mk-feature" data-show="slash">
+    <h2 data-en="1 · A list that opens while you type in the task box (#228)">1 · Un elenco che si apre mentre scrivi nella casella delle attività (#228)</h2>
+    <p data-en="Today a skill is chosen with the button under the box, and a file reaches the AI only if you attach it or name it in words. With this feature &quot;/&quot; opens your skills and &quot;@&quot; the files of the project's folder, under the caret, as in ChatGPT, Claude and Slack. Try it: click in the box and type / or @, keep typing to narrow the list, move with the arrows and choose with Enter.">Oggi una skill si sceglie con il pulsante sotto la casella, e un file arriva all'AI solo se lo alleghi o lo nomini a parole. Con questa novità «/» apre le tue skill e «@» i file della cartella del progetto, sotto il cursore, come in ChatGPT, Claude e Slack. Prova: clicca nella casella e scrivi / oppure @, continua a scrivere per restringere l'elenco, spostati con le frecce e scegli con Invio.</p>
+    <div class="mk-chips">
+      <span data-en="&quot;/&quot; for skills">«/» per le skill</span>
+      <button type="button" data-go="slash:hint" data-en="The empty box">La casella vuota</button>
+      <button type="button" data-go="slash:skills" data-en="The list">L'elenco</button>
+      <button type="button" data-go="slash:filter" data-en="While typing">Mentre scrivi</button>
+      <button type="button" data-go="slash:picked" data-en="Skill chosen">Skill scelta</button>
+      <button type="button" data-go="slash:none" data-en="Nothing found">Niente trovato</button>
+      <button type="button" data-go="slash:noskills" data-en="No skills of your own yet">Ancora nessuna skill tua</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="What it lists">Cosa elenca</span>
+      <button type="button" data-variant="a" data-en="A · skills and actions">A · skill e azioni</button>
+      <button type="button" data-variant="b" data-en="B · skills only">B · solo skill</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="&quot;@&quot; for files">«@» per i file</span>
+      <button type="button" data-go="slash:files" data-en="The list">L'elenco</button>
+      <button type="button" data-go="slash:filefilter" data-en="While typing">Mentre scrivi</button>
+      <button type="button" data-go="slash:mention" data-en="File in the text">File nel testo</button>
+      <button type="button" data-go="slash:sent" data-en="In the sent message">Nel messaggio inviato</button>
+      <button type="button" data-go="slash:nofile" data-en="Nothing found">Niente trovato</button>
+      <button type="button" data-go="slash:nofolder" data-en="Without a project">Senza un progetto</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="In a started task">In un'attività avviata</span>
+      <button type="button" data-go="slash:taskhint" data-en="The empty box">La casella vuota</button>
+      <button type="button" data-go="slash:taskslash" data-en="&quot;/&quot;">«/»</button>
+      <button type="button" data-go="slash:taskpicked" data-en="Skill for the next message">Skill per il prossimo messaggio</button>
+      <button type="button" data-go="slash:taskfiles" data-en="&quot;@&quot;">«@»</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="In a quick edit">In una modifica veloce</span>
+      <button type="button" data-go="slash:quickslash" data-en="&quot;/&quot;">«/»</button>
+      <button type="button" data-go="slash:quickfiles" data-en="&quot;@&quot;">«@»</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="Ordinary text">Testo normale</span>
+      <button type="button" data-go="slash:plain" data-en="A date, a path, an email address">Una data, un percorso, un indirizzo email</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="skill">
+    <h2 data-en="2 · Make a skill from a finished task (#165)">2 · Creare una skill da un'attività finita (#165)</h2>
+    <p data-en="Today a skill is written by hand or from a description you give the AI. A task you corrected until it was right already holds that description: what you asked, what you changed and what you answered. With this feature one click turns it into a draft in Skills, which says where each rule came from, leaves out the details of that one job and tells you when you already have a similar skill. Try it: click the row in the panel, wait for the draft, click a marked line, then try the similar skill.">Oggi una skill si scrive a mano o da una descrizione che dai all'AI. Un'attività che hai corretto finché non andava bene contiene già quella descrizione: cosa hai chiesto, cosa hai cambiato e cosa hai risposto. Con questa novità un clic la trasforma in una bozza in Skill, che dice da dove viene ogni regola, lascia fuori i dettagli di quel singolo lavoro e ti avvisa se hai già una skill simile. Prova: clicca la riga nel pannello, aspetta la bozza, clicca una riga segnata, poi guarda la skill simile.</p>
+    <div class="mk-chips">
+      <span data-en="In the task">Nell'attività</span>
+      <button type="button" data-go="skill:entry" data-en="The action">L'azione</button>
+      <button type="button" data-go="skill:menu" data-en="In the task's menu">Nel menu dell'attività</button>
+      <button type="button" data-go="skill:busy" data-en="While it works">Mentre lavora</button>
+      <button type="button" data-go="skill:saved" data-en="After saving the skill">Dopo aver salvato la skill</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="Where it sits">Dove sta</span>
+      <button type="button" data-variant="a" data-en="A · in the side panel">A · nel pannello</button>
+      <button type="button" data-variant="b" data-en="B · beside Mark as checked">B · accanto a Segna come controllata</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="The draft">La bozza</span>
+      <button type="button" data-go="skill:writing" data-en="While the AI writes">Mentre l'AI scrive</button>
+      <button type="button" data-go="skill:draft" data-en="The draft">La bozza</button>
+      <button type="button" data-go="skill:why" data-en="Where a line comes from">Da dove viene una riga</button>
+      <button type="button" data-go="skill:trial" data-en="Try it">Prova</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="A similar skill">Una skill simile</span>
+      <button type="button" data-go="skill:similar" data-en="You already have one">Ne hai già una</button>
+      <button type="button" data-go="skill:update" data-en="Update that one">Aggiorna quella</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="Other cases">Altri casi</span>
+      <button type="button" data-go="skill:nocorr" data-en="A task with no corrections">Un'attività senza correzioni</button>
+      <button type="button" data-go="skill:failed" data-en="The AI couldn't write it">L'AI non è riuscita a scriverla</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="keys">
+    <h2 data-en="3 · The keyboard shortcuts, listed in Help (#171)">3 · Le scorciatoie da tastiera, elencate in Aiuto (#171)</h2>
+    <p data-en="Today the shortcuts show only in the menus and in a few tooltips, and nothing lists the ones that work inside the task box or the Skills editor. With this feature &quot;Keyboard shortcuts&quot; in the Help menu opens a card with all of them, grouped by where they work and written with the keys of your computer. Try it: open it from the Help menu or from Settings, and switch between Mac and Windows.">Oggi le scorciatoie si vedono solo nei menu e in qualche suggerimento, e niente elenca quelle che funzionano dentro la casella delle attività o nell'editor delle skill. Con questa novità «Scorciatoie da tastiera» nel menu Aiuto apre una scheda che le contiene tutte, raggruppate per il posto in cui funzionano e scritte con i tasti del tuo computer. Prova: aprila dal menu Aiuto o dalle Impostazioni, e passa da Mac a Windows.</p>
+    <div class="mk-chips">
+      <span data-en="On a Mac">Su Mac</span>
+      <button type="button" data-go="keys:menu" data-en="In the Help menu">Nel menu Aiuto</button>
+      <button type="button" data-go="keys:card" data-en="The list">L'elenco</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="On Windows and Linux">Su Windows e Linux</span>
+      <button type="button" data-go="keys:winmenu" data-en="In the Help menu, after Alt">Nel menu Aiuto, dopo Alt</button>
+      <button type="button" data-go="keys:cardwin" data-en="The list">L'elenco</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="On every system">Su ogni sistema</span>
+      <button type="button" data-go="keys:settings" data-en="In Settings">Nelle Impostazioni</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="How it opens">Come si apre</span>
+      <button type="button" data-variant="a" data-en="A · a card over the screen">A · una scheda sopra la schermata</button>
+      <button type="button" data-variant="b" data-en="B · a page of its own">B · una pagina a sé</button>
+    </div>
+  </section>
+
+  <div class="mk-scroll">
+    <div class="mk-stage">
+      <div class="mk-win" id="win">
+        <div class="mk-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <!-- Drawn by the script: the Mac's menu bar or the Windows frame, in the states that show them. -->
+        <div id="frame" style="display: contents"></div>
+        <div class="app mac">
+          <aside class="side">
+            <div class="chrome">
+              <span class="lights-space"></span>
+              <span class="grow"></span>
+              <button type="button" class="iconbtn" title="Comprimi la barra laterale (⌘B)" aria-label="Comprimi la barra laterale" data-en-title="Collapse sidebar (⌘B)" data-en-aria-label="Collapse sidebar" data-say="same"><span aria-hidden="true" class="ic" data-i="layout-leftbar-close"></span></button>
+            </div>
+            <div class="brand">
+              <svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true"><rect width="64" height="64" rx="14" fill="var(--ink)"></rect><path d="M14 17h36v6H35v26h-6V23H14z" fill="var(--canvas)"></path></svg>
+              <b>Tost Work</b>
+            </div>
+            <div class="search">
+              <span aria-hidden="true" class="ic" data-i="search"></span>
+              <input data-nav="search" role="combobox" aria-label="Cerca attività e progetti" aria-expanded="false" aria-autocomplete="list" placeholder="Cerca" maxlength="200" value="" data-en-aria-label="Search tasks and projects" data-en-placeholder="Search">
+            </div>
+            <nav aria-label="Sections">
+              <button type="button" data-nav="home" class="nav" title="Nuova attività (⌘N)" data-en="New task" data-en-title="New task (⌘N)"><span aria-hidden="true" class="ic" data-i="edit"></span>Nuova attività</button>
+              <button type="button" data-nav="projects" class="nav" data-say="same" data-en="Projects"><span aria-hidden="true" class="ic" data-i="folder"></span>Progetti</button>
+              <button type="button" data-nav="skills" class="nav" data-en="Skills"><span aria-hidden="true" class="ic" data-i="magic-2"></span>Skill</button>
+              <button type="button" data-nav="jobs" class="nav" data-say="same" data-en="Jobs"><span aria-hidden="true" class="ic" data-i="calendar"></span>Lavori pianificati</button>
+              <button type="button" data-nav="board" class="nav" data-say="same" data-en="Board"><span aria-hidden="true" class="ic" data-i="task"></span>Bacheca</button>
+            </nav>
+            <h4 data-en="Recent tasks">Attività recenti</h4>
+            <!-- Drawn by the script: the tasks this mockup opens. -->
+            <div id="recents" style="display: contents"></div>
+            <span class="spacer"></span>
+            <div class="me">
+              <button type="button" data-nav="profile" class="who-btn" data-say="same" title="Su di te" aria-label="Tost, Su di te" data-en-title="About you" data-en-aria-label="Tost, About you"><span class="avatar">T</span><span class="who grow truncate">Tost</span></button>
+              <button type="button" data-nav="settings" class="iconbtn" id="open-settings" title="Impostazioni (⌘,)" aria-label="Impostazioni" data-en-title="Settings (⌘,)" data-en-aria-label="Settings"><span aria-hidden="true" class="ic" data-i="settings-3"></span></button>
+            </div>
+          </aside>
+
+          <!-- Drawn by the script: Home, a task, a quick edit, Skills or Settings. -->
+          <main class="main" id="main"></main>
+        </div>
+
+        <!-- Drawn by the script: the list under the caret, then the open menu, the card and the system's menu. -->
+        <div id="list" style="display: contents"></div>
+        <div id="over" style="display: contents"></div>
+        <div class="mk-say" id="say" role="status" hidden></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+  // Each state: where a narrow page scrolls to (x, from 0 = left to 1 = right) and, in the first feature, the screen
+  // the task box is on.
+  const HOME = { x: 0.5, place: "home" };
+  const TASKBOX = { x: 0.35, place: "task" };
+  const QUICK = { x: 0.35, place: "quick" };
+  const TASK = { x: 1 };
+  const MID = { x: 0.5 };
+  const FEATURES = {
+    slash: {
+      hint: HOME, skills: HOME, filter: HOME, picked: HOME, none: HOME, noskills: HOME,
+      files: HOME, filefilter: HOME, mention: HOME, sent: { x: 0.5, place: "sent" }, nofile: HOME, nofolder: HOME,
+      taskhint: TASKBOX, taskslash: TASKBOX, taskpicked: { x: 1, place: "task" }, taskfiles: TASKBOX,
+      quickslash: QUICK, quickfiles: QUICK,
+      plain: HOME,
+    },
+    skill: { entry: TASK, menu: { x: 0 }, busy: TASK, saved: TASK, writing: MID, draft: MID, why: { x: 0.7 }, trial: TASK, similar: MID, update: MID, nocorr: MID, failed: MID },
+    // closed, closedwin: the screen behind the card, once the card or the menu is closed. No button opens them.
+    keys: { menu: { x: 0.2 }, card: MID, winmenu: { x: 0.2 }, cardwin: MID, settings: { x: 0.2 }, closed: MID, closedwin: MID },
+  };
+  const first = (feature) => Object.keys(FEATURES[feature])[0];
+  const S = { feature: "slash", state: "hint", lang: "it", theme: "light", bare: false, variant: "a" };
+
+  // ----- Language: the Italian is in the page, the English in data-en (text) and data-en-<attribute>.
+  const ATTRS = ["title", "aria-label", "placeholder"];
+  const textNodes = (el) => [...el.childNodes].filter((n) => n.nodeType === 3 && n.nodeValue.trim());
+  for (const el of $$("[data-en]")) el.dataset.it = textNodes(el).map((n) => n.nodeValue).join("¦");
+  for (const at of ATTRS) for (const el of $$(`[data-en-${at}]`)) el.setAttribute(`data-it-${at}`, el.getAttribute(at) ?? "");
+  const paint = (el) => {
+    if (el.dataset.en !== undefined) {
+      const parts = (S.lang === "en" ? el.dataset.en : el.dataset.it).split("¦");
+      const nodes = textNodes(el);
+      if (nodes.length) nodes.forEach((n, i) => (n.nodeValue = parts[i] ?? ""));
+      else el.append(parts[0]);
+    }
+    for (const at of ATTRS) {
+      const v = el.getAttribute(`data-${S.lang}-${at}`);
+      if (v !== null) el.setAttribute(at, v);
+    }
+  };
+  const tr = (it, en) => (S.lang === "en" ? en : it);
+  const two = (pair) => (Array.isArray(pair) ? pair[S.lang === "en" ? 1 : 0] : pair);
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  // Italian puts a name in «guillemets», English in double quotes.
+  const q = (s) => tr(`«${s}»`, `"${s}"`);
+
+  // ----- Icons: MingCute files drawn as masks, as the app's Icon component does.
+  const icons = (root = document) => {
+    for (const el of $$(".ic[data-i]", root)) el.style.maskImage = el.style.webkitMaskImage = `url("assets/icons/${el.dataset.i}.svg")`;
+  };
+  const ic = (name, cls = "", size = 0) => `<span aria-hidden="true" class="ic${cls ? ` ${cls}` : ""}" data-i="${name}"${size ? ` style="width: ${size}px; height: ${size}px;"` : ""}></span>`;
+  const PULSE = '<span class="pulse" aria-hidden="true"><i></i><i></i><i></i></span>';
+  const thumbOf = (name) => `<span class="thumb${/\.xlsx$/.test(name) ? " sheet" : ""}">${"<i></i>".repeat(/\.xlsx$/.test(name) ? 9 : 5)}</span>`;
+
+  // ===== The invented data, as in the first round. Every text is [Italian, English]. =====
+  const PROJECT = "Alpi Logistica";
+  const FOLDER = "/Users/tost/Documents/Alpi Logistica";
+  const TITLE = {
+    ferraris: ["Scrivi una proposta per Ferraris Trasporti dagli appunti della chiamata", "Write a proposal for Ferraris Trasporti from the notes of the call"],
+    update: ["Aggiorna la proposta di Ferraris con il listino 2027", "Update the Ferraris proposal with the 2027 price list"],
+    quick: ["Correggi i refusi e scrivi le date per esteso", "Fix the typos and write the dates out in full"],
+    contract: ["Traduci in inglese il contratto di noleggio", "Translate the rental contract into English"],
+  };
+  const QUICK_FILE = "preventivo-ferraris.docx";
+  const NOTES = "appunti-chiamata-ferraris.docx";
+  const DOC = (title, parts) => `<h4>${title}</h4>${parts.map(([h, p]) => `<h5>${h}</h5><p>${p}</p>`).join("")}`;
+  const PROPOSAL = [
+    DOC("Proposta per Ferraris Trasporti", [
+      ["1. Premessa", "Ferraris Trasporti ci ha chiesto di ridurre i tempi di preparazione delle offerte di trasporto, che oggi richiedono in media due giorni lavorativi."],
+      ["2. Obiettivi", "Portare la preparazione di un'offerta standard sotto le quattro ore, senza cambiare i gestionali in uso."],
+      ["3. Ambito e tempi", "Il progetto si svolge in tre fasi: analisi delle offerte degli ultimi sei mesi, costruzione delle skill e affiancamento del team commerciale."],
+    ]),
+    DOC("Proposal for Ferraris Trasporti", [
+      ["1. Background", "Ferraris Trasporti asked us to cut the time it takes to prepare a transport offer, which today is two working days on average."],
+      ["2. Goals", "Bring a standard offer under four hours, without changing the software in use."],
+      ["3. Scope and timing", "The project has three phases: a review of the last six months of offers, building the skills, and working alongside the sales team."],
+    ]),
+  ];
+  const QUOTE = [
+    DOC("Preventivo per Ferraris Trasporti", [
+      ["Validità", "Il preventivo è valido fino al 12 gennaio 2027. I prezzi sono senza IVA."],
+      ["Consegna", "Il corso si tiene in tre giornate: 19 gennaio, 26 gennaio e 2 febbraio 2027, nella sede del cliente."],
+      ["Pagamento", "Bonifico a 30 giorni dalla data della fattura."],
+    ]),
+    DOC("Quote for Ferraris Trasporti", [
+      ["Validity", "The quote is valid until 12 January 2027. Prices are without VAT."],
+      ["Delivery", "The course runs over three days: 19 January, 26 January and 2 February 2027, at the client's offices."],
+      ["Payment", "Bank transfer within 30 days of the invoice date."],
+    ]),
+  ];
+  // The user's own skills. `only`: switched on in Alpi Logistica alone, so it isn't offered outside that project.
+  const SKILLS = [
+    { id: "proposals", name: ["Proposte commerciali", "Sales proposals"], v: 3 },
+    { id: "reminders", name: ["Solleciti di pagamento", "Payment reminders"], v: 1 },
+    { id: "minutes", name: ["Verbali di riunione", "Meeting minutes"], v: 2 },
+    { id: "quotes", name: ["Preventivi di trasporto", "Transport quotes"], v: 1, only: true },
+  ];
+  const skillName = (id) => two(SKILLS.find((s) => s.id === id).name);
+  // The files in the project's folder, the newest first, with the folder inside it where there is one.
+  const FILES = [
+    ["listino-2027.xlsx", ""],
+    ["proposta-ferraris.docx", ""],
+    ["prezzi-ferraris.xlsx", ""],
+    [NOTES, ""],
+    ["modello-proposta.docx", ""],
+    ["contratto-noleggio.pdf", "contratti"],
+    ["listino-2026.xlsx", "archivio"],
+    ["logo-alpi.png", "immagini"],
+  ];
+  const TASK_FILES = ["proposta-ferraris.docx", "prezzi-ferraris.xlsx", NOTES];
+
+  // What the mockup holds besides the state's name. In the first feature: the text in the box, the skill chosen and
+  // whether the user has typed. In the second: whether a similar skill exists.
+  let M;
+  const config = () => FEATURES[S.feature][S.state];
+  const is = (...states) => states.includes(S.state);
+  const place_ = () => config().place;
+  const b = () => S.variant === "b";
+
+  // ===== The sidebar's recent tasks =====
+  const paintRecents = (open, marks = {}) => {
+    const review = `<span class="st review" role="img" aria-label="${tr("da vedere", "to check")}" title="${tr("da vedere", "to check")}"><i class="dot"></i></span>`;
+    const run = `<span class="st run" role="img" aria-label="${tr("al lavoro", "working")}" title="${tr("al lavoro", "working")}"><svg class="spinner" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" opacity="0.25"></circle><path d="M8 2a6 6 0 0 1 6 6"></path></svg></span>`;
+    const st = { review, run, none: "" };
+    $("#recents").innerHTML = ["quick", "update", "ferraris", "contract"]
+      .map((id) => {
+        const title = two(TITLE[id]);
+        const mark = st[marks[id] ?? (id === "contract" ? "none" : "review")];
+        return `<div class="rec split${id === open ? " on" : ""}" data-rec="${id}"><button type="button" class="open" data-say="opentask"><span class="truncate grow">${esc(title)}</span>${mark}</button><button type="button" class="more" data-act="taskmenu" aria-label="${tr("Altro per", "More for")} ${esc(title)}" title="${tr("Altro per", "More for")} ${esc(title)}">${ic("more-1")}</button></div>`;
+      })
+      .join("");
+  };
+
+  // ===== The parts of a task's screen, as the app draws them =====
+  const msgTools = (time) => `<div class="msg-tools"><button type="button" class="iconbtn" data-say="same" title="${tr("Copia", "Copy")}" aria-label="${tr("Copia", "Copy")}">${ic("copy-2")}</button><time class="sent">${time}</time></div>`;
+  /** A message of the user's. `html`: its text as the box held it, with the files it names. */
+  const mine = (text, time, files = [], later = false, html = "") =>
+    `<div class="msg mine"${later ? ' style="margin-top: 18px;"' : ""}><div class="you"><div class="you-text">${html || `<p>${esc(two(text))}</p>`}</div>${files.length ? `<div class="outs" style="justify-content: flex-end; flex-wrap: wrap;">${files.map((f) => `<span class="out">${ic("file")}${f}</span>`).join("")}</div>` : ""}</div>${msgTools(time)}</div>`;
+  const worked = (time) => `<div class="answered worked"><button type="button" aria-expanded="false" data-say="same">${ic("time")}${tr(`Ha lavorato per ${time}`, `Worked for ${time}`)}${ic("down", "chev")}</button></div>`;
+  const answeredOne = () => `<div class="answered"><button type="button" aria-expanded="false" data-say="same">${ic("question")}${tr("Hai risposto a 1 domanda", "You answered 1 question")}${ic("down", "chev")}</button></div>`;
+  const agent = (paras, time) => `<div class="msg"><div class="agent">${paras.map((p) => `<p>${esc(two(p))}</p>`).join("")}</div>${msgTools(time)}</div>`;
+  const artifact = (files, body) =>
+    `<div class="artifact"><div class="head">${files.length > 1 ? `<div class="ftabs" role="tablist">${files.map((f, i) => `<button type="button" role="tab" aria-selected="${i === 0}"${i === 0 ? ' class="on"' : ""} data-say="same">${f}</button>`).join("")}</div>` : `<b>${files[0]}</b>`}<span class="grow"></span><button type="button" class="tbtn" data-say="same" title="${tr("Mostra nella cartella", "Show in folder")}">${ic("folder-open")}<span class="lbl">${tr("Mostra nella cartella", "Show in folder")}</span></button><button type="button" class="tbtn" data-say="same" title="${tr("Apri", "Open")}">${ic("external-link")}<span class="lbl">${tr("Apri", "Open")}</span></button></div><div class="page pv"><div class="pv-docx"><section class="docx mk-doc">${two(body)}</section></div></div></div>`;
+  const steps = (now, items) =>
+    `<div class="steps"><p class="t3" style="font-size: 13px; margin: 0px;">${tr(`Passo ${now} di ${items.length}`, `Step ${now} of ${items.length}`)}</p>${items.map((t, i) => `<div${i === now - 1 ? ' class="now"' : ""}>${ic(i < now - 1 ? "check" : i === now - 1 ? "pencil" : "time")}${esc(two(t))}</div>`).join("")}</div>`;
+  const markChecked = () => `<button type="button" class="btn dark" data-say="same">${ic("check")}${tr("Segna come controllata", "Mark as checked")}</button>`;
+  const chk = (icon, cls, [text, sub]) => `<div class="chk">${ic(icon, cls)}<span>${esc(two(text))}${sub ? `<span class="sub">${esc(two(sub))}</span>` : ""}</span><span></span></div>`;
+  const review = ({ asked, decided, check = [] }, extra = "") =>
+    `<div class="check-h"><b>${tr("Confrontalo con la tua richiesta", "Check it against your brief")}</b><span class="grow"></span>${extra}${markChecked()}</div>` +
+    `<div class="grp-k">${tr("Cosa hai chiesto", "What you asked")}</div>${asked.map((a) => chk("check", "ok", a)).join("")}` +
+    `<div class="grp-k">${tr("Cosa ha deciso da solo", "What it decided on its own")}</div>${decided.map((d) => chk("question", "", d)).join("")}` +
+    (check.length ? `<div class="grp-k">${tr("Da controllare", "To check")}</div>${check.map((c) => chk("eye-2", "", c)).join("")}` : "");
+  const working = () => `<div class="working" role="status">${PULSE}<span class="truncate">${tr("Ci sto lavorando", "Working on it")}</span></div>`;
+
+  // The task box, as on Home and at the foot of a task. Its text is M.html, so what the user typed stays through a
+  // change of language or theme.
+  const EMPTY = '<p><br class="ProseMirror-trailingBreak"></p>';
+  const hasText = (html) => !!new DOMParser().parseFromString(html, "text/html").body.textContent.trim();
+  const mention = (name) => `<span class="mention" contenteditable="false">${ic("file")}${name}</span>`;
+  /** new · 1 · The line that says the two characters exist: under the placeholder on Home, after it in a task. */
+  const HINT = () => tr("Digita / per usare una skill, @ per indicare un file", "Type / to use a skill, @ to point to a file");
+  const HINT_SHORT = () => tr("/ per una skill, @ per un file", "/ for a skill, @ for a file");
+  const taskBox = ({ placeholder, home = false, hint = "", chip = "" }) => {
+    const has = hasText(M.html ?? "");
+    const sendLabel = home ? tr("Avvia l'attività", "Start task") : tr("Invia", "Send");
+    return (
+      `<div class="composer"><div class="composer-text"${home ? "" : ' style="--text-min: 24px;"'}><div class="md-editor brief"><div class="md-body"><span class="md-placeholder" aria-hidden="true"${has ? " hidden" : ""}>${placeholder}${hint ? `<span class="md-placeholder-hint${home ? "" : " inline"}">${hint}</span>` : ""}</span><div><div class="milkdown"><div contenteditable="true" role="textbox" aria-multiline="true" aria-label="${placeholder}" translate="no" class="ProseMirror editor" id="reply" spellcheck="false">${M.html || EMPTY}</div></div></div></div></div></div>` +
+      `<div class="in"><button type="button" class="iconbtn" data-say="attach" title="${tr("Allega file", "Attach files")}" aria-label="${tr("Allega file", "Attach files")}">${ic("add")}</button><span class="atts">${chip}</span>${home ? `<button type="button" class="tbtn later" data-say="same"${has ? "" : " disabled"}>${tr("Salva per dopo", "Save for later")}</button>` : ""}<button type="button" class="send" id="send" data-act="send" title="${sendLabel} (⌘↩)" aria-label="${sendLabel}"${has ? "" : " disabled"}>${ic("arrow-up")}</button></div></div>`
+    );
+  };
+  /** new · 1 · The skill chosen with "/" for the next message, where no button under the box shows it. */
+  const skillChip = () =>
+    M.skill ? `<span class="attached skill-chip" title="${tr("Skill per il prossimo messaggio", "Skill for the next message")}">${ic("magic-2")}<span class="truncate">${skillName(M.skill)}</span><button type="button" class="x" data-act="unskill" aria-label="${tr("Torna ad Automatica", "Back to Automatic")}" title="${tr("Torna ad Automatica", "Back to Automatic")}">${ic("close")}</button></span>` : "";
+
+  // The side panel's rows.
+  const fileline = (name, { sub = "", action = "", pick = true } = {}) => {
+    const inner = `${thumbOf(name)}<span class="grow"><span class="nm truncate" style="display: block;">${name}</span>${sub ? `<span class="sb">${sub}</span>` : ""}</span>`;
+    return `<div class="fileline">${pick ? `<button type="button" class="pick-file grow" data-say="same">${inner}</button>` : inner}${action}</div>`;
+  };
+  const skillOf = (name) => `<div class="setrow">${ic("magic-2")}<span class="grow truncate">${name}</span></div>`;
+  const folderRow = () => `<button type="button" class="setrow press folder-row" data-say="same">${ic("history")}<span class="grow"><span class="k">${tr("Tutta la cartella", "The whole folder")}</span><span class="v">${tr("Com'era prima del tuo ultimo messaggio", "As it was before your last message")}</span></span><span class="act">${tr("Ripristina…", "Restore…")}</span></button>`;
+  const modelRow = () => `<button type="button" class="setrow press model-row" aria-haspopup="menu" aria-expanded="false" data-say="same">${ic("chip")}<span class="grow"><span class="k">${tr("Equilibrato", "Balanced")}</span><span class="v">${tr("GPT-6.1 Terra · medio", "GPT-6.1 Terra · medium")}</span></span><span class="act">${tr("Cambia", "Change")}</span></button>`;
+  /** The Skill row, as today: the skill the user chose, or Automatic. `next`: chosen after the last message. */
+  const skillRow = (id = null, next = false) =>
+    `<button type="button" class="setrow press skill-row" aria-haspopup="menu" aria-expanded="false" data-say="skillrow">${ic("magic-2")}<span class="grow"><span class="k">Skill</span><span class="v">${id ? skillName(id) : tr("Automatica: le sceglie l'AI", "Automatic: the AI picks them")}</span>${id ? `<span class="v">${next ? tr("dal prossimo messaggio", "from your next message") : tr("Scelta da te", "Chosen by you")}</span>` : ""}</span><span class="act">${tr("Cambia", "Change")}</span></button>`;
+  const savesTo = () => `<div class="setrow">${ic("folder")}<span class="grow"><span class="k">${tr("Salva in", "Saves to")}</span><span class="v path" title="${FOLDER}"><span dir="ltr">${FOLDER}</span></span></span></div>`;
+  const panel = (rows) => `<aside class="rp"><div class="body">${rows}</div></aside><button type="button" class="result-row" data-say="same">${ic("flag")}<span class="grow">${tr("Segnala questo risultato", "Report this result")}</span></button>`;
+  const settingsRows = (skill) => `<h3>${tr("Impostazioni dell'attività", "Task settings")}</h3>${modelRow()}${skill}${savesTo()}`;
+  const followed = (rows) => `<h3>${tr("Skill seguite", "Skills it followed")}</h3>${rows}`;
+  const WORD = ["Documenti Word", "Word documents"];
+  const made = (files) => `<h3>${tr("Creati da questa attività", "Made by this task")}</h3>${files}`;
+  const NO_FILES = () => `<p class="empty">${tr("I file che crea compariranno qui.", "The files it makes will show up here.")}</p>`;
+
+  const tag = (text) => `<span class="tag mine">${text}</span>`;
+  const stopBtn = () => `<button type="button" class="tbtn" data-say="same" title="${tr("Interrompi", "Stop")} (⌘.)">${ic("stop")}${tr("Interrompi", "Stop")}</button>`;
+  const crumbProject = (title) => `<button type="button" class="link crumb-project" title="${PROJECT}" data-say="same">${PROJECT}</button><span class="t3">/</span><h1 class="retitle"><span class="truncate">${esc(two(title))}</span></h1>`;
+  /** A task's screen: the top bar, the conversation with what stands at its foot, and the side column. */
+  const taskPage = ({ crumb, acts, col, foot, side, quick = false }) =>
+    `<div class="top"><span class="crumb">${crumb}</span><span class="grow"></span>${acts}</div><div class="${quick ? "qe" : "task"}"><div class="mid"><div class="scroll" id="conv"><div class="col">${col}</div><div class="foot"><div class="col">${foot}</div></div></div></div><div class="side-col">${side}</div></div>`;
+
+  // The task about the Ferraris proposal: a request, an answer to a question and two corrections.
+  const FOLLOW = ["Rivedi la sezione dei prezzi: voglio tre opzioni, ognuna con i suoi tempi.", "Rework the prices section: I want three options, each with its own timing."];
+  const TRAVEL = ["Le spese di viaggio mettile come voce a parte, fuori dal totale.", "Put the travel costs as a separate item, outside the total."];
+  const INSURANCE = {
+    q: ["Gli appunti non dicono chi paga l'assicurazione del trasporto. Cosa scrivo nella proposta?", "The notes don't say who pays the transport insurance. What should the proposal say?"],
+    a: ["La paga il cliente", "The client pays it"],
+  };
+  const ferrarisFirst = () =>
+    mine(TITLE.ferraris, "14:31", [NOTES]) +
+    answeredOne() +
+    worked(tr("1 min 12 s", "1 min 12 s")) +
+    agent([["Ho scritto la proposta in sei sezioni dal modello, con la tabella dei prezzi senza IVA. L'assicurazione del trasporto è a carico del cliente, come mi hai risposto.", "I wrote the proposal in six sections from the template, with the price table without VAT. The transport insurance is paid by the client, as you answered."]], "14:33");
+  const ferrarisSecond = () =>
+    mine(FOLLOW, "14:40", [], true) +
+    worked(tr("58 s", "58 s")) +
+    agent([["La sezione dei prezzi ora ha tre opzioni, ognuna con i suoi tempi: base in 4 settimane, completa in 7, con affiancamento in 10.", "The prices section now has three options, each with its timing: basic in 4 weeks, full in 7, with coaching in 10."]], "14:41");
+  const ferrarisReview = (extra = "") =>
+    artifact(["proposta-ferraris.docx", "prezzi-ferraris.xlsx"], PROPOSAL) +
+    review(
+      {
+        asked: [[["Una proposta dagli appunti della chiamata", "A proposal from the notes of the call"]], [["Tre opzioni di prezzo, ognuna con i suoi tempi", "Three price options, each with its timing"]], [["Le spese di viaggio come voce a parte", "The travel costs as a separate item"]]],
+        decided: [[["L'offerta vale 30 giorni", "The offer is valid for 30 days"], ["Gli appunti non lo dicono", "The notes don't say"]]],
+        check: [[["La partita IVA del cliente", "The client's VAT number"], ["Copiata da appunti scritti a mano", "Copied from handwritten notes"]]],
+      },
+      extra,
+    );
+  const ferrarisDone = (extra = "") =>
+    ferrarisFirst() +
+    ferrarisSecond() +
+    mine(TRAVEL, "14:52", [], true) +
+    worked(tr("31 s", "31 s")) +
+    agent([["Ho messo le spese di viaggio come voce a parte sotto la tabella, fuori dal totale delle tre opzioni.", "I put the travel costs as a separate item under the table, outside the total of the three options."]], "14:53") +
+    ferrarisReview(extra);
+  const ferrarisFiles = () => made(fileline("proposta-ferraris.docx") + fileline("prezzi-ferraris.xlsx") + folderRow());
+
+  // ===== 1 · The list that opens while typing in the task box =====
+  /** What each state starts with: the text in the box, the skill chosen, and what the user doesn't have. */
+  const slashPreset = () => {
+    const p = (s) => `<p>${s}</p>`;
+    const upd = `${tr("Aggiorna i prezzi di", "Update the prices in")} ${mention("proposta-ferraris.docx")} ${tr("con", "with")} `;
+    const sentText = p(`${upd}${mention("listino-2027.xlsx")}`);
+    const states = {
+      hint: {},
+      skills: { html: p("/") },
+      filter: { html: p(tr("/sol", "/pay")) },
+      picked: { html: p(tr("Sollecita la fattura 214 di Ferraris Trasporti, scaduta il 30/11", "Chase invoice 214 from Ferraris Trasporti, due on 30/11")), skill: "reminders" },
+      none: { html: p(tr("/fatt", "/inv")) },
+      noskills: { html: p("/"), noSkills: true },
+      files: { html: p(`${upd}@`) },
+      filefilter: { html: p(`${upd}@lis`) },
+      mention: { html: p(`${upd}${mention("listino-2027.xlsx")} `) },
+      sent: { msg: sentText },
+      nofile: { html: p(`${upd}${tr("@fatt", "@inv")}`) },
+      nofolder: { html: p(`${tr("Riassumi in dieci righe", "Summarise in ten lines")} @`), noProject: true },
+      taskhint: {},
+      taskslash: { html: p("/") },
+      taskpicked: { html: p(tr("Ora scrivi il verbale della chiamata", "Now write the minutes of the call")), skill: "minutes" },
+      taskfiles: { html: p(`${tr("Controlla che i prezzi siano gli stessi di", "Check that the prices match")} @`) },
+      quickslash: { html: p("/") },
+      quickfiles: { html: p(`${tr("Fai lo stesso in", "Do the same in")} @`) },
+      plain: { html: p(tr("Sposta al 24/12 la consegna scritta in Documenti/2026/ordini.docx e avvisa ordini@ferraris-trasporti.example", "Move the delivery written in Documenti/2026/ordini.docx to 24/12 and tell ordini@ferraris-trasporti.example")) },
+    };
+    return { html: "", skill: null, noSkills: false, noProject: false, touched: false, dismissed: null, ...states[S.state] };
+  };
+
+  const homePage = ({ hint = "" } = {}) => {
+    const picker = (cls, label, body, key) => `<button type="button" aria-haspopup="menu" aria-expanded="false" class="pick${cls}"${label ? ` aria-label="${label}"` : ""} data-say="${key}">${body}${ic("down")}</button>`;
+    const project = picker("", "", `<b>${M?.noProject ? tr("Nessun progetto", "No project") : PROJECT}</b>`, "projectpick");
+    // The Skill button shows once the user has a skill of their own, as today.
+    const skill = M?.noSkills
+      ? ""
+      : M?.skill
+        ? picker(" skill-pick", `${tr("Skill per questa attività", "Skill for this task")}: ${skillName(M.skill)}`, `${ic("magic-2", "lead")}<b class="name">${skillName(M.skill)}</b>`, "skillpick")
+        : picker(" skill-pick auto", `${tr("Skill per questa attività: Automatica", "Skill for this task: Automatic")}`, `${ic("magic-2", "lead")}<span class="name">${tr("Skill automatica", "Automatic skill")}</span>`, "skillpick");
+    const model = picker(" model-pick", tr("AI per questa attività: Equilibrato", "AI for this task: Balanced"), `<b>${tr("Equilibrato", "Balanced")}</b>`, "same");
+    return `<div class="top"></div><div class="scroll"><div class="col home-col"><div class="hello"><h1>${tr("Buongiorno, Tost.", "Good morning, Tost.")}<br><span>${tr("Su cosa lavoriamo?", "What are we working on?")}</span></h1></div>${taskBox({ placeholder: tr("Cosa c'è da fare?", "What should get done?"), home: true, hint })}<div class="under">${project}${skill}${model}</div></div></div>`;
+  };
+
+  const viewSlash = () => {
+    const where = place_();
+    if (where === "home") return { main: homePage({ hint: HINT() }), nav: "home", say: is("plain") ? "plain" : "" };
+    if (where === "sent") {
+      // The task the message started: the files it names stay in the text, and the skill chosen is the task's.
+      const main = taskPage({
+        crumb: crumbProject(M.title ?? TITLE.update),
+        acts: stopBtn(),
+        col: mine("", "15:02", [], false, M.msg) + steps(1, [["Leggere il listino 2027", "Read the 2027 price list"], ["Aggiornare i prezzi della proposta", "Update the proposal's prices"], ["Controllare i totali", "Check the totals"]]),
+        foot: working() + taskBox({ placeholder: tr("Scrivi pure il prossimo messaggio: potrai inviarlo quando si ferma", "Write your next message: you can send it when it stops"), chip: skillChip() }),
+        side: panel(made(NO_FILES()) + settingsRows(skillRow(M.sentSkill, false))),
+      });
+      return { main, recent: "update", marks: { update: "run" } };
+    }
+    if (where === "quick") {
+      const col =
+        mine(TITLE.quick, "16:04", [QUICK_FILE]) +
+        worked(tr("38 s", "38 s")) +
+        agent([["Ho corretto 6 refusi e scritto le date per esteso, per esempio «12 gennaio 2027». Il tuo file originale resta com'è finché non salvi una copia.", "I fixed 6 typos and wrote the dates out in full, for example \"12 January 2027\". Your original file stays as it is until you save a copy."]], "16:05") +
+        artifact([QUICK_FILE], QUOTE) +
+        review({ asked: [[["Refusi corretti e date per esteso", "Typos fixed and dates written out in full"]]], decided: [[["Impaginazione e caratteri come nell'originale", "Layout and fonts as in the original"]]] });
+      const side = `<aside class="wc"><div class="head"><b class="grow">${tr("Cosa è cambiato", "What changed")}</b></div><div class="body"><h3>${tr("Modificati", "Edited")}</h3>${fileline(QUICK_FILE, { pick: false, action: `<button type="button" class="tbtn" data-say="same">${ic("external-link")}${tr("Apri", "Open")}</button>` })}</div><div class="foot2"><span class="t3 note" role="status">${tr("L'originale resta com'è", "Your original isn't touched")}</span><button type="button" class="btn dark" data-say="same">${ic("download-2")}${tr("Salva una copia", "Save a copy")}</button></div></aside><button type="button" class="result-row" data-say="same">${ic("flag")}<span class="grow">${tr("Segnala questo risultato", "Report this result")}</span></button>`;
+      const main = taskPage({
+        quick: true,
+        crumb: `<b>${tr("Modifica veloce", "Quick edit")}</b><span class="t3">·</span><span class="t3 truncate">${QUICK_FILE}${tr(", fuori dai progetti", ", not in a project")}</span>`,
+        acts: `<button type="button" class="tbtn move" aria-haspopup="menu" aria-expanded="false" data-say="same">${ic("folder")}<span class="lbl">${tr("Sposta in un progetto", "Move to a project")}</span></button>${tag(tr("da vedere", "to check"))}`,
+        col,
+        foot: taskBox({ placeholder: tr("Chiedi un'altra modifica", "Ask for another change"), hint: HINT_SHORT(), chip: skillChip() }),
+        side,
+      });
+      return { main, recent: "quick" };
+    }
+    const main = taskPage({
+      crumb: crumbProject(TITLE.ferraris),
+      acts: tag(tr("da vedere", "to check")),
+      col: ferrarisDone(),
+      foot: taskBox({ placeholder: tr("Scrivi cosa fare adesso", "Say what to do next"), hint: HINT_SHORT(), chip: skillChip() }),
+      side: panel(ferrarisFiles() + followed(skillOf(skillName("proposals")) + skillOf(two(WORD))) + settingsRows(skillRow(M.skill, true))),
+    });
+    return { main, recent: "ferraris" };
+  };
+
+  // ----- The list itself. It's read from the text: a "/" or "@" that starts a word, and what follows it up to the caret.
+  const TOKEN = /(^|\s)([/@])([^/@\n]*)$/;
+  /** The open list: the character, the text after it, where it starts and ends in the box, its rows and the row lit. */
+  let L = null;
+  const boxText = (box) => {
+    const sel = getSelection();
+    if (document.activeElement !== box || !sel.rangeCount || !box.contains(sel.anchorNode)) return box.textContent;
+    const r = document.createRange();
+    r.selectNodeContents(box);
+    r.setEnd(sel.anchorNode, sel.anchorOffset);
+    return r.toString();
+  };
+  const tokenAt = () => {
+    const box = $("#reply");
+    if (!box || S.feature !== "slash") return null;
+    const text = boxText(box);
+    const m = TOKEN.exec(text);
+    if (!m || /^\s/.test(m[3]) || m[3].length > 40) return null;
+    return { kind: m[2], query: m[3], start: m.index + m[1].length, end: text.length };
+  };
+  /** Where the nth character of the box's text is: a text node and an offset in it. */
+  const locate = (box, index, atEnd = false) => {
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    let seen = 0;
+    let last = null;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (atEnd ? index <= seen + n.length : index < seen + n.length) return [n, index - seen];
+      seen += n.length;
+      last = n;
+    }
+    return last ? [last, last.length] : [box, 0];
+  };
+  /** The rows for what was typed, or null when the list has to close: nothing matches and a space came after. */
+  const listFor = ({ kind, query }) => {
+    const where = place_();
+    const ql = query.trim().toLowerCase();
+    const hit = (s) => s.toLowerCase().includes(ql);
+    const items = [];
+    const row = (it, inner) => (items.push(it), `<div class="menu-item" role="option" tabindex="-1" data-item="${items.length - 1}">${inner}</div>`);
+    const label = (text) => `<div class="menu-label">${text}</div>`;
+    const note = (text) => `<p class="menu-note">${text}</p>`;
+    const action = (id, icon, text) => (hit(text) ? row({ type: "action", id }, `${ic(icon)}<span class="name">${text}</span>`) : "");
+    const check = `<span aria-hidden="true" class="menu-check">${ic("check")}</span>`;
+    let html = "";
+    if (kind === "/") {
+      const inProject = where !== "quick" && !M.noProject;
+      const skills = M.noSkills ? [] : SKILLS.filter((s) => (inProject || !s.only) && hit(two(s.name)));
+      let rows = "";
+      // A skill is already chosen: the first row goes back to the AI choosing.
+      if (M.skill && hit(tr("Automatica", "Automatic"))) rows += row({ type: "skill", id: null }, `${ic("magic-2")}<span class="name">${tr("Automatica", "Automatic")}</span><span class="where">${tr("le sceglie l'AI", "the AI picks them")}</span>`);
+      rows += skills.map((s) => row({ type: "skill", id: s.id }, `${ic("magic-2")}<span class="name">${two(s.name)}</span>${s.only ? `<span class="where">${tr("solo qui", "only here")}</span>` : ""}${M.skill === s.id ? check : ""}`)).join("");
+      if (M.noSkills) html += label(tr("Le tue skill", "Your skills")) + note(tr("Non ne hai ancora. Una skill dice all'AI come fare un lavoro che ripeti.", "You have none yet. A skill tells the AI how to do a job you repeat.")) + action("newskill", "magic-2", tr("Nuova skill…", "New skill…"));
+      else if (rows) html += label(tr("Le tue skill", "Your skills")) + rows;
+      // A: a few actions that already have a button, under the skills.
+      if (!b()) {
+        const acts =
+          action("attach", "add", tr("Allega file…", "Attach files…")) +
+          (where === "home"
+            ? action("project", "folder", tr("Scegli il progetto…", "Choose the project…")) + action("model", "chip", tr("Scegli il modello…", "Choose the model…"))
+            : where === "quick"
+              ? action("move", "folder", tr("Sposta in un progetto…", "Move to a project…")) + action("mkskill", "magic-2", tr("Crea una skill da questa attività", "Make a skill from this task"))
+              : action("model", "chip", tr("Cambia il modello…", "Change the model…")) + (where === "task" ? action("mkskill", "magic-2", tr("Crea una skill da questa attività", "Make a skill from this task")) : ""));
+        if (acts) html += (html ? '<div class="menu-sep"></div>' : "") + label(tr("Azioni", "Actions")) + acts;
+      }
+      if (!items.length && !M.noSkills) html = note(b() ? tr(`Nessuna skill con ${q(esc(query.trim()))}.`, `No skill with ${q(esc(query.trim()))}.`) : tr(`Nessuna skill e nessuna azione con ${q(esc(query.trim()))}.`, `No skill and no action with ${q(esc(query.trim()))}.`));
+    } else {
+      const fileRow = ([name, dir]) => row({ type: "file", name }, `${ic("file")}<span class="name">${name}</span>${dir ? `<span class="where">${dir}</span>` : ""}`);
+      const found = FILES.filter(([name, dir]) => hit(name) || (dir && hit(dir)));
+      if (where === "quick") {
+        // A quick edit has no folder: its own file, and "+" for any other.
+        if (hit(QUICK_FILE)) html += label(tr("Di questa modifica veloce", "Of this quick edit")) + fileRow([QUICK_FILE, ""]);
+        html += note(html ? tr("Una modifica veloce non ha una cartella. Per un altro file usa «+».", "A quick edit has no folder. For another file use \"+\".") : tr(`Nessun file con ${q(esc(query.trim()))} in questa modifica veloce. Per un altro file usa «+».`, `No file with ${q(esc(query.trim()))} in this quick edit. For another file use "+".`));
+      } else if (M.noProject) {
+        html += note(tr("Senza un progetto non c'è una cartella in cui cercare. Allega il file, oppure scegli un progetto.", "Without a project there's no folder to look in. Attach the file, or choose a project.")) + action("attach", "add", tr("Allega file…", "Attach files…")) + action("project", "folder", tr("Scegli il progetto…", "Choose the project…"));
+      } else if (!found.length) {
+        html += note(tr(`Nessun file con ${q(esc(query.trim()))} nella cartella di ${PROJECT}. Per un file che sta altrove usa «+».`, `No file with ${q(esc(query.trim()))} in the folder of ${PROJECT}. For a file that is somewhere else use "+".`));
+      } else {
+        // In a started task its own files come first: the ones it made and the ones it was given.
+        const own = where === "home" ? [] : found.filter(([name]) => TASK_FILES.includes(name));
+        const rest = found.filter((f) => !own.includes(f)).slice(0, own.length ? 3 : 6);
+        if (own.length) html += label(tr("Di questa attività", "Of this task")) + own.map(fileRow).join("");
+        if (rest.length) html += (own.length ? '<div class="menu-sep"></div>' : "") + label(tr(`Nella cartella di ${PROJECT}`, `In the folder of ${PROJECT}`)) + rest.map(fileRow).join("");
+        if (!ql) html += note(tr("Altri 31 file: scrivi per cercarli.", "31 more files: type to find them."));
+      }
+    }
+    if (!items.length && /\s/.test(query)) return null;
+    const keys = items.length
+      ? `<kbd>↑</kbd><kbd>↓</kbd>${tr("spostati", "move")}<span class="sp"></span><kbd>↵</kbd>${tr("scegli", "choose")}<span class="sp"></span><kbd>esc</kbd>${tr("chiudi", "close")}`
+      : `<kbd>esc</kbd>${tr("chiudi", "close")}`;
+    return { items, html: `${html}<div class="tb-keys" aria-hidden="true">${keys}</div>` };
+  };
+  const lightRow = () => {
+    for (const el of $$("#tb-list .menu-item")) {
+      const on = Number(el.dataset.item) === L.hi;
+      el.toggleAttribute("data-highlighted", on);
+      el.setAttribute("aria-selected", on);
+    }
+  };
+  /** Draws the list for the text as it is now, or takes it away. */
+  function drawList() {
+    const host = $("#list");
+    const t = tokenAt();
+    if (!t && M) M.dismissed = null;
+    const data = t && M.dismissed !== t.start ? listFor(t) : null;
+    if (!data) {
+      L = null;
+      host.innerHTML = "";
+      return;
+    }
+    const same = L && L.kind === t.kind && L.query === t.query && L.start === t.start;
+    L = { ...t, items: data.items, hi: same ? Math.min(L.hi, Math.max(0, data.items.length - 1)) : 0 };
+    host.innerHTML = `<div class="menu md-slash tb-list" role="listbox" id="tb-list" aria-label="${t.kind === "/" ? tr("Skill e azioni", "Skills and actions") : tr("File", "Files")}">${data.html}</div>`;
+    icons(host);
+    lightRow();
+    placeList();
+  }
+  /** Under the "/" or the "@", or over it when there's no room below, as the Skills editor's menu. */
+  function placeList() {
+    const list = $("#tb-list");
+    const box = $("#reply");
+    if (!list || !L || !box) return;
+    const win = $("#win").getBoundingClientRect();
+    const k = 1280 / win.width;
+    const [node, offset] = locate(box, L.start);
+    const r = document.createRange();
+    r.setStart(node, offset);
+    r.setEnd(node, Math.min(node.length ?? 0, offset + 1));
+    const c = r.getBoundingClientRect();
+    const top = (c.top - win.top) * k;
+    const bottom = (c.bottom - win.top) * k;
+    const h = list.offsetHeight;
+    const below = bottom + 6 + h <= 792;
+    list.style.left = `${Math.max(8, Math.min(1280 - list.offsetWidth - 8, (c.left - win.left) * k - 8))}px`;
+    list.style.top = `${below ? bottom + 6 : Math.max(8, top - 6 - h)}px`;
+  }
+  /** After the box changes: the placeholder, the send button, and the text kept for the next drawing. */
+  const boxChanged = () => {
+    const box = $("#reply");
+    for (const p of $$("p", box)) if (!p.firstChild) p.innerHTML = '<br class="ProseMirror-trailingBreak">';
+    const has = !!box.textContent.trim();
+    $(".md-placeholder", box.closest(".md-body")).hidden = has;
+    $("#send").disabled = !has;
+    const later = $(".composer .later");
+    if (later) later.disabled = !has;
+    M.html = box.innerHTML;
+    M.touched = true;
+  };
+  /** Chooses a row: the "/" or "@" and what was typed after it leave the text, and the row does its job. */
+  function choose(i) {
+    const it = L.items[i];
+    const box = $("#reply");
+    const r = document.createRange();
+    r.setStart(...locate(box, L.start));
+    r.setEnd(...locate(box, L.end, true));
+    r.deleteContents();
+    const sel = getSelection();
+    const caret = (range) => (box.focus({ preventScroll: true }), sel.removeAllRanges(), sel.addRange(range));
+    L = null;
+    $("#list").innerHTML = "";
+    if (it.type === "file") {
+      // new · 1 · the file's name goes into the text as a chip, and the file stays where it is
+      const holder = document.createElement("div");
+      holder.innerHTML = mention(it.name);
+      const chip = holder.firstChild;
+      const space = document.createTextNode(" ");
+      r.insertNode(space);
+      r.insertNode(chip);
+      icons(box);
+      r.setStart(space, 1);
+      r.collapse(true);
+      caret(r);
+      boxChanged();
+      if (is("files", "filefilter", "nofile")) S.state = "mention";
+      return chrome();
+    }
+    // The other rows change something outside the text, so the screen is drawn again with the caret where it was.
+    const mark = document.createElement("span");
+    mark.id = "caret";
+    r.insertNode(mark);
+    boxChanged();
+    if (it.type === "skill") {
+      M.skill = it.id;
+      const where = place_();
+      if (it.id && where === "home") S.state = "picked";
+      if (it.id && where === "task") S.state = "taskpicked";
+      return render();
+    }
+    if (it.id === "mkskill") return go("skill", "writing", { auto: true });
+    render();
+    say({ attach: "attach", project: "projectpick", model: "modelpick", move: "movepick", newskill: "newskill" }[it.id]);
+  }
+  /** Puts the caret back where the mark is, after the screen was drawn again. */
+  function refocus() {
+    const mark = $("#caret");
+    const box = $("#reply");
+    if (!mark || !box) return;
+    const r = document.createRange();
+    r.setStartBefore(mark);
+    r.collapse(true);
+    mark.remove();
+    for (const p of $$("p", box)) if (!p.firstChild) p.innerHTML = '<br class="ProseMirror-trailingBreak">';
+    box.focus({ preventScroll: true });
+    const sel = getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    M.html = box.innerHTML;
+  }
+
+  // ===== 2 · A skill from a finished task =====
+  /** new · 2 · A: the action as a row of the panel, at the end of the skills. */
+  const makeRow = () => {
+    const k = tr("Nuova skill", "New skill");
+    if (is("busy")) return `<div class="setrow mk off">${ic("add")}<span class="grow"><span class="k">${k}</span><span class="v">${tr("Potrai crearla quando l'attività si ferma", "You can make it when the task stops")}</span></span></div>`;
+    if (is("saved")) return `<button type="button" class="setrow press mk" data-say="openskill">${ic("magic-2")}<span class="grow"><span class="k">${two(DRAFT.name)}</span><span class="v">${tr("Skill creata da questa attività", "Skill made from this task")}</span></span><span class="act">${tr("Apri", "Open")}</span></button>`;
+    return `<button type="button" class="setrow press mk" id="mk-skill" data-act="mkskill">${ic("add")}<span class="grow"><span class="k">${k}</span><span class="v">${tr("Da questa attività, per rifare il lavoro allo stesso modo", "From this task, to do the job the same way again")}</span></span><span class="act">${tr("Crea", "Make")}</span></button>`;
+  };
+  /** new · 2 · B: the same action as a button beside "Mark as checked". */
+  const makeButton = () =>
+    is("saved")
+      ? `<button type="button" class="tbtn mkskill" data-say="openskill">${ic("magic-2")}${tr("Apri la skill creata", "Open the skill it made")}</button>`
+      : `<button type="button" class="tbtn mkskill" id="mk-skill" data-act="mkskill">${ic("magic-2")}${tr("Crea una skill", "Make a skill")}</button>`;
+
+  // The draft the AI writes from the Ferraris task. `from`: the message a line comes from.
+  const DRAFT = {
+    name: ["Proposte da appunti", "Proposals from notes"],
+    when: ["Quando l'utente chiede una proposta commerciale per un cliente partendo dagli appunti di una chiamata o di un incontro.", "When the user asks for a sales proposal for a client from the notes of a call or a meeting."],
+  };
+  const SRC = {
+    insurance: {
+      k: ["Dalla tua risposta a una domanda, alle 14:31", "From your answer to a question, at 14:31"],
+      body: () => `<p>${esc(two(INSURANCE.q))}</p><p><b>${esc(two(INSURANCE.a))}</b></p>`,
+    },
+    options: { k: ["Dal tuo messaggio delle 14:40", "From your message at 14:40"], body: () => `<p>${q(esc(two(FOLLOW)))}</p>` },
+    travel: { k: ["Dal tuo messaggio delle 14:52", "From your message at 14:52"], body: () => `<p>${q(esc(two(TRAVEL)))}</p>` },
+  };
+  // The three rules the corrections and the answer became. The same lines go into the similar skill when it's updated.
+  const RULE = {
+    insurance: ["Se gli appunti non dicono chi paga l'<strong>assicurazione del trasporto</strong>, scrivi che la paga il cliente.", "If the notes don't say who pays the <strong>transport insurance</strong>, write that the client pays it."],
+    options: ["Nella sezione dei prezzi proponi <strong>tre opzioni</strong>, ognuna con i suoi tempi.", "In the prices section offer <strong>three options</strong>, each with its own timing."],
+    travel: ["Metti le <strong>spese di viaggio</strong> come voce a parte, fuori dal totale.", "Put the <strong>travel costs</strong> as a separate item, outside the total."],
+  };
+  const h2 = (text) => `<h2>${two(text)}</h2>`;
+  /** A line of the steps. `src`: the message it comes from, which marks it and gives it the way back to that message. */
+  const li = (text, src = "", ordered = 0) => {
+    const mark = src ? `<button type="button" class="src${M.src === src && is("why") ? " open" : ""}" contenteditable="false" data-act="src" data-src="${src}" aria-label="${tr("Da dove viene questa riga", "Where this line comes from")}" title="${tr("Da dove viene questa riga", "Where this line comes from")}">${ic("chat-3")}</button>` : "";
+    return `<li${src ? ' class="yours"' : ""} data-label="${ordered ? `${ordered}.` : "•"}" data-list-type="${ordered ? "ordered" : "bullet"}" data-spread="false"><p>${two(text)}${mark}</p></li>`;
+  };
+  const ol = (...items) => `<ol data-spread="false">${items.join("")}</ol>`;
+  const ul = (...items) => `<ul data-spread="false">${items.join("")}</ul>`;
+  const draftSteps = () =>
+    h2(["Prima di scrivere", "Before you write"]) +
+    ol(
+      li(["Leggi gli appunti che l'utente allega e il modello di proposta che trovi nella cartella del progetto.", "Read the notes the user attaches and the proposal template you find in the project's folder."], "", 1),
+      li(RULE.insurance, "insurance", 2),
+    ) +
+    h2(["La proposta", "The proposal"]) +
+    ul(
+      li(["Segui le sezioni del modello, nello stesso ordine.", "Follow the template's sections, in the same order."]),
+      li(RULE.options, "options"),
+      li(RULE.travel, "travel"),
+      li(["Scrivi i prezzi senza IVA e dillo sotto la tabella.", "Write the prices without VAT and say so under the table."]),
+      li(["L'offerta vale 30 giorni dalla data della proposta.", "The offer is valid for 30 days from the date of the proposal."]),
+    ) +
+    h2(["Alla fine", "At the end"]) +
+    ul(
+      li(["Salva la proposta in Word nella cartella del progetto, con il nome del cliente nel nome del file.", "Save the proposal as a Word file in the project's folder, with the client's name in the file name."]),
+      li(["Di' all'utente quali dati hai copiato da appunti scritti a mano, perché li controlli.", "Tell the user which details you copied from handwritten notes, so they can check them."]),
+    );
+  // The skill the user already has, with the three rules added where they belong.
+  const updateSteps = () =>
+    h2(["Prima di scrivere", "Before you write"]) +
+    ol(
+      li(["Leggi gli appunti o la richiesta del cliente che l'utente allega.", "Read the notes or the client's request the user attaches."], "", 1),
+      li(["Apri il modello di proposta nella cartella del progetto.", "Open the proposal template in the project's folder."], "", 2),
+      li(RULE.insurance, "insurance", 3),
+    ) +
+    h2(["La proposta", "The proposal"]) +
+    ul(
+      li(["Segui le sezioni del modello, nello stesso ordine.", "Follow the template's sections, in the same order."]),
+      li(["Scrivi i prezzi senza IVA e dillo sotto la tabella.", "Write the prices without VAT and say so under the table."]),
+      li(RULE.options, "options"),
+      li(RULE.travel, "travel"),
+      li(["L'offerta vale 30 giorni dalla data della proposta.", "The offer is valid for 30 days from the date of the proposal."]),
+    );
+  // A task the user never corrected: the skill describes the job as it went.
+  const NOCORR = {
+    name: ["Contratti in inglese", "Contracts in English"],
+    when: ["Quando l'utente chiede di tradurre in inglese un contratto o un altro documento legale.", "When the user asks to translate a contract or another legal document into English."],
+  };
+  const nocorrSteps = () =>
+    h2(["Prima di tradurre", "Before you translate"]) +
+    ol(
+      li(["Leggi tutto il contratto prima di cominciare.", "Read the whole contract before you start."], "", 1),
+      li(["Tieni la numerazione degli articoli e l'impaginazione dell'originale.", "Keep the numbering of the articles and the layout of the original."], "", 2),
+    ) +
+    h2(["La traduzione", "The translation"]) +
+    ul(
+      li(["Usa l'inglese dei contratti, e traduci lo stesso termine sempre allo stesso modo.", "Use contract English, and translate the same term the same way every time."]),
+      li(["Lascia in italiano i nomi, gli indirizzi e i riferimenti di legge.", "Leave names, addresses and references to laws in Italian."]),
+      li(["Salva la traduzione come nuovo file Word, con «-en» alla fine del nome.", "Save the translation as a new Word file, with \"-en\" at the end of its name."]),
+    );
+
+  const taskLink = (title) => `<span class="link" role="link" tabindex="0" data-say="backtask">${esc(two(title))}</span>`;
+  /** new · 2 · What the draft says about where it came from, in the note the AI's drafts already have. */
+  const draftNote = () => {
+    const nocorr = is("nocorr");
+    const facts = nocorr
+      ? `<li>${tr("In questa attività non hai corretto niente, quindi nessuna riga è segnata: la skill descrive il lavoro com'è andato.", "You corrected nothing in this task, so no line is marked: the skill describes the job as it went.")}</li>` +
+        `<li>${tr("Deciso dall'AI, perché non l'avevi detto: il nome del file tradotto finisce con «-en».", "Decided by the AI, because you hadn't said: the translated file's name ends with \"-en\".")}</li>` +
+        `<li>${tr("Lasciato fuori, perché valeva solo per quel lavoro: i nomi delle parti, le date e il nome del file.", "Left out, because it belonged to that one job: the names of the parties, the dates and the file's name.")}</li>`
+      : `<li class="yours">${tr("Le 3 righe segnate vengono dalle tue correzioni e dalla tua risposta: clicca il segno per vedere il messaggio.", "The 3 marked lines come from your corrections and your answer: click the mark to see the message.")}</li>` +
+        `<li>${tr("Deciso dall'AI, perché non l'avevi detto: l'offerta vale 30 giorni.", "Decided by the AI, because you hadn't said: the offer is valid for 30 days.")}</li>` +
+        `<li>${tr("Lasciato fuori, perché valeva solo per quel lavoro: il nome del cliente, i prezzi, le date e i nomi dei file.", "Left out, because it belonged to that one job: the client's name, the prices, the dates and the files' names.")}</li>`;
+    return `<div class="md-note ai-note" role="status">${ic("information")}<div><span><b>${tr("Bozza scritta da ChatGPT", "Draft written by ChatGPT")}</b> ${tr("dall'attività", "from the task")} ${taskLink(nocorr ? TITLE.contract : TITLE.ferraris)}. ${tr("Controlla i tre campi, cambia quello che non va e premi Salva.", "Check the three fields, change what isn't right and press Save.")}</span><ul class="facts">${facts}</ul><div class="acts"><button type="button" class="btn" data-act="rewrite">${ic("refresh-2")}${tr("Riscrivi", "Rewrite")}</button><button type="button" class="btn" data-say="same">${tr("Scarta il testo dell'AI", "Discard the AI's text")}</button></div></div></div>`;
+  };
+  const updateNote = () =>
+    `<div class="md-note ai-note" role="status">${ic("information")}<div><span><b>${tr("Modifiche proposte da ChatGPT", "Changes proposed by ChatGPT")}</b> ${tr("dall'attività", "from the task")} ${taskLink(TITLE.ferraris)}. ${tr("Il resto della skill è com'era.", "The rest of the skill is as it was.")}</span><ul class="facts"><li class="yours">${tr("Le 3 righe segnate sono nuove e vengono dalle tue correzioni e dalla tua risposta.", "The 3 marked lines are new and come from your corrections and your answer.")}</li><li>${tr("Niente è salvato finché non premi Salva. Salva crea la versione 4, e con Ripristina torni alla 3.", "Nothing is saved until you press Save. Save makes version 4, and Restore brings version 3 back.")}</li></ul><div class="acts"><button type="button" class="btn" data-act="discardupdate">${tr("Scarta le modifiche", "Discard the changes")}</button></div></div></div>`;
+  /** new · 2 · The similar skill, said before anything else. */
+  const similarCard = () =>
+    `<div class="similar" role="status">${ic("magic-2")}<div><b>${tr("Hai già una skill simile: Proposte commerciali.", "You already have a similar skill: Sales proposals.")}</b> ${tr("Serve per lo stesso tipo di lavoro. Puoi aggiungere a quella le regole nuove, invece di avere due skill quasi uguali.", "It's for the same kind of work. You can add the new rules to that one, instead of having two skills that are almost the same.")}<div class="acts"><button type="button" class="btn dark" data-act="update">${tr("Aggiorna «Proposte commerciali»", "Update \"Sales proposals\"")}</button><button type="button" class="btn" data-act="keepnew">${tr("Tienila come nuova skill", "Keep it as a new skill")}</button></div></div></div>`;
+  /** new · 2 · The task the AI writes from, where a described skill has the description. */
+  const fromTask = (title, facts) => `<div class="from-task">${ic("chat-3")}<span><span class="k">${tr("Dall'attività", "From the task")}</span><b>${esc(two(title))}</b><span class="v">${PROJECT} · ${facts}</span></span></div>`;
+  const PHASES = () => [tr("ChatGPT legge l'attività", "ChatGPT reads the task"), tr("ChatGPT scrive il nome", "ChatGPT writes the name"), tr("ChatGPT scrive «Quando usarla»", "ChatGPT writes \"When to use it\""), tr("ChatGPT scrive «Cosa fare»", "ChatGPT writes \"What to do\"")];
+  const skel = (...widths) => `<div class="skel" aria-hidden="true">${widths.map((w) => `<i style="width: ${w}%;"></i>`).join("")}</div>`;
+  const stepsHead = () =>
+    `<div class="doc-h steps-h"><span aria-hidden="true">${tr("Cosa fare", "What to do")}</span><div class="seg" role="radiogroup" aria-label="${tr("Come modificare il testo", "How to edit the text")}"><label><input class="sr" type="radio" checked name="skill-view"><span class="on">${tr("Formattato", "Formatted")}</span></label><label><input class="sr" type="radio" name="skill-view" data-say="same"><span>Markdown</span></label></div></div>`;
+  const stepsEditor = (html) => `<div class="md-editor"><div class="md-body"><div><div class="milkdown"><div contenteditable="true" role="textbox" aria-multiline="true" aria-label="${tr("Cosa fare", "What to do")}" id="skill-steps" translate="no" class="ProseMirror editor" spellcheck="false">${html}</div></div></div></div></div>`;
+  const whenField = (text) => `<label class="doc-h" for="skill-when">${tr("Quando usarla", "When to use it")}</label><textarea id="skill-when" class="editable area" rows="2" maxlength="1024" placeholder="${tr("Per esempio: quando l'utente chiede una proposta o un preventivo per un cliente.", "For example: when the user asks for a proposal or a quote for a client.")}">${text}</textarea>`;
+  const attachments = () => `<div class="doc-h">${tr("Allegati della skill", "Skill attachments")}</div><div class="outs" style="margin-top: 0px; flex-wrap: wrap;"><button type="button" class="tbtn" data-say="same">${ic("add")}${tr("Aggiungi un file", "Add a file")}</button></div>`;
+  const everywhere = () => tr("Disponibile in tutti i progetti", "Available in every project");
+  const whereOn = () => `<h3>${tr("Dove è attiva", "Where it's on")}</h3><p>${tr("In tutti i progetti. Un'attività la legge quando il lavoro corrisponde a \"Quando usarla\".", "Every project. A task reads it when the work matches \"When to use it\".")}</p><div class="where-acts"><button type="button" aria-haspopup="menu" aria-expanded="false" class="btn" data-say="same">${tr("Scegli i progetti…", "Choose the projects…")}</button></div>`;
+
+  const skillsPage = () => {
+    const state = is("why") ? M.base : S.state;
+    const updating = state === "update";
+    const trying = state === "trial";
+    const writing = state === "writing";
+    const failed = state === "failed";
+    const nocorr = state === "nocorr";
+    const draft = nocorr ? NOCORR : DRAFT;
+    const untitled = tr("Nuova skill", "New skill");
+    const name = writing || failed ? untitled : two(draft.name);
+    // The list: the draft first, then the user's skills. "Sales proposals" is there in the states about a similar skill.
+    const sitem = (s, on = false, unsaved = false) =>
+      `<div class="sitem${on ? " on" : ""}"><button type="button" class="open"${on ? ' aria-current="true"' : ' data-say="same"'}><span class="truncate grow">${two(s.name)}</span>${unsaved ? `<span class="unsaved" role="img" aria-label="${tr("Modifiche non salvate", "Unsaved changes")}"></span>` : ""}<span class="v" aria-hidden="true">v${s.v}</span></button><button type="button" class="more" data-say="same" aria-label="${tr("Altro per", "More for")} ${two(s.name)}" title="${tr("Altro per", "More for")} ${two(s.name)}">${ic("more-1")}</button></div>`;
+    const own = SKILLS.filter((s) => !s.only && (M.has || s.id !== "proposals"));
+    const list =
+      (updating ? "" : `<div class="sitem on"><button type="button" class="open" aria-current="true"><span class="truncate grow">${name}</span><span class="v stays">${tr("Bozza", "Draft")}</span></button></div>`) +
+      own.map((s) => sitem(s, updating && s.id === "proposals", updating && s.id === "proposals")).join("") +
+      `<section aria-label="${tr(`Solo in ${PROJECT}`, `Only in ${PROJECT}`)}"><h4 class="sgroup">${tr(`Solo in ${PROJECT}`, `Only in ${PROJECT}`)}</h4>${sitem(SKILLS[3])}</section><div class="sep"></div><button type="button" class="sitem action" data-say="same">${ic("upload-2")}${tr("Importa una skill", "Import a skill")}</button>`;
+
+    const head = (title, { pending = false, sub, save = true, tryIt = true }) =>
+      `<div class="row"><input class="title-input grow${pending ? " pending" : ""}" aria-label="${tr("Nome della skill", "Skill name")}" title="${title}" maxlength="200" value="${title}"${pending ? " readonly" : ""}><button type="button" class="btn" aria-pressed="${trying}" data-act="trial"${tryIt ? "" : " disabled"}>${ic("play")}${tr("Prova", "Try it")}</button><button type="button" class="btn dark" data-act="save"${save ? "" : " disabled"}>${tr("Salva", "Save")}</button></div><p class="t3" style="margin-top: 4px;">${sub}</p>`;
+    const draftSub = `${tr("Bozza", "Draft")} · ${everywhere()}`;
+    let editor;
+    if (writing || failed) {
+      // The frame of "Have the AI write it", with the task in the place of the description.
+      const facts = tr("3 tuoi messaggi e 1 risposta a una domanda", "3 messages of yours and 1 answer to a question");
+      const foot = failed
+        ? `<span class="grow"></span><button type="button" class="btn dark" data-act="rewrite">${ic("refresh-2")}${tr("Riprova", "Try again")}</button>`
+        : `<div class="working" role="status">${PULSE}<span class="truncate" id="phase">${PHASES()[0]}</span></div><span class="grow"></span><button type="button" class="btn" data-say="stopwrite">${ic("stop")}${tr("Interrompi", "Stop")}</button>`;
+      editor =
+        head(untitled, { pending: writing, sub: draftSub, save: false, tryIt: false }) +
+        `<div class="ai-make"><div class="composer ai-box">${fromTask(TITLE.ferraris, facts)}<div class="in">${foot}</div></div>${failed ? `<p class="fld-error ai-error" role="alert">${ic("alert")}<span>${tr("La skill non è stata scritta. ChatGPT non ha risposto: controlla la connessione e riprova.", "The skill wasn't written. ChatGPT didn't answer: check your connection and try again.")}</span></p>` : ""}</div>` +
+        (failed
+          ? whenField("") + stepsHead() + stepsEditor(EMPTY)
+          : `<label class="doc-h" for="skill-when">${tr("Quando usarla", "When to use it")}</label>${skel(88, 52)}${stepsHead()}${skel(34, 92, 81, 28, 86, 64)}`) +
+        attachments();
+    } else if (updating) {
+      editor =
+        head(skillName("proposals"), { sub: `${tr("Versione 3", "Version 3")} · ${everywhere()}` }) +
+        updateNote() +
+        whenField(tr("Quando l'utente chiede una proposta o un'offerta per un cliente.", "When the user asks for a proposal or an offer for a client.")) +
+        stepsHead() +
+        stepsEditor(updateSteps()) +
+        attachments();
+    } else {
+      editor = head(name, { sub: draftSub }) + (state === "similar" ? similarCard() : "") + draftNote() + whenField(two(draft.when)) + stepsHead() + stepsEditor(nocorr ? nocorrSteps() : draftSteps()) + attachments();
+    }
+
+    let aside;
+    if (trying)
+      // "Try it" as today, starting with the file the task was given.
+      aside =
+        `<aside class="smeta trial" aria-label="${tr("Prova", "Trial")}"><div class="trial-h"><b>${tr("Prova", "Trial")}</b><button type="button" class="iconbtn" data-act="trial" aria-label="${tr("Chiudi la prova", "Close the trial")}" title="${tr("Chiudi la prova", "Close the trial")}">${ic("close")}</button></div><p class="lead">${tr("L'AI lavora con la skill com'è adesso sullo schermo, anche se non l'hai salvata.", "The AI works with the skill as it is on screen now, even if you haven't saved it.")}</p><p class="trial-note">${ic("information")}<span>${tr("Nella prova l'AI non fa domande: decide da sola e poi ti dice cosa ha deciso.", "In a trial the AI asks you nothing: it decides by itself and tells you what it decided.")}</span></p>` +
+        `<h3>${tr("File, se servono", "Files, if it needs any")}</h3>${fileline(NOTES, { pick: false, sub: tr("Dall'attività da cui viene la bozza", "From the task the draft came from"), action: `<button type="button" class="iconbtn" data-say="same" aria-label="${tr("Togli", "Remove")} ${NOTES}" title="${tr("Togli", "Remove")} ${NOTES}">${ic("close")}</button>` })}<button type="button" class="tbtn" data-say="same" style="margin-top: 4px;">${ic("add")}${tr("Aggiungi un file", "Add a file")}</button>` +
+        `<h3><label for="trial-ask">${tr("Cosa chiedere", "What to ask")}</label></h3><textarea id="trial-ask" class="input area" rows="3">${tr("Usa questa skill su questo file.", "Use this skill on this file.")}</textarea><div class="go"><button type="button" class="btn dark" data-say="starttrial">${ic("play")}${tr("Avvia la prova", "Start the trial")}</button></div><p class="fine">${tr("Lavora su copie, quindi i tuoi file non cambiano. La prova non compare tra le attività.", "It works on copies, so your files don't change. The trial isn't listed among your tasks.")}</p></aside>`;
+    else if (updating)
+      aside =
+        `<aside class="smeta">${whereOn()}<h3>${tr("Versioni", "Versions")}</h3><div class="vers"><div class="current"><span class="grow truncate">v3</span><span class="now">${ic("check")}${tr("in uso", "in use")}</span></div>${["v2", "v1"].map((v) => `<div><span class="grow truncate">${v}</span><button type="button" class="tbtn" data-say="same">${tr("Ripristina", "Restore")}</button></div>`).join("")}</div>` +
+        `<h3>${tr("Cartella", "Folder")}</h3><p class="truncate">proposte-commerciali</p><button type="button" class="btn" style="margin-top: 10px;" data-say="same">${ic("folder-open")}${tr("Mostra nella cartella", "Show in folder")}</button></aside>`;
+    else
+      aside = `<aside class="smeta">${whereOn()}<h3>${tr("Bozza", "Draft")}</h3><p>${tr("Questa skill non è ancora salvata. Puoi aprire altre skill e altre sezioni, e lei resta qui finché non esci da Tost Work.", "This skill isn't saved yet. You can open other skills and sections, and it stays here until you quit Tost Work.")}</p><button type="button" class="btn" style="margin-top: 10px;" data-say="same">${tr("Elimina la bozza", "Delete the draft")}</button></aside>`;
+
+    return `<div class="top"><span class="crumb"><b>${tr("Skill", "Skills")}</b></span><span class="grow"></span><button type="button" class="btn" style="height: 30px;" data-say="same">${ic("add")}${tr("Nuova skill", "New skill")}</button></div><div class="skills${trying ? " trying" : ""}"><nav class="slist" aria-label="${tr("Skill", "Skills")}">${list}</nav><div class="editor own">${editor}</div>${aside}</div>`;
+  };
+
+  const viewSkill = () => {
+    if (is("entry", "menu", "busy", "saved")) {
+      const busy = is("busy");
+      const col = busy
+        ? ferrarisFirst() + ferrarisSecond() + mine(TRAVEL, "14:52", [], true) + steps(2, [["Rileggere la proposta", "Read the proposal again"], ["Spostare le spese di viaggio", "Move the travel costs"], ["Aggiornare prezzi-ferraris.xlsx", "Update prezzi-ferraris.xlsx"]])
+        : ferrarisDone(b() ? makeButton() : "");
+      const main = taskPage({
+        crumb: crumbProject(TITLE.ferraris),
+        acts: busy ? stopBtn() : tag(tr("da vedere", "to check")),
+        col,
+        foot: (busy ? working() : "") + taskBox({ placeholder: busy ? tr("Scrivi pure il prossimo messaggio: potrai inviarlo quando si ferma", "Write your next message: you can send it when it stops") : tr("Scrivi cosa fare adesso", "Say what to do next") }),
+        side: panel(ferrarisFiles() + followed(skillOf(two(WORD)) + (b() ? "" : makeRow())) + settingsRows(skillRow())),
+      });
+      // The task's menu is the system's: here as a right-click on its row in Recent opens it.
+      const over = is("menu")
+        ? `<div class="mk-native" id="native" data-under="ferraris" role="presentation"><div>${tr("Rinomina", "Rename")}</div><div>${tr("Mostra nella cartella", "Show in folder")}</div><hr><div>${tr("Segna come controllata", "Mark as checked")}</div><div class="hl" data-act="mkskill">${tr("Crea una skill da questa attività", "Make a skill from this task")}</div><hr><div>${tr("Elimina…", "Delete…")}</div></div>`
+        : "";
+      return { main, over, recent: "ferraris", marks: busy ? { ferraris: "run" } : {}, say: busy && b() ? "busyb" : "" };
+    }
+    let over = "";
+    if (is("why")) {
+      const src = SRC[M.src];
+      over = `<div class="menu src-pop float" role="dialog" id="menu" data-anchor=".src.open" data-align="end"><span class="k">${two(src.k)}</span>${src.body()}<button type="button" class="tbtn" data-say="backtask">${ic("chat-3")}${tr("Apri l'attività a quel punto", "Open the task at that point")}</button></div>`;
+    }
+    return { main: skillsPage(), over, nav: "skills" };
+  };
+
+  // ===== 3 · The keyboard shortcuts =====
+  // Each row: what it does, the keys (one word per key, "|" between two shortcuts) and a note on where it works.
+  // Only what works in the app today, plus the shortcut that opens this list.
+  const KEYS = [
+    {
+      h: ["Ovunque", "Everywhere"],
+      rows: [
+        [["Nuova attività", "New task"], "mod N"],
+        [["Nuovo progetto", "New project"], "shift mod N"],
+        [["Modifica veloce di un file", "Quick edit a file"], "mod O"],
+        [["Cerca attività e progetti", "Search tasks and projects"], "mod K"],
+        [["Mostra o nascondi la barra laterale", "Show or hide the sidebar"], "mod B", ["quando non scrivi", "when you aren't typing"]],
+        [["Impostazioni", "Settings"], "mod ,"],
+        [["Testo più grande", "Bigger text"], "mod +"],
+        [["Testo più piccolo", "Smaller text"], "mod −"],
+        [["Dimensione normale del testo", "Normal text size"], "mod 0"],
+        [["Schermo intero", "Full screen"], { mac: "ctrl mod F", win: "F11" }],
+        // new · 3 · the one shortcut this round adds
+        [["Scorciatoie da tastiera", "Keyboard shortcuts"], "mod /"],
+        [["Chiudi una scheda o un menu", "Close a card or a menu"], "esc"],
+      ],
+    },
+    {
+      h: ["Nella ricerca", "In the search"],
+      rows: [
+        [["Scorri i risultati", "Move through the results"], "up down"],
+        [["Apri il risultato scelto", "Open the chosen result"], "enter"],
+      ],
+    },
+    {
+      h: ["Nella casella delle attività", "In the task box"],
+      rows: [
+        [["Avvia l'attività o invia il messaggio", "Start the task or send the message"], "enter"],
+        [["Vai a capo", "New line"], "shift enter"],
+        [["Grassetto", "Bold"], "mod B"],
+        [["Corsivo", "Italic"], "mod I"],
+        [["Elenco puntato", "Bulleted list"], "- space", ["a inizio riga", "at the start of a line"]],
+        [["Elenco numerato", "Numbered list"], "1. space", ["a inizio riga", "at the start of a line"]],
+      ],
+    },
+    {
+      h: ["In un'attività", "In a task"],
+      rows: [
+        [["Interrompi il lavoro", "Stop the work"], "mod ."],
+        [["Mostra nella cartella", "Show in folder"], "shift mod R"],
+        [["Scorri le risposte a una domanda", "Move through the answers to a question"], "up down"],
+        [["Spunta una risposta", "Tick an answer"], "space"],
+      ],
+    },
+    {
+      h: ["In Skill", "In Skills"],
+      rows: [
+        [["Titolo, elenco o codice", "Heading, list or code"], "/", ["a inizio riga", "at the start of a line"]],
+        [["Grassetto e corsivo", "Bold and italic"], "mod B | mod I"],
+        [["Scrivi la skill dalla descrizione", "Write the skill from the description"], "mod enter"],
+      ],
+    },
+  ];
+  const keyCaps = (keys, win) => {
+    const spec = typeof keys === "string" ? keys : keys[win ? "win" : "mac"];
+    const cap = (k) =>
+      ({
+        mod: win ? "Ctrl" : "⌘",
+        ctrl: win ? "Ctrl" : "⌃",
+        shift: win ? tr("Maiusc", "Shift") : "⇧",
+        enter: win ? tr("Invio", "Enter") : "↩",
+        esc: win ? "Esc" : "esc",
+        space: tr("Spazio", "Space"),
+        up: "↑",
+        down: "↓",
+      })[k] ?? k;
+    return spec
+      .split(" | ")
+      .map((combo) => {
+        let parts = combo.split(" ");
+        // Windows and Linux name Ctrl before Shift.
+        if (win && parts[0] === "shift" && parts[1] === "mod") parts = ["mod", "shift", ...parts.slice(2)];
+        return parts.map((k) => `<kbd>${cap(k)}</kbd>`).join("");
+      })
+      .join(`<span>${tr("e", "and")}</span>`);
+  };
+  const keyCols = (win) =>
+    `<div class="keys-cols">${KEYS.map((g) => `<section><h3>${two(g.h)}</h3>${g.rows.map(([what, keys, noteText]) => `<div class="kr"><span class="what">${two(what)}${noteText ? ` <i>${two(noteText)}</i>` : ""}</span><span class="ks">${keyCaps(keys, win)}</span></div>`).join("")}</section>`).join("")}</div>`;
+  const keysFoot = () => tr("Le scorciatoie del sistema, come copia, incolla e annulla, funzionano come nelle altre app.", "The system's own shortcuts, such as copy, paste and undo, work as in other apps.");
+  const KEYS_TITLE = () => tr("Scorciatoie da tastiera", "Keyboard shortcuts");
+  /** new · 3 · A: the card, over the screen the user is on. */
+  const keysCard = (win) =>
+    `<div class="dlg-backdrop" data-close></div><div role="dialog" aria-modal="true" aria-labelledby="keys-title" class="dlg keys-dlg" id="card"><div class="keys-head"><h2 class="dlg-title" id="keys-title">${KEYS_TITLE()}</h2></div>${keyCols(win)}<div class="row" style="gap: 16px;"><p class="keys-foot grow">${keysFoot()}</p><button type="button" class="btn" data-close>${tr("Chiudi", "Close")}</button></div></div>`;
+  /** new · 3 · B: the same list as a page, reached from Settings as "What's new" is. */
+  const keysPage = (win) =>
+    `<div class="top"><nav class="crumb" aria-label="${KEYS_TITLE()}"><button type="button" class="link" data-go="keys:settings">${tr("Impostazioni", "Settings")}</button><span class="t3">/</span><b aria-current="page">${KEYS_TITLE()}</b></nav></div><div class="scroll"><div class="col doc keys-page"><h1>${KEYS_TITLE()}</h1><p class="sub">${tr("Raggruppate per il posto in cui funzionano.", "Grouped by where they work.")} ${keysFoot()}</p>${keyCols(win)}</div></div>`;
+
+  const SNAV = [
+    ["layers", ["Livello e sezioni", "Level and sections"]],
+    ["key-2", ["Account AI", "AI accounts"]],
+    ["translate", ["Lingua e aspetto", "Language and appearance"]],
+    ["notification", ["Notifiche e avvio", "Notifications and startup"]],
+    ["chat-3", ["Attività e file", "Tasks and files"]],
+    ["refresh-2", ["Aggiornamenti e reset", "Updates and reset"]],
+  ];
+  /** Settings as they open today, on "Level and sections", with the new row among the ones at the foot of the list. */
+  const settingsPage = () => {
+    const nav = SNAV.map(([icon, name], i) => `<button type="button"${i === 0 ? ' class="on" aria-current="true"' : ' data-say="settingsnav"'}>${ic(icon)}${two(name)}</button>`).join("");
+    const lv = (name, d, on = false) => `<label class="lv${on ? " on" : ""}"><input type="radio" name="level"${on ? " checked" : ""}><b>${two(name)}</b><span class="d">${two(d)}</span></label>`;
+    const sw = (name, sub, { off = false } = {}) => `<div class="srow"><div class="lbl"><b>${two(name)}</b><span>${two(sub)}</span></div><button type="button" role="switch" aria-checked="true" aria-label="${two(name)}" class="switch on"${off ? " disabled" : ' data-say="settingsnav"'}></button></div>`;
+    const beginner = ["Da Principiante in su", "From Beginner up"];
+    const intermediate = ["Da Intermedio in su", "From Intermediate up"];
+    return (
+      `<div class="top"><span class="crumb"><b>${tr("Impostazioni", "Settings")}</b></span></div><div class="settings"><nav class="snav" aria-label="${tr("Impostazioni", "Settings")}">${nav}` +
+      `<span class="off" aria-disabled="true">${ic("plugin-2")}${tr("Integrazioni", "Integrations")}<span class="lock">${ic("lock")}</span></span>` +
+      // new · 3 · the same list from Settings, for the systems that hide the menu bar
+      `<button type="button" class="keys-nav hl" data-act="openkeys">${ic("keyboard")}${KEYS_TITLE()}</button>` +
+      `<button type="button" class="report" data-say="settingsnav">${ic("bug")}${tr("Segnala un problema", "Report a problem")}</button><button type="button" class="news" data-say="settingsnav">${ic("sparkles")}${tr("Novità", "What's new")}</button><button type="button" class="about" data-say="settingsnav">${ic("information")}${tr("Informazioni", "About")}</button></nav>` +
+      `<div class="scontent"><div class="sbody"><section aria-labelledby="settings-level"><h1 id="settings-level">${tr("Livello e sezioni", "Level and sections")}</h1><p>${tr("Il tuo livello decide quali sezioni vedi. Puoi cambiarlo quando vuoi, e accendere o spegnere le singole sezioni.", "Your level decides which sections you see. You can change it any time, and turn single sections on or off.")}</p>` +
+      `<div class="levels" role="radiogroup" aria-label="${tr("Livello e sezioni", "Level and sections")}">` +
+      lv(["Principiante", "Beginner"], ["Usi la chat e stai imparando a far lavorare l'AI sui tuoi file, anche con le skill.", "You use the chat and are learning to have AI work on your own files, with skills too."]) +
+      lv(["Intermedio", "Intermediate"], ["Usi skill composte, automazioni pianificate e collegamenti a documenti, posta e calendario.", "You use composite skills, scheduled automations and connections to documents, email and calendar."], true) +
+      lv(["Avanzato", "Advanced"], ["Usi la riga di comando, i server MCP e agenti che verificano e correggono il proprio lavoro.", "You use the command line, MCP servers and agents that check and fix their own work."]) +
+      lv(["Esperto", "Expert"], ["Vuoi tutti i fornitori e tutte le impostazioni tecniche.", "You want every provider and every technical setting."]) +
+      `</div><div class="sgroup"><h2>${tr("Sezioni", "Sections")}</h2>` +
+      sw(["Lavoro e progetti", "Work and projects"], ["Sempre attive", "Always on"], { off: true }) +
+      sw(["Skill", "Skills"], beginner) +
+      sw(["Modifica veloce", "Quick edit"], beginner) +
+      sw(["Lavori pianificati", "Jobs"], intermediate) +
+      sw(["Bacheca", "Board"], intermediate) +
+      `</div></section></div></div></div>`
+    );
+  };
+  const LOGO = (size) => `<svg viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true"><rect width="64" height="64" rx="14" fill="currentColor"></rect><path d="M14 17h36v6H35v26h-6V23H14z" fill="var(--canvas)"></path></svg>`;
+  const viewKeys = () => {
+    const win = is("winmenu", "cardwin", "closedwin");
+    const open = is("card", "cardwin");
+    const menus = [tr("File", "File"), tr("Modifica", "Edit"), tr("Vista", "View"), tr("Attività", "Task"), tr("Finestra", "Window")];
+    const help = tr("Aiuto", "Help");
+    let frame = "";
+    let frameH = 0;
+    let over = "";
+    if (is("menu")) {
+      // The Mac's menu bar, with the Help menu open: the system's search field, then the app's items.
+      frameH = 26;
+      frame = `<div class="mk-menubar" aria-hidden="true"><span class="app-name">Tost Work</span>${menus.map((m) => `<span>${m}</span>`).join("")}<span class="open" id="help-menu">${help}</span></div>`;
+      over = `<div class="mk-native" id="native" data-anchor="#help-menu" role="presentation"><div class="find">${tr("Cerca", "Search")}</div><div class="hl" data-act="openkeys">${KEYS_TITLE()}<span>⌘/</span></div><div>${tr("Segnala un problema…", "Report a Problem…")}</div><div>tost.one</div></div>`;
+    }
+    if (win) {
+      // Windows keeps the system's frame. The menu bar under the title shows only after Alt.
+      frameH = is("winmenu") ? 54 : 32;
+      frame =
+        `<div class="mk-titlebar" aria-hidden="true">${LOGO(16)}Tost Work<span class="ctl"><i>─</i><i>☐</i><i>✕</i></span></div>` +
+        (is("winmenu") ? `<div class="mk-winmenu" aria-hidden="true">${menus.map((m) => `<span>${m}</span>`).join("")}<span class="open" id="help-menu">${help}</span></div>` : "");
+      if (is("winmenu"))
+        over = `<div class="mk-native win" id="native" data-anchor="#help-menu" role="presentation"><div class="hl" data-act="openkeys">${KEYS_TITLE()}<span>Ctrl+/</span></div><div>${tr("Segnala un problema…", "Report a Problem…")}</div><div>tost.one</div><hr><div>${tr("Informazioni su Tost Work", "About Tost Work")}</div><div>${tr("Controlla aggiornamenti…", "Check for Updates…")}</div></div>`;
+    }
+    if (is("settings")) return { main: settingsPage(), settings: true };
+    if (open && b()) return { main: keysPage(win), settings: true, frame, frameH, win };
+    if (open) over = keysCard(win);
+    return { main: homePage(), nav: "home", over, frame, frameH, win, say: is("closed", "closedwin") ? (win ? "closedwin" : "closed") : "" };
+  };
+
+  // ----- A line about what a button does outside the mockup.
+  const SAY = {
+    same: ["Questo c'è già oggi e non cambia.", "This exists today and doesn't change."],
+    opentask: ["Apre l'attività, come oggi.", "Opens the task, as today."],
+    taskmenu: ["Apre il menu dell'attività, che è quello del sistema. Lo vedi in «2 · Nel menu dell'attività».", "Opens the task's menu, which is the system's. See it in \"2 · In the task's menu\"."],
+    skillrow: ["Apre il menu delle skill, come oggi.", "Opens the skills menu, as today."],
+    attach: ["Apre la finestra per scegliere i file, come il pulsante «+» di oggi.", "Opens the window to choose files, as today's \"+\" button does."],
+    projectpick: ["Apre il menu dei progetti, quello di questo pulsante.", "Opens the projects menu, the one this button has."],
+    skillpick: ["Apre il menu delle skill, come oggi. Con «/» scegli la stessa cosa senza lasciare la tastiera.", "Opens the skills menu, as today. With \"/\" you choose the same thing without leaving the keyboard."],
+    modelpick: ["Apre il menu del modello, quello che c'è già.", "Opens the model's menu, the one that's already there."],
+    movepick: ["Apre il menu dei progetti di «Sposta in un progetto».", "Opens the projects menu of \"Move to a project\"."],
+    newskill: ["Apre Skill con una nuova skill, come «Nuova skill» oggi.", "Opens Skills with a new skill, as \"New skill\" does today."],
+    sendtask: ["Invia il messaggio, come oggi. La skill scelta vale da questo messaggio.", "Sends the message, as today. The chosen skill counts from this message."],
+    mentionopen: ["Apre il file, come un allegato.", "Opens the file, as an attachment does."],
+    plain: ["Qui «/» e «@» non cominciano una parola, quindi l'elenco non si apre.", "Here \"/\" and \"@\" don't start a word, so the list doesn't open."],
+    openskill: ["Apre la skill in Skill.", "Opens the skill in Skills."],
+    backtask: ["Apre l'attività. La bozza resta in Skill, come già oggi quando cambi sezione.", "Opens the task. The draft stays in Skills, as it already does today when you change section."],
+    stopwrite: ["Ferma la scrittura, come oggi. La bozza resta, e puoi riprovare o scriverla tu.", "Stops the writing, as today. The draft stays, and you can try again or write it yourself."],
+    starttrial: ["Avvia la prova, come oggi, su una copia del file.", "Starts the trial, as today, on a copy of the file."],
+    saved: ["La skill è salvata. Nell'attività da cui viene, questa riga ora la apre.", "The skill is saved. In the task it came from, this row now opens it."],
+    savedb: ["La skill è salvata. Nell'attività da cui viene, il pulsante ora la apre.", "The skill is saved. In the task it came from, the button now opens it."],
+    savedupdate: ["Salva crea la versione 4 di «Proposte commerciali». Con Ripristina torni alla 3.", "Save makes version 4 of \"Sales proposals\". Restore brings version 3 back."],
+    busyb: ["In B il pulsante compare quando l'attività si ferma, insieme a «Segna come controllata».", "In B the button appears when the task stops, with \"Mark as checked\"."],
+    settingsnav: ["Questa parte delle Impostazioni non cambia in questo round.", "This part of Settings doesn't change in this round."],
+    closed: ["La scheda è chiusa. Si riapre con ⌘/, dal menu Aiuto o dalle Impostazioni.", "The card is closed. ⌘/, the Help menu or Settings open it again."],
+    closedwin: ["La scheda è chiusa. Si riapre con Ctrl+/, dal menu Aiuto dopo Alt o dalle Impostazioni.", "The card is closed. Ctrl+/, the Help menu after Alt or Settings open it again."],
+  };
+  let sayTimer = 0;
+  /** `stay`: the line belongs to the state, so it stays until the screen changes. */
+  const say = (key, stay = false) => {
+    if (!SAY[key]) return;
+    const el = $("#say");
+    el.textContent = tr(...SAY[key]);
+    el.hidden = false;
+    clearTimeout(sayTimer);
+    if (!stay) sayTimer = setTimeout(() => (el.hidden = true), 3600);
+  };
+
+  // ----- Moving between states.
+  let phaseTimer = 0;
+  /** Opens a state as its button and its link show it. `keep`: what stays of the mockup's own state. */
+  function go(feature, state, keep = {}) {
+    if (!FEATURES[feature]?.[state]) state = first(feature);
+    // A and B are two drawings of one feature, so another feature starts from A.
+    if (feature !== S.feature) S.variant = "a";
+    S.feature = feature;
+    S.state = state;
+    clearInterval(phaseTimer);
+    M = { ...(feature === "slash" ? slashPreset() : { has: is("similar", "update"), src: "options", base: "draft", auto: false }), ...keep };
+    render();
+    // After the action in a task, the AI's steps go by and the draft opens, as it will in the app.
+    if (feature === "skill" && state === "writing" && M.auto) {
+      let at = 0;
+      phaseTimer = setInterval(() => {
+        at += 1;
+        const phases = PHASES();
+        if (at >= phases.length) return go("skill", "draft");
+        const el = $("#phase");
+        if (el) el.textContent = phases[at];
+      }, 1100);
+    }
+  }
+
+  function render() {
+    const view = { slash: viewSlash, skill: viewSkill, keys: viewKeys }[S.feature]();
+    for (const el of $$("[data-show]")) el.hidden = el.dataset.show !== S.feature;
+
+    $("#say").hidden = true;
+    clearTimeout(sayTimer);
+    document.documentElement.dataset.theme = S.theme;
+    document.documentElement.lang = S.lang;
+    document.body.classList.toggle("bare", S.bare);
+    for (const el of $$("[data-en], [data-en-title], [data-en-aria-label], [data-en-placeholder]")) paint(el);
+    // What the system draws over the app, and the room it takes at the top of the window.
+    const win = $("#win");
+    $("#frame").innerHTML = view.frame ?? "";
+    win.style.setProperty("--frame", `${view.frameH ?? 0}px`);
+    win.classList.toggle("win", !!view.win);
+    $(".app", win).classList.toggle("mac", !view.win);
+    $("#main").innerHTML = view.main;
+    $("#over").innerHTML = view.over ?? "";
+    paintRecents(view.recent, view.marks);
+    for (const el of $$(".side [data-nav]")) {
+      const on = el.dataset.nav === (view.settings ? "settings" : view.nav);
+      el.classList.toggle("on", on);
+      if (on) el.setAttribute("aria-current", "page");
+      else el.removeAttribute("aria-current");
+    }
+    icons();
+    chrome();
+    fit();
+    // After the layout is final: a conversation stays at its end, as in the app, and a menu sits under its button.
+    const conv = $("#conv");
+    if (conv) conv.scrollTop = conv.scrollHeight;
+    // The line whose message is shown sits in the upper half of the editor, so its card opens under it.
+    const open = $(".src.open");
+    if (open) {
+      const ed = open.closest(".editor.own");
+      const k = 1280 / $("#win").getBoundingClientRect().width;
+      ed.scrollTop += (open.getBoundingClientRect().top - ed.getBoundingClientRect().top) * k - ed.clientHeight * 0.4;
+    }
+    place();
+    refocus();
+    drawList();
+    if (view.say) say(view.say, true);
+  }
+  /** Puts the open menu under its button, and the system's menu under its title or beside the row it was opened on. */
+  function place() {
+    const win = $("#win").getBoundingClientRect();
+    const k = 1280 / win.width;
+    const at = (el) => {
+      const r = el.getBoundingClientRect();
+      return { left: (r.left - win.left) * k, right: (r.right - win.left) * k, top: (r.top - win.top) * k, bottom: (r.bottom - win.top) * k };
+    };
+    const menu = $("#menu");
+    if (menu) {
+      const a = at($(menu.dataset.anchor));
+      const w = menu.offsetWidth;
+      const h = menu.offsetHeight;
+      // Under its button, or over it when the button is near the foot of the window.
+      const top = a.bottom + 6 + h <= 790 ? a.bottom + 6 : a.top - 6 - h;
+      menu.style.top = `${Math.max(8, top)}px`;
+      menu.style.left = `${Math.max(8, Math.min(1280 - w - 8, menu.dataset.align === "end" ? a.right - w : a.left))}px`;
+    }
+    const native = $("#native");
+    if (native && native.dataset.under) {
+      const row = at($(`[data-rec="${native.dataset.under}"]`));
+      native.style.left = `${row.left + 150}px`;
+      native.style.top = `${row.top + 18}px`;
+    } else if (native) {
+      const a = at($(native.dataset.anchor));
+      native.style.left = `${a.left}px`;
+      native.style.top = `${a.bottom + (native.classList.contains("win") ? 0 : 3)}px`;
+    }
+    placeList();
+  }
+  /** The page around the window: which buttons are on, and the link. */
+  function chrome() {
+    for (const el of $$("[data-tab]")) el.classList.toggle("on", el.dataset.tab === S.feature);
+    // On a phone the tabs scroll sideways, so the open one is brought into view.
+    const tab = $("[data-tab].on");
+    if (tab) $("#tabs").scrollLeft = tab.offsetLeft - $("#tabs").offsetLeft - 40;
+    for (const el of $$("[data-lang]")) el.classList.toggle("on", el.dataset.lang === S.lang);
+    for (const el of $$("[data-theme-set]")) el.classList.toggle("on", el.dataset.themeSet === S.theme);
+    for (const el of $$("[data-variant]")) el.classList.toggle("on", el.dataset.variant === S.variant);
+    for (const el of $$(".mk-chips [data-go]")) el.classList.toggle("on", el.dataset.go === `${S.feature}:${S.state}`);
+    const extra = [...(S.variant === "a" ? [] : [S.variant]), ...(S.bare ? ["bare"] : [])];
+    history.replaceState(null, "", `#${[S.feature, S.state, S.lang, S.theme, ...extra].join("/")}`);
+  }
+  // The window keeps its size and shrinks to fit the page, down to 68%; under that it scrolls sideways.
+  function fit() {
+    const win = $("#win");
+    const scroll = $(".mk-scroll");
+    const k = S.bare ? 1 : Math.max(Math.min(1, scroll.clientWidth / 1280), 0.68);
+    win.style.zoom = k;
+    $(".mk-stage").style.width = `${1280 * k}px`;
+    scroll.scrollLeft = (1280 * k - scroll.clientWidth) * (config().x ?? 0.5);
+  }
+  addEventListener("resize", () => (fit(), place()));
+
+  // ----- Clicks.
+  /** Where a state goes when its menu or its card is closed. */
+  const CLOSED = { "skill:menu": "entry", "skill:why": "draft", "keys:menu": "closed", "keys:winmenu": "closedwin", "keys:card": "closed", "keys:cardwin": "closedwin" };
+  const closeOver = () => {
+    const to = CLOSED[`${S.feature}:${S.state}`];
+    if (!to) return;
+    if (is("why")) return go("skill", M.base, { has: M.has });
+    go(S.feature, to);
+  };
+  const keysOpen = () => go("keys", is("winmenu", "closedwin") ? "cardwin" : "card");
+  /** What the buttons of the new parts do. */
+  const ACTS = {
+    send: () => {
+      if (place_() !== "home") return say("sendtask");
+      const text = $("#reply").textContent.trim();
+      go("slash", "sent", { msg: M.html, sentSkill: M.skill, title: M.touched ? [text.slice(0, 70), text.slice(0, 70)] : undefined });
+    },
+    unskill: () => ((M.skill = null), (M.touched = true), render()),
+    taskmenu: () => (S.feature === "skill" ? go("skill", "menu") : say("taskmenu")),
+    mkskill: () => go("skill", "writing", { auto: true }),
+    rewrite: () => go("skill", "writing", { auto: true }),
+    src: (el) => go("skill", "why", { has: M.has, src: el.dataset.src, base: is("why") ? M.base : S.state }),
+    trial: () => go("skill", is("trial") ? "draft" : "trial"),
+    save: () => {
+      if (is("update") || (is("why") && M.base === "update")) return say("savedupdate");
+      go("skill", "saved");
+      say(b() ? "savedb" : "saved");
+    },
+    update: () => go("skill", "update"),
+    keepnew: () => go("skill", "draft", { has: true }),
+    discardupdate: () => go("skill", "similar"),
+    openkeys: keysOpen,
+  };
+  const CLICKS = "[data-tab], [data-lang], [data-theme-set], [data-variant], [data-go], [data-say], [data-act], [data-close], [data-nav], .you .mention";
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest(CLICKS);
+    // A click anywhere else closes the list, the open menu and the card's backdrop, as in the app.
+    if (L && !e.target.closest("#tb-list, #reply, .mk-bar, .mk-chips")) ((M.dismissed = L.start), drawList());
+    if (($("#menu") || $("#native")) && !e.target.closest("#menu, .mk-native, .src, .mk-bar, .mk-chips")) return closeOver();
+    if (!el || el.disabled || el.getAttribute("aria-disabled") === "true") return;
+    // What the user typed stays when only the language, the theme or the layout changes.
+    const kept = () => (M.touched ? M : S.feature === "skill" ? { has: M.has, src: M.src, base: M.base } : {});
+    if (el.dataset.tab) return go(el.dataset.tab, first(el.dataset.tab));
+    if (el.dataset.lang) return void ((S.lang = el.dataset.lang), go(S.feature, S.state, kept()));
+    if (el.dataset.themeSet) return void ((S.theme = el.dataset.themeSet), render());
+    if (el.dataset.variant) return void ((S.variant = el.dataset.variant), go(S.feature, S.state, kept()));
+    if (el.dataset.go) return go(...el.dataset.go.split(":"));
+    if (el.dataset.close !== undefined) return closeOver();
+    if (el.dataset.act) return ACTS[el.dataset.act](el);
+    if (el.dataset.say) return say(el.dataset.say);
+    if (el.matches(".mention")) return say("mentionopen");
+    // The sidebar: the three places this round changes open their feature, the others stay as they are.
+    const to = { home: ["slash", "hint"], skills: ["skill", "draft"], settings: ["keys", "settings"] }[el.dataset.nav];
+    if (to) return go(...to);
+  });
+  // The list answers the mouse on the way down, so the box keeps the caret.
+  document.addEventListener("mousedown", (e) => {
+    const row = e.target.closest("#tb-list .menu-item");
+    if (!row) return;
+    e.preventDefault();
+    choose(Number(row.dataset.item));
+  });
+  document.addEventListener("mousemove", (e) => {
+    const row = e.target.closest("#tb-list .menu-item");
+    if (!row || !L || L.hi === Number(row.dataset.item)) return;
+    L.hi = Number(row.dataset.item);
+    lightRow();
+  });
+  // The task box: its hint goes when there's text, Send comes on, and the list follows what's typed.
+  document.addEventListener("input", (e) => {
+    if (e.target.id !== "reply") return;
+    boxChanged();
+    drawList();
+  });
+  // The caret moved without typing: the list follows it too.
+  document.addEventListener("keyup", (e) => {
+    if (e.target.id === "reply" && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) drawList();
+  });
+  document.addEventListener("mouseup", (e) => {
+    if (e.target.closest?.("#reply")) setTimeout(drawList);
+  });
+  document.addEventListener("keydown", (e) => {
+    // new · 3 · ⌘/ and Ctrl+/ open and close the card. On an Italian keyboard "/" is Shift+7.
+    if ((e.metaKey || e.ctrlKey) && (e.key === "/" || e.code === "Slash" || (e.shiftKey && e.code === "Digit7")) && S.feature === "keys") {
+      e.preventDefault();
+      return is("card", "cardwin") ? closeOver() : keysOpen();
+    }
+    if (e.target.id === "reply") {
+      if (L && L.items.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+        e.preventDefault();
+        L.hi = (L.hi + (e.key === "ArrowDown" ? 1 : -1) + L.items.length) % L.items.length;
+        return lightRow();
+      }
+      // While the list is open, Enter chooses from it and doesn't send.
+      if (L && L.items.length && (e.key === "Enter" || e.key === "Tab")) return void (e.preventDefault(), choose(L.hi));
+      if (L && e.key === "Escape") return void (e.preventDefault(), (M.dismissed = L.start), drawList());
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        $("#send").click();
+      }
+      return;
+    }
+    if (e.key === "Escape" && ($("#card") || $("#menu") || $("#native"))) closeOver();
+  });
+
+  // ----- Start from the link: #feature/state/language/theme, then "b" for the other layout and "bare" for the window
+  // alone.
+  const fromLink = () => {
+    const [feature, state, ...rest] = location.hash.slice(1).split("/");
+    if (rest.includes("en") || rest.includes("it")) S.lang = rest.includes("en") ? "en" : "it";
+    if (rest.includes("dark") || rest.includes("light")) S.theme = rest.includes("dark") ? "dark" : "light";
+    const f = FEATURES[feature] ? feature : "slash";
+    S.feature = f;
+    S.variant = rest.includes("b") ? "b" : "a";
+    S.bare = rest.includes("bare");
+    go(f, state);
+  };
+  // A link pasted into the same tab changes only the hash, so the page follows it without a reload.
+  addEventListener("hashchange", fromLink);
+  fromLink();
+</script>
+</body>
+</html>
