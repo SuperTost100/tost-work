@@ -858,8 +858,8 @@ export class TaskRunner {
       // A reply on its way takes the change it was sent with, so the task won't be on what it is now when this counts.
       if (this.queued.get(taskId)?.change || !sameRun(picked, runsOn(task)))
         return this.save({ ...task, next: picked });
-      // It runs on that already. A choice of the three still gives the task its name, as a model picked by hand that
-      // is also behind one of them has none.
+      // It runs on that already, so a change still waiting is taken back. A choice of the three also renames the row, on a
+      // task whose model was picked from the full list.
       if (!waiting && ("ai" in pick || task.choice === picked.choice)) return this.mustGet(taskId);
       return this.save({ ...task, ...("preset" in pick ? { choice: picked.choice } : {}) });
     };
