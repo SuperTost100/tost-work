@@ -314,20 +314,24 @@ export class SkillFolder {
     // The place is saved before the folder is there, so a skill of one project is never one of every project, not even
     // when saving the place fails. A skill deleted earlier under this name may have left its place: it goes.
     await this.places?.set(id, { only });
-    const folder = join(this.root, id);
+    // Made in a hidden folder, which no list reads, and named once it's whole: no task finds half a skill.
+    const temp = `.new-${randomUUID()}`;
+    const folder = join(this.root, temp);
     await mkdir(folder);
     try {
       // The text first, so a file of the user's named like it, in any case, gets another name.
-      await this.write(id, { title, description, steps });
+      const text = formatSkill(id, description, `# ${title.trim()}\n\n${trimSteps(steps)}`);
+      await this.writeText(temp, text);
       await this.copyFiles(folder, files);
       await this.versions?.setAside(id, this.now());
       // An empty skill is a blank page, not a version: the first save of what the user writes is version 1.
-      if (description.trim() || steps.trim()) await this.keep(id);
-      return (await this.read(id)) as Skill;
+      if (description.trim() || steps.trim()) await this.versions?.record(id, text, this.now(), {});
+      await rename(folder, join(this.root, id));
     } catch (err) {
       await rm(folder, { recursive: true, force: true });
       throw err;
     }
+    return (await this.read(id)) as Skill;
   }
 
   /**

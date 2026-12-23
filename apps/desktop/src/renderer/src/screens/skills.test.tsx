@@ -222,7 +222,9 @@ describe("skills", () => {
     });
     await click("Save");
     fireEvent.change(field("When to use it"), { target: { value: "Typed meanwhile." } });
-    expect(screen.getByRole("button", { name: "Delete the draft" }).hasAttribute("disabled")).toBe(true);
+    // What the save has already taken can't change until it's done.
+    for (const name of ["Delete the draft", "Add a file"])
+      expect(screen.getByRole("button", { name }).hasAttribute("disabled")).toBe(true);
     // Leaving Skills and coming back finds the save still on its way.
     await click("New task");
     await click("Skills");

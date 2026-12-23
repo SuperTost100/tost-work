@@ -509,8 +509,17 @@ describe("SkillFolder", () => {
     const skills = new SkillFolder(root, async () => {}, { versions });
     await expect(skills.create("Reminders", "An invoice is late.", "Write.")).rejects.toThrow(/disk full/);
     expect(await readdir(root)).toEqual([]);
-    versions.record = record;
-    expect((await skills.create("Reminders", "An invoice is late.", "Write.")).id).toBe("reminders");
+    // While it's being made, a list doesn't have it yet.
+    let seen: string[] = ["not listed"];
+    versions.record = async (...args) => {
+      seen = (await skills.list()).map((s) => s.id);
+      return record(...args);
+    };
+    expect(await skills.create("Reminders", "An invoice is late.", "Write.")).toMatchObject({
+      id: "reminders",
+      version: 1,
+    });
+    expect(seen).toEqual([]);
   });
 
   it("gives a file named like the skill's text another name, and keeps the text the user wrote", async () => {

@@ -981,6 +981,7 @@ export function Skills({
                                 type="button"
                                 aria-label={t("skills.removeFile", { name: fileName(name) })}
                                 title={t("skills.removeFile", { name: fileName(name) })}
+                                disabled={edits.saving === open.id}
                                 onClick={() => edits.setFresh({ files: open.files.filter((f) => f !== name) })}
                               >
                                 <Icon name="close" />
@@ -989,7 +990,7 @@ export function Skills({
                           </span>
                         ))}
                         {!(isNew && open.files.length >= SKILL_FILES_MAX) && (
-                          <button type="button" className="tbtn" onClick={addFiles}>
+                          <button type="button" className="tbtn" disabled={edits.saving === open.id} onClick={addFiles}>
                             <Icon name="add" />
                             {t("skills.addFile")}
                           </button>
@@ -1042,7 +1043,9 @@ export function Skills({
               {open && !open.builtIn && (canPickProjects || open.only) && (
                 <div className="where-acts">
                   <Menu.Root>
-                    <Menu.Trigger className="btn">{t("skills.pickProjects")}</Menu.Trigger>
+                    <Menu.Trigger className="btn" disabled={edits.saving === open.id}>
+                      {t("skills.pickProjects")}
+                    </Menu.Trigger>
                     <Menu.Portal>
                       <Menu.Positioner sideOffset={6} align="start">
                         {/* It stays open, so several projects can be ticked in one go. */}
