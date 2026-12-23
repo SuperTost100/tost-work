@@ -24,7 +24,7 @@ import { editableTitle, RenameField } from "@/shell/Sidebar";
 import type { NewTaskInput, SaveResult, TostWorkApi } from "../../../shared/api";
 import type { DebugView } from "../../../shared/debug";
 import type { MessageKey } from "../../../shared/i18n";
-import { mentionsIn, textBefore, wholePath } from "../../../shared/mention";
+import { pointedIn, textBefore } from "../../../shared/mention";
 import {
   type Activity,
   type ActivityKind,
@@ -1446,9 +1446,7 @@ export function Task({
   const thinkingAfter = (lines: Activity[]) => (log && newest && lines.at(-1) === newest ? log.finalReasoning : "");
   const chosenSkill = skills ? skillNow(task, skills) : null;
   // The files the user pointed to with "@" are ones it was given, as those attached.
-  const pointed = task.messages.flatMap((m) =>
-    m.from === "user" ? mentionsIn(m.text).map((path) => wholePath(path, task.workdir)) : [],
-  );
+  const pointed = pointedIn(task.messages, task.workdir);
   const offers: BoxOffers = {
     skills:
       onSkill &&

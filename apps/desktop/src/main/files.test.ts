@@ -18,7 +18,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Task } from "../shared/model";
 import {
   copyInto,
-  filesThere,
+  filesGiven,
   freeName,
   MAX_PREVIEW_BYTES,
   readablePath,
@@ -363,11 +363,23 @@ describe("saving and copying files", () => {
   });
 });
 
-describe("filesThere", () => {
-  it("leaves out the files that are gone and the folders", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "tw-there-"));
-    const kept = join(dir, "notes.txt");
-    await writeFile(kept, "x");
-    expect(await filesThere([join(dir, "gone.txt"), kept, dir])).toEqual([kept]);
+describe("filesGiven", () => {
+  it("gives the files attached and pointed to with @, each once, that are still there", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "tw-given-"));
+    const [notes, prices] = [join(dir, "notes.txt"), join(dir, "prices 2027.txt")];
+    await writeFile(notes, "x");
+    await writeFile(prices, "y");
+    const user = (text: string) => ({ from: "user" as const, text, at: "" });
+    expect(
+      await filesGiven({
+        workdir: dir,
+        attachments: [join(dir, "gone.txt"), notes, dir],
+        messages: [
+          user("Use [notes.txt](<./notes.txt>) and [prices 2027.txt](<./prices 2027.txt>)"),
+          { from: "agent", text: "I read [other.txt](<./other.txt>)", at: "" },
+          user("Look at [gone.txt](<./gone.txt>) too"),
+        ],
+      }),
+    ).toEqual([notes, prices]);
   });
 });

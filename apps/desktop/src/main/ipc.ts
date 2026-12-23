@@ -57,7 +57,7 @@ import {
   type Conflict,
   copyInto,
   describe,
-  filesThere,
+  filesGiven,
   readablePath,
   removeCopies,
   runsWhenOpened,
@@ -819,7 +819,7 @@ export function registerIpc(
       progressTo(e.sender, id),
       e.sender,
     );
-    return written && { ...written, files: (await filesThere(task.attachments)).slice(0, TRIAL_FILES_MAX) };
+    return written && { ...written, files: (await filesGiven(task)).slice(0, TRIAL_FILES_MAX) };
   });
   handle(IPC.skillsWriteUpdate, (e, runId: unknown, input: unknown) => {
     const id = text(runId, "runId", 100);
