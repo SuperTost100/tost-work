@@ -1,0 +1,1452 @@
+<!doctype html>
+<html lang="it" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tost Work 0.3 · mockup, round 4</title>
+<!--
+  Built on mockups/v03-round-3: the same page around the window, the same way of choosing a state.
+  The screens are the app's own markup, drawn by the app's own stylesheet: styles/app.css is a copy of
+  apps/desktop/src/renderer/src/styles/app.css (main at 8ac2153), with the fonts and icons it uses in assets/. Only the
+  parts marked "new" in the script are the proposal.
+  The invented research is in data.js, in both languages. The Italian of the page is in the page, the English in
+  data-en attributes, or in the script for the parts it draws.
+-->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles/app.css">
+<style>
+  /* ===== 1. The page around the mockup ===== */
+  html, body { height: auto; }
+  body { overflow: auto; background: var(--side); }
+  [hidden] { display: none !important; }
+  .mk-bar { position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 10px 24px; background: var(--paper); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--t2); }
+  .mk-bar .grow { flex: 1; }
+  .mk-bar .grp { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+  .mk-bar button, .mk-chips button { height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line); white-space: nowrap; }
+  .mk-bar button:hover, .mk-chips button:hover { border-color: var(--t3); }
+  .mk-bar button.on, .mk-chips button.on { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+  @media (max-width: 720px) {
+    .mk-bar { padding: 8px 14px; }
+    .mk-bar #tabs { flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .mk-bar .grow { display: none; }
+    .mk-wrap { padding: 20px 14px 60px; }
+    .mk-chips > span { min-width: 100%; }
+  }
+  .mk-wrap { max-width: 1328px; margin: 0 auto; padding: 28px 24px 80px; }
+  .mk-wrap > h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
+  .mk-lead { color: var(--t2); font-size: 15px; max-width: 860px; margin: 8px 0 18px; }
+  .mk-q { max-width: 860px; margin: 0 0 26px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .mk-q summary { padding: 10px 0; font-weight: 600; font-size: 15px; cursor: pointer; }
+  .mk-q ol { margin: 0 0 14px; padding-left: 26px; display: grid; gap: 8px; color: var(--t2); font-size: 14px; }
+  .mk-q li b { color: var(--ink); font-weight: 600; }
+  .mk-q li em { font-style: normal; color: var(--ink); }
+  .mk-feature h2 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .mk-feature p { color: var(--t2); font-size: 14px; max-width: 860px; margin: 4px 0 12px; }
+  .mk-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; font-size: 13px; color: var(--t2); }
+  .mk-chips > span { min-width: 124px; color: var(--t3); }
+  .mk-common { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .mk-scroll { overflow-x: auto; margin-top: 14px; padding-bottom: 8px; }
+  .mk-stage { position: relative; }
+
+  /* ===== 2. The window: 1280×800 as on a Mac, or 1024×800 for a small one ===== */
+  /* Fixed parts of the app (cards, toasts) stay inside the window, since `contain` makes it their containing block. */
+  .mk-win { position: relative; width: var(--w, 1280px); height: 800px; contain: layout paint; border-radius: 10px; overflow: hidden; background: var(--canvas); box-shadow: 0 0 0 1px var(--line), 0 10px 40px rgba(0, 0, 0, 0.12); }
+  /* --frame: what the system draws above the app in a state that shows it, the Mac's menu bar or the Windows frame. */
+  .mk-win .app { height: calc(800px - var(--frame, 0px)); margin-top: var(--frame, 0px); }
+  .mk-say { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: 560px; padding: 9px 14px; border-radius: 10px; background: var(--bubble); color: #f4f1ea; font-size: 14px; text-align: center; z-index: 90; pointer-events: none; }
+  body.bare { background: var(--canvas); }
+  body.bare .mk-bar, body.bare .mk-wrap > :not(.mk-scroll) { display: none; }
+  body.bare .mk-wrap { max-width: none; margin: 0; padding: 0; }
+  body.bare .mk-scroll { margin: 0; padding: 0; overflow: hidden; }
+  body.bare .mk-win { border-radius: 0; box-shadow: none; }
+
+  /* ===== 3. Drawn by the system, not by the app: the window buttons, the menu bar and its menus ===== */
+  .mk-lights { position: absolute; left: 11px; top: calc(16px + var(--frame, 0px)); display: flex; gap: 8px; z-index: 5; }
+  .mk-lights i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.16); }
+  .mk-lights i:nth-child(1) { background: #ff5f57; }
+  .mk-lights i:nth-child(2) { background: #febc2e; }
+  .mk-lights i:nth-child(3) { background: #28c840; }
+  .mk-native { position: absolute; z-index: 80; min-width: 232px; padding: 5px; border-radius: 9px; background: rgba(244, 243, 241, 0.96); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.22), 0 12px 34px rgba(0, 0, 0, 0.24); font: 400 13px / 1.3 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #262626; cursor: default; }
+  .mk-native div { display: flex; align-items: center; gap: 12px; height: 24px; padding: 0 10px; border-radius: 5px; white-space: nowrap; }
+  .mk-native div span { margin-left: auto; padding-left: 18px; font-size: 12px; opacity: 0.7; }
+  .mk-native div.hl { background: #3a82f7; color: #fff; }
+  .mk-native div.hl span { opacity: 0.9; }
+  .mk-native div.find { height: 26px; margin-bottom: 4px; padding: 0 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.06); color: #8a8a8a; }
+  .mk-native hr { height: 1px; margin: 5px 10px; border: 0; background: rgba(0, 0, 0, 0.12); }
+  :root[data-theme="dark"] .mk-native { background: rgba(48, 46, 44, 0.97); color: #e9e6e1; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.18), 0 12px 34px rgba(0, 0, 0, 0.5); }
+  :root[data-theme="dark"] .mk-native hr { background: rgba(255, 255, 255, 0.14); }
+  :root[data-theme="dark"] .mk-native div.find { background: rgba(255, 255, 255, 0.1); color: #a5a19b; }
+  .mk-menubar { position: absolute; inset: 0 0 auto 0; z-index: 79; display: flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; background: rgba(232, 229, 224, 0.94); font: 400 13px / 1 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #262626; cursor: default; }
+  .mk-menubar span { padding: 4px 9px; border-radius: 4px; white-space: nowrap; }
+  .mk-menubar span.app-name { font-weight: 700; }
+  .mk-menubar span.open { background: rgba(0, 0, 0, 0.12); }
+  :root[data-theme="dark"] .mk-menubar { background: rgba(52, 49, 46, 0.96); color: #e9e6e1; }
+  :root[data-theme="dark"] .mk-menubar span.open { background: rgba(255, 255, 255, 0.16); }
+  .mk-titlebar { position: absolute; inset: 0 0 auto 0; z-index: 79; display: flex; align-items: center; height: 32px; padding-left: 12px; background: #f3f3f3; font: 400 12px / 1 "Segoe UI", system-ui, Arial, sans-serif; color: #1f1f1f; cursor: default; }
+  .mk-titlebar svg { margin-right: 8px; }
+  .mk-titlebar .ctl { margin-left: auto; display: flex; }
+  .mk-titlebar .ctl i { display: grid; place-items: center; width: 46px; height: 32px; font-style: normal; font-size: 10px; }
+  .mk-winmenu { position: absolute; inset: 32px 0 auto 0; z-index: 79; display: flex; align-items: center; height: 22px; padding: 0 4px; background: #fbfbfb; border-bottom: 1px solid #e3e3e3; font: 400 12px / 1 "Segoe UI", system-ui, Arial, sans-serif; color: #1f1f1f; cursor: default; }
+  .mk-winmenu span { padding: 5px 8px; white-space: nowrap; }
+  .mk-winmenu span.open { background: #dcdcdc; }
+  .mk-native.win { min-width: 250px; padding: 3px; border-radius: 4px; background: #f9f9f9; box-shadow: 0 0 0 1px #c8c8c8, 0 6px 16px rgba(0, 0, 0, 0.2); font: 400 12px / 1.3 "Segoe UI", system-ui, Arial, sans-serif; }
+  .mk-native.win div { height: 26px; border-radius: 3px; }
+  .mk-native.win div.hl { background: #e2e2e2; color: #1f1f1f; }
+  :root[data-theme="dark"] .mk-titlebar { background: #202020; color: #f2f2f2; }
+  :root[data-theme="dark"] .mk-winmenu { background: #2b2b2b; border-color: #3a3a3a; color: #f2f2f2; }
+  :root[data-theme="dark"] .mk-winmenu span.open { background: #454545; }
+  :root[data-theme="dark"] .mk-native.win { background: #2b2b2b; color: #f2f2f2; box-shadow: 0 0 0 1px #454545, 0 6px 16px rgba(0, 0, 0, 0.5); }
+  :root[data-theme="dark"] .mk-native.win div.hl { background: #454545; color: #f2f2f2; }
+  .mk-win.win .mk-lights, .mk-win.win .lights-space { display: none; }
+
+  /* ===== 4. What the mockup has to say to the app's own styles ===== */
+  .mk-win .dlg-backdrop { z-index: 70; }
+  .mk-win .modal, .mk-win .dlg { z-index: 71; }
+  .mk-win .toasts { z-index: 60; }
+  /* The app sizes these from the browser's window. Here the window is the frame, whatever the page's width. */
+  .mk-win .home-col { padding-top: calc((800px - var(--frame, 0px)) / 2 - 186px); }
+  .mk-win .skills { grid-template-columns: 240px minmax(0, 1fr) 260px; }
+  .mk-win.narrow .skills { grid-template-columns: 200px minmax(0, 1fr) 236px; }
+  .mk-win .ProseMirror { white-space: break-spaces; word-wrap: break-word; }
+  .top .tbtn:disabled, .rp .setrow.off { opacity: 0.55; }
+  .pv-docx section.docx.mk-doc { padding: 36px 56px 26px; background: #fff; color: #000; font: 13px / 1.6 "Helvetica Neue", Arial, sans-serif; }
+  .mk-doc h4 { margin: 0 0 14px; font-size: 20px; font-weight: 700; color: #2f5496; }
+  .mk-doc h5 { margin: 16px 0 4px; font-size: 14px; font-weight: 700; color: #2f5496; }
+  .mk-doc p { margin: 0 0 8px; }
+
+
+  /* ===== 5. New in 0.3, round 4: what the app's stylesheet would gain ===== */
+
+  /* 1 · The line where the AI summarised the conversation. It's the app's folded line, with what it opens onto. */
+  .ctx { margin-top: 18px; }
+  .ctx > button { text-align: left; }
+  .ctx > button .n { flex: none; white-space: nowrap; margin-left: 4px; font: 500 12px / 1 "IBM Plex Mono", ui-monospace, monospace; color: var(--t3); }
+  .ctx-body { margin: 8px 0 0 7px; padding: 2px 0 4px 19px; border-left: 2px solid var(--line); font-size: 14px; line-height: 1.5; color: var(--t2); }
+  .ctx-body > p { margin: 0; max-width: 600px; text-wrap: pretty; }
+  .ctx-body h4 { margin: 14px 0 6px; font-size: 13px; font-weight: 500; color: var(--t3); }
+  .kp { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; align-items: start; padding: 3px 0; }
+  .kp > .ic { width: 16px; height: 16px; margin-top: 3px; color: var(--t3); }
+  .kp.keep > .ic { color: var(--ink); }
+  .kp b { font-weight: 500; color: var(--ink); }
+  .kp .sub { display: block; font-size: 13px; color: var(--t3); }
+  .ctx-body .nums { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .ctx-body pre { margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--panel); font: 500 12px / 1.5 "IBM Plex Mono", ui-monospace, monospace; color: var(--t2); white-space: pre-wrap; }
+  .ctx-body .tbtn { margin: 8px 0 0 -10px; }
+  /* A hint under the work, once: one line, a button and a way to close it. */
+  .hint { display: flex; align-items: flex-start; gap: 10px; margin-top: 20px; font-size: 14px; line-height: 1.45; color: var(--t2); }
+  .hint > .ic { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--t3); }
+  .hint b { font-weight: 600; color: var(--ink); }
+  .hint .iconbtn { flex: none; margin-top: -5px; }
+  .hint-act { display: block; margin-top: 10px; }
+  .hint-act .btn { height: 32px; padding: 0 12px; font-size: 13.5px; }
+  /* The task that can't go on: what happened in the user's words, the two things to press, and the CLI's own. */
+  .failure .why { display: block; margin-top: 6px; font-size: 14px; color: var(--t2); }
+  .failure code, .agent code.raw { display: block; margin-top: 10px; padding: 8px 10px; border-radius: 6px; background: var(--panel); font: 500 12px / 1.5 "IBM Plex Mono", ui-monospace, monospace; color: var(--t2); white-space: normal; overflow-wrap: anywhere; }
+
+  /* 2 · Deep research in the task box: its chip, the control under the box, and the list "/" inside the window. */
+  .box-wrap { position: relative; }
+  .mk-win .menu.box-list { position: absolute; left: 12px; top: 48px; width: 328px; }
+  .mk-win .box-list .menu-item { cursor: default; }
+  .box-list .menu-item .tag { margin-left: auto; }
+  .pick.dr-pick { gap: 6px; margin-left: auto; padding: 0 8px; }
+  .pick.dr-pick .ic { width: 14px; height: 14px; }
+  .pick.dr-pick[aria-pressed="true"] { background: var(--sel); color: var(--ink); font-weight: 500; }
+  .dr-note { display: flex; align-items: flex-start; gap: 8px; margin: 10px 6px 0; font-size: 13px; line-height: 1.45; color: var(--t3); }
+  .dr-note .ic { flex: none; width: 14px; height: 14px; margin-top: 2px; }
+
+  /* 2 · The plan, before the research spends anything: a card on paper, as an artifact is. */
+  .dr-plan { margin-top: 18px; padding: 4px 20px 18px; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--line), var(--page-shadow); }
+  .dr-plan > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 14px 0 12px; }
+  .dr-plan > header b { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+  .dr-plan > header span { font-size: 13px; color: var(--t3); }
+  .dr-sec { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 16px; padding: 14px 0; border-top: 1px solid var(--line-2); }
+  .dr-sec > h4 { margin: 0; padding-top: 4px; font-size: 13px; font-weight: 500; color: var(--t3); }
+  .dr-qs { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; counter-reset: drq; }
+  .dr-qs li { display: grid; grid-template-columns: 22px minmax(0, 1fr) 26px; align-items: start; counter-increment: drq; border-radius: 8px; }
+  .dr-qs li::before { content: counter(drq); padding-top: 5px; font: 500 12px / 18px "IBM Plex Mono", ui-monospace, monospace; color: var(--t3); }
+  .dr-qs .tx { padding: 4px 6px; margin-left: -6px; border-radius: 6px; font-size: 15px; line-height: 1.4; color: var(--ink); outline: none; cursor: text; }
+  .dr-qs .tx:hover { background: var(--hover); }
+  .dr-qs .tx:focus { background: var(--canvas); box-shadow: 0 0 0 1px var(--ink); }
+  .dr-qs .tx:empty::before { content: attr(data-ph); color: var(--t3); }
+  .dr-qs .iconbtn { width: 26px; height: 26px; color: var(--t3); }
+  .dr-qs .iconbtn .ic { width: 14px; height: 14px; }
+  .dr-sec .add { margin: 4px 0 0 12px; justify-self: start; }
+  .dr-where { display: grid; gap: 10px; }
+  .dr-where .w { display: flex; align-items: flex-start; gap: 12px; font-size: 15px; }
+  .dr-where .w .grow { min-width: 0; }
+  .dr-where .w .sb { display: block; font-size: 13px; color: var(--t3); }
+  .dr-where .w .switch { margin-top: 1px; }
+  .dr-where .w.off { color: var(--t3); }
+  .dr-depth { display: grid; gap: 10px; justify-items: start; }
+  .dr-depth .est { margin: 0; font-size: 14px; line-height: 1.45; color: var(--t2); }
+  .dr-depth .est b { font-weight: 600; color: var(--ink); }
+  /* How much of the plan's five hours is used now, and the share this research usually takes. */
+  .dr-use { width: 100%; max-width: 420px; }
+  .dr-use .bar { position: relative; height: 8px; border-radius: 4px; background: var(--panel); overflow: hidden; }
+  .dr-use .bar i { position: absolute; top: 0; bottom: 0; }
+  .dr-use .bar .now { left: 0; background: var(--ink); }
+  .dr-use .bar .lo { background: var(--taupe); }
+  .dr-use .bar .hi { background: repeating-linear-gradient(135deg, var(--taupe) 0 3px, transparent 3px 6px); }
+  .dr-use .key { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 6px; font-size: 13px; color: var(--t3); }
+  .dr-use .key span { display: inline-flex; align-items: center; gap: 6px; }
+  .dr-use .key i { width: 8px; height: 8px; border-radius: 2px; }
+  .dr-use .key .now i { background: var(--ink); }
+  .dr-use .key .lo i { background: var(--taupe); }
+  .dr-plan > .fine { margin: 0; padding-top: 12px; border-top: 1px solid var(--line-2); font-size: 13px; color: var(--t3); }
+  .dr-go { display: flex; align-items: center; gap: 12px; margin: 0 4px 10px; font-size: 14px; color: var(--t2); }
+  .dr-go .grow { min-width: 0; }
+  .dr-depth .seg { margin: 0; }
+  .dr-warn { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: var(--panel); font-size: 14px; line-height: 1.45; color: var(--t2); }
+  .dr-warn .ic { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--need); }
+  .dr-warn b { font-weight: 600; color: var(--ink); }
+
+  /* A number that leads to a source: in the AI's text, in the report and in the lists. */
+  .cite { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin: 0 1px; padding: 0 4px; border-radius: 5px; background: var(--panel); color: var(--t2); font: 500 11px / 1 "IBM Plex Mono", ui-monospace, monospace; vertical-align: 1px; cursor: pointer; }
+  button.cite:hover { background: var(--sel); color: var(--ink); }
+  .cites { white-space: nowrap; }
+  .cite.on, button.cite.on:hover { background: var(--ink); color: var(--canvas); }
+  /* The report is a white page in both themes, so its numbers keep the light colours. */
+  .mk-doc .cite { background: #efebe3; color: #57504a; }
+  .mk-doc .cite.on { background: #1b1712; color: #fff; }
+  .mk-doc .meta { margin: -8px 0 12px; font-size: 12px; color: #6b6255; }
+  .mk-doc .unsure { text-decoration: underline dotted #9a5b0b; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+  .mk-doc ol.refs { margin: 0; padding-left: 22px; font-size: 12px; line-height: 1.5; }
+  .mk-doc ol.refs span { color: #6b6255; }
+  .unsure-key { display: inline-flex; align-items: center; gap: 6px; }
+  .unsure-key i { width: 18px; border-bottom: 2px dotted var(--need); }
+
+  /* 3 · A · The plan that ticks itself off, in the conversation. */
+  .dr-run { margin-top: 22px; }
+  .dr-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 12px; font-size: 15px; }
+  .dr-head b { margin-right: 4px; font-weight: 600; }
+  .dr-head .use { font-size: 13px; color: var(--t3); }
+  .dr-q { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; padding: 11px 0; border-top: 1px solid var(--line-2); font-size: 15px; line-height: 1.45; }
+  .dr-q > .s { display: grid; place-items: center; height: 22px; color: var(--t3); }
+  .dr-q > .s .ic { width: 16px; height: 16px; }
+  .dr-q.done > .s { color: var(--ink); }
+  .dr-q .t { display: flex; align-items: baseline; gap: 10px; color: var(--t2); }
+  .dr-q.done .t, .dr-q.now .t { color: var(--ink); }
+  .dr-q.now .t b, .dr-q.done .t b { font-weight: 500; }
+  .dr-q .t b { flex: 1; min-width: 0; font-weight: 400; }
+  .dr-q .t .n { flex: none; font-size: 13px; color: var(--t3); white-space: nowrap; }
+  .dr-q .f { margin: 3px 0 0; font-size: 14px; color: var(--t2); text-wrap: pretty; }
+  .dr-q .live { display: flex; align-items: center; gap: 8px; margin: 5px 0 0; font-size: 13px; color: var(--t3); }
+  .dr-q .live .ic { flex: none; width: 14px; height: 14px; }
+  .dr-q .mark { display: inline-flex; align-items: center; gap: 5px; margin-left: 2px; font-size: 13px; color: var(--need); white-space: nowrap; }
+  .dr-q .mark .ic { width: 13px; height: 13px; }
+  .dr-foot { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line-2); font-size: 13px; line-height: 1.45; color: var(--t3); }
+  /* The sources in the task's side panel. */
+  .srcs .src-k { margin: 10px 0 2px; font-size: 12px; color: var(--t3); }
+  .src { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: start; width: 100%; padding: 6px 6px; margin: 0 -6px; border-radius: 8px; text-align: left; }
+  .src:hover, .src.on { background: var(--hover); }
+  .src > .cite { margin: 1px 0 0; cursor: inherit; }
+  .src .nm { display: block; font-size: 14px; line-height: 1.35; color: var(--ink); }
+  .src .sb { display: block; font-size: 12px; line-height: 1.35; color: var(--t3); }
+  .src.bad .nm { color: var(--t2); text-decoration: line-through; }
+  .src.bad .sb { color: var(--need); }
+  .src.reading .sb { display: flex; align-items: center; gap: 6px; }
+  .srcs .more { margin: 4px 0 0 -4px; }
+
+  /* The source a number leads to: its passage, and what the report says from it. */
+  .cite-pop { position: absolute; z-index: 55; width: 392px; padding: 14px 16px 14px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--line), 0 14px 38px rgba(27, 23, 18, 0.2); font-size: 14px; line-height: 1.45; color: var(--t2); }
+  .cite-pop > header { display: flex; align-items: flex-start; gap: 10px; }
+  .cite-pop > header .cite { margin-top: 2px; cursor: default; }
+  .cite-pop > header b { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--ink); }
+  .cite-pop > header .d { display: block; margin-top: 1px; font-size: 13px; color: var(--t3); overflow-wrap: anywhere; }
+  .cite-pop > header .iconbtn { flex: none; margin-top: -4px; }
+  .cite-pop > header .grow { min-width: 0; }
+  .cite-pop h5 { margin: 12px 0 4px; font-size: 12px; font-weight: 500; color: var(--t3); }
+  .cite-pop blockquote { margin: 0; padding: 1px 0 1px 12px; border-left: 2px solid var(--taupe); color: var(--ink); }
+  .cite-pop p { margin: 0; }
+  .cite-pop .k { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; font-weight: 500; color: var(--need); }
+  .cite-pop .k .ic { width: 15px; height: 15px; }
+  .cite-pop .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .cite-pop .acts .btn { height: 30px; padding: 0 12px; font-size: 13px; }
+  .cite-pop .acts .ic { width: 14px; height: 14px; }
+
+  /* The card that asks what to do: a research stopped early, a limit reached, no internet, nothing found. */
+  .dr-card { margin-top: 20px; padding: 16px 18px; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--line), var(--page-shadow); font-size: 14px; line-height: 1.5; color: var(--t2); }
+  .dr-card .k { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--need); }
+  .dr-card .k .ic { width: 15px; height: 15px; }
+  .dr-card > b { display: block; margin-top: 4px; font-size: 16px; font-weight: 600; line-height: 1.35; letter-spacing: -0.005em; color: var(--ink); text-wrap: balance; }
+  .dr-card p { margin: 6px 0 0; max-width: 600px; text-wrap: pretty; }
+  .dr-card .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .dr-card .fine { font-size: 13px; color: var(--t3); }
+  .dr-card ul { display: grid; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; }
+  .dr-card ul li { display: flex; align-items: center; gap: 8px; font: 500 12px / 1.5 "IBM Plex Mono", ui-monospace, monospace; color: var(--t2); }
+  .dr-card ul .ic { flex: none; width: 13px; height: 13px; color: var(--t3); }
+  .composer.asking textarea { display: block; min-height: 44px; border-top: 1px solid var(--line-2); resize: none; }
+
+  /* 3 · B · The research has a panel of its own, in the place of the task's side panel. */
+  .task.b { --panel-w: 404px; }
+  .rpanel { display: flex; flex-direction: column; min-height: 0; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--line), var(--page-shadow); overflow: hidden; }
+  .rp-tabs { flex: none; display: flex; gap: 2px; padding: 8px 8px 0; }
+  .rp-tabs button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; font-size: 14px; color: var(--t2); }
+  .rp-tabs button:hover { background: var(--hover); color: var(--ink); }
+  .rp-tabs button.on { background: var(--sel); color: var(--ink); font-weight: 500; }
+  .rp-tabs button .n { font: 500 11px / 1 "IBM Plex Mono", ui-monospace, monospace; color: var(--t3); }
+  .rp-tabs .grow { flex: 1; }
+  .rp-stat { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 16px 0; font-size: 13px; color: var(--t3); }
+  .rp-body { flex: 1; min-height: 0; overflow: auto; padding: 4px 16px 16px; }
+  .scard { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; width: 100%; padding: 12px 0; border-bottom: 1px solid var(--line-2); text-align: left; }
+  .scard:last-child { border-bottom: 0; }
+  .scard > .cite { margin: 1px 0 0; cursor: inherit; }
+  .scard b { display: block; font-size: 14px; font-weight: 500; line-height: 1.35; color: var(--ink); }
+  .scard .d { display: block; font-size: 12px; color: var(--t3); overflow-wrap: anywhere; }
+  .scard .got { display: block; margin-top: 5px; font-size: 13px; line-height: 1.45; color: var(--t2); }
+  .scard .for { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+  .scard.reading .d { display: flex; align-items: center; gap: 6px; }
+  .scard.bad b { color: var(--t2); text-decoration: line-through; }
+  .scard.bad .got { color: var(--need); }
+  button.scard:hover b { text-decoration: underline; text-decoration-color: var(--taupe); text-underline-offset: 3px; }
+  .rnote { padding: 12px 0; border-bottom: 1px solid var(--line-2); font-size: 14px; line-height: 1.45; color: var(--t2); }
+  .rnote:last-child { border-bottom: 0; }
+  .rnote h5 { margin: 0 0 3px; font-size: 13px; font-weight: 500; color: var(--t3); }
+  .rnote.todo { color: var(--t3); }
+  .rplan { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line-2); font-size: 14px; line-height: 1.4; color: var(--t2); }
+  .rplan:last-child { border-bottom: 0; }
+  .rplan .ic { width: 15px; height: 15px; margin-top: 2px; color: var(--t3); }
+  .rplan.done, .rplan.now { color: var(--ink); }
+  .rplan.done .ic { color: var(--ink); }
+  .rplan .pulse { margin-top: 7px; }
+  /* B · The report's claims, each with how many sources say it and whether they agree. */
+  .rp-filter { display: flex; gap: 6px; padding: 8px 0 4px; }
+  .rp-filter button { height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid var(--line); font-size: 13px; color: var(--t2); }
+  .rp-filter button.on { background: var(--ink); border-color: var(--ink); color: var(--canvas); }
+  .claim { border-bottom: 1px solid var(--line-2); }
+  .claim:last-child { border-bottom: 0; }
+  .claim > button { display: grid; grid-template-columns: 18px minmax(0, 1fr) 16px; gap: 10px; align-items: start; width: 100%; padding: 11px 0; text-align: left; }
+  .claim > button > .ic { width: 16px; height: 16px; margin-top: 2px; color: var(--t3); }
+  .claim.warn > button > .ic:first-child { color: var(--need); }
+  .claim.ok > button > .ic:first-child { color: var(--done); }
+  .claim .t { display: block; font-size: 14px; line-height: 1.4; color: var(--ink); }
+  .claim .m { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 3px; font-size: 12px; color: var(--t3); }
+  .claim.warn .m > span:first-child { color: var(--need); }
+  .claim .chev { transition: transform 0.15s ease-out; }
+  .claim.open .chev { transform: rotate(180deg); }
+  .passes { display: grid; gap: 10px; padding: 0 0 14px 28px; }
+  .pass { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; font-size: 13px; line-height: 1.45; color: var(--t2); }
+  .pass .cite { margin: 1px 0 0; }
+  .pass b { font-weight: 500; color: var(--ink); }
+  .pass .d { color: var(--t3); }
+  .pass blockquote { margin: 4px 0 0; padding: 0 0 0 10px; border-left: 2px solid var(--taupe); color: var(--ink); }
+  .pass .none { color: var(--t3); }
+  .passes .verdict { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--panel); font-size: 13px; line-height: 1.45; color: var(--t2); }
+  .plan-fold { margin-top: 18px; }
+  /* In a small window there's no room for the panel beside the conversation, so it lies over the right of the screen. */
+  .mk-win.narrow .task.b { --panel-w: 0px; }
+  .mk-win.narrow .task.b .side-col { position: absolute; top: 44px; right: 0; bottom: 0; width: 396px; max-height: none; margin: 0; padding: 0 12px 12px; z-index: 50; }
+  .mk-win.narrow .task.b .rpanel { height: 100%; box-shadow: 0 0 0 1px var(--line), -14px 0 34px rgba(27, 23, 18, 0.16); }
+  .mk-win.narrow .task.b.shut .side-col { display: none; }
+</style>
+</head>
+<body>
+<header class="mk-bar">
+  <span class="grp" id="tabs">
+    <button type="button" data-tab="long" data-en="1 · Long tasks">1 · Attività lunghe</button>
+    <button type="button" data-tab="start" data-en="2 · Deep research: start and plan">2 · Ricerca approfondita: avvio e piano</button>
+    <button type="button" data-tab="run" data-en="3 · Progress and sources">3 · Avanzamento e fonti</button>
+    <button type="button" data-tab="edge" data-en="4 · When it goes wrong">4 · Quando va storto</button>
+  </span>
+  <span class="grow"></span>
+  <span class="grp">
+    <button type="button" data-lang="it">Italiano</button>
+    <button type="button" data-lang="en">English</button>
+  </span>
+  <span class="grp">
+    <button type="button" data-theme-set="light" data-en="Light">Chiaro</button>
+    <button type="button" data-theme-set="dark" data-en="Dark">Scuro</button>
+  </span>
+</header>
+
+<div class="mk-wrap">
+  <h1 data-en="The last round of 0.3: tasks that outgrow the AI's memory, and deep research">L'ultimo round della 0.3: le attività più lunghe della memoria dell'AI, e la ricerca approfondita</h1>
+  <p class="mk-lead" data-en="As in the earlier rounds, the screens are today's app, drawn by its own styles in the Mac layout, with invented data. The new parts are clickable: choose a part at the top, then a state below, or use the screen itself. The research is invented from start to finish: the figures are made up, and every address ends in example.org, example.com or example.net. In the plan you can edit, remove and add questions and change the depth. In the report and in the lists, a number opens its source.">Come nei round precedenti, le schermate sono quelle dell'app di oggi, disegnate dai suoi stili nella versione per Mac, con dati inventati. Le parti nuove si cliccano: scegli una parte in alto, poi uno stato qui sotto, oppure usa direttamente lo schermo. La ricerca è inventata dall'inizio alla fine: le cifre non sono vere, e ogni indirizzo finisce in example.org, example.com o example.net. Nel piano puoi modificare, togliere e aggiungere domande e cambiare la profondità. Nel report e negli elenchi, un numero apre la sua fonte.</p>
+
+  <details class="mk-q" open>
+    <summary data-en="Open questions (8), each with my recommendation">Domande aperte (8), ognuna con il mio consiglio</summary>
+    <ol>
+      <li><b data-en="What you see when a conversation is summarised.">Cosa si vede quando una conversazione viene riassunta.</b> <span data-en="Codex and Claude Code already summarise a conversation by themselves when it gets too long, and today Tost Work shows nothing. Three choices: one quiet line in the conversation, at the point where it happened, which opens onto what stays and what was shortened; a step inside &quot;What it's doing&quot; only; or nothing at all.">Codex e Claude Code riassumono già da soli una conversazione quando diventa troppo lunga, e oggi Tost Work non mostra niente. Tre scelte: una riga discreta nella conversazione, nel punto in cui è successo, che si apre su cosa resta e cosa è stato accorciato; solo un passaggio dentro «Cosa sta facendo»; oppure niente del tutto.</span> <em data-en="Recommended: the line, at every level. After a summary the AI can forget a detail from early on, and the line is how you find out why and repeat it. It asks for no decision.">Consiglio: la riga, a ogni livello. Dopo un riassunto l'AI può dimenticare un dettaglio detto all'inizio, e la riga è il modo in cui capisci perché e glielo ripeti. Non ti chiede nessuna decisione.</em></li>
+      <li><b data-en="What an Expert gets on top.">Cosa ha in più un Esperto.</b> <span data-en="At Expert the line also gives the numbers (how long the conversation was before and after, and whether it started by itself), and Task settings gain one row: how full the conversation is, with &quot;Summarise&quot;. There is no setting for when the summary happens, though both programs allow it.">Da Esperto la riga dà anche i numeri (quanto era lunga la conversazione prima e dopo, e se è partito da solo), e le Impostazioni dell'attività hanno una riga in più: quanto è piena la conversazione, con «Riassumi». Non c'è un'impostazione per decidere quando avviene il riassunto, anche se tutti e due i programmi la permettono.</span> <em data-en="Recommended: yes, at Expert only, and no setting for the moment. Each program picks it per model, and a wrong value makes long tasks worse without anyone seeing why.">Consiglio: sì, solo da Esperto, e nessuna impostazione sul momento. Ogni programma lo sceglie per modello, e un valore sbagliato peggiora le attività lunghe senza che si veda il motivo.</em></li>
+      <li><b data-en="When a summary isn't enough.">Quando il riassunto non basta.</b> <span data-en="&quot;Continue in a new task&quot; opens a task that starts with your request, the files made so far and a summary. It's offered in two places: when the task stops because the conversation can't be shortened any more (today you get a sentence in English from the program), and once, as a hint under the work, after the third summary of the same task.">«Continua in una nuova attività» apre un'attività che parte con la tua richiesta, i file fatti finora e un riassunto. Viene proposto in due punti: quando l'attività si ferma perché la conversazione non si riesce più ad accorciare (oggi ricevi una frase in inglese del programma), e una volta, come suggerimento sotto il lavoro, dopo il terzo riassunto della stessa attività.</span> <em data-en="Recommended: both. The first replaces an error nobody understands, and the second costs one line.">Consiglio: tutti e due. Il primo sostituisce un errore che nessuno capisce, e il secondo costa una riga.</em></li>
+      <li><b data-en="How deep research starts, its name and its level.">Come parte la ricerca approfondita, come si chiama e da che livello.</b> <span data-en="Two ways in: an action in the &quot;/&quot; list, which also works in the box of a task that's already open, and a control under the box of New task. In Italian it's &quot;Ricerca approfondita&quot;, in English &quot;Deep research&quot;, which is the name the other products use (the issue says &quot;Deep search&quot;).">Due ingressi: un'azione nella lista «/», che funziona anche nella casella di un'attività già aperta, e un controllo sotto la casella di Nuova attività. In italiano si chiama «Ricerca approfondita», in inglese «Deep research», che è il nome che usano gli altri prodotti (la issue dice «Deep search»).</span> <em data-en="Recommended: both ways in, from Beginner up. The control is what someone who doesn't know &quot;/&quot; finds, and the plan shown before the start protects the usage at every level.">Consiglio: tutti e due gli ingressi, da Principiante in su. Il controllo è quello che trova chi non conosce «/», e il piano mostrato prima di partire protegge l'utilizzo a ogni livello.</em></li>
+      <li><b data-en="The plan before it spends.">Il piano prima di spendere.</b> <span data-en="The research never starts by itself. First the AI asks what it can't decide (the area, the period), then it shows a plan: the questions it will look into, where it will search, how deep, and the report's format. You change it on the card or by writing in the box, and it starts when you press &quot;Start the research&quot;. The report is a Word file by default, with PDF as the other choice.">La ricerca non parte mai da sola. Prima l'AI chiede quello che non può decidere (la zona, il periodo), poi mostra un piano: le domande che approfondirà, dove cercherà, quanto a fondo, e il formato del report. Lo cambi sulla scheda oppure scrivendo nella casella, e parte quando premi «Avvia la ricerca». Il report è un file Word in partenza, con il PDF come altra scelta.</span> <em data-en="Recommended: always the plan, with no way to skip it in 0.3, and Word by default because a report is something you then edit.">Consiglio: sempre il piano, senza modo di saltarlo nella 0.3, e Word in partenza perché un report poi lo modifichi.</em></li>
+      <li><b data-en="Progress and sources: A or B.">Avanzamento e fonti: A o B.</b> <span data-en="A keeps the task as you know it: the plan's questions tick themselves off in the conversation, each with what was found, the sources are a numbered list in the side panel, and you check a claim from the number beside it in the report. B gives the research a panel of its own in the place of the side panel: a card per source while it works, and at the end the report's claims one by one, each with how many sources say it and whether they agree.">A tiene l'attività come la conosci: le domande del piano si spuntano nella conversazione, ognuna con quello che è stato trovato, le fonti sono un elenco numerato nel pannello a destra, e controlli un'affermazione dal numero che ha accanto nel report. B dà alla ricerca un pannello suo al posto di quello a destra: una scheda per fonte mentre lavora, e alla fine le affermazioni del report una per una, ognuna con quante fonti la dicono e se sono d'accordo.</span> <em data-en="Recommended: A. It's the task screen people already know, it works at 1024 px without covering the conversation, and what B does best, flagging a claim with one source or with sources that disagree, is already in A's &quot;Uncertain or in conflict&quot;.">Consiglio: A. È la schermata dell'attività che si conosce già, funziona a 1024 px senza coprire la conversazione, e la cosa che B fa meglio, segnalare un'affermazione con una sola fonte o con fonti in disaccordo, c'è già in «Incerto o in contrasto» di A.</em></li>
+      <li><b data-en="Usage: the estimate, and the limit.">L'utilizzo: la stima, e il limite.</b> <span data-en="A research is a long task with many searches, so it draws on the same five-hour and weekly limits of your plan: there's no separate allowance. The plan shows where you are now and a range for the depth you chose, which is an estimate until we've measured real runs. If the limit is reached halfway, what was found stays in the task, and you choose between resuming by itself when the limit resets and continuing at once with your other AI.">Una ricerca è un'attività lunga con molte ricerche, quindi consuma gli stessi limiti di cinque ore e settimanale del tuo piano: non c'è una quota a parte. Il piano mostra dove sei adesso e un intervallo per la profondità scelta, che resta una stima finché non avremo misurato ricerche vere. Se il limite arriva a metà, quello che è stato trovato resta nell'attività, e scegli tra riprendere da sola quando il limite si azzera e continuare subito con l'altra tua AI.</span> <em data-en="Recommended: yes to both, and three depths (Quick, Normal, Thorough) with Normal as the default.">Consiglio: sì a tutti e due, e tre profondità (Rapida, Normale, A fondo) con Normale in partenza.</em></li>
+      <li><b data-en="What the AI may do while it researches.">Cosa può fare l'AI mentre ricerca.</b> <span data-en="During a research the AI only reads: it searches, opens pages and reads the files you allowed. It fills no forms and sends nothing. A page that carries instructions aimed at the AI is discarded, listed as discarded with what it said, and named under &quot;To check&quot;. With ChatGPT the search reads the index OpenAI keeps of the web, as tasks do today, and not the live page, because the live search needs a looser level of access.">Durante una ricerca l'AI legge soltanto: cerca, apre pagine e legge i file che le hai permesso. Non compila moduli e non invia niente. Una pagina che contiene istruzioni rivolte all'AI viene scartata, elencata come scartata con quello che diceva, e nominata sotto «Da controllare». Con ChatGPT la ricerca legge l'indice che OpenAI tiene del web, come fanno oggi le attività, e non la pagina dal vivo, perché la ricerca dal vivo richiede un livello di accesso più largo.</span> <em data-en="Recommended: read-only, and the index for ChatGPT in 0.3. A page from the index is safer and can be a few days old, which the report says beside the date each source was read.">Consiglio: sola lettura, e l'indice per ChatGPT nella 0.3. Una pagina dall'indice è più sicura e può essere vecchia di qualche giorno, e il report lo dice accanto alla data in cui ogni fonte è stata letta.</em></li>
+    </ol>
+  </details>
+
+  <section class="mk-feature" data-show="long">
+    <h2 data-en="1 · A task longer than the AI's memory (#168)">1 · Un'attività più lunga della memoria dell'AI (#168)</h2>
+    <p data-en="An AI keeps only so much of a conversation in mind. When a task goes past that, Codex and Claude Code write a summary of what came before and go on from it, by themselves. Today Tost Work shows nothing when it happens, and a sentence in English when it fails. Here the task is checking 140 contracts. Try it: open the line, change the level, and look at the three ways of showing it.">Un'AI tiene a mente solo una certa quantità di conversazione. Quando un'attività la supera, Codex e Claude Code scrivono un riassunto di quello che è venuto prima e continuano da lì, da soli. Oggi Tost Work non mostra niente quando succede, e una frase in inglese quando non riesce. Qui l'attività controlla 140 contratti. Prova: apri la riga, cambia il livello, e guarda i tre modi di mostrarlo.</p>
+    <div class="mk-chips">
+      <span data-en="While it works">Mentre lavora</span>
+      <button type="button" data-go="long:line" data-en="The conversation was summarised">La conversazione è stata riassunta</button>
+      <button type="button" data-go="long:kept" data-en="What stays, what was shortened">Cosa resta, cosa è stato accorciato</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="What shows">Cosa si vede</span>
+      <button type="button" data-shows="line" data-en="A line in the conversation">Una riga nella conversazione</button>
+      <button type="button" data-shows="step" data-en="A step in &quot;What it's doing&quot;">Un passaggio in «Cosa sta facendo»</button>
+      <button type="button" data-shows="none" data-en="Nothing">Niente</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="When it isn't enough">Quando non basta</span>
+      <button type="button" data-go="long:again" data-en="After the third summary">Dopo il terzo riassunto</button>
+      <button type="button" data-go="long:failed" data-en="The task can't go on">L'attività non può continuare</button>
+      <button type="button" data-go="long:today" data-en="The same, as it is today">La stessa cosa, com'è oggi</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="Your level">Il tuo livello</span>
+      <button type="button" data-level="beginner" data-en="Beginner">Principiante</button>
+      <button type="button" data-level="expert" data-en="Expert">Esperto</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="start">
+    <h2 data-en="2 · Deep research: how it starts, and the plan (#124)">2 · Ricerca approfondita: come parte, e il piano (#124)</h2>
+    <p data-en="Today a task can search the web, and it does a few searches inside a normal job. A deep research is a task whose job is the research: many searches and many sources, for many minutes, ending in a written report with numbered sources. Because it uses much more of your plan than a normal task, it shows what it's going to do first and waits. Try it: choose the action from the list, send the request, answer the question, then change the plan and start.">Oggi un'attività può cercare sul web, e fa qualche ricerca dentro un lavoro normale. Una ricerca approfondita è un'attività il cui lavoro è la ricerca: molte ricerche e molte fonti, per molti minuti, e alla fine un report scritto con le fonti numerate. Siccome usa molto più del tuo piano di un'attività normale, prima mostra cosa farà e aspetta. Prova: scegli l'azione dalla lista, invia la richiesta, rispondi alla domanda, poi cambia il piano e avvia.</p>
+    <div class="mk-chips">
+      <span data-en="How it starts">Come parte</span>
+      <button type="button" data-go="start:slash" data-en="From the &quot;/&quot; list">Dalla lista «/»</button>
+      <button type="button" data-go="start:chip" data-en="From the control under the box">Dal controllo sotto la casella</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="Before it spends">Prima di spendere</span>
+      <button type="button" data-go="start:ask" data-en="The questions">Le domande</button>
+      <button type="button" data-go="start:plan" data-en="The plan">Il piano</button>
+      <button type="button" data-go="start:changed" data-en="The plan, changed">Il piano, cambiato</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="run">
+    <h2 data-en="3 · While it works, and the report with its sources (#124)">3 · Mentre lavora, e il report con le sue fonti (#124)</h2>
+    <p data-en="The research works for many minutes, so the screen has to say what it's looking for, what it has read and what's left, and stopping early has to keep what it found. At the end the report is a file, and the task is where you check it: every claim leads to the passage it comes from, and what is uncertain or in conflict is listed apart. A and B differ in where all this lives. Try it: stop the research, open a number in the report, and switch between A and B.">La ricerca lavora per molti minuti, quindi lo schermo deve dire cosa sta cercando, cosa ha letto e cosa manca, e interromperla prima deve tenere quello che ha trovato. Alla fine il report è un file, e l'attività è il posto in cui lo controlli: ogni affermazione porta al passo da cui viene, e quello che è incerto o in contrasto è elencato a parte. A e B cambiano dove sta tutto questo. Prova: interrompi la ricerca, apri un numero nel report, e passa da A a B.</p>
+    <div class="mk-chips">
+      <span data-en="Layout">Disposizione</span>
+      <button type="button" data-variant="a" data-en="A · the plan in the conversation">A · il piano nella conversazione</button>
+      <button type="button" data-variant="b" data-en="B · a panel for the research">B · un pannello per la ricerca</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="While it works">Mentre lavora</span>
+      <button type="button" data-go="run:working" data-en="After 9 minutes">Dopo 9 minuti</button>
+      <button type="button" data-go="run:stop" data-en="Stopped early">Interrotta prima</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="The report">Il report</span>
+      <button type="button" data-go="run:done" data-en="Finished">Finito</button>
+      <button type="button" data-go="run:check" data-en="A claim and its source">Un'affermazione e la sua fonte</button>
+      <button type="button" data-go="run:doubt" data-en="Uncertain or in conflict">Incerto o in contrasto</button>
+    </div>
+  </section>
+
+  <section class="mk-feature" data-show="edge">
+    <h2 data-en="4 · When it goes wrong">4 · Quando va storto</h2>
+    <p data-en="Five cases a research has to handle without leaving you with a report that looks finished and isn't. They're drawn in layout A, and each one works the same way in B.">Cinque casi che una ricerca deve gestire senza lasciarti un report che sembra finito e non lo è. Sono disegnati nella disposizione A, e ognuno funziona allo stesso modo in B.</p>
+    <div class="mk-chips">
+      <span data-en="It stops">Si ferma</span>
+      <button type="button" data-go="edge:nosrc" data-en="No sources found">Nessuna fonte trovata</button>
+      <button type="button" data-go="edge:limit" data-en="The plan's limit, halfway">Il limite del piano, a metà</button>
+      <button type="button" data-go="edge:offline" data-en="No internet">Manca internet</button>
+    </div>
+    <div class="mk-chips">
+      <span data-en="The sources">Le fonti</span>
+      <button type="button" data-go="edge:files" data-en="Your own files with the web">I tuoi file insieme al web</button>
+      <button type="button" data-go="edge:inject" data-en="A page that gives orders to the AI">Una pagina che dà ordini all'AI</button>
+    </div>
+  </section>
+
+  <div class="mk-chips mk-common">
+    <span data-en="Window">Finestra</span>
+    <button type="button" data-narrow="0" data-en="1280 px wide">Larga 1280 px</button>
+    <button type="button" data-narrow="1" data-en="1024 px wide">Larga 1024 px</button>
+  </div>
+
+  <div class="mk-scroll">
+    <div class="mk-stage">
+      <div class="mk-win" id="win">
+        <div class="mk-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="app mac">
+          <aside class="side">
+            <div class="chrome">
+              <span class="lights-space"></span>
+              <span class="grow"></span>
+              <button type="button" class="iconbtn" title="Comprimi la barra laterale (⌘B)" aria-label="Comprimi la barra laterale" data-en-title="Collapse sidebar (⌘B)" data-en-aria-label="Collapse sidebar" data-say="same"><span aria-hidden="true" class="ic" data-i="layout-leftbar-close"></span></button>
+            </div>
+            <div class="brand">
+              <svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true"><rect width="64" height="64" rx="14" fill="var(--ink)"></rect><path d="M14 17h36v6H35v26h-6V23H14z" fill="var(--canvas)"></path></svg>
+              <b>Tost Work</b>
+            </div>
+            <div class="search">
+              <span aria-hidden="true" class="ic" data-i="search"></span>
+              <input id="side-search" role="combobox" aria-label="Cerca attività e progetti" aria-expanded="false" aria-controls="side-hits" aria-autocomplete="list" placeholder="Cerca" maxlength="200" value="" data-en-aria-label="Search tasks and projects" data-en-placeholder="Search">
+            </div>
+            <div class="search-hits" id="side-hits" role="listbox" hidden></div>
+            <div id="side-rest" style="display: contents">
+              <nav aria-label="Sections">
+                <button type="button" data-nav="home" class="nav" title="Nuova attività (⌘N)" data-en="New task" data-en-title="New task (⌘N)"><span aria-hidden="true" class="ic" data-i="edit"></span>Nuova attività</button>
+                <button type="button" data-nav="projects" class="nav" data-say="same" data-en="Projects"><span aria-hidden="true" class="ic" data-i="folder"></span>Progetti</button>
+                <button type="button" data-nav="skills" class="nav" data-en="Skills"><span aria-hidden="true" class="ic" data-i="magic-2"></span>Skill</button>
+                <button type="button" data-nav="jobs" class="nav" data-en="Jobs"><span aria-hidden="true" class="ic" data-i="calendar"></span>Lavori pianificati</button>
+                <button type="button" data-nav="board" class="nav" data-say="same" data-en="Board"><span aria-hidden="true" class="ic" data-i="task"></span>Bacheca</button>
+              </nav>
+              <h4 data-en="Recent tasks">Attività recenti</h4>
+              <!-- Drawn by the script: the tasks this mockup opens. -->
+              <div id="recents" style="display: contents"></div>
+            </div>
+            <span class="spacer"></span>
+            <div class="me">
+              <button type="button" class="who-btn" data-say="same" title="Su di te" aria-label="Tost, Su di te" data-en-title="About you" data-en-aria-label="Tost, About you"><span class="avatar">T</span><span class="who grow truncate">Tost</span></button>
+              <button type="button" data-nav="settings" class="iconbtn" id="open-settings" title="Impostazioni (⌘,)" aria-label="Impostazioni" data-en-title="Settings (⌘,)" data-en-aria-label="Settings"><span aria-hidden="true" class="ic" data-i="settings-3"></span></button>
+            </div>
+          </aside>
+
+          <!-- Drawn by the script: Home or a task. -->
+          <main class="main" id="main"></main>
+        </div>
+
+        <!-- new · 3 · Drawn by the script: the source a number leads to. -->
+        <div id="over" style="display: contents"></div>
+        <div class="mk-say" id="say" role="status" hidden></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script>
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+  // Each state: where a narrow page scrolls to (x, from 0 = left to 1 = right).
+  const MID = { x: 0.5 };
+  const RIGHT = { x: 1 };
+  const FEATURES = {
+    long: { line: MID, kept: MID, again: MID, failed: MID, today: MID },
+    start: { slash: MID, chip: MID, ask: MID, plan: MID, changed: MID },
+    run: { working: MID, stop: MID, done: MID, check: MID, doubt: MID },
+    edge: { nosrc: MID, limit: MID, offline: MID, files: RIGHT, inject: RIGHT },
+  };
+  const first = (feature) => Object.keys(FEATURES[feature])[0];
+  const S = { feature: "long", state: "line", lang: "it", theme: "light", bare: false, variant: "a", narrow: false, level: "beginner", shows: "line" };
+  const W = () => (S.narrow ? 1024 : 1280);
+
+  // ----- Language: the Italian is in the page, the English in data-en (text) and data-en-<attribute>.
+  const ATTRS = ["title", "aria-label", "placeholder"];
+  const textNodes = (el) => [...el.childNodes].filter((n) => n.nodeType === 3 && n.nodeValue.trim());
+  for (const el of $$("[data-en]")) el.dataset.it = textNodes(el).map((n) => n.nodeValue).join("¦");
+  for (const at of ATTRS) for (const el of $$(`[data-en-${at}]`)) el.setAttribute(`data-it-${at}`, el.getAttribute(at) ?? "");
+  const paint = (el) => {
+    if (el.dataset.en !== undefined) {
+      const parts = (S.lang === "en" ? el.dataset.en : el.dataset.it).split("¦");
+      const nodes = textNodes(el);
+      if (nodes.length) nodes.forEach((n, i) => (n.nodeValue = parts[i] ?? ""));
+      else el.append(parts[0]);
+    }
+    for (const at of ATTRS) {
+      const v = el.getAttribute(`data-${S.lang}-${at}`);
+      if (v !== null) el.setAttribute(at, v);
+    }
+  };
+  const tr = (it, en) => (S.lang === "en" ? en : it);
+  const two = (pair) => (Array.isArray(pair) ? pair[S.lang === "en" ? 1 : 0] : pair);
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  // Italian puts a name in «guillemets», English in double quotes.
+  const q = (s) => tr(`«${s}»`, `"${s}"`);
+
+  // ----- Icons: MingCute files drawn as masks, as the app's Icon component does.
+  const icons = (root = document) => {
+    for (const el of $$(".ic[data-i]", root)) el.style.maskImage = el.style.webkitMaskImage = `url("assets/icons/${el.dataset.i}.svg")`;
+  };
+  const ic = (name, cls = "", size = 0) => `<span aria-hidden="true" class="ic${cls ? ` ${cls}` : ""}" data-i="${name}"${size ? ` style="width: ${size}px; height: ${size}px;"` : ""}></span>`;
+  const thumbOf = (name) => `<span class="thumb${/\.xlsx$/.test(name) ? " sheet" : ""}">${"<i></i>".repeat(/\.xlsx$/.test(name) ? 9 : 5)}</span>`;
+  const dots = () => '<span class="pulse" aria-hidden="true"><i></i><i></i><i></i></span>';
+
+  // ===== The invented data, as in the earlier rounds. Every text is [Italian, English]. =====
+  const PROJECT = "Alpi Logistica";
+  const FOLDER = "/Users/tost/Documents/Alpi Logistica";
+  const TITLE = {
+    contracts: ["Controlla i 140 contratti dei fornitori e prepara l'elenco delle scadenze", "Check the 140 supplier contracts and prepare the list of deadlines"],
+    vans: ["Furgoni elettrici per le consegne in città: conviene?", "Electric vans for city deliveries: is it worth it?"],
+    night: ["Cosa si dice online delle nostre consegne notturne", "What people say online about our night deliveries"],
+    update: ["Aggiorna la proposta di Ferraris con il listino 2027", "Update the Ferraris proposal with the 2027 price list"],
+    quick: ["Correggi i refusi e scrivi le date per esteso", "Fix the typos and write the dates out in full"],
+    monthly: ["Prepara il riepilogo delle spese di novembre", "Prepare the summary of November's expenses"],
+  };
+  const BRIEF = {
+    contracts: [
+      "Controlla tutti i contratti dei fornitori nella cartella Contratti e prepara un elenco delle scadenze del 2027, con il preavviso di disdetta di ognuno. Segna in rosso i rinnovi automatici.",
+      "Check all the supplier contracts in the Contratti folder and prepare a list of the 2027 deadlines, with each one's notice period. Mark automatic renewals in red.",
+    ],
+    vans: [
+      "Conviene passare ai furgoni elettrici per le consegne in città? Mi servono i costi rispetto al diesel, gli incentivi del 2027 e l'autonomia reale d'inverno.",
+      "Is it worth moving to electric vans for city deliveries? I need the costs against diesel, the 2027 incentives and the real range in winter.",
+    ],
+    night: [
+      "Cerca cosa si dice online del nostro servizio di consegna notturna, partito il 2 dicembre: articoli, recensioni, commenti.",
+      "Find what people say online about our night delivery service, which started on 2 December: articles, reviews, comments.",
+    ],
+  };
+  const NAME = () => tr("Ricerca approfondita", "Deep research");
+  const AI = "ChatGPT";
+  const REPORT = () => tr("furgoni-elettrici-report.docx", "electric-vans-report.docx");
+
+  // What the mockup holds besides the state's name. `plan`: the research plan as the user left it.
+  let M;
+  const is = (...states) => states.includes(S.state);
+  const b = () => S.variant === "b" && S.feature === "run";
+  const expert = () => S.level === "expert";
+  const newPlan = () => ({ qs: PLAN_QS.map((p) => two(p.t)), web: true, files: true, depth: "normal", format: "docx" });
+
+  // ===== The sidebar's recent tasks =====
+  const paintRecents = (open, marks = {}) => {
+    const review = `<span class="st review" role="img" aria-label="${tr("da vedere", "to check")}" title="${tr("da vedere", "to check")}"><i class="dot"></i></span>`;
+    const st = { review, none: "", working: `<span class="st" role="img" aria-label="${tr("al lavoro", "working")}" title="${tr("al lavoro", "working")}">${dots()}</span>` };
+    $("#recents").innerHTML = ["vans", "contracts", "monthly", "update", "quick"]
+      .map((id) => {
+        const title = two(TITLE[id]);
+        const mark = st[marks[id] ?? (id === "quick" ? "none" : "review")];
+        const to = { vans: "run:working", contracts: "long:line" }[id];
+        return `<div class="rec split${id === open ? " on" : ""}"><button type="button" class="open" ${to ? `data-go="${to}"` : 'data-say="opentask"'}><span class="truncate grow">${esc(title)}</span>${mark}</button><button type="button" class="more" data-say="same" aria-label="${tr("Altro per", "More for")} ${esc(title)}" title="${tr("Altro per", "More for")} ${esc(title)}">${ic("more-1")}</button></div>`;
+      })
+      .join("");
+  };
+
+  // ===== The parts of a task's screen, as the app draws them =====
+  const msgTools = (time) => `<div class="msg-tools"><button type="button" class="iconbtn" data-say="same" title="${tr("Copia", "Copy")}" aria-label="${tr("Copia", "Copy")}">${ic("copy-2")}</button><time class="sent">${time}</time></div>`;
+  const mine = (text, time, files = [], later = false) =>
+    `<div class="msg mine"${later ? ' style="margin-top: 18px;"' : ""}><div class="you"><div class="you-text"><p>${esc(two(text))}</p></div>${files.length ? `<div class="outs" style="justify-content: flex-end; flex-wrap: wrap;">${files.map((f) => `<span class="out">${ic("file")}${f}</span>`).join("")}</div>` : ""}</div>${msgTools(time)}</div>`;
+  /** A turn that has ended, folded. `body`: what it opens onto. */
+  const worked = (time, body = "") =>
+    `<div class="answered worked"><button type="button" aria-expanded="${!!body}" ${body ? 'data-act="fold"' : 'data-say="same"'}>${ic("time")}${tr(`Ha lavorato per ${time}`, `Worked for ${time}`)}${ic("down", "chev")}</button>${body ? `<div class="worked-body">${body}</div>` : ""}</div>`;
+  /** The AI's message. Its paragraphs are HTML: a name on screen is in bold, as the app shows Markdown. */
+  const agent = (paras, time, after = "") => `<div class="msg"><div class="agent">${paras.map((p) => `<p>${two(p)}</p>`).join("")}${after}</div>${msgTools(time)}</div>`;
+  const artifact = (files, body) =>
+    `<div class="artifact"><div class="head"><b>${files[0]}</b><span class="grow"></span><button type="button" class="tbtn" data-say="same" title="${tr("Mostra nella cartella", "Show in folder")}">${ic("folder-open")}<span class="lbl">${tr("Mostra nella cartella", "Show in folder")}</span></button><button type="button" class="tbtn" data-say="same" title="${tr("Apri", "Open")}">${ic("external-link")}<span class="lbl">${tr("Apri", "Open")}</span></button></div><div class="page pv"><div class="pv-docx"><section class="docx mk-doc">${two(body)}</section></div></div></div>`;
+  const markChecked = () => `<button type="button" class="btn dark" data-say="same">${ic("check")}${tr("Segna come controllata", "Mark as checked")}</button>`;
+  const chk = (icon, cls, [text, sub]) => `<div class="chk">${ic(icon, cls)}<span>${esc(two(text))}${sub ? `<span class="sub">${esc(two(sub))}</span>` : ""}</span><span></span></div>`;
+  const review = ({ asked, decided, check = [] }) =>
+    `<div class="check-h"><b>${tr("Confrontalo con la tua richiesta", "Check it against your brief")}</b><span class="grow"></span>${markChecked()}</div>` +
+    `<div class="grp-k">${tr("Cosa hai chiesto", "What you asked")}</div>${asked.map((a) => chk("check", "ok", a)).join("")}` +
+    `<div class="grp-k">${tr("Cosa ha deciso da solo", "What it decided on its own")}</div>${decided.map((d) => chk("question", "", d)).join("")}` +
+    (check.length ? `<div class="grp-k">${tr("Da controllare", "To check")}</div>${check.map((c) => chk("eye-2", "", c)).join("")}` : "");
+
+  // The side panel's rows.
+  const fileline = (name, { sub = "", action = "", pick = true, id = "" } = {}) => {
+    const inner = `${thumbOf(name)}<span class="grow"><span class="nm truncate" style="display: block;">${name}</span>${sub ? `<span class="sb">${sub}</span>` : ""}</span>`;
+    return `<div class="fileline"${id ? ` id="${id}"` : ""}>${pick ? `<button type="button" class="pick-file grow" data-say="same">${inner}</button>` : inner}${action}</div>`;
+  };
+  const skillOf = (name) => `<div class="setrow">${ic("magic-2")}<span class="grow truncate">${name}</span></div>`;
+  /** The folder's row, as today. `cant`: the folder is too large to copy, with the new link to the article. */
+  const folderRow = (cant = false) =>
+    cant
+      ? `<div class="setrow folder-row off cant">${ic("history")}<span class="grow"><span class="k">${tr("Tutta la cartella", "The whole folder")}</span><span class="v">${tr("Non si può ripristinare: la cartella pesa 3,1 GB, troppo per copiarla prima di ogni messaggio.", "It can't be restored: the folder is 3.1 GB, too large to copy before each message.")}</span>` +
+        // new · 2 · the link where the user is stuck
+        `<button type="button" class="ghelp" data-art="restore" data-at="cant">${ic("book-2")}${tr("Cosa puoi fare lo stesso", "What you can still do")}</button></span></div>`
+      : `<button type="button" class="setrow press folder-row" id="folder-row" data-say="same">${ic("history")}<span class="grow"><span class="k">${tr("Tutta la cartella", "The whole folder")}</span><span class="v">${tr("Com'era prima del tuo ultimo messaggio", "As it was before your last message")}</span></span><span class="act">${tr("Ripristina…", "Restore…")}</span></button>`;
+  const keptLine = (name, id = "") =>
+    fileline(name, { id, sub: `<span class="kept"><span class="truncate">${tr("Versione precedente", "Earlier version")}</span></span>`, action: `<button type="button" class="tbtn" data-say="same">${tr("Ripristina", "Restore")}</button>` });
+  const modelRow = () => `<button type="button" class="setrow press model-row" aria-haspopup="menu" aria-expanded="false" data-say="same">${ic("chip")}<span class="grow"><span class="k">${tr("Equilibrato", "Balanced")}</span><span class="v">${tr("GPT-6.1 Terra · medio", "GPT-6.1 Terra · medium")}</span></span><span class="act">${tr("Cambia", "Change")}</span></button>`;
+  const skillRow = () =>
+    `<button type="button" class="setrow press skill-row" aria-haspopup="menu" aria-expanded="false" data-say="same">${ic("magic-2")}<span class="grow"><span class="k">Skill</span><span class="v">${tr("Automatica: le sceglie l'AI", "Automatic: the AI picks them")}</span></span><span class="act">${tr("Cambia", "Change")}</span></button>`;
+  const savesTo = (temp = false) =>
+    `<div class="setrow">${ic("folder")}<span class="grow"><span class="k">${tr("Salva in", "Saves to")}</span>${temp ? `<span class="v">${tr("Una cartella temporanea", "A temporary folder")}</span>` : `<span class="v path" title="${FOLDER}"><span dir="ltr">${FOLDER}</span></span>`}</span></div>`;
+  const panel = (rows) => `<aside class="rp"><div class="body">${rows}</div></aside><button type="button" class="result-row" data-say="same">${ic("flag")}<span class="grow">${tr("Segnala questo risultato", "Report this result")}</span></button>`;
+  const settingsRows = (temp = false) => `<h3>${tr("Impostazioni dell'attività", "Task settings")}</h3>${modelRow()}${skillRow()}${savesTo(temp)}`;
+  const followed = (rows) => `<h3>${tr("Skill seguite", "Skills it followed")}</h3>${rows}`;
+  const tag = (text) => `<span class="tag mine">${text}</span>`;
+  const crumbProject = (title) => `<button type="button" class="link crumb-project" title="${PROJECT}" data-say="same">${PROJECT}</button><span class="t3">/</span><h1 class="retitle"><span class="truncate">${esc(two(title))}</span></h1>`;
+  /** A task's screen: the top bar, the conversation with what stands at its foot, and the side column. */
+  const taskPage = ({ crumb, acts, col, foot, side, cls = "" }) =>
+    `<div class="top"><span class="crumb">${crumb}</span><span class="grow"></span>${acts}</div><div class="task${cls}"><div class="mid"><div class="scroll" id="conv"><div class="col">${col}</div><div class="foot"><div class="col">${foot}</div></div></div></div><div class="side-col">${side}</div></div>`;
+
+  // ----- The parts of a task that works, as the app draws them.
+  const stopBtn = (act) => `<button type="button" class="tbtn" data-act="${act}" title="${tr("Interrompi", "Stop")} (⌘.)">${ic("stop")}${tr("Interrompi", "Stop")}</button>`;
+  const workingLine = (text) => `<div class="working" role="status">${dots()}<span class="truncate">${text ?? tr("Ci sto lavorando", "Working on it")}</span></div>`;
+  const BUSY = () => tr("Scrivi pure il prossimo messaggio: potrai inviarlo quando si ferma", "Write your next message: you can send it when it stops");
+  const NEXT = () => tr("Scrivi cosa fare adesso", "Say what to do next");
+  const activity = (label, open, lines = []) =>
+    `<div class="answered activity"><button type="button" aria-expanded="${open}" data-say="same">${ic("history")}${label}${ic("down", "chev")}</button>${open ? `<ol>${lines.join("")}</ol>` : ""}</div>`;
+  const did = (icon, text) => `<li>${ic(icon)}<span class="truncate">${text}</span></li>`;
+  const needsYou = () => tag(tr("tocca a te", "needs you"));
+  const toCheck = () => tag(tr("da vedere", "to check"));
+
+  // The task box, as on Home and at the foot of a task. `chip`: new · 2 · deep research is on for this message.
+  const EMPTY = '<p><br class="ProseMirror-trailingBreak"></p>';
+  const box = ({ placeholder, home = false, text = "", chip = false, busy = false }) => {
+    const sendLabel = chip ? tr("Prepara il piano di ricerca", "Prepare the research plan") : home ? tr("Avvia l'attività", "Start task") : tr("Invia", "Send");
+    const editor = `<div contenteditable="true" role="textbox" aria-multiline="true" id="reply" aria-label="${placeholder}" translate="no" class="ProseMirror editor" spellcheck="false">${text ? `<p>${esc(text)}</p>` : EMPTY}</div>`;
+    const off = tr("Togli la ricerca approfondita", "Remove deep research");
+    const chipHtml = chip ? `<span class="attached skill-chip" title="${tr("Ricerca approfondita per questo messaggio", "Deep research for this message")}">${ic("world-2")}<span class="truncate">${NAME()}</span><button type="button" class="x" data-act="deepoff" title="${off}" aria-label="${off}">${ic("close")}</button></span>` : "";
+    return (
+      `<div class="composer"><div class="composer-text"${home ? "" : ' style="--text-min: 24px;"'}><div class="md-editor brief"><div class="md-body"><span class="md-placeholder" aria-hidden="true"${text ? " hidden" : ""}>${placeholder}</span><div><div class="milkdown">${editor}</div></div></div></div></div>` +
+      `<div class="in"><button type="button" class="iconbtn" data-say="same" title="${tr("Allega file", "Attach files")}" aria-label="${tr("Allega file", "Attach files")}">${ic("add")}</button><span class="atts">${chipHtml}</span>${home ? `<button type="button" class="tbtn later" data-say="same"${text && text !== "/" ? "" : " disabled"}>${tr("Salva per dopo", "Save for later")}</button>` : ""}<button type="button" class="send" id="send" data-act="send" title="${sendLabel} (⌘↩)" aria-label="${sendLabel}"${text && text !== "/" && !busy ? "" : " disabled"}>${ic("arrow-up")}</button></div></div>`
+    );
+  };
+
+  // ===== 1 · A long task =====
+  /** new · 1 · The line where the conversation was summarised, and what it opens onto. `nth`: which time it is. */
+  const ctxLine = (nth = 1) => {
+    const label = nth === 3 ? tr("Conversazione riassunta per la terza volta", "Conversation summarised for the third time") : tr("Conversazione riassunta per poter continuare", "Conversation summarised so the work can go on");
+    const nums = expert() ? `<span class="n">${tr("da 372.000 a 41.000 token", "from 372,000 to 41,000 tokens")}</span>` : "";
+    const keep = (text, sub) => `<div class="kp keep">${ic("check")}<span><b>${text}</b>${sub ? `<span class="sub">${sub}</span>` : ""}</span></div>`;
+    const cut = (text, sub) => `<div class="kp">${ic("list-check")}<span><b>${text}</b>${sub ? `<span class="sub">${sub}</span>` : ""}</span></div>`;
+    const body = !M.open
+      ? ""
+      : `<div class="ctx-body"><p>${tr(
+          "L'AI tiene a mente solo una certa quantità di conversazione, e questa l'aveva superata. Ha scritto un riassunto di quello che è venuto prima e continua da lì. I tuoi file non sono cambiati.",
+          "The AI keeps only so much of a conversation in mind, and this one had gone past it. It wrote a summary of what came before and goes on from there. Your files haven't changed.",
+        )}</p>` +
+        `<h4>${tr("Resta com'era", "Stays as it was")}</h4>` +
+        keep(tr("La tua richiesta e i tuoi messaggi, parola per parola", "Your request and your messages, word for word"), tr("Tost Work li ripete all'AI dopo ogni riassunto", "Tost Work repeats them to the AI after every summary")) +
+        keep(tr("Le istruzioni di Tost Work e quelle del progetto", "Tost Work's instructions and the project's"), tr("Non fanno parte della conversazione, quindi non si accorciano", "They aren't part of the conversation, so they aren't shortened")) +
+        keep(tr("I file creati e modificati finora", "The files made and changed so far"), tr("Sono nella cartella, e l'elenco è qui a destra", "They're in the folder, and the list is here on the right")) +
+        keep(tr("Le skill che sta seguendo", "The skills it's following"), tr("Le rilegge prima di continuare", "It reads them again before it goes on")) +
+        `<h4>${tr("È stato riassunto", "Was summarised")}</h4>` +
+        cut(tr("Cosa ha letto e in che ordine", "What it read and in which order"), tr("Dei 78 contratti già controllati resta quello che ha scritto nell'elenco", "Of the 78 contracts already checked, what stays is what it wrote in the list")) +
+        cut(tr("Le sue note tra un passaggio e l'altro", "Its notes between one step and the next"), tr("Se le serve un dettaglio, riapre il file", "If it needs a detail, it opens the file again")) +
+        `<p style="margin-top: 12px;">${tr("Se ti accorgi che ha dimenticato qualcosa che avevi detto, ripetiglielo nel prossimo messaggio.", "If you notice it forgot something you had said, say it again in your next message.")}</p>` +
+        // new · 1 · what only an Expert reads
+        (expert()
+          ? `<div class="nums"><span class="tag">${tr("prima 372.000 token", "before 372,000 tokens")}</span><span class="tag">${tr("dopo 41.000", "after 41,000")}</span><span class="tag">${tr("partito da solo, al 90%", "started by itself, at 90%")}</span><span class="tag">${tr("1ª volta", "1st time")}</span></div>` +
+            (M.raw
+              ? `<pre>${tr("PROGRESSI: 78 contratti su 140 controllati (A-L). Per ognuno: scadenza, preavviso, rinnovo automatico sì/no, scritti in scadenze-2027.xlsx.\nDECISIONI: i contratti senza data certa vanno nel foglio «Da chiarire». I rinnovi automatici in rosso.\nDA FARE: contratti M-Z (62), poi controllo finale dell'elenco.", "PROGRESS: 78 of 140 contracts checked (A-L). For each: deadline, notice, automatic renewal yes/no, written in scadenze-2027.xlsx.\nDECISIONS: contracts with no certain date go in the sheet \"Da chiarire\". Automatic renewals in red.\nTO DO: contracts M-Z (62), then a final check of the list.")}</pre>`
+              : `<button type="button" class="tbtn" data-act="raw">${ic("eye-2")}${tr("Leggi il riassunto", "Read the summary")}</button>`)
+          : "") +
+        `</div>`;
+    return `<div class="answered ctx" id="ctx"><button type="button" aria-expanded="${!!M.open}" data-act="openctx">${ic("list-check")}${label}${nums}${ic("down", "chev")}</button>${body}</div>`;
+  };
+  const longTask = () => {
+    const live = is("line", "kept");
+    const sheet = "scadenze-2027.xlsx";
+    const note = agent([["Ho finito i contratti dalla A alla L, 78 su 140, e le loro scadenze sono già in <strong>scadenze-2027.xlsx</strong>. Continuo con gli altri.", "I've finished the contracts from A to L, 78 of 140, and their deadlines are already in <strong>scadenze-2027.xlsx</strong>. I'm going on with the others."]], "10:13");
+    const stepRows = (now) =>
+      [
+        ["Elencare i contratti nella cartella", "List the contracts in the folder"],
+        ["Leggere ogni contratto e segnare scadenza e preavviso", "Read each contract and note its deadline and notice"],
+        ["Controllare l'elenco e segnare i rinnovi automatici", "Check the list and mark the automatic renewals"],
+      ]
+        .map((s, i) => `<div${i === now ? ' class="now"' : ""}>${ic(i < now ? "check" : i === now ? "pencil" : "time")}${two(s)}</div>`)
+        .join("");
+    let col = mine(BRIEF.contracts, "9:02");
+    let foot;
+    let acts;
+    if (live) {
+      // new · 1 · the same fact as a step among the others, for the second way of showing it
+      const step = S.shows === "step" ? did("list-check", tr("Riassumo la conversazione fin qui", "Summarising the conversation so far")) : "";
+      col +=
+        `<div class="steps"><p class="t3" style="font-size: 13px; margin: 0;">${tr("Passo 2 di 3", "Step 2 of 3")}</p>${stepRows(1)}</div>` +
+        activity(tr("Cosa ha fatto (212)", "What it did (212)"), false) +
+        note +
+        (S.shows === "line" ? ctxLine() : "") +
+        activity(tr("Cosa sta facendo", "What it's doing"), true, [
+          `<li class="t3">${tr("e altre 38 prima", "and 38 more before")}</li>`,
+          step,
+          did("eye-2", tr("Leggo contratto-081-noleggio-muletti.pdf", "Reading contratto-081-noleggio-muletti.pdf")),
+          did("eye-2", tr("Leggo contratto-082-pulizie-deposito.pdf", "Reading contratto-082-pulizie-deposito.pdf")),
+          did("pencil", tr(`Modifico ${sheet}`, `Editing ${sheet}`)),
+        ]);
+      foot = workingLine() + box({ placeholder: BUSY(), busy: true });
+      acts = stopBtn("saysame");
+    } else if (is("again")) {
+      // new · 1 · after the third summary: one line under the work, once
+      const hint = M.hintClosed
+        ? ""
+        : `<div class="hint" role="note">${ic("list-check")}<span class="grow"><b>${tr("Questa conversazione è stata riassunta tre volte.", "This conversation has been summarised three times.")}</b> ${tr("Ogni riassunto perde qualche dettaglio. Per un lavoro nuovo conviene un'attività nuova, che parte con la tua richiesta, i file fatti finora e un riassunto.", "Every summary loses some detail. For new work a new task is better: it starts with your request, the files made so far and a summary.")}<span class="hint-act"><button type="button" class="btn" data-act="newtask">${tr("Continua in una nuova attività", "Continue in a new task")}</button></span></span><button type="button" class="iconbtn" data-act="closehint" title="${tr("Chiudi", "Dismiss")}" aria-label="${tr("Chiudi il suggerimento", "Dismiss the hint")}">${ic("close")}</button></div>`;
+      col +=
+        worked(tr("2 h 41 min", "2 h 41 min")) +
+        agent([["Ho controllato tutti i 140 contratti. L'elenco ha 96 scadenze nel 2027, con il preavviso di ognuna, e 31 rinnovi automatici segnati in rosso. Sette contratti non hanno una data certa e sono nel foglio «Da chiarire».", "I checked all 140 contracts. The list has 96 deadlines in 2027, each with its notice period, and 31 automatic renewals marked in red. Seven contracts have no certain date and are in the sheet \"Da chiarire\"."]], "11:43") +
+        review({
+          asked: [[["L'elenco delle scadenze del 2027, con i preavvisi", "The list of the 2027 deadlines, with the notice periods"]], [["I rinnovi automatici in rosso", "Automatic renewals in red"]]],
+          decided: [[["Un foglio «Da chiarire» per i contratti senza data certa", "A sheet \"Da chiarire\" for the contracts with no certain date"], ["Sono sette, e li ho elencati con il motivo", "There are seven, listed with the reason"]]],
+        }) +
+        hint;
+      foot = box({ placeholder: NEXT() });
+      acts = toCheck();
+    } else {
+      // The task that can't go on. `today`: what Tost Work shows now, the program's own sentence.
+      const raw = "Codex ran out of room in the model's context window. Start a new thread or clear earlier history before retrying.";
+      const failed = is("today")
+        ? `<p class="agent failure">${tr("Qualcosa è andato storto:", "Something went wrong:")} ${raw}</p>`
+        : // new · 1 · what happened, and the two things to press
+          `<div class="agent"><p class="failure">${tr("La conversazione è diventata troppo lunga anche dopo averla riassunta, quindi l'AI si è fermata.", "The conversation got too long even after it was summarised, so the AI stopped.")}<span class="why">${tr(`Quello che ha fatto finora è salvo: ${sheet} ha le scadenze di 78 contratti su 140. Di solito succede quando un solo file è così grande da riempire da solo la memoria dell'AI.`, `What it did so far is safe: ${sheet} has the deadlines of 78 contracts out of 140. It usually happens when one file is so large that it fills the AI's memory by itself.`)}</span>${expert() ? `<code>${raw}</code>` : ""}</p>` +
+          `<div class="fail-acts"><button type="button" class="btn dark" data-act="newtask">${tr("Continua in una nuova attività", "Continue in a new task")}</button><button type="button" class="btn" data-say="retry">${tr("Riprova qui", "Try again here")}</button></div></div>`;
+      col += activity(tr("Cosa ha fatto (251)", "What it did (251)"), false) + note + failed;
+      foot = box({ placeholder: NEXT() });
+      acts = `<span class="tag">${tr("non riuscita", "failed")}</span>`;
+    }
+    // new · 1 · at Expert, how full the conversation is, with the way to summarise it by hand
+    const ctxRow = expert()
+      ? `<button type="button" class="setrow press model-row" data-say="summarise">${ic("list-check")}<span class="grow"><span class="k">${tr("Conversazione", "Conversation")}</span><span class="v">${live ? tr("Piena al 14% · riassunta 1 volta", "14% full · summarised once") : is("again") ? tr("Piena al 38% · riassunta 3 volte", "38% full · summarised 3 times") : tr("Piena al 100%", "100% full")}</span></span><span class="act">${tr("Riassumi", "Summarise")}</span></button>`
+      : "";
+    return taskPage({
+      crumb: crumbProject(TITLE.contracts),
+      acts,
+      col,
+      foot,
+      side: panel(`<h3>${tr("Creati da questa attività", "Made by this task")}</h3>${fileline(sheet)}${folderRow()}` + followed(skillOf(tr("Fogli Excel", "Excel sheets"))) + settingsRows() + ctxRow),
+    });
+  };
+
+  // ===== 2 · Deep research: Home, with the two ways in =====
+  /** new · 2 · The list "/" opens, with the new action among the ones it has today. */
+  const slashList = () => {
+    const item = (icon, label, { hint = "", checked = false, lit = false, act = "", isNew = false } = {}) =>
+      `<div class="menu-item" role="option" aria-selected="${lit}"${lit ? ' data-highlighted=""' : ""} tabindex="-1" ${act ? `data-act="${act}"` : 'data-say="same"'}>${ic(icon)}<span class="name">${label}</span>${hint ? `<span class="where">${hint}</span>` : ""}${isNew ? `<span class="tag">${tr("nuova", "new")}</span>` : ""}${checked ? ic("check", "menu-check") : ""}</div>`;
+    return (
+      `<div class="menu box-list"><div class="box-rows" role="listbox" aria-label="${tr("Skill e azioni", "Skills and actions")}">` +
+      `<fieldset aria-label="${tr("Le tue skill", "Your skills")}"><div class="menu-label" aria-hidden="true">${tr("Le tue skill", "Your skills")}</div>${item("magic-2", tr("Automatica", "Automatic"), { hint: tr("le sceglie l'AI", "the AI picks them"), checked: true })}${item("magic-2", tr("Proposte commerciali", "Sales proposals"))}${item("magic-2", tr("Verbali di riunione", "Meeting minutes"))}</fieldset>` +
+      `<fieldset aria-label="${tr("Azioni", "Actions")}"><div class="menu-sep"></div><div class="menu-label" aria-hidden="true">${tr("Azioni", "Actions")}</div>${item("world-2", `${NAME()}…`, { lit: true, act: "deepon", isNew: true })}${item("add", tr("Allega file…", "Attach files…"))}${item("folder", tr("Scegli il progetto…", "Choose the project…"))}${item("chip", tr("Scegli il modello…", "Choose the model…"))}</fieldset>` +
+      `</div><div class="box-keys" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd><span>${tr("spostati", "move")}</span><kbd>↵</kbd><span>${tr("scegli", "choose")}</span><kbd>esc</kbd><span>${tr("chiudi", "close")}</span></div></div>`
+    );
+  };
+  const homePage = () => {
+    const picker = (cls, body) => `<button type="button" aria-haspopup="menu" aria-expanded="false" class="pick${cls}" data-say="same">${body}${ic("down")}</button>`;
+    const ph = M.deep ? tr("Cosa vuoi sapere?", "What do you want to find out?") : tr("Cosa c'è da fare?", "What should get done?");
+    return (
+      `<div class="top"></div><div class="scroll"><div class="col home-col"><div class="hello"><h1>${tr("Buongiorno, Tost.", "Good morning, Tost.")}<br><span>${tr("Su cosa lavoriamo?", "What are we working on?")}</span></h1></div>` +
+      `<div class="box-wrap">${box({ placeholder: ph, home: true, text: M.box, chip: M.deep })}${M.slash ? slashList() : ""}</div>` +
+      `<div class="under">${picker("", `<b>${PROJECT}</b>`)}${picker(" skill-pick auto", `${ic("magic-2", "lead")}<span class="name">${tr("Skill automatica", "Automatic skill")}</span>`)}${picker(" model-pick", `<b>${tr("Equilibrato", "Balanced")}</b>`)}` +
+      // new · 2 · the control under the box
+      `<button type="button" class="pick dr-pick" aria-pressed="${M.deep}" data-act="${M.deep ? "deepoff" : "deepon"}">${ic("world-2")}${NAME()}</button></div>` +
+      (M.deep ? `<p class="dr-note">${ic("information")}<span>${tr("Molte ricerche e molte fonti, e alla fine un report con le fonti numerate. Prima di partire ti mostro il piano e quanto userà del tuo piano ChatGPT.", "Many searches and many sources, ending in a report with numbered sources. Before it starts I show you the plan and how much of your ChatGPT plan it will use.")}</span></p>` : "") +
+      `</div></div>`
+    );
+  };
+
+  // ===== 2 and 3 · The research task =====
+  const c = (...ns) => `<span class="cites">${ns.map((n) => `<button type="button" class="cite${M.cite === n ? " on" : ""}" data-cite="${n}" aria-label="${tr("Fonte", "Source")} ${n}">${n}</button>`).join("")}</span>`;
+  /** The mark after a group of numbers stays on their line. */
+  const tie = (html) => html.replace(/<\/button><\/span>([.,:])/g, "</button>$1</span>");
+  const DEPTH = {
+    quick: { name: ["Rapida", "Quick"], src: 8, min: 5, lo: 5, hi: 10 },
+    normal: { name: ["Normale", "Normal"], src: 15, min: 15, lo: 15, hi: 25 },
+    deep: { name: ["A fondo", "Thorough"], src: 40, min: 40, lo: 40, hi: 60 },
+  };
+  const USED = 18;
+  const seg = (name, options, on, act) =>
+    `<div class="seg" role="radiogroup" aria-label="${name}">${options.map(([id, label]) => `<label><input class="sr" type="radio" name="${name}"${id === on ? " checked" : ""} data-act="${act}" data-v="${id}"><span${id === on ? ' class="on"' : ""}>${label}</span></label>`).join("")}</div>`;
+  /** new · 2 · The plan: what it will look into, where, how deep and in which format. It waits for "Start". */
+  const planCard = () => {
+    const p = M.plan;
+    const d = DEPTH[p.depth];
+    const offline = is("offline") && M.stage === "plan";
+    const rows = p.qs.map((text, i) => `<li><span class="tx" contenteditable="true" role="textbox" spellcheck="false" data-q="${i}" aria-label="${tr("Domanda", "Question")} ${i + 1}" data-ph="${tr("Scrivi cosa cercare", "Write what to look for")}">${esc(text)}</span><button type="button" class="iconbtn" data-act="delq" data-q="${i}" title="${tr("Togli", "Remove")}" aria-label="${tr("Togli la domanda", "Remove question")} ${i + 1}"${p.qs.length < 2 ? " disabled" : ""}>${ic("close")}</button></li>`).join("");
+    const sw = (key, on, name, sub, fixed = false) => `<div class="w${on ? "" : " off"}"><button type="button" role="switch" aria-checked="${on}" aria-label="${name}" class="switch${on ? " on" : ""}" data-act="where" data-v="${key}"${fixed ? " disabled" : ""}></button><span class="grow">${name}<span class="sb">${sub}</span></span></div>`;
+    const nothing = !p.web && !p.files;
+    return (
+      `<section class="dr-plan" id="plan" aria-label="${tr("Piano di ricerca", "Research plan")}"><header><b>${tr("Piano di ricerca", "Research plan")}</b><span>${tr("Cambialo come vuoi: la ricerca parte solo quando premi Avvia.", "Change it as you like: the research starts only when you press Start.")}</span></header>` +
+      `<div class="dr-sec"><h4>${tr("Cosa cerco", "What I look into")}</h4><div><ol class="dr-qs">${rows}</ol><button type="button" class="tbtn add" data-act="addq"${p.qs.length > 7 ? " disabled" : ""}>${ic("add")}${tr("Aggiungi una domanda", "Add a question")}</button></div></div>` +
+      `<div class="dr-sec"><h4>${tr("Dove cerco", "Where I look")}</h4><div class="dr-where">${sw("web", p.web, tr("Sul web", "On the web"), tr("Leggo le pagine, non compilo moduli e non invio niente", "I read pages, fill no forms and send nothing"))}${sw("files", p.files, tr(`Nei file di ${PROJECT}`, `In the files of ${PROJECT}`), tr("costi-flotta-2026.xlsx e percorsi-consegne.xlsx, che parlano dei furgoni di oggi", "costi-flotta-2026.xlsx and percorsi-consegne.xlsx, which are about today's vans"))}</div></div>` +
+      `<div class="dr-sec"><h4>${tr("Quanto a fondo", "How deep")}</h4><div class="dr-depth">${seg("depth", Object.entries(DEPTH).map(([id, v]) => [id, two(v.name)]), p.depth, "depth")}` +
+      `<p class="est">${tr(`Circa <b>${d.src} fonti</b> e <b>${d.min} minuti</b>. Di solito usa tra il ${d.lo} e il ${d.hi}% del limite di 5 ore del tuo piano ${AI}.`, `About <b>${d.src} sources</b> and <b>${d.min} minutes</b>. It usually takes ${d.lo} to ${d.hi}% of the 5-hour limit of your ${AI} plan.`)}</p>` +
+      `<div class="dr-use" role="img" aria-label="${tr(`Hai usato il ${USED}% del limite di 5 ore. Questa ricerca ne usa tra il ${d.lo} e il ${d.hi}%.`, `You have used ${USED}% of the 5-hour limit. This research takes ${d.lo} to ${d.hi}%.`)}"><div class="bar"><i class="now" style="width: ${USED}%;"></i><i class="lo" style="left: ${USED}%; width: ${d.lo}%;"></i><i class="hi" style="left: ${USED + d.lo}%; width: ${d.hi - d.lo}%;"></i></div><div class="key"><span class="now"><i></i>${tr(`Usato finora: ${USED}%`, `Used so far: ${USED}%`)}</span><span class="lo"><i></i>${tr(`Questa ricerca: dal ${d.lo} al ${d.hi}%`, `This research: ${d.lo} to ${d.hi}%`)}</span><span>${tr("Si azzera alle 18:40", "Resets at 18:40")}</span></div></div></div></div>` +
+      `<div class="dr-sec"><h4>${tr("Il report", "The report")}</h4><div class="dr-depth">${seg("format", [["docx", "Word"], ["pdf", "PDF"]], p.format, "format")}<p class="est">${tr(`Lo salvo in ${PROJECT}, con le fonti numerate in fondo e la data in cui ho letto ognuna.`, `I save it in ${PROJECT}, with the sources numbered at the end and the date I read each one.`)}</p></div></div>` +
+      (offline ? `<p class="dr-warn" role="alert">${ic("alert")}<span><b>${tr("Non c'è connessione a internet.", "There's no internet connection.")}</b> ${tr("Sul web non posso cercare. Posso partire lo stesso leggendo solo i file del progetto.", "I can't search the web. I can still start and read the project's files only.")}</span></p>` : "") +
+      (nothing ? `<p class="dr-warn" role="alert">${ic("alert")}<span>${tr("Scegli almeno un posto in cui cercare.", "Choose at least one place to look.")}</span></p>` : "") +
+      `<p class="fine">${tr("Preparare questo piano ha usato meno dell'1% del limite.", "Preparing this plan took less than 1% of the limit.")}</p></section>`
+    );
+  };
+  /** new · 2 · What starts the research, at the foot of the task, where it stays in view however long the plan is. */
+  const goBar = () => {
+    const p = M.plan;
+    const d = DEPTH[p.depth];
+    const nothing = !p.web && !p.files;
+    return `<div class="dr-go"><button type="button" class="btn dark" data-act="startrun"${nothing ? " disabled" : ""}>${ic("play")}${tr("Avvia la ricerca", "Start the research")}</button><span class="grow">${two(d.name)} · ${tr(`circa ${d.src} fonti e ${d.min} minuti`, `about ${d.src} sources and ${d.min} minutes`)}</span><button type="button" class="tbtn" data-say="cancelplan">${tr("Annulla", "Cancel")}</button></div>`;
+  };
+
+  /** The sources read at each stage, in the order they were read. */
+  const READ = { working: [1, 2, 3, 4, 5, 6, 7, 15], stop: [1, 2, 3, 4, 5, 6, 7, 15], limit: [1, 2, 3, 4, 5, 6, 7, 8, 16, 15, 9], offline: [1, 2, 3, 4, 5, 6, 7, 15] };
+  const ALL = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+  const readNow = () => READ[M.stage] ?? ALL;
+  const flagged = (n) => is("inject") && !!SOURCES[n].bad;
+  /** How far the plan is at each stage: the questions done, and the one it's on (from 0). */
+  const AT = { working: { done: 2, now: 2 }, stop: { done: 2, now: 2 }, limit: { done: 3, now: 3 }, offline: { done: 2, now: 2 } };
+  const whereOf = (n) => (SOURCES[n].file ? two(SOURCES[n].file) : SOURCES[n].d);
+  const READING = () => (M.stage === "limit" ? 11 : 8);
+
+  /** new · 3 · A · The plan in the conversation: each question with its state, what was found and how many sources. */
+  const runList = () => {
+    const at = AT[M.stage];
+    const read = readNow();
+    const paused = M.stage !== "working";
+    const rows = PLAN_QS.map((p, i) => {
+      const n = p.src.filter((s) => read.includes(s)).length;
+      const state = i < at.done ? "done" : i === at.now ? "now" : "todo";
+      const icon = state === "done" ? ic("check") : state === "now" ? (paused ? ic(M.stage === "stop" ? "stop" : "time") : dots()) : ic("time");
+      const count = state === "todo" ? "" : `<span class="n">${n === 1 ? tr("1 fonte", "1 source") : tr(`${n} fonti`, `${n} sources`)}${state === "now" ? tr(" finora", " so far") : ""}</span>`;
+      const mark = p.doubt && state === "done" ? `<span class="mark">${ic("alert")}${tr("da controllare", "to check")}</span>` : "";
+      const found = state === "done" ? `<p class="f">${two(p.found)} ${c(...p.src.filter((s) => read.includes(s)))}${mark}</p>` : "";
+      const live = state === "now" && !paused ? `<p class="live">${ic("web")}<span class="truncate">${tr("Leggo", "Reading")} ${SOURCES[READING()].d} › ${two(SOURCES[READING()].t)}</span></p>` : "";
+      return `<div class="dr-q ${state}"><span class="s">${icon}</span><div><div class="t"><b>${two(p.t)}</b>${count}</div>${found}${live}</div></div>`;
+    }).join("");
+    const mins = { working: 9, stop: 9, limit: 13, offline: 9 }[M.stage];
+    const use = { working: 12, stop: 12, limit: 82, offline: 12 }[M.stage];
+    const title = { working: tr("Ricerca in corso", "Research under way"), stop: tr("Ricerca interrotta", "Research stopped"), limit: tr("Ricerca ferma", "Research on hold"), offline: tr("Ricerca in pausa", "Research paused") }[M.stage];
+    return (
+      `<div class="dr-run" id="run"><div class="dr-head"><b>${title}</b><span class="tag">${mins} min</span><span class="tag">${tr(`${read.length} fonti lette`, `${read.length} sources read`)}</span><span class="grow"></span><span class="use">${M.stage === "limit" ? tr("Limite di 5 ore raggiunto", "5-hour limit reached") : tr(`Questa ricerca: ${use}% del limite di 5 ore`, `This research: ${use}% of the 5-hour limit`)}</span></div>${rows}` +
+      (M.stage === "working" ? `<p class="dr-foot">${tr("Puoi lavorare ad altro o chiudere la finestra: la ricerca continua, e ti avviso quando il report è pronto.", "You can work on something else or close the window: the research goes on, and I tell you when the report is ready.")}</p>` : "") +
+      `</div>`
+    );
+  };
+  /** new · 3 · A · The sources, in the task's side panel: the web's, then the user's own files. */
+  const srcRow = (n, reading = false) => {
+    const s = SOURCES[n];
+    const bad = flagged(n);
+    const sub = reading ? `${dots()}<span class="truncate">${tr("La sto leggendo", "Reading it now")}</span>` : bad ? tr("Scartata", "Discarded") : whereOf(n);
+    return `<button type="button" class="src${bad ? " bad" : ""}${reading ? " reading" : ""}${M.cite === n ? " on" : ""}" data-cite="${n}" data-from="list"><span class="cite${M.cite === n ? " on" : ""}">${n}</span><span><span class="nm truncate">${two(s.t)}</span><span class="sb${reading ? "" : " truncate"}">${sub}</span></span></button>`;
+  };
+  const sourceList = () => {
+    const read = readNow();
+    const live = M.stage === "working";
+    const web = read.filter((n) => !SOURCES[n].file);
+    const own = read.filter((n) => SOURCES[n].file).sort((a, b) => a - b);
+    const shown = live || M.all || is("files", "inject") ? web : web.slice(0, 6);
+    const count = read.length;
+    return (
+      `<div class="srcs"><h3>${live || M.stage === "stop" || M.stage === "limit" || M.stage === "offline" ? tr(`Fonti lette (${count})`, `Sources read (${count})`) : tr(`Fonti (${count})`, `Sources (${count})`)}</h3>` +
+      `<div class="src-k">${tr("Dal web", "From the web")}</div>${shown.map((n) => srcRow(n)).join("")}${live ? srcRow(READING(), true) : ""}` +
+      (shown.length < web.length ? `<button type="button" class="tbtn more" data-act="allsrc">${tr(`Tutte le ${web.length}`, `All ${web.length}`)}${ic("down")}</button>` : "") +
+      (own.length ? `<div class="src-k">${tr("Dai tuoi file", "From your files")}</div>${own.map((n) => srcRow(n)).join("")}` : "") +
+      `</div>`
+    );
+  };
+
+  /** new · 3 · The source a number leads to: the passage it kept, and what the report says from it. */
+  const citePop = (n) => {
+    const s = SOURCES[n];
+    const bad = flagged(n);
+    const head = `<header><span class="cite on">${n}</span><span class="grow"><b>${two(s.t)}</b><span class="d">${s.file ? two(s.file) : `${s.d} · ${tr("letta oggi alle", "read today at")} ${s.at}`}</span></span><button type="button" class="iconbtn" data-act="closecite" title="${tr("Chiudi", "Close")}" aria-label="${tr("Chiudi", "Close")}">${ic("close")}</button></header>`;
+    const acts = s.file
+      ? `<div class="acts"><button type="button" class="btn" data-say="openfile">${ic("external-link")}${tr("Apri il file", "Open the file")}</button><button type="button" class="btn" data-say="same">${ic("folder-open")}${tr("Mostra nella cartella", "Show in folder")}</button></div>`
+      : `<div class="acts"><button type="button" class="btn" data-say="openpage">${ic("external-link")}${tr("Apri la pagina", "Open the page")}</button><button type="button" class="btn" data-say="copied">${ic("copy-2")}${tr("Copia il passo", "Copy the passage")}</button></div>`;
+    if (bad)
+      return (
+        `<div class="cite-pop" id="pop" role="dialog" aria-label="${tr("Fonte", "Source")} ${n}">${head}<div class="k">${ic("shield")}${tr("Scartata:", "Discarded:")} ${two(s.bad)}</div>` +
+        `<h5>${tr("Cosa diceva", "What it said")}</h5><blockquote>${two(s.quote)}</blockquote>` +
+        `<h5>${tr("Cosa ho fatto", "What I did")}</h5><p>${tr("Non ho aperto quell'indirizzo e non ho usato niente di questa pagina nel report. Per il costo della ricarica in deposito ho cercato un'altra fonte, la 11.", "I didn't open that address and used nothing from this page in the report. For the cost of charging at the depot I looked for another source, number 11.")}</p>` +
+        `<div class="acts"><button type="button" class="btn" data-say="reportpage">${ic("flag")}${tr("Segnala questa pagina", "Report this page")}</button></div></div>`
+      );
+    if (!s.quote) return `<div class="cite-pop" id="pop" role="dialog" aria-label="${tr("Fonte", "Source")} ${n}">${head}<h5>${tr("Il passo da cui viene", "The passage it comes from")}</h5><p>${tr("In questo mockup il passo è scritto per le fonti 3, 4, 6, 7, 8, 12, 15 e 16.", "In this mockup the passage is written for sources 3, 4, 6, 7, 8, 12, 15 and 16.")}</p>${acts}</div>`;
+    return `<div class="cite-pop" id="pop" role="dialog" aria-label="${tr("Fonte", "Source")} ${n}">${head}<h5>${s.file ? tr("Cosa c'è nel file", "What the file holds") : tr("Il passo da cui viene", "The passage it comes from")}</h5><blockquote>${two(s.quote)}</blockquote><h5>${tr("Nel report", "In the report")}</h5><p>${two(s.says)}</p>${acts}</div>`;
+  };
+
+  /** The report, as the preview shows the Word file: numbers beside each claim, the uncertain ones marked. */
+  const reportDoc = () => {
+    const h = (it, en) => `<h5>${tr(it, en)}</h5>`;
+    const refs = [1, 2, 3, 4].map((n) => `<li>${two(SOURCES[n].t)}. <span>${SOURCES[n].d}, ${tr("letta il 23 dicembre 2026", "read on 23 December 2026")}</span></li>`).join("");
+    return tie(
+      `<h4>${tr("Furgoni elettrici per le consegne in città", "Electric vans for city deliveries")}</h4><p class="meta">${tr("Report di ricerca · 23 dicembre 2026 · 16 fonti", "Research report · 23 December 2026 · 16 sources")}</p>` +
+      h("In breve", "In short") +
+      `<p id="doc-short">${tr("Per i giri sotto i 150 km al giorno l'elettrico conviene: in cinque anni costa circa il 12% in meno del diesel", "For rounds under 150 km a day electric is worth it: over five years it costs about 12% less than diesel")} ${c(3, 9, 13)}. ${tr("D'inverno l'autonomia reale scende a circa 180 km", "In winter the real range falls to about 180 km")} ${c(7, 8)}, ${tr("e due dei giri di oggi la superano", "and two of today's rounds are longer than that")} ${c(16)}.</p>` +
+      h("1. Costi", "1. Costs") +
+      `<p>${tr("All'acquisto un furgone elettrico fino a 3,5 t costa dal 25 al 40% in più", "To buy, an electric van up to 3.5 t costs 25 to 40% more")} ${c(1, 3)}. ${tr("Con il noleggio a lungo termine la differenza scende a circa 90 euro al mese", "With long-term rental the gap falls to about 90 euros a month")} ${c(2)}. ${tr("Oggi 100 km di gasolio costano ad Alpi Logistica circa 11 euro", "Today 100 km of diesel cost Alpi Logistica about 11 euros")} ${c(15)}.</p>` +
+      h("2. Incentivi 2027", "2. 2027 incentives") +
+      `<p id="doc-doubt">${tr("Il bando dà fino a 9.000 euro a veicolo", "The scheme gives up to 9,000 euros a vehicle")} ${c(4, 5)}. <span class="unsure">${tr("Le domande si chiudono il 30 giugno 2027", "Applications close on 30 June 2027")} ${c(4)}${tr(", ma una fonte indica il 30 settembre", ", but one source gives 30 September")} ${c(6)}${tr(": prima di contarci, controlla il testo del bando.", ": before counting on it, check the text of the scheme.")}</span></p>` +
+      h("Fonti", "Sources") +
+      `<ol class="refs">${refs}<li><span>${tr("e altre 12", "and 12 more")}</span></li></ol>`
+    );
+  };
+  const reportArtifact = () =>
+    `<div class="artifact" id="report"><div class="head"><b>${REPORT()}</b><span class="grow"></span><button type="button" class="tbtn" data-say="same" title="${tr("Mostra nella cartella", "Show in folder")}">${ic("folder-open")}<span class="lbl">${tr("Mostra nella cartella", "Show in folder")}</span></button><button type="button" class="tbtn" data-say="same" title="${tr("Apri", "Open")}">${ic("external-link")}<span class="lbl">${tr("Apri", "Open")}</span></button></div><div class="page pv"><div class="pv-docx"><section class="docx mk-doc">${reportDoc()}</section></div></div></div>`;
+  /** The AI's answer once the report is written, with the numbers that lead to the sources. */
+  const answer = () =>
+    tie(agent(
+      [
+        [`Per le consegne in città conviene, se il furgone fa meno di 150 km al giorno: in cinque anni un elettrico costa circa il 12% in meno di un diesel, contando acquisto, incentivo, energia e manutenzione ${c(3, 9, 13)}.`, `For city deliveries it's worth it, if the van does under 150 km a day: over five years an electric van costs about 12% less than a diesel, counting purchase, incentive, energy and maintenance ${c(3, 9, 13)}.`],
+        [`Il punto debole è l'inverno: l'autonomia reale scende da 260 a circa 180 km ${c(7, 8)}, e due dei tuoi giri la superano ${c(16)}. Per quelli servirebbe una ricarica a metà giornata, oppure tenere due diesel.`, `The weak point is winter: the real range falls from 260 to about 180 km ${c(7, 8)}, and two of your rounds are longer than that ${c(16)}. Those would need a charge at midday, or two diesel vans kept on.`],
+        [`Il report è in <strong>${REPORT()}</strong>. Due cose sono incerte e le ho segnate: la scadenza del bando 2027 e il valore dell'usato dopo cinque anni.`, `The report is in <strong>${REPORT()}</strong>. Two things are uncertain and I marked them: the deadline of the 2027 scheme and the resale value after five years.`],
+      ],
+      "14:46",
+    ));
+  /** The review, as today, with the new group for what is uncertain or in conflict. */
+  const drReview = () => {
+    const row = (icon, text, sub, cites = "") => `<div class="chk">${ic(icon)}<span>${text}<span class="sub">${sub} ${cites}</span></span><span></span></div>`;
+    return (
+      `<div class="check-h"><b>${tr("Confrontalo con la tua richiesta", "Check it against your brief")}</b><span class="grow"></span>${markChecked()}</div>` +
+      `<div class="grp-k">${tr("Cosa hai chiesto", "What you asked")}</div>${chk("check", "ok", [["I costi rispetto al diesel", "The costs against diesel"]])}${chk("check", "ok", [["Gli incentivi del 2027", "The 2027 incentives"]])}${chk("check", "ok", [["L'autonomia reale d'inverno", "The real range in winter"]])}` +
+      `<div class="grp-k">${tr("Cosa ha deciso da solo", "What it decided on its own")}</div>${chk("question", "", [["Ho contato cinque anni di utilizzo", "I counted five years of use"], ["È la durata dei noleggi in costi-flotta-2026.xlsx", "It's the length of the rentals in costi-flotta-2026.xlsx"]])}` +
+      // new · 3 · A · what the sources don't settle
+      (b()
+        ? ""
+        : `<div class="grp-k" id="doubt">${tr("Incerto o in contrasto", "Uncertain or in conflict")}</div>` +
+          row("alert", tr("La scadenza del bando 2027", "The deadline of the 2027 scheme"), tr("Il 30 giugno per una fonte, il 30 settembre per un'altra. Nel report c'è giugno, con l'avviso.", "30 June for one source, 30 September for another. The report says June, with the warning."), c(4, 6)) +
+          row("alert", tr("Il valore dell'usato dopo cinque anni", "The resale value after five years"), tr("Lo dice una sola fonte, con dati del 2024.", "One source only says it, with figures from 2024."), c(12))) +
+      (is("inject") ? `<div class="grp-k" id="tocheck">${tr("Da controllare", "To check")}</div>${row("shield", tr("Una pagina è stata scartata", "One page was discarded"), tr("Conteneva istruzioni rivolte all'AI. Non le ho seguite e non l'ho usata come fonte.", "It held instructions aimed at the AI. I didn't follow them and didn't use it as a source."), c(10))}` : "")
+    );
+  };
+  /** The card that asks what to do when the research stops before the end. */
+  const card = ({ k, icon = "alert", title, text, acts, fine = "", list = "" }) =>
+    `<div class="dr-card" id="card" role="group" aria-label="${k}"><div class="k">${ic(icon)}${k}</div><b>${title}</b><p>${text}</p>${list}<div class="acts">${acts}</div>${fine ? `<p class="fine">${fine}</p>` : ""}</div>`;
+  const stopCard = () =>
+    card({
+      k: tr("Hai interrotto la ricerca", "You stopped the research"),
+      icon: "stop",
+      title: tr("Ha risposto a 2 domande su 5 e letto 8 fonti. Cosa ne faccio?", "It answered 2 questions out of 5 and read 8 sources. What should I do with them?"),
+      text: tr("Posso scrivere il report con quello che c'è: dirà in cima quali domande sono rimaste senza risposta. Le fonti lette restano in questa attività in ogni caso.", "I can write the report with what's there: it will say at the top which questions were left unanswered. The sources read stay in this task either way."),
+      acts: `<button type="button" class="btn dark" data-act="writenow">${tr("Scrivi il report con quello che c'è", "Write the report with what's there")}</button><button type="button" class="btn" data-act="resume">${tr("Riprendi la ricerca", "Resume the research")}</button><button type="button" class="tbtn" data-say="leave">${tr("Lascia così", "Leave it")}</button>`,
+    });
+  const limitCard = () =>
+    card({
+      k: tr(`Il tuo piano ${AI} ha raggiunto il limite di utilizzo`, `Your ${AI} plan has reached its usage limit`),
+      title: tr("La ricerca è ferma alla domanda 4 di 5. Il limite si azzera alle 18:40.", "The research is on hold at question 4 of 5. The limit resets at 18:40."),
+      text: tr("Le 11 fonti lette e quello che ho trovato restano in questa attività. Anche scrivere il report usa il piano, quindi con ChatGPT bisogna aspettare.", "The 11 sources read and what I found stay in this task. Writing the report uses the plan too, so with ChatGPT it has to wait."),
+      acts: `<button type="button" class="btn dark" data-say="autoresume">${tr("Riprendi da sola alle 18:40", "Resume by itself at 18:40")}</button><button type="button" class="btn" data-say="takeover">${tr("Continua adesso con Claude", "Continue now with Claude")}</button><button type="button" class="tbtn" data-say="leave">${tr("Lascia ferma", "Leave it on hold")}</button>`,
+      fine: tr("Claude riparte dalle fonti già lette, senza rileggerle.", "Claude starts from the sources already read, without reading them again."),
+    });
+  const offlineCard = () =>
+    card({
+      k: tr("Manca la connessione a internet", "There's no internet connection"),
+      title: tr("La ricerca è in pausa dalle 14:37. Riparte da sola appena torna la connessione.", "The research has been paused since 14:37. It starts again by itself as soon as the connection is back."),
+      text: tr("Stavo leggendo la nona fonte. Le 8 già lette restano in questa attività, e mentre aspetta la ricerca non usa il tuo piano.", "I was reading the ninth source. The 8 already read stay in this task, and while it waits the research doesn't use your plan."),
+      acts: `<button type="button" class="btn dark" data-say="retrynet">${tr("Riprova adesso", "Try again now")}</button><button type="button" class="btn" data-say="filesonly">${tr("Continua solo con i tuoi file", "Go on with your files only")}</button><button type="button" class="tbtn" data-act="stoprun">${tr("Interrompi", "Stop")}</button>`,
+    });
+  const nosrcCard = () =>
+    card({
+      k: tr("Nessuna fonte trovata", "No sources found"),
+      icon: "search",
+      title: tr("Non ho scritto il report, perché non avrei avuto niente di vero da metterci.", "I didn't write the report, because I'd have had nothing true to put in it."),
+      text: tr("In 6 minuti ho fatto 9 ricerche e aperto 6 pagine, e nessuna nomina il servizio. È partito il 2 dicembre, e i motori di ricerca possono non averlo ancora visto. Ho cercato con queste parole:", "In 6 minutes I ran 9 searches and opened 6 pages, and none of them names the service. It started on 2 December, and search engines may not have seen it yet. I searched with these words:"),
+      list: `<ul><li>${ic("search")}"Alpi Logistica" ${tr("consegna notturna", "night delivery")}</li><li>${ic("search")}${tr("consegne notturne recensioni dicembre 2026", "night deliveries reviews December 2026")}</li><li>${ic("search")}alpilogistica.example.com ${tr("opinioni", "opinions")}</li></ul>`,
+      acts: "",
+      fine: tr("Questa ricerca ha usato il 4% del limite di 5 ore.", "This research took 4% of the 5-hour limit."),
+    }).replace('<div class="acts"></div>', "");
+
+  /** The questions, as the app asks them today: one at a time, with the answers to press. */
+  const askCard = ({ n, total, text, options }) =>
+    `<div class="composer asking"><div class="q" tabindex="-1">${total > 1 ? `<span class="qnav"><span class="grow">${tr(`Domanda ${n} di ${total}`, `Question ${n} of ${total}`)}</span><button type="button" class="iconbtn" disabled aria-label="${tr("Domanda precedente", "Previous question")}">${ic("left")}</button><button type="button" class="iconbtn" disabled aria-label="${tr("Domanda successiva", "Next question")}">${ic("right")}</button></span>` : ""}${text}</div>` +
+    options.map(([label, act], i) => `<button type="button" class="o" ${act}><span class="n">${i + 1}</span>${label}</button>`).join("") +
+    `<textarea rows="1" aria-label="${tr("Oppure rispondi con parole tue", "Or answer in your own words")}" placeholder="${tr("Oppure rispondi con parole tue", "Or answer in your own words")}"></textarea><div class="in"><button type="button" class="iconbtn" data-say="same" title="${tr("Allega file", "Attach files")}" aria-label="${tr("Allega file", "Attach files")}">${ic("add")}</button><span class="atts"></span><button type="button" class="send" disabled aria-label="${tr("Domanda successiva", "Next question")}">${ic("arrow-up")}</button></div></div>`;
+
+  // ----- new · 3 · B · The research's own panel, in the place of the task's side panel.
+  const qTag = (n) => `<span class="tag">${SOURCES[n].q} · ${two(PLAN_QS[SOURCES[n].q - 1].short)}</span>`;
+  const GOT = {
+    1: ["Prezzi di listino di nove modelli, da 34.000 a 52.000 euro.", "List prices of nine models, from 34,000 to 52,000 euros."],
+    2: ["Canoni a 60 mesi: in media 90 euro al mese in più del diesel.", "Fees over 60 months: 90 euros a month more than diesel on average."],
+    3: ["In cinque anni l'elettrico costa l'11,8% in meno.", "Over five years electric costs 11.8% less."],
+    4: ["Fino a 9.000 euro a veicolo. Domande entro il 30 giugno 2027.", "Up to 9,000 euros a vehicle. Applications by 30 June 2027."],
+    5: ["Il contributo regionale si somma a quello statale.", "The regional grant adds to the national one."],
+    6: ["Dà una scadenza diversa dal bando: 30 settembre 2027.", "Gives a deadline that differs from the scheme's: 30 September 2027."],
+    7: ["A 2 °C l'autonomia media è di 182 km, il 30% in meno del dichiarato.", "At 2 °C the average range is 182 km, 30% less than declared."],
+    15: ["Nel 2026 il gasolio è costato 41.300 euro per 376.000 km.", "In 2026 diesel cost 41,300 euros for 376,000 km."],
+  };
+  const sourceCard = (n, reading = false) => {
+    const s = SOURCES[n];
+    const inner = `<span class="cite${M.cite === n ? " on" : ""}">${n}</span><span><b>${two(s.t)}</b><span class="d">${reading ? `${dots()}${tr("La sto leggendo", "Reading it now")}` : s.file ? two(s.file) : `${s.d} · ${s.at}`}</span>${!reading && GOT[n] ? `<span class="got">${two(GOT[n])}</span>` : ""}<span class="for">${qTag(n)}</span></span>`;
+    return reading ? `<div class="scard reading">${inner}</div>` : `<button type="button" class="scard" data-cite="${n}" data-from="list">${inner}</button>`;
+  };
+  const claimRow = (cl, i) => {
+    const warn = cl.kind === "clash" || cl.kind === "single";
+    const open = M.claim === i;
+    const how = { ok: tr(`${cl.src.length} fonti, d'accordo`, `${cl.src.length} sources, in agreement`), clash: tr("2 fonti, in contrasto", "2 sources, in conflict"), single: tr("Una sola fonte, del 2024", "One source only, from 2024"), own: tr("Dai tuoi file", "From your files") }[cl.kind];
+    const verdict = {
+      clash: tr("Nel report c'è il 30 giugno, che è la data del bando, con l'avviso che un'altra fonte dice settembre.", "The report says 30 June, the date in the scheme itself, with the warning that another source says September."),
+      single: tr("Nel report è scritto come stima, con la data dei dati.", "The report gives it as an estimate, with the date of the figures."),
+    }[cl.kind];
+    const passes = cl.src
+      .map((n) => {
+        const s = SOURCES[n];
+        return `<div class="pass"><span class="cite">${n}</span><div><b>${two(s.t)}</b> <span class="d">${whereOf(n)}</span>${s.quote ? `<blockquote>${two(s.quote)}</blockquote>` : `<div class="none">${tr("In questo mockup il passo di questa fonte non è scritto.", "In this mockup this source's passage isn't written.")}</div>`}</div></div>`;
+      })
+      .join("");
+    return `<div class="claim ${warn ? "warn" : "ok"}${open ? " open" : ""}"><button type="button" aria-expanded="${open}" data-act="claim" data-v="${i}">${ic(warn ? "alert" : "check-circle")}<span><span class="t">${two(cl.t)}</span><span class="m"><span>${how}</span>${cl.src.map((n) => `<span class="cite">${n}</span>`).join("")}</span></span>${ic("down", "chev")}</button>${open ? `<div class="passes">${passes}${verdict ? `<p class="verdict">${verdict}</p>` : ""}</div>` : ""}</div>`;
+  };
+  const researchPanel = () => {
+    const done = M.stage === "done";
+    const read = readNow();
+    const tabs = done ? [["claims", tr("Affermazioni", "Claims"), CLAIMS.length], ["sources", tr("Fonti", "Sources"), read.length]] : [["sources", tr("Fonti", "Sources"), read.length], ["notes", tr("Appunti", "Notes"), AT[M.stage].done], ["plan", tr("Piano", "Plan"), `${AT[M.stage].done}/5`]];
+    const tab = tabs.some(([id]) => id === M.tab) ? M.tab : tabs[0][0];
+    const head = `<div class="rp-tabs" role="tablist">${tabs.map(([id, label, n]) => `<button type="button" role="tab" aria-selected="${id === tab}" class="${id === tab ? "on" : ""}" data-act="tab" data-v="${id}">${label}<span class="n">${n}</span></button>`).join("")}<span class="grow"></span>${S.narrow ? `<button type="button" class="iconbtn" data-act="drawer" title="${tr("Chiudi il pannello", "Close the panel")}" aria-label="${tr("Chiudi il pannello", "Close the panel")}">${ic("close")}</button>` : ""}</div>`;
+    let body = "";
+    if (tab === "sources") {
+      const order = done ? read : [...read].reverse();
+      body = (M.stage === "working" ? sourceCard(READING(), true) : "") + order.map((n) => sourceCard(n)).join("");
+    } else if (tab === "notes") {
+      body = PLAN_QS.map((p, i) => (i < AT[M.stage].done ? `<div class="rnote"><h5>${i + 1} · ${two(p.short)}</h5>${two(p.found)} ${p.src.filter((s) => read.includes(s)).map((n) => `<span class="cite">${n}</span>`).join("")}</div>` : `<div class="rnote todo"><h5>${i + 1} · ${two(p.short)}</h5>${i === AT[M.stage].now ? tr("Ci sto lavorando.", "Working on it.") : tr("Non ancora cominciata.", "Not started yet.")}</div>`)).join("");
+    } else if (tab === "plan") {
+      body = PLAN_QS.map((p, i) => {
+        const st = i < AT[M.stage].done ? "done" : i === AT[M.stage].now ? "now" : "todo";
+        return `<div class="rplan ${st}">${st === "done" ? ic("check") : st === "now" && M.stage === "working" ? dots() : ic("time")}<span>${two(p.t)}</span></div>`;
+      }).join("");
+    } else {
+      const check = CLAIMS.map((cl, i) => [cl, i]).filter(([cl]) => M.filter !== "check" || cl.kind === "clash" || cl.kind === "single");
+      body = `<div class="rp-filter" role="group" aria-label="${tr("Filtro", "Filter")}"><button type="button" class="${M.filter === "check" ? "" : "on"}" aria-pressed="${M.filter !== "check"}" data-act="filter" data-v="all">${tr(`Tutte (${CLAIMS.length})`, `All (${CLAIMS.length})`)}</button><button type="button" class="${M.filter === "check" ? "on" : ""}" aria-pressed="${M.filter === "check"}" data-act="filter" data-v="check">${tr("Da controllare (2)", "To check (2)")}</button></div>${check.map(([cl, i]) => claimRow(cl, i)).join("")}`;
+    }
+    const mins = { working: 9, stop: 9 }[M.stage];
+    const stat = done ? "" : `<div class="rp-stat"><span class="tag">${mins} min</span><span class="tag">${tr("12% del limite di 5 ore", "12% of the 5-hour limit")}</span><span>${M.stage === "stop" ? tr("Interrotta alla domanda 3 di 5", "Stopped at question 3 of 5") : tr("Domanda 3 di 5", "Question 3 of 5")}</span></div>`;
+    return `<aside class="rpanel" aria-label="${NAME()}">${head}${stat}<div class="rp-body" id="rp-body">${body}</div></aside>`;
+  };
+
+  /** The research task, at the stage the state is about. */
+  const drTask = () => {
+    const stage = M.stage;
+    const night = stage === "nosrc";
+    const brief = night ? BRIEF.night : BRIEF.vans;
+    const title = night ? TITLE.night : TITLE.vans;
+    const chip = `<span class="out">${ic("world-2")}${NAME()}</span>`;
+    let col = mine(brief, night ? "16:02" : "14:20").replace("</div><div class=\"msg-tools\">", `<div class="outs" style="justify-content: flex-end;">${chip}</div></div><div class="msg-tools">`);
+    let foot = box({ placeholder: NEXT() });
+    let acts = "";
+    let side = panel(`<h3>${tr("Creati da questa attività", "Made by this task")}</h3><p class="empty">${tr("I file che crea compariranno qui.", "The files it makes will show up here.")}</p>` + settingsRows());
+    let cls = "";
+    const folded = `<div class="answered plan-fold"><button type="button" aria-expanded="false" data-say="planfold">${ic("list-check")}${tr("Piano di ricerca: 5 domande, sul web e nei tuoi file, Normale", "Research plan: 5 questions, on the web and in your files, Normal")}${ic("down", "chev")}</button></div>`;
+    const answered = `<div class="answered"><button type="button" aria-expanded="false" data-say="same">${ic("question")}${tr("Hai risposto a 2 domande", "You answered 2 questions")}${ic("down", "chev")}</button></div>`;
+    const sideA = (files = "") => panel((files ? `<h3>${tr("Creati da questa attività", "Made by this task")}</h3>${files}` : "") + sourceList() + settingsRows());
+    if (stage === "ask") {
+      col += agent([["Prima di preparare il piano mi servono due cose, che dalla richiesta e dai file del progetto non riesco a capire.", "Before I prepare the plan I need two things, which I can't work out from the request and the project's files."]], "14:20");
+      foot = askCard({
+        n: 1,
+        total: 2,
+        text: tr("Per quale zona cerco incentivi e regole?", "For which area do I look for incentives and rules?"),
+        options: [[tr("Piemonte e Italia", "Piedmont and Italy"), 'data-act="answer"'], [tr("Solo Italia", "Italy only"), 'data-act="answer"'], [tr("Italia e Unione Europea", "Italy and the European Union"), 'data-act="answer"']],
+      });
+      acts = needsYou();
+    } else if (stage === "plan") {
+      col += answered + agent([["Ecco cosa cercherei. Guarda se le domande sono quelle giuste e quanto a fondo andare, poi avvia.", "Here is what I'd look into. See whether the questions are the right ones and how deep to go, then start."]], "14:21") + planCard();
+      foot = goBar() + box({ placeholder: tr("Oppure scrivi cosa cambiare nel piano", "Or write what to change in the plan") });
+      acts = needsYou();
+    } else if (stage === "nosrc") {
+      col += worked(tr("6 min 12 s", "6 min 12 s")) + nosrcCard();
+      foot = askCard({
+        n: 1,
+        total: 1,
+        text: tr("Come continuo?", "How do I go on?"),
+        options: [[tr("Cerca cosa si dice delle consegne notturne in generale", "Look for what people say about night deliveries in general"), 'data-say="widen"'], [tr("Cerca solo nei file del progetto", "Look in the project's files only"), 'data-say="filesonly"'], [tr("Lascia stare, il report non serve", "Leave it, I don't need the report"), 'data-say="leave"']],
+      });
+      acts = needsYou();
+    } else if (stage === "done") {
+      col += worked(tr("17 min", "17 min")) + answer() + reportArtifact() + drReview();
+      acts = toCheck();
+      const file = fileline(REPORT());
+      if (b()) {
+        cls = ` b${S.narrow && !M.drawer ? " shut" : ""}`;
+        side = researchPanel();
+        col += `<p class="dr-foot"><span class="unsure-key"><i></i>${tr("Nel report le frasi sottolineate così hanno fonti in contrasto, o una fonte sola.", "In the report, sentences underlined like this have sources in conflict, or one source only.")}</span></p>`;
+      } else side = sideA(file);
+    } else {
+      // Working, stopped early, on hold at the limit, or paused without internet.
+      const live = stage === "working";
+      if (b()) {
+        cls = ` b${S.narrow && !M.drawer ? " shut" : ""}`;
+        col += answered + folded + (stage === "stop" ? stopCard() : "");
+        side = researchPanel();
+      } else {
+        col += answered + runList() + (stage === "stop" ? stopCard() : stage === "limit" ? limitCard() : stage === "offline" ? offlineCard() : "");
+        side = sideA();
+      }
+      foot = (live ? workingLine(b() ? tr("Ricerca in corso: domanda 3 di 5, 9 minuti", "Research under way: question 3 of 5, 9 minutes") : tr("Ricerca in corso", "Research under way")) : stage === "offline" ? workingLine(tr("In pausa: aspetto la connessione", "Paused: waiting for the connection")) : "") + box({ placeholder: live || stage === "offline" ? BUSY() : NEXT(), busy: live });
+      acts = live || stage === "offline" ? stopBtn("stoprun") : needsYou();
+    }
+    // B in a small window: the panel opens from the top bar.
+    if (cls && S.narrow) acts = `<button type="button" class="tbtn" data-act="drawer" aria-pressed="${!!M.drawer}">${ic("list-check")}${M.stage === "done" ? tr("Affermazioni e fonti", "Claims and sources") : tr(`Fonti (${readNow().length})`, `Sources (${readNow().length})`)}</button>` + acts;
+    return taskPage({ crumb: crumbProject(title), acts, col, foot, side, cls });
+  };
+
+  const SCREENS = {
+    home: () => ({ main: homePage(), nav: "home" }),
+    long: () => ({ main: longTask(), recent: "contracts", marks: { contracts: is("line", "kept") ? "working" : is("again") ? "review" : "none", vans: "review" } }),
+    dr: () => ({ main: drTask(), recent: M.stage === "nosrc" ? "" : "vans", marks: { vans: M.stage === "working" || M.stage === "offline" ? "working" : "review", contracts: "review" } }),
+  };
+
+  // ----- A line about what a button does outside the mockup.
+  const SAY = {
+    same: ["Questo c'è già oggi e non cambia.", "This exists today and doesn't change."],
+    saysame: ["Interrompe l'attività, come oggi.", "Stops the task, as today."],
+    opentask: ["Apre l'attività, come oggi.", "Opens the task, as today."],
+    retry: ["Riassume di nuovo e riprova nella stessa attività. Se il motivo è un file troppo grande, si ferma ancora.", "Summarises again and retries in the same task. If the cause is a file that's too large, it stops again."],
+    newtask: ["Si apre una nuova attività nello stesso progetto, con la tua richiesta nella casella, i file fatti finora e un riassunto. Questa resta com'è.", "A new task opens in the same project, with your request in the box, the files made so far and a summary. This one stays as it is."],
+    summarise: ["Riassume la conversazione adesso, senza aspettare che si riempia. Si può fare solo quando l'AI è ferma.", "Summarises the conversation now, without waiting for it to fill up. It can only be done while the AI isn't working."],
+    hintclosed: ["La riga non torna in questa attività.", "The line doesn't come back in this task."],
+    slash: ["Hai scritto «/» nella casella: la lista ha le skill e le azioni di oggi, più la nuova.", "You typed \"/\" in the box: the list has today's skills and actions, plus the new one."],
+    deepon: ["La ricerca approfondita vale per questo messaggio. Scrivi cosa vuoi sapere e invia: prima arriva il piano.", "Deep research is on for this message. Write what you want to find out and send: the plan comes first."],
+    planfold: ["Si apre sul piano, com'era quando hai premuto Avvia.", "It opens onto the plan, as it was when you pressed Start."],
+    cancelplan: ["Annulla la ricerca: l'attività resta, con la tua richiesta, e puoi chiedere un lavoro normale.", "Cancels the research: the task stays, with your request, and you can ask for a normal job."],
+    planbox: ["L'AI riscrive il piano con quello che hai chiesto e te lo mostra di nuovo.", "The AI rewrites the plan with what you asked and shows it again."],
+    answered: ["Era la prima di due domande. Dopo la seconda arriva il piano.", "That was the first of two questions. After the second comes the plan."],
+    openpage: ["Apre la pagina nel browser, al passo citato dove il sito lo permette.", "Opens the page in the browser, at the quoted passage where the site allows it."],
+    openfile: ["Apre il file nel suo programma.", "Opens the file in its own program."],
+    copied: ["Copia il passo, con l'indirizzo della pagina.", "Copies the passage, with the page's address."],
+    reportpage: ["Apre «Segnala questo risultato» con la pagina già indicata.", "Opens \"Report this result\" with the page already named."],
+    leave: ["L'attività resta com'è, con le fonti lette. Puoi riprenderla più tardi dalla casella.", "The task stays as it is, with the sources read. You can pick it up later from the box."],
+    autoresume: ["Alle 18:40 la ricerca riparte da sola dalla domanda 4, anche a finestra chiusa, e ti avvisa quando il report è pronto.", "At 18:40 the research starts again by itself from question 4, even with the window closed, and tells you when the report is ready."],
+    takeover: ["Da qui risponde Claude, con la conversazione fin qui e le fonti già lette, come quando un'AI prende il posto dell'altra oggi.", "From here Claude answers, with the conversation so far and the sources already read, as when one AI takes over from the other today."],
+    retrynet: ["Prova subito a collegarsi. Se internet c'è, riprende dalla nona fonte.", "Tries to connect at once. If the internet is there, it resumes from the ninth source."],
+    filesonly: ["Continua senza il web: il report dirà in cima che viene solo dai tuoi file.", "Goes on without the web: the report will say at the top that it comes from your files only."],
+    widen: ["Parte una nuova ricerca, con un nuovo piano da approvare.", "A new research starts, with a new plan to approve."],
+    drawer: ["A 1024 px il pannello della ricerca sta sopra la conversazione, e si apre e si chiude dalla barra in alto.", "At 1024 px the research panel lies over the conversation, and opens and closes from the top bar."],
+    sendtask: ["Invia il messaggio, come oggi.", "Sends the message, as today."],
+    nav: ["Questa sezione non cambia in questo round.", "This section doesn't change in this round."],
+  };
+  let sayTimer = 0;
+  /** `stay`: the line belongs to the state, so it stays until the screen changes. */
+  const say = (key, stay = false) => {
+    if (!SAY[key]) return;
+    const el = $("#say");
+    el.textContent = tr(...SAY[key]);
+    el.hidden = false;
+    clearTimeout(sayTimer);
+    if (!stay) sayTimer = setTimeout(() => (el.hidden = true), 5200);
+  };
+
+  // ----- What each state starts from.
+  function preset() {
+    const base = { screen: "dr", stage: "working", open: false, raw: false, hintClosed: false, slash: false, deep: false, box: "", plan: newPlan(), cite: null, from: "", claim: null, filter: "all", tab: "", drawer: true, all: false, at: "" };
+    const states = {
+      "long:line": () => ({ screen: "long" }),
+      "long:kept": () => ({ screen: "long", open: true, at: "#ctx" }),
+      "long:again": () => ({ screen: "long" }),
+      "long:failed": () => ({ screen: "long" }),
+      "long:today": () => ({ screen: "long" }),
+      "start:slash": () => ({ screen: "home", slash: true, box: "/" }),
+      "start:chip": () => ({ screen: "home", deep: true, box: two(BRIEF.vans) }),
+      "start:ask": () => ({ stage: "ask" }),
+      "start:plan": () => ({ stage: "plan", at: "#plan" }),
+      "start:changed": () => ({ stage: "plan", at: "#plan", plan: { ...newPlan(), qs: newPlan().qs.slice(0, 4), files: false, depth: "deep", format: "pdf" } }),
+      "run:working": () => ({ stage: "working" }),
+      "run:stop": () => ({ stage: "stop" }),
+      "run:done": () => ({ stage: "done", at: b() ? "#report" : ".worked", tab: "claims" }),
+      "run:check": () => (b() ? { stage: "done", at: "#report", tab: "claims", claim: 4 } : { stage: "done", at: "#report", cite: 7, from: "doc" }),
+      "run:doubt": () => (b() ? { stage: "done", at: "#report", tab: "claims", filter: "check", claim: 3 } : { stage: "done", at: "#doubt" }),
+      "edge:nosrc": () => ({ stage: "nosrc" }),
+      "edge:limit": () => ({ stage: "limit" }),
+      "edge:offline": () => ({ stage: "offline" }),
+      "edge:files": () => ({ stage: "done", at: ".worked", cite: 16, from: "list" }),
+      "edge:inject": () => ({ stage: "done", at: "#tocheck", cite: 10, from: "list", all: true }),
+    };
+    return { ...base, ...states[`${S.feature}:${S.state}`]() };
+  }
+
+  /** Opens a state as its button and its link show it. */
+  function go(feature, state) {
+    if (!FEATURES[feature]?.[state]) state = first(feature);
+    S.feature = feature;
+    S.state = state;
+    M = preset();
+    render();
+  }
+
+  /** Keeps what the user typed in the plan before the card is drawn again. */
+  const keepPlan = () => {
+    for (const el of $$(".dr-qs .tx")) M.plan.qs[Number(el.dataset.q)] = el.textContent.trim();
+  };
+
+  function render() {
+    const view = SCREENS[M.screen]();
+    for (const el of $$("[data-show]")) el.hidden = el.dataset.show !== S.feature;
+    $("#say").hidden = true;
+    clearTimeout(sayTimer);
+    document.documentElement.dataset.theme = S.theme;
+    document.documentElement.lang = S.lang;
+    document.body.classList.toggle("bare", S.bare);
+    for (const el of $$("[data-en], [data-en-title], [data-en-aria-label], [data-en-placeholder]")) paint(el);
+    const win = $("#win");
+    win.style.setProperty("--w", `${W()}px`);
+    win.classList.toggle("narrow", S.narrow);
+    $("#main").innerHTML = view.main;
+    $("#over").innerHTML = M.cite ? citePop(M.cite) : "";
+    paintRecents(view.recent, view.marks);
+    // The sections the level shows, and the one the screen belongs to.
+    for (const el of $$(".side [data-nav]")) {
+      const key = el.dataset.nav;
+      if (key === "jobs" || key === "board") el.hidden = S.feature === "long" && !expert();
+      const on = key === view.nav;
+      el.classList.toggle("on", on);
+      if (on) el.setAttribute("aria-current", "page");
+      else el.removeAttribute("aria-current");
+    }
+    icons();
+    chrome();
+    fit();
+    // After the layout is final: a conversation stays at its end, as in the app, unless the state is about a place.
+    const conv = $("#conv");
+    if (conv) {
+      const target = M.at && $(M.at, conv);
+      if (target) conv.scrollTop += (target.getBoundingClientRect().top - conv.getBoundingClientRect().top) * scale() - 16;
+      else conv.scrollTop = conv.scrollHeight;
+    }
+    place();
+    const key = { "start:slash": "slash", "run:working": b() && S.narrow ? "drawer" : "" }[`${S.feature}:${S.state}`];
+    if (key && !M.touched) say(key, true);
+  }
+  /** How many of the window's own pixels one of the page's is, while the window is shrunk to fit. */
+  const scale = () => W() / $("#win").getBoundingClientRect().width;
+  /** Puts the source's card by the number it was opened from, inside the window. */
+  function place() {
+    const pop = $("#pop");
+    if (!pop) return;
+    const win = $("#win").getBoundingClientRect();
+    const k = scale();
+    const anchors = $$(`[data-cite="${M.cite}"]`, $("#main"));
+    const anchor = (M.from === "doc" ? anchors.find((el) => el.closest(".mk-doc")) : M.from === "list" ? anchors.find((el) => el.closest(".src, .scard")) : anchors.find((el) => el.closest(".agent, .chk, .dr-q"))) ?? anchors[0];
+    if (!anchor) return;
+    anchor.scrollIntoView({ block: "nearest" });
+    const r = anchor.getBoundingClientRect();
+    const w = 392;
+    const h = pop.offsetHeight;
+    const side = !!anchor.closest(".src, .scard");
+    let left = side ? (r.left - win.left) * k - w - 12 : (r.left - win.left) * k - 24;
+    let top = side ? (r.top - win.top) * k - 12 : (r.bottom - win.top) * k + 8;
+    if (!side && top + h > 800 - 12) top = (r.top - win.top) * k - h - 8;
+    left = Math.max(12, Math.min(left, W() - w - 12));
+    top = Math.max(12, Math.min(top, 800 - h - 12));
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+  }
+  /** The page around the window: which buttons are on, and the link. */
+  function chrome() {
+    for (const el of $$("[data-tab]")) el.classList.toggle("on", el.dataset.tab === S.feature);
+    const tab = $("[data-tab].on");
+    if (tab) $("#tabs").scrollLeft = tab.offsetLeft - $("#tabs").offsetLeft - 40;
+    for (const el of $$("[data-lang]")) el.classList.toggle("on", el.dataset.lang === S.lang);
+    for (const el of $$("[data-theme-set]")) el.classList.toggle("on", el.dataset.themeSet === S.theme);
+    for (const el of $$("[data-variant]")) el.classList.toggle("on", el.dataset.variant === S.variant);
+    for (const el of $$("[data-narrow]")) el.classList.toggle("on", (el.dataset.narrow === "1") === S.narrow);
+    for (const el of $$(".mk-chips [data-level]")) el.classList.toggle("on", el.dataset.level === S.level);
+    for (const el of $$("[data-shows]")) el.classList.toggle("on", el.dataset.shows === S.shows);
+    for (const el of $$(".mk-chips [data-go]")) el.classList.toggle("on", el.dataset.go === `${S.feature}:${S.state}`);
+    const extra = [...(S.variant === "b" ? ["b"] : []), ...(S.narrow ? ["narrow"] : []), ...(expert() ? ["expert"] : []), ...(S.shows !== "line" ? [S.shows] : []), ...(S.bare ? ["bare"] : [])];
+    history.replaceState(null, "", `#${[S.feature, S.state, S.lang, S.theme, ...extra].join("/")}`);
+  }
+  // The window keeps its size and shrinks to fit the page, down to 68%; under that it scrolls sideways.
+  function fit() {
+    const win = $("#win");
+    const scroll = $(".mk-scroll");
+    const k = S.bare ? 1 : Math.max(Math.min(1, scroll.clientWidth / W()), 0.68);
+    win.style.zoom = k;
+    $(".mk-stage").style.width = `${W() * k}px`;
+    scroll.scrollLeft = (W() * k - scroll.clientWidth) * (FEATURES[S.feature][S.state].x ?? 0.5);
+  }
+  addEventListener("resize", () => (fit(), place()));
+  // The card is placed again once the fonts are in, since they change where its number is.
+  addEventListener("load", () => place());
+  document.fonts?.ready.then(() => place());
+
+  // ----- Moving inside the mockup.
+  const touch = (change) => (keepPlan(), change?.(), (M.touched = true), render());
+  const ACTS = {
+    saysame: () => say("saysame"),
+    openctx: () => touch(() => ((M.open = !M.open), (M.at = "#ctx"))),
+    raw: () => touch(() => ((M.raw = true), (M.at = "#ctx"))),
+    closehint: () => (touch(() => (M.hintClosed = true)), say("hintclosed")),
+    newtask: () => say("newtask"),
+    deepon: () => {
+      touch(() => ((M.deep = true), (M.slash = false), (M.box = M.box === "/" ? "" : M.box)));
+      say("deepon");
+      $("#reply").focus({ preventScroll: true });
+    },
+    deepoff: () => touch(() => (M.deep = false)),
+    send: () => {
+      const text = $("#reply").textContent.trim();
+      if (M.screen === "home" && M.deep) return go("start", "ask");
+      if (M.stage === "plan" && text) return say("planbox");
+      say("sendtask");
+    },
+    answer: () => (go("start", "plan"), say("answered")),
+    delq: (el) => touch(() => M.plan.qs.splice(Number(el.dataset.q), 1)),
+    addq: () => {
+      touch(() => M.plan.qs.push(""));
+      const rows = $$(".dr-qs .tx");
+      rows[rows.length - 1]?.focus();
+    },
+    where: (el) => touch(() => (M.plan[el.dataset.v] = !M.plan[el.dataset.v])),
+    depth: (el) => touch(() => (M.plan.depth = el.dataset.v)),
+    format: (el) => touch(() => (M.plan.format = el.dataset.v)),
+    startrun: () => go("run", "working"),
+    stoprun: () => go("run", "stop"),
+    resume: () => go("run", "working"),
+    writenow: () => go("run", "done"),
+    allsrc: () => touch(() => (M.all = true)),
+    closecite: () => touch(() => (M.cite = null)),
+    tab: (el) => touch(() => ((M.tab = el.dataset.v), (M.cite = null))),
+    claim: (el) => touch(() => (M.claim = M.claim === Number(el.dataset.v) ? null : Number(el.dataset.v))),
+    filter: (el) => touch(() => ((M.filter = el.dataset.v), (M.claim = null))),
+    drawer: () => touch(() => (M.drawer = !M.drawer)),
+  };
+  const CLICKS = "[data-tab], [data-lang], [data-theme-set], [data-variant], [data-narrow], [data-level], [data-shows], [data-go], [data-cite], [data-say], [data-act], [data-nav]";
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest(CLICKS);
+    // A click anywhere else closes the source's card and the list, as in the app.
+    if (!el && M.cite && !e.target.closest("#pop, .mk-bar, .mk-chips, .mk-q")) return ACTS.closecite();
+    if (!el && M.slash && !e.target.closest(".box-list, .mk-bar, .mk-chips, .mk-q")) return touch(() => ((M.slash = false), (M.box = "")));
+    if (!el || el.disabled || el.getAttribute("aria-disabled") === "true") return;
+    if (el.dataset.tab) return go(el.dataset.tab, first(el.dataset.tab));
+    // The language, the theme, the layout, the window and the level change how the same state is drawn.
+    if (el.dataset.lang) return void ((S.lang = el.dataset.lang), go(S.feature, S.state));
+    if (el.dataset.themeSet) return void ((S.theme = el.dataset.themeSet), render());
+    if (el.dataset.variant) return void ((S.variant = el.dataset.variant), go(S.feature, S.state));
+    if (el.dataset.narrow) return void ((S.narrow = el.dataset.narrow === "1"), render());
+    if (el.dataset.level) return void ((S.level = el.dataset.level), render());
+    if (el.dataset.shows) return void ((S.shows = el.dataset.shows), go("long", is("kept") && S.shows === "line" ? "kept" : "line"));
+    if (el.dataset.go) return go(...el.dataset.go.split(":"));
+    if (el.dataset.cite) {
+      const n = Number(el.dataset.cite);
+      const from = el.closest(".mk-doc") ? "doc" : el.dataset.from === "list" ? "list" : "text";
+      return touch(() => ((M.cite = M.cite === n && M.from === from ? null : n), (M.from = from), (M.at = "")));
+    }
+    if (el.dataset.act) return ACTS[el.dataset.act](el);
+    if (el.dataset.say) return say(el.dataset.say);
+    if (el.dataset.nav === "home") return go("start", "chip");
+    say("nav");
+  });
+  // The list answers the mouse on the way down, so the box keeps the caret, as in the app.
+  document.addEventListener("mousedown", (e) => {
+    if (e.target.closest(".box-list .menu-item")) e.preventDefault();
+  });
+  document.addEventListener("input", (e) => {
+    if (e.target.id !== "reply") return;
+    const text = e.target.textContent;
+    const has = !!text.trim();
+    $(".md-placeholder", e.target.closest(".md-body")).hidden = has;
+    const typing = M.screen === "long" || M.stage === "working" || M.stage === "offline";
+    $("#send").disabled = !has || typing || text.trim() === "/";
+    const later = $(".composer .later");
+    if (later) later.disabled = !has;
+    // new · 2 · "/" at the start of the box opens the list.
+    if (M.screen === "home" && (text.trim() === "/") !== M.slash) {
+      M.slash = text.trim() === "/";
+      M.box = text.trim();
+      M.touched = true;
+      render();
+      const box = $("#reply");
+      box.focus({ preventScroll: true });
+      getSelection().selectAllChildren(box);
+      getSelection().collapseToEnd();
+    } else if (M.screen === "home") M.box = text;
+  });
+  // Focus rings show only while the keyboard is in use, as the app's keyboardNav does.
+  const MOVING = new Set(["Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"]);
+  document.addEventListener("keydown", (e) => MOVING.has(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey && (document.documentElement.dataset.keys = ""), true);
+  document.addEventListener("pointerdown", () => delete document.documentElement.dataset.keys, true);
+  document.addEventListener("keydown", (e) => {
+    if (e.target.id === "reply" && e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      return void (M.slash ? ACTS.deepon() : $("#send").click());
+    }
+    // A question of the plan is one line: Enter leaves it.
+    if (e.target.matches?.(".dr-qs .tx") && e.key === "Enter") return void (e.preventDefault(), e.target.blur());
+    if (e.key === "Escape") {
+      if (M.cite) return ACTS.closecite();
+      if (M.slash) return touch(() => ((M.slash = false), (M.box = "")));
+    }
+  });
+
+  // ----- Start from the link: #feature/state/language/theme, then "b" for the panel, "narrow" for the small window,
+  // "expert" for the level, "step" or "none" for what a summary shows, and "bare" for the window alone.
+  const fromLink = () => {
+    const [feature, state, ...rest] = location.hash.slice(1).split("/");
+    if (rest.includes("en") || rest.includes("it")) S.lang = rest.includes("en") ? "en" : "it";
+    if (rest.includes("dark") || rest.includes("light")) S.theme = rest.includes("dark") ? "dark" : "light";
+    S.variant = rest.includes("b") ? "b" : "a";
+    S.narrow = rest.includes("narrow");
+    S.bare = rest.includes("bare");
+    S.level = rest.includes("expert") ? "expert" : "beginner";
+    S.shows = rest.includes("step") ? "step" : rest.includes("none") ? "none" : "line";
+    go(FEATURES[feature] ? feature : "long", state);
+  };
+  // A link pasted into the same tab changes only the hash, so the page follows it without a reload.
+  addEventListener("hashchange", fromLink);
+  fromLink();
+</script>
+</body>
+</html>
