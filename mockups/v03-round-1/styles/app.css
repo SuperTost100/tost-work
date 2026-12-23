@@ -1,0 +1,7312 @@
+/* Tost Work design tokens and components, ported from mockups/app/app.css. */
+@font-face {
+  font-family: "Schibsted Grotesk";
+  src: url("../assets/fonts/schibsted-grotesk.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../assets/fonts/ibm-plex-mono-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+
+/* Text sizes: 12, 13, 14, 15 and 16px, headings 18, 22, 26 and 30px, and 11px only for mono labels. */
+:root {
+  --desk: #ddd8cf;
+  --canvas: #faf8f4;
+  --side: #f3f0ea;
+  --panel: #efebe3;
+  --paper: #ffffff;
+  --line: #e6e1d8;
+  --line-2: #eeeae3;
+  --hover: rgba(27, 23, 18, 0.045);
+  --sel: rgba(27, 23, 18, 0.07);
+  /* Selected text in a field: the taupe, light enough for the ink to read on it. */
+  --text-sel: rgba(156, 139, 115, 0.32);
+  --ink: #1b1712;
+  --t2: #57504a;
+  --t3: #6b6255;
+  --taupe: #9c8b73;
+  --btn: #1b1712;
+  --on-btn: #faf8f4;
+  --need: #9a5b0b;
+  --done: #4f7a3a;
+  --danger: #b23a2b;
+  --page-shadow: 0 1px 2px rgba(27, 23, 18, 0.06), 0 6px 18px rgba(27, 23, 18, 0.07);
+  /* The selected item in a list or a toggle sits raised on the paper colour, as the selected tab does in Safari. */
+  --raised: 0 0 0 1px rgba(27, 23, 18, 0.05), 0 1px 3px rgba(27, 23, 18, 0.12);
+  /* The edge of a field you type into. Light keeps the divider colour, which Increase contrast darkens to 3.3:1. */
+  --field-line: var(--line);
+  --bubble: #24211d;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --desk: #0d0c0b;
+  --canvas: #22201d;
+  --side: #1b1917;
+  --panel: #2c2925;
+  --paper: #2a2723;
+  --line: #36322d;
+  --line-2: #2f2b27;
+  --hover: rgba(255, 250, 240, 0.045);
+  --sel: rgba(255, 250, 240, 0.08);
+  --text-sel: rgba(185, 168, 143, 0.34);
+  --ink: #eeeae3;
+  --t2: #b7afa4;
+  --t3: #9d958a;
+  --taupe: #b9a88f;
+  --btn: #eeeae3;
+  --on-btn: #1b1712;
+  --need: #e3a452;
+  --done: #9cbf7f;
+  --danger: #ec8a7a;
+  --page-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 22px rgba(0, 0, 0, 0.35);
+  --raised: 0 0 0 1px rgba(255, 250, 240, 0.06), 0 1px 3px rgba(0, 0, 0, 0.45);
+  --field-line: #807869;
+  --bubble: #3b3732;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --desk: #0d0c0b;
+    --canvas: #22201d;
+    --side: #1b1917;
+    --panel: #2c2925;
+    --paper: #2a2723;
+    --line: #36322d;
+    --line-2: #2f2b27;
+    --hover: rgba(255, 250, 240, 0.045);
+    --sel: rgba(255, 250, 240, 0.08);
+    --text-sel: rgba(185, 168, 143, 0.34);
+    --ink: #eeeae3;
+    --t2: #b7afa4;
+    --t3: #9d958a;
+    --taupe: #b9a88f;
+    --btn: #eeeae3;
+    --on-btn: #1b1712;
+    --need: #e3a452;
+    --done: #9cbf7f;
+    --danger: #ec8a7a;
+    --page-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 22px rgba(0, 0, 0, 0.35);
+    --raised: 0 0 0 1px rgba(255, 250, 240, 0.06), 0 1px 3px rgba(0, 0, 0, 0.45);
+    --field-line: #807869;
+    --bubble: #3b3732;
+    color-scheme: dark;
+  }
+}
+/* Every field's placeholder in the secondary text color. Without it, fields fell back to Chromium's grey. */
+::placeholder {
+  color: var(--t3);
+  opacity: 1;
+}
+/* Tost Work, full mockup. Calm like the Claude app, branded like tost.one: paper, ink, taupe, Schibsted Grotesk, MingCute icons. */
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  font:
+    400 14px / 1.5 "Schibsted Grotesk",
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+p,
+h1,
+h2,
+h3 {
+  margin: 0;
+}
+.ic {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  background-color: currentColor;
+  -webkit-mask: no-repeat center / contain;
+  mask: no-repeat center / contain;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.t2 {
+  color: var(--t2);
+}
+.t3 {
+  color: var(--t3);
+}
+/* Read by screen readers, not shown. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.truncate {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Its own stacking order, so dialogs, which open outside it, cover everything in it, the composer included. */
+.app {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  height: 100%;
+  background: var(--canvas);
+}
+
+/* ===== Sidebar ===== */
+.side {
+  width: 248px;
+  flex: none;
+  background: var(--side);
+  display: flex;
+  flex-direction: column;
+  padding: 0 10px 10px;
+  border-right: 1px solid var(--line-2);
+}
+.side .chrome {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+}
+.lights {
+  display: flex;
+  gap: 8px;
+}
+.lights i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: block;
+}
+.lights i:nth-child(1) {
+  background: #ff5f57;
+}
+.lights i:nth-child(2) {
+  background: #febc2e;
+}
+.lights i:nth-child(3) {
+  background: #28c840;
+}
+.iconbtn {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  color: var(--t2);
+}
+.iconbtn:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 6px 14px;
+}
+.brand svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.brand b {
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--canvas);
+  border: 1px solid var(--field-line);
+  color: var(--t3);
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+:root[data-theme="dark"] .search {
+  background: var(--panel);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+.search input::placeholder {
+  color: var(--t3);
+}
+/* The box shows the focus, as other fields do, rather than a ring round the text inside it. :root outranks the
+   keyboard ring every other text field gets, which comes later in this file and otherwise drew a second outline. */
+:root .search input:focus-visible {
+  outline: none;
+}
+/* :root outranks the dark theme's own border. */
+:root .search:focus-within {
+  border-color: var(--ink);
+}
+.search-hits {
+  max-height: min(380px, 56vh);
+  overflow: auto;
+  padding: 0 8px 8px;
+  border-top: 1px solid var(--line-2);
+}
+/* In the sidebar, the results take the place of the sections and Recent, at the size of Recent's rows. */
+.side .search-hits {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: none;
+  padding: 0;
+  border-top: 0;
+}
+.search-h {
+  padding: 12px 10px 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t3);
+}
+.side .search-h {
+  padding: 10px 8px 4px;
+}
+.search-hit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.side .search-hit {
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+  font-size: 14px;
+}
+.search-none {
+  margin: 0;
+  padding: 14px 18px 18px;
+  border-top: 1px solid var(--line-2);
+  font-size: 14px;
+}
+.side .search-none {
+  padding: 8px;
+  border-top: 0;
+  font-size: 13px;
+}
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.nav .ic {
+  color: var(--t2);
+}
+.nav:hover {
+  background: var(--hover);
+}
+.nav.on {
+  background: var(--paper);
+  box-shadow: var(--raised);
+  font-weight: 500;
+}
+.side h4 {
+  margin: 18px 8px 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t3);
+}
+.rec {
+  display: block;
+  height: 30px;
+  line-height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--t2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rec:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.rec.on {
+  background: var(--paper);
+  box-shadow: var(--raised);
+  color: var(--ink);
+}
+.rec .wait {
+  color: var(--need);
+  font-size: 12px;
+  flex: none;
+}
+.rec.split {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: space-between;
+  padding-right: 2px;
+}
+/* The row is a div holding the open button and the … button, which can't nest. */
+.rec .open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rec .more,
+.sitem .more {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--t3);
+  cursor: pointer;
+  opacity: 0;
+}
+/* The … comes on top of the row's end without moving anything. A row with a status icon swaps the icon for it; a row
+   without one fades its title out under it. */
+.rec .more {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+}
+.brow .actions,
+.bcard .actions,
+.brow .rename,
+.bcard .rename,
+.board .more {
+  position: relative;
+  z-index: 1;
+}
+/* The … of a row, a card or the panel: there under the pointer, on the selected task, and when the keyboard reaches
+   it, as in Recent. */
+.board .more {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--t3);
+  opacity: 0;
+}
+.bpanel .more {
+  opacity: 1;
+}
+.pcard .more {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--t3);
+  cursor: pointer;
+  opacity: 0;
+}
+:is(.brow, .bcard):is(:hover, .sel) .more,
+.board .more:focus-visible {
+  opacity: 1;
+}
+.rec:hover .more,
+.rec .more:focus-visible,
+.sitem:hover .more,
+.sitem .more:focus-visible {
+  opacity: 1;
+}
+.rec .more:hover,
+.sitem .more:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.rec:is(:hover, :has(.more:focus-visible)) .open:not(:has(.st)) {
+  mask-image: linear-gradient(to left, transparent 28px, #000 44px);
+}
+/* A task's state in Recent, in the slot the … takes on hover. */
+.st {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+/* Out of sight but still in the row's accessible name, so a screen reader hears the state while the … has focus. */
+.rec:is(:hover, :has(.more:focus-visible)) .st {
+  opacity: 0;
+  pointer-events: none;
+}
+/* While a title is renamed, the field has the whole row. */
+.rec:has(.rename) .more {
+  display: none;
+}
+.st .ic {
+  width: 15px;
+  height: 15px;
+}
+.st svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.st.need {
+  color: var(--need);
+}
+.st.run {
+  color: var(--taupe);
+}
+.logo-btn svg {
+  width: 24px;
+  height: 24px;
+}
+.spinner {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  animation: spin 1.6s linear infinite;
+}
+.st.seen {
+  color: var(--done);
+}
+/* A result to check: a filled amber dot, like an unread message. */
+.st.review {
+  color: var(--need);
+}
+.st .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.st.later,
+.st.stopped {
+  color: var(--t3);
+}
+.st.failed {
+  color: var(--danger);
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+.rec .rename {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  margin-left: -6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+  font: inherit;
+  color: var(--ink);
+}
+.spacer {
+  flex: 1;
+}
+/* The account row: the name opens the profile, as in most apps, and the gear opens Settings. */
+.me {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line-2);
+  margin-top: 8px;
+}
+.me .who-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* The gear stretches to the name's height beside it. */
+.me .iconbtn {
+  width: 38px;
+  height: auto;
+  align-self: stretch;
+  border-radius: 8px;
+}
+.me .who-btn:hover,
+.me .who-btn.on,
+.me .iconbtn.on {
+  background: var(--hover);
+}
+.avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--taupe);
+  /* Dark on the taupe in both themes: white read at 3.3:1 in light and 2.3:1 in dark. */
+  color: #1b1712;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  font-size: 12px;
+}
+.me .who {
+  font-size: 14px;
+  line-height: 1.2;
+}
+.alts span {
+  height: 26px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 7px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
+  font-size: 13px;
+}
+.choice span {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 14px;
+  box-shadow: 0 0 0 1px var(--line);
+  background: var(--paper);
+}
+.acct span {
+  font-size: 13px;
+  color: var(--t3);
+}
+.hello h1 span {
+  color: var(--taupe);
+}
+.seg a span {
+  color: var(--t3);
+}
+.seg label > span {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--t2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.setup h1 span {
+  color: var(--taupe);
+}
+.about h1 span {
+  color: var(--taupe);
+}
+/* The line under a step starts where its name does, past the icon (15px) and the gap (8px). */
+.msteps li b + span {
+  font-size: 13px;
+  color: var(--t3);
+  padding-left: 23px;
+}
+.me .who span {
+  display: block;
+  font-size: 12px;
+  color: var(--t3);
+}
+
+/* ===== Main ===== */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.top {
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px 0 22px;
+}
+.crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--t2);
+  white-space: nowrap;
+}
+.crumb b {
+  font-weight: 500;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crumb > :not(b) {
+  flex: none;
+}
+/* A task's title in its header, which a double-click renames: the hint under it is the only sign. */
+.crumb .retitle {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0 -6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: inherit;
+  font-weight: 500;
+  line-height: inherit;
+  letter-spacing: normal;
+  color: var(--ink);
+  overflow: visible;
+  cursor: text;
+  user-select: none;
+  anchor-name: --retitle;
+  -webkit-app-region: no-drag;
+}
+/* After the title in a quick edit, without the crumb's gap between them. */
+.crumb .tail {
+  margin-left: -6px;
+}
+.crumb .retitle > .truncate {
+  display: block;
+}
+.crumb .retitle:hover {
+  background: var(--hover);
+}
+/* Under the start of the title. Fixed, so it's placed against the window: when it would run past the right edge (a long
+   project name, a short title), it flips to end where the title ends. */
+.crumb .retitle > .tip {
+  position: fixed;
+  position-anchor: --retitle;
+  position-area: bottom span-right;
+  position-try-fallbacks: --hint-from-end;
+  margin-top: 6px;
+  z-index: 30;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--canvas);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+}
+@position-try --hint-from-end {
+  position-area: bottom span-left;
+}
+/* After a short rest, so a pointer passing over the header doesn't flash it. */
+.crumb .retitle:hover > .tip {
+  opacity: 1;
+  transition: opacity 120ms ease-out 500ms;
+}
+/* A set width, so the crumb keeps room for the project's name before it. Its frame starts 3px after the "/", whose top
+   reaches the end of its box, so the text sits 4px right of where the title's was. */
+.crumb .rename {
+  flex: 0 1 auto;
+  width: 360px;
+  min-width: 0;
+  height: 26px;
+  margin: 0 -7px 0 -3px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+  font: inherit;
+  font-weight: 500;
+  color: var(--ink);
+  -webkit-app-region: no-drag;
+}
+/* The focus shows on the field's own frame, as on other fields: the keyboard ring, set off from the border, drew over
+   the "/" before it. :root outranks that ring, which comes later in this file. */
+:root .crumb .rename:focus-visible {
+  border-color: var(--ink);
+  outline: 1px solid var(--ink);
+  outline-offset: 0;
+}
+/* A rename field's selection in the app's colours rather than the system's blue. */
+.rename::selection {
+  background: var(--text-sel);
+  color: var(--ink);
+}
+.link {
+  color: var(--t2);
+}
+/* A link inside a sentence is underlined and in the text's ink, so it reads as a link. */
+.lede .link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* The detail after a title gives way first. */
+.crumb > .truncate,
+.crumb > .link {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The project before a task's title doesn't give way, so a long title is cut first; a long name is cut at its own
+   width. */
+.crumb > .crumb-project {
+  flex: none;
+  max-width: 200px;
+}
+.scroll {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+/* Where the task box sits in the middle, a scrollbar for a long list under it would push it off centre. */
+.scroll:has(> .home-col, > .draft-col) {
+  scrollbar-gutter: stable both-edges;
+}
+.col {
+  width: min(720px, 100% - 64px);
+  margin: 0 auto;
+  padding: 40px 0 64px;
+}
+.tbtn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--t2);
+}
+.tbtn:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.btn {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  white-space: nowrap;
+}
+.btn:hover {
+  border-color: var(--t3);
+}
+/* A button that deletes: red words, so it doesn't read like the buttons beside it. */
+.btn.danger {
+  color: var(--danger);
+}
+.btn.danger:hover {
+  border-color: color-mix(in srgb, var(--danger) 50%, var(--line));
+  background: color-mix(in srgb, var(--danger) 8%, var(--paper));
+}
+/* The same, filled: the button that goes ahead in a confirmation. */
+.btn.danger.fill {
+  background: var(--danger);
+  color: var(--on-btn);
+  border-color: var(--danger);
+}
+.btn.danger.fill:hover {
+  background: var(--danger);
+  border-color: var(--danger);
+  opacity: 0.88;
+}
+.btn.dark {
+  background: var(--btn);
+  color: var(--on-btn);
+  border-color: var(--btn);
+}
+.btn.dark:hover {
+  opacity: 0.88;
+}
+
+/* Headline in the tost.one manner: ink, then taupe */
+.home-col {
+  position: relative;
+  /* The greeting and the task box sit in the middle of the window, a little above it as the eye expects. Lists that
+     follow (questions waiting, saved tasks) go below and scroll, so the box stays put however long they get.
+     shortcut: 186px is half of the greeting, box and project line as they first show (252px), plus the top bar (44px)
+     and 16px above the middle; switch to measuring them if a much taller greeting comes. */
+  padding-top: max(40px, calc(50vh - 186px));
+}
+.hello {
+  margin-bottom: 18px;
+}
+.hello h1 {
+  font-size: 30px;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+/* The home image: a tilted draft card, as on tost.one */
+.draft.float {
+  position: absolute;
+  top: 4px;
+  right: -178px;
+  width: 220px;
+  z-index: 1;
+}
+.draft {
+  display: block;
+  color: #1b1712;
+  transform: rotate(2deg);
+  background: #fffdf9;
+  border-radius: 10px;
+  box-shadow: var(--page-shadow);
+  padding: 14px 14px 12px;
+  font-size: 12px;
+}
+.draft .h {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  white-space: nowrap;
+  padding-bottom: 7px;
+  border-bottom: 2px solid #1b1712;
+  font-weight: 700;
+  font-size: 13px;
+}
+.draft .h span {
+  font:
+    500 11px / 1 "IBM Plex Mono",
+    monospace;
+  color: #807769;
+}
+.draft .l {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid #eeeae3;
+  color: #57504a;
+}
+.draft .l:last-child {
+  border-bottom: 0;
+}
+.draft .l em {
+  white-space: nowrap;
+  font:
+    500 11px / 1 "IBM Plex Mono",
+    monospace;
+  font-style: normal;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: #efebe3;
+  color: #57504a;
+}
+.draft .l em.you {
+  background: #1b1712;
+  color: #faf8f4;
+}
+.draft:hover {
+  transform: rotate(1deg);
+}
+
+/* Sprigs from tost.one's illustrations, only on home */
+.sprig {
+  position: absolute;
+  bottom: 0;
+  pointer-events: none;
+  opacity: 0.9;
+}
+.sprig.left {
+  left: 56px;
+  width: 78px;
+}
+.sprig.right {
+  right: 64px;
+  width: 110px;
+}
+:root[data-theme="dark"] .sprig {
+  opacity: 0.5;
+}
+/* Composer, Claude style: quiet box, settings below as text */
+.composer {
+  background: var(--paper);
+  border: 1px solid var(--field-line);
+  border-radius: 16px;
+  box-shadow:
+    0 1px 2px rgba(27, 23, 18, 0.04),
+    0 4px 16px rgba(27, 23, 18, 0.04);
+}
+:root[data-theme="dark"] .composer {
+  box-shadow: none;
+}
+/* Files dragged over the box, which takes them, as the window around it does. */
+.composer.dropping {
+  outline: 1.5px dashed var(--t3);
+  outline-offset: 3px;
+}
+/* Text boxes grow with their text, up to a limit where they scroll, instead of a corner to drag. */
+textarea {
+  field-sizing: content;
+  resize: none;
+}
+.composer textarea {
+  width: 100%;
+  border: 0;
+  max-height: 40vh;
+  background: transparent;
+  color: var(--ink);
+  font:
+    400 15px / 1.55 "Schibsted Grotesk",
+    sans-serif;
+  padding: 14px 16px 6px;
+  min-height: 76px;
+}
+.composer textarea:focus {
+  outline: none;
+}
+/* On Home the box stops at about eight lines and scrolls, so a long brief doesn't push the greeting and the box off
+   the middle of the window. */
+.home-col .composer textarea {
+  max-height: calc(8lh + 20px);
+}
+.composer textarea::placeholder {
+  color: var(--t3);
+}
+/* The task box's text, formatted: the same size and spacing as the plain text field it replaced. */
+.composer-text {
+  padding: 14px 16px 6px;
+}
+.composer .md-editor {
+  margin: 0;
+}
+.composer .md-editor .ProseMirror {
+  min-height: var(--text-min, 56px);
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 0;
+  border-radius: 0;
+  font:
+    400 15px / 1.55 "Schibsted Grotesk",
+    sans-serif;
+}
+.home-col .composer .md-editor .ProseMirror {
+  max-height: calc(8lh + 20px);
+}
+/* The placeholder and the text share one cell, so a placeholder that wraps makes the box taller, as the plain field
+   did, instead of running over the buttons. */
+.composer .md-body {
+  display: grid;
+}
+.composer .md-body > :not(.md-bubble) {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.composer .md-placeholder {
+  position: static;
+  font-size: 15px;
+  line-height: 1.55;
+}
+/* A blank line between paragraphs stays a blank line; a list follows its line as in the mockup, with no gap. */
+:is(.composer .md-editor .ProseMirror, .you-text) p {
+  margin: 0;
+}
+:is(.composer .md-editor .ProseMirror, .you-text) :is(p, ul, ol) + p {
+  margin-top: 1lh;
+}
+:is(.composer .md-editor .ProseMirror, .you-text) :is(ul, ol) {
+  margin: 2px 0 0;
+  padding-left: 24px;
+}
+:is(.composer .md-editor .ProseMirror, .you-text) li + li {
+  margin-top: 2px;
+}
+.composer .md-editor.readonly .ProseMirror {
+  cursor: default;
+}
+/* The message as sent, formatted: Markdown's own spacing, not the line breaks of its text. */
+.you-text {
+  white-space: normal;
+}
+.you-text > :first-child {
+  margin-top: 0;
+}
+.composer .in {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 10px;
+}
+.composer .atts {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.attached {
+  max-width: 240px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: var(--panel);
+  font-size: 13px;
+  color: var(--t2);
+}
+.attached .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--t3);
+}
+.attached .x {
+  width: 18px;
+  height: 18px;
+  margin-right: -4px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  color: var(--t3);
+  flex: none;
+}
+.attached .x:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.send .ic {
+  width: 16px;
+  height: 16px;
+}
+.pick .ic {
+  width: 13px;
+  height: 13px;
+}
+.out .ic {
+  width: 14px;
+  height: 14px;
+  color: var(--t3);
+}
+.steps .ic {
+  color: var(--t3);
+}
+.setrow > .ic {
+  color: var(--t2);
+}
+.result-row .ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.result-sent .ic {
+  flex: none;
+  color: var(--done);
+}
+.btn .ic {
+  width: 15px;
+  height: 15px;
+}
+.tbtn .ic {
+  width: 15px;
+  height: 15px;
+}
+.chk .ic {
+  margin-top: 2px;
+  color: var(--t3);
+}
+.md-bubble .ic {
+  width: 17px;
+  height: 17px;
+}
+.md-slash .ic {
+  color: var(--t2);
+}
+.field .ic {
+  width: 13px;
+  height: 13px;
+  margin-left: auto;
+  color: var(--t3);
+}
+.lock .ic {
+  width: 12px;
+  height: 12px;
+}
+.starter .ic {
+  color: var(--t3);
+}
+.search-hit .ic {
+  color: var(--t2);
+}
+.prow > .ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--t3);
+}
+.logo-btn .ic {
+  opacity: 0;
+}
+/* Larger than the sidebar's icons, so the rail doesn't look empty. Each keeps its row's height. */
+.railbtn .ic {
+  width: 20px;
+  height: 20px;
+}
+.snav a .ic,
+.snav button .ic {
+  color: var(--t3);
+}
+.links :is(a, button) .ic {
+  color: var(--t3);
+}
+.answered > button .ic {
+  color: var(--t3);
+}
+.activity li .ic {
+  width: 15px;
+  height: 15px;
+  color: var(--t3);
+}
+.msteps li b .ic {
+  width: 15px;
+  height: 15px;
+  color: var(--t3);
+}
+.attached .x .ic {
+  width: 12px;
+  height: 12px;
+  color: inherit;
+}
+.send {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--btn);
+  color: var(--on-btn);
+  display: grid;
+  place-items: center;
+}
+.under {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px 0;
+  font-size: 13px;
+  color: var(--t2);
+}
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+}
+.pick:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.pick b {
+  font-weight: 500;
+  color: var(--ink);
+}
+.model-pick {
+  max-width: 100%;
+  white-space: nowrap;
+}
+/* The AI and model for the task about to start: at the right end of the row under the task box. */
+.under .model-pick {
+  margin-left: auto;
+}
+.menu.model-menu {
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  max-height: min(var(--available-height, 80vh), 560px);
+  overflow-y: auto;
+}
+/* The full list: the model list scrolls, and the back item and the reasoning level around it stay in view. */
+.menu.model-menu.all {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.model-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.menu.model-menu.all > :not(.model-scroll) {
+  flex: none;
+}
+.menu-item.model-item {
+  height: auto;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+}
+.menu-item.model-item[data-checked] {
+  background: var(--sel);
+}
+.menu-check {
+  margin-left: auto;
+  width: 15px;
+  height: 15px;
+}
+.model-item .menu-check {
+  align-self: center;
+  flex: none;
+}
+.model-icon {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  flex: none;
+  color: var(--t2);
+}
+.model-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.model-text b {
+  font-weight: 500;
+}
+.model-d {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--t2);
+}
+.model-line {
+  margin-top: 3px;
+  font:
+    500 11px / 1.2 "IBM Plex Mono",
+    monospace;
+  color: var(--t3);
+}
+.menu-item.model-more,
+.menu-item.model-back {
+  color: var(--t2);
+}
+.menu-item.model-more[data-highlighted],
+.menu-item.model-back[data-highlighted] {
+  color: var(--ink);
+}
+/* The reasoning level: a row of choices that wraps when a language needs the room. */
+.model-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 2px 4px 4px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--panel);
+}
+.model-level {
+  flex: 1 0 auto;
+  padding: 5px 8px;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--t2);
+  cursor: default;
+  outline: none;
+}
+.model-level[data-highlighted] {
+  background: var(--hover);
+}
+.model-level[data-checked] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+/* Needs you: a quiet panel, like Claude's notices */
+.notice {
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 16px 18px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 16px;
+  align-items: center;
+  margin-top: 30px;
+}
+.notice .k {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--need);
+  grid-column: 1 / -1;
+}
+.notice b {
+  font-weight: 600;
+  font-size: 15px;
+}
+.notice p {
+  color: var(--t2);
+  font-size: 14px;
+}
+
+/* Status tag, from tost.one: small mono label, ink when it's on you */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--t2);
+  font:
+    500 11px / 1 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
+  white-space: nowrap;
+  flex: none;
+}
+.tag.mine {
+  background: var(--ink);
+  color: var(--canvas);
+}
+/* Three dots that pulse one after the other while a task runs. */
+.pulse {
+  display: inline-flex;
+  gap: 3px;
+  flex: none;
+}
+.tag .pulse {
+  margin-right: 6px;
+}
+
+.pulse i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.pulse i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.pulse i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes pulse {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse i {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+.working {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 4px 10px;
+  font-size: 14px;
+  color: var(--ink);
+}
+/* Plain rows separated by hairlines */
+.sec {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 40px 0 6px;
+  font-size: 14px;
+  color: var(--t3);
+}
+.sec a:hover {
+  color: var(--ink);
+}
+.item {
+  display: block;
+  padding: 13px 2px;
+  border-bottom: 1px solid var(--line-2);
+}
+.item .ttl {
+  flex: 1;
+  font-size: 15px;
+}
+.item:hover .ttl {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+.item .r1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.item .when {
+  font-size: 13px;
+  color: var(--t3);
+  white-space: nowrap;
+}
+.item .when.now {
+  color: var(--ink);
+}
+/* A task in the home's Drafts: its name and project open it, and Start sits at the end of the row. */
+.item.todo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 2px;
+}
+.item.todo .ttl {
+  flex: 0 1 auto;
+}
+.search-hit .where {
+  max-width: 35%;
+  font-size: 13px;
+}
+.item.todo .where {
+  flex: 0 1000 auto;
+  min-width: 0;
+  font-size: 14px;
+}
+.item.todo:hover .ttl {
+  text-decoration: none;
+}
+.item.todo .open:hover .ttl {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+.item.todo .btn {
+  height: 30px;
+}
+.outs {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.out {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 13px;
+  color: var(--t2);
+  background: var(--paper);
+}
+
+/* ===== Task ===== */
+.task {
+  --panel-w: clamp(200px, 30%, 292px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--panel-w);
+  flex: 1;
+  min-height: 0;
+}
+.task .mid {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.task .col,
+.qe .col {
+  padding-top: 24px;
+  padding-bottom: 24px;
+}
+.you {
+  margin-left: auto;
+  max-width: 78%;
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 11px 15px;
+  font-size: 15px;
+  /* The user's own line breaks and blank lines, as typed or pasted. */
+  white-space: pre-wrap;
+  /* A long link or word with no spaces breaks inside the bubble, where it would run over the task's panel. */
+  overflow-wrap: anywhere;
+}
+.you .outs {
+  margin-top: 10px;
+}
+.composer .toolong {
+  padding: 0 14px 12px;
+  font-size: 13px;
+  color: var(--t2);
+}
+.steps {
+  margin: 26px 0 0;
+  display: grid;
+  gap: 9px;
+  font-size: 15px;
+  color: var(--t2);
+}
+.steps div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.steps .now {
+  color: var(--ink);
+}
+.steps .now .tm {
+  color: var(--t3);
+  font-size: 13px;
+}
+.artifact {
+  container-type: inline-size;
+  margin-top: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.artifact .head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 14px;
+}
+.check-h b {
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+.summary b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.lv b {
+  font-size: 15px;
+  font-weight: 700;
+}
+.acct b {
+  font-weight: 500;
+  font-size: 15px;
+  color: var(--ink);
+  display: block;
+}
+.opt b {
+  display: block;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+}
+.msteps li b {
+  font-weight: 500;
+  font-size: 14px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.changes li b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.artifact .head b {
+  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pfoot .tbtn {
+  font-size: 13px;
+}
+.artifact .head .tbtn {
+  flex: none;
+  white-space: nowrap;
+}
+.artifact .head .t3 {
+  font-size: 13px;
+}
+/* In a narrow column the file's name keeps the room, and the buttons keep only their icons (their names stay in the
+   tooltip and for screen readers). */
+@container (max-width: 460px) {
+  .artifact .head .tbtn .lbl {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.page {
+  margin: 0 14px;
+  background: var(--paper);
+  border-radius: 6px 6px 0 0;
+  box-shadow: var(--page-shadow);
+  padding: 26px 40px 6px;
+  height: 170px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 70%, transparent);
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+/* Only Markdown takes the app's ink: a Word page is white in both themes and keeps the document's own colours. */
+.pv-md p {
+  color: var(--ink);
+}
+/* Above the conversation, so a preview scrolling under the fade can't draw over it. */
+.foot {
+  padding: 0 32px 16px;
+  position: relative;
+  z-index: 1;
+}
+.foot::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -24px;
+  height: 24px;
+  background: linear-gradient(transparent, var(--canvas));
+  pointer-events: none;
+}
+/* The footer's own padding is the gutter, so its column can take the full width up to 720px. */
+.foot .col {
+  padding: 0;
+  width: min(720px, 100%);
+}
+.asking {
+  overflow: hidden;
+}
+.asking .q {
+  padding: 14px 16px 10px;
+  font-size: 15px;
+}
+.asking .q span {
+  display: block;
+  font-size: 13px;
+  color: var(--t3);
+  margin-bottom: 3px;
+}
+.asking .o {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line-2);
+  font-size: 15px;
+}
+.asking .o:hover {
+  background: var(--hover);
+}
+/* The answer already picked, when the user steps back through a round. */
+.asking .o.on {
+  background: var(--hover);
+  font-weight: 500;
+}
+.seg .n,
+.gh .n {
+  color: var(--t3);
+  font-weight: 400;
+}
+.tbl .n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.asking .o .n {
+  width: 18px;
+  color: var(--t3);
+  font-size: 13px;
+}
+/* The count of a round, with the arrows that step through it at the card's top right. */
+.asking .q .qnav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: -6px -8px 3px 0;
+}
+.pcard .meta .grow {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.asking .q .qnav .grow {
+  margin: 0;
+}
+.iconbtn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.asking .q .qnav .iconbtn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.approve .acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 16px 14px;
+}
+/* Turning the change down altogether: a quiet button on the left, apart from the two ways of saving it. */
+.approve .acts .discard {
+  height: 32px;
+  margin-right: auto;
+}
+/* Under a replaced file's name: the kept copy, on the file's own second line, so the row stays two lines tall. */
+.fileline .kept {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+.fileline .grow:has(.kept) {
+  padding-right: 4px;
+}
+.asking .o.own {
+  color: var(--t3);
+}
+/* A question that takes several answers: a box to tick where a single-answer question has its number. */
+.asking .ticks {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.asking .o.many {
+  align-items: flex-start;
+  cursor: pointer;
+}
+.asking .o .tick {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 3px 1px 0;
+  accent-color: var(--btn);
+  cursor: pointer;
+}
+/* The whole row shows the keyboard's place, since the row is what a click or Space ticks. */
+:root[data-keys] .asking .o .tick:focus-visible {
+  outline: none;
+}
+:root[data-keys] .asking .o.many:has(.tick:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+/* The keys, beside the send button, only while the keyboard is on one of the boxes. */
+.asking .keys {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  margin-right: 6px;
+  font-size: 12px;
+  color: var(--t3);
+  white-space: nowrap;
+}
+:root[data-keys] .asking:has(.tick:focus-visible) .keys {
+  display: inline-flex;
+}
+.asking .keys kbd {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--t2);
+  font:
+    500 11px / 1.2 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
+}
+.asking .keys kbd + kbd {
+  margin-left: -2px;
+}
+.asking .keys .ksep {
+  color: var(--line);
+}
+/* The side panels float as a card, like the composer, so no line runs up against the top bar. The card is as tall as
+   what it lists. The page runs under it to the window's edge, so its scrollbar sits there and not beside the card. */
+:is(.task, .qe) > .mid {
+  grid-area: 1 / 1 / 2 / -1;
+}
+/* The columns reach the bottom of the window, so an empty one is a drop target along its whole height. */
+.board-page > .scroll {
+  display: flex;
+  flex-direction: column;
+}
+:is(.task, .qe) > .mid > .scroll {
+  display: flex;
+  flex-direction: column;
+  padding-right: var(--panel-w);
+}
+:is(.task, .qe) > .mid > .scroll > .col {
+  flex: none;
+}
+/* The composer stays at the window's bottom, over the page scrolling under it, so the scrollbar runs to the bottom. */
+.scroll > .foot {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  background: var(--canvas);
+}
+/* The side panel with the "Report this result" row under it. */
+.side-col {
+  grid-area: 1 / 2;
+  z-index: 2;
+  align-self: start;
+  max-height: calc(100% - 16px);
+  margin: 0 14px 16px 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.rp,
+.wc {
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+  overflow: hidden;
+}
+.rp {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.rp .body {
+  padding: 6px 16px 16px;
+  overflow: auto;
+}
+.setrow:last-child {
+  border-bottom: 0;
+}
+/* The card's padding is the space under the last row, as on its sides, rather than added to the row's own. */
+.rp .body > .setrow:last-child {
+  padding-bottom: 0;
+}
+/* "Show all" under a long list of files, lined up with the file names' icons. */
+.rp .more-files {
+  margin: 2px 0 0 -10px;
+}
+.result-attach input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.jobmodal .outfield .ic {
+  color: var(--t2);
+}
+.msg-tools .iconbtn .ic {
+  width: 15px;
+  height: 15px;
+}
+.logo-btn:is(:hover, :focus-visible) .ic {
+  opacity: 1;
+}
+.side .search-hit .ic {
+  width: 16px;
+  height: 16px;
+}
+.snav .off .ic {
+  color: var(--t3);
+}
+.toast.saved > .ic {
+  color: var(--t2);
+}
+.links :is(a, button) .grow + .ic {
+  width: 14px;
+  height: 14px;
+}
+.activity li:has(.note) .ic {
+  margin-top: 2px;
+}
+.rp h3 {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t3);
+  margin: 14px 0 8px;
+}
+/* The profile: a narrow form, like setup's. */
+.profile {
+  display: grid;
+  gap: 18px;
+  max-width: 560px;
+  padding-top: 72px;
+  padding-bottom: 48px;
+}
+.input.area {
+  height: auto;
+  padding: 9px 11px;
+  font: inherit;
+  line-height: 1.5;
+  min-height: calc(5lh + 20px);
+  max-height: 50vh;
+}
+/* An empty list says so in a box of its own, so it can't be read as another heading. */
+.empty {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--t3);
+}
+.fileline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 6px;
+  border-radius: 8px;
+  margin: 0 -6px;
+}
+.fileline:has(button):hover {
+  background: var(--hover);
+}
+/* The file's name in the side panel: a click shows it in the preview card. */
+.fileline .pick-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  text-align: left;
+}
+.thumb {
+  width: 30px;
+  height: 38px;
+  flex: none;
+  background: var(--paper);
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 1px 2px rgba(0, 0, 0, 0.05);
+  padding: 6px 5px;
+  display: grid;
+  gap: 3px;
+  align-content: start;
+}
+.thumb i {
+  display: block;
+  height: 2px;
+  background: var(--line);
+  border-radius: 1px;
+}
+.thumb i:first-child {
+  background: var(--t3);
+  width: 70%;
+}
+.thumb.brief {
+  position: relative;
+  background: var(--canvas);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.dots i {
+  width: 22px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+  display: block;
+}
+.thumb.brief i {
+  background: var(--line);
+}
+.thumb.brief i:first-child {
+  background: var(--t3);
+  opacity: 0.5;
+}
+.thumb.brief::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 9px;
+  height: 9px;
+  background: linear-gradient(135deg, var(--line) 50%, var(--canvas) 50%);
+  border-top-left-radius: 2px;
+}
+.thumb.sheet {
+  padding: 4px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+}
+.thumb.sheet i,
+.thumb.sheet i:first-child {
+  height: 4px;
+  width: auto;
+  background: var(--line);
+}
+.fileline .nm {
+  font-size: 14px;
+}
+.fileline .sb {
+  font-size: 12px;
+  color: var(--t3);
+}
+
+.setrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-2);
+}
+.setrow .k {
+  display: block;
+  font-size: 14px;
+}
+.setrow .v {
+  display: block;
+  font-size: 12px;
+  color: var(--t3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.setrow .act {
+  font-size: 13px;
+  color: var(--t2);
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+/* A path cut at its start, so the last folder's name always shows. The path inside still reads left to right. */
+.setrow .v.path {
+  direction: rtl;
+  text-align: left;
+}
+/* The project's folder, when it isn't where the project expects it. */
+.setrow .v.gone {
+  color: var(--need);
+}
+/* The project's AI when it isn't on offer: the whole sentence, since it says what runs instead. */
+.project-ai .v.gone {
+  white-space: normal;
+}
+.setrow .act:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+/* A row that is one button, such as the project's instructions. */
+.setrow.press {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line-2);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.chk .act {
+  font-size: 13px;
+  color: var(--t2);
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.setrow.press:hover .act {
+  background: var(--hover);
+  color: var(--ink);
+}
+/* ===== Board, Craft style list ===== */
+/* The title sits where the Projects and Jobs titles do: 28px below the bar, 40px in with the board's 8px. */
+.bhead {
+  padding: 28px 32px 18px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--panel);
+  margin-left: auto;
+}
+.seg a {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--t2);
+}
+.seg a.on {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: var(--raised);
+}
+.bhead h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+/* The whole width of the page, with its title and rows 40px in, where the Projects and Jobs pages have theirs. */
+.board-wrap {
+  width: 100%;
+  padding: 0 8px;
+}
+.thead,
+.brow {
+  display: grid;
+  grid-template-columns: 46px 1fr 170px 90px 24px;
+  gap: 14px;
+  align-items: center;
+  padding: 0 32px;
+}
+.thead {
+  height: 36px;
+  font-size: 13px;
+  color: var(--t3);
+  margin: 0 20px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line-2);
+}
+.gh {
+  padding: 18px 32px 6px;
+  font-size: 14px;
+  color: var(--t3);
+}
+.board-wrap {
+  padding-bottom: 24px;
+}
+.brow {
+  min-height: 62px;
+  padding-top: 9px;
+  padding-bottom: 9px;
+  margin: 0 20px;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: 10px;
+}
+.brow:hover {
+  background: var(--hover);
+}
+.brow.sel {
+  background: var(--sel);
+}
+.brow .thumb {
+  width: 34px;
+  height: 42px;
+}
+.brow .nm {
+  font-size: 15px;
+}
+.brow .sn {
+  font-size: 13px;
+  color: var(--t3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.brow .c {
+  font-size: 14px;
+  color: var(--t2);
+}
+.brow .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+/* The board: its page, and the selected task's panel as a sidebar on the right, beside the page and never over it. */
+.main.board {
+  flex-direction: row;
+}
+.board-page {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.board-wrap.wide {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.bhead {
+  flex-wrap: wrap;
+}
+.seg label > span:hover {
+  color: var(--ink);
+}
+.choice span.on {
+  background: var(--btn);
+  color: var(--on-btn);
+  box-shadow: none;
+}
+.seg label > span.on {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: var(--raised);
+}
+.top .iconbtn.on {
+  background: var(--paper);
+  box-shadow: var(--raised);
+  color: var(--ink);
+}
+h2.gh {
+  margin: 0;
+  font-weight: 400;
+}
+.board-empty {
+  padding: 8px 32px;
+  font-size: 14px;
+}
+/* A row is one button under its content, so the whole row opens the side panel, and the buttons it answers in place
+   with sit above it. */
+.brow,
+.bcard {
+  position: relative;
+}
+.brow .hit,
+.bcard .hit {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  cursor: pointer;
+}
+.bcard .hit[draggable="true"] {
+  cursor: grab;
+}
+.board .more:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.board .rename {
+  min-width: 0;
+  width: 100%;
+  height: 26px;
+  padding: 0 6px;
+  margin-left: -7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+  font: inherit;
+  color: var(--ink);
+}
+.brow .rename {
+  font-size: 15px;
+}
+.bcard .rename {
+  font-size: 14px;
+  font-weight: 500;
+}
+.brow .main-c {
+  min-width: 0;
+}
+.brow .nm {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.brow .sn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+.brow .c {
+  min-width: 0;
+}
+.brow .actions .btn,
+.bcard .actions .btn {
+  height: 28px;
+  padding: 0 11px;
+}
+.board-list .older,
+.bcol .older {
+  margin: 4px 0 0 20px;
+}
+.bcol .older {
+  margin: 2px 0 0;
+}
+/* A narrow board leaves out the project column; the side panel names the project. Below 640px the task column
+   couldn't hold an approval's widest button beside it. */
+.board-list {
+  container-type: inline-size;
+}
+@container (max-width: 640px) {
+  .board-list :is(.thead, .brow) {
+    grid-template-columns: 40px 1fr 56px 24px;
+  }
+  .board-list .bproj {
+    display: none;
+  }
+}
+/* A wider list gains columns: from 1180px the files a task made, and from 1480px the skill and the AI it was made with.
+   Once the files have their column, a finished task's line says what the AI answered instead of naming them. */
+.board-list :is(.thead, .brow) :is(.bfiles, .bwith),
+.brow .s-says {
+  display: none;
+}
+.brow :is(.bfiles, .bwith) {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.bfiles .bf {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.brow .bfiles .bf > .ic {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--t3);
+  /* The icon's mask would take the click meant for the row under it. */
+  pointer-events: none;
+}
+.bfiles .more-n {
+  flex: none;
+}
+.bfiles .more-n,
+.bwith .ai {
+  color: var(--t3);
+}
+.brow .bwith .truncate {
+  display: block;
+}
+@container (min-width: 1180px) {
+  .board-list :is(.thead, .brow) {
+    grid-template-columns: 46px minmax(0, 2.3fr) minmax(0, 1.3fr) minmax(0, 0.9fr) 96px 24px;
+  }
+  .board-list :is(.thead, .brow) .bfiles,
+  .brow .s-says {
+    display: block;
+  }
+  .brow .s-says + .s-line {
+    display: none;
+  }
+}
+@container (min-width: 1480px) {
+  .board-list :is(.thead, .brow) {
+    grid-template-columns: 46px minmax(0, 2.2fr) minmax(0, 1.25fr) minmax(0, 0.8fr) minmax(0, 1fr) 96px 24px;
+  }
+  .board-list :is(.thead, .brow) .bwith {
+    display: block;
+  }
+}
+
+/* The columns: a lane per status, scrolling sideways when they don't fit. */
+.bcols {
+  display: flex;
+  gap: 12px;
+  padding: 0 32px 24px;
+  overflow-x: auto;
+}
+/* Every lane is as tall as the tallest, and at least as the board, so its whole height takes a drop. */
+.board-wrap.wide .bcols {
+  flex: 1 0 auto;
+  align-items: stretch;
+}
+/* The lanes share the width, down to a size a card still reads at, and then the row scrolls. */
+.bcol {
+  flex: 1 0 184px;
+  max-width: 300px;
+  min-height: 140px;
+  padding: 2px 8px 10px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel) 60%, transparent);
+  border: 1px dashed transparent;
+  transition:
+    border-color 120ms,
+    background-color 120ms;
+}
+.bcol .gh {
+  display: flex;
+  gap: 6px;
+  padding: 10px 6px 8px;
+}
+/* While a card is dragged, the column that takes it says so, and lights up under the pointer. */
+.bcol.can-drop {
+  border-color: var(--t3);
+}
+.bcol.over {
+  background: var(--sel);
+}
+.bempty {
+  margin: 0;
+  padding: 4px 6px 8px;
+  font-size: 13px;
+}
+.bcard {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.bcard:hover {
+  border-color: var(--t3);
+}
+.bcard.sel {
+  border-color: var(--ink);
+}
+/* Only the cards a drag does something with show a grip, under the pointer. */
+.bcard.movable {
+  position: relative;
+}
+.bcard.movable::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  right: 8px;
+  width: 8px;
+  height: 14px;
+  background-image: radial-gradient(circle, var(--t3) 1.2px, transparent 1.4px);
+  background-size: 4px 4.7px;
+  opacity: 0;
+  pointer-events: none;
+}
+.bcard.movable:hover::after {
+  opacity: 1;
+}
+/* A running card is busy: it sits flatter, without the hover that suggests picking it up. */
+/* A running card: a dashed outline clear enough to see on the column, darker under the pointer. */
+.bcard.busy {
+  background: transparent;
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--t3) 60%, transparent);
+}
+.bcard.busy:hover {
+  border-color: var(--t3);
+}
+.bcard.busy.sel {
+  border-color: var(--ink);
+}
+.bcard.lifted {
+  opacity: 0.45;
+}
+.bcard .nm {
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.bcard .sn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 13px;
+  color: var(--t3);
+}
+.bcard .clip {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.bcard .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+}
+.bcard .meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  font-size: 12px;
+}
+/* The … takes no room of its own: it sits at the end of the line, past the date. */
+.bcard .meta .more {
+  margin: -4px -6px -4px -4px;
+}
+
+/* The side panel: a sidebar on the right, as the left one is, with a head, a body that scrolls and the buttons at
+   the foot. */
+.bpanel {
+  flex: none;
+  width: clamp(260px, 30%, 340px);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--side);
+  border-left: 1px solid var(--line-2);
+}
+.bpanel .body {
+  flex: 1;
+  min-height: 0;
+  padding: 2px 16px 16px;
+  overflow: auto;
+}
+.bpanel h3 {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t3);
+  margin: 14px 0 8px;
+}
+/* The head lines up with the page's top bar, and drags the window as it does. */
+.bpanel .head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 44px;
+  padding: 10px 10px 4px 16px;
+  -webkit-app-region: drag;
+}
+.snav a,
+.snav button,
+.snav .off {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--t2);
+  text-align: left;
+  white-space: nowrap;
+}
+.md-bubble button {
+  width: 32px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #f3efe8;
+  cursor: pointer;
+}
+.links button {
+  width: 100%;
+  text-align: left;
+}
+.ftabs button {
+  flex: none;
+  max-width: 200px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: var(--t2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.answered > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  color: var(--t2);
+  cursor: pointer;
+}
+.top button,
+.top a {
+  -webkit-app-region: no-drag;
+}
+/* A label never breaks inside its button: in a narrow window the buttons wrap instead. */
+.approve .acts > button {
+  white-space: nowrap;
+}
+.side .chrome button {
+  -webkit-app-region: no-drag;
+}
+.lv input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+/* The radio stays in the page for the keyboard and screen readers; the card shows the choice. */
+label.opt input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.bpanel .head button,
+.bpanel .head input {
+  -webkit-app-region: no-drag;
+}
+.bpanel .head b {
+  padding-top: 3px;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.msg-tools .iconbtn {
+  width: 28px;
+  height: 28px;
+}
+.bpanel .head .iconbtn {
+  width: 24px;
+  height: 24px;
+}
+.bpanel .bmeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--t2);
+}
+.bpanel .bbrief {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The buttons stack, the one that acts on the task first, so neither is cut in a narrow card. */
+.bpanel .foot2 {
+  flex: none;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: stretch;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line-2);
+}
+.bpanel .foot2 .btn {
+  justify-content: center;
+}
+/* A question in the panel: its options stacked full width, so a long one wraps instead of being cut. */
+.bask {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 14px;
+}
+.bask .bwait {
+  margin: 0;
+}
+.bask-opts {
+  display: grid;
+  gap: 6px;
+}
+.bask-opt {
+  height: auto;
+  min-height: 32px;
+  padding: 6px 12px;
+  white-space: normal;
+  text-align: left;
+}
+/* What the task waits for, above the brief, so the buttons below say what they answer. */
+.bpanel .bwait {
+  margin: 4px 0 14px;
+  font-size: 14px;
+  font-weight: 500;
+}
+/* The display menu's heading and its note on the order. */
+.menu-label {
+  padding: 6px 10px 4px;
+  font-size: 13px;
+  color: var(--t3);
+}
+.menu-note {
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--t3);
+}
+.menu-item[data-disabled] {
+  opacity: 0.45;
+}
+/* Save for later, beside the send button: a quiet word, as the brief isn't sent. */
+.composer .later {
+  height: 32px;
+}
+.composer .later:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* A task saved for later, open to change: the home's task box at the same height as on Home, under a line saying so.
+   The line and its margin are 33px; on Home the greeting above the box is 84px. */
+.draft-col {
+  padding-top: max(40px, calc(50vh - 186px + 84px - 33px));
+}
+.draft-note {
+  margin: 0 4px 12px;
+  font-size: 14px;
+}
+.reviewed-row {
+  justify-content: flex-end;
+}
+
+/* ===== Wide pages (projects, skills, jobs, settings) =====
+   Every page starts at the left of the main area, so titles line up whatever the view and the window's width. */
+.wcol {
+  max-width: 1040px;
+  padding: 28px 40px 64px;
+}
+.phead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.phead h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.phead p {
+  color: var(--t3);
+  font-size: 14px;
+}
+
+/* Projects */
+/* Two cards a row, one when the window is too narrow for two. */
+.pgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(280px, calc(50% - 7px)), 1fr));
+  gap: 14px;
+}
+/* A long last result shortens with "…" instead of widening the card past its column. */
+.pcard {
+  position: relative;
+  min-width: 0;
+  border-radius: 14px;
+  background: var(--panel);
+}
+.pcard:hover {
+  box-shadow: 0 0 0 1px var(--line);
+}
+/* The card is a div holding the open button and the … button, which can't nest. */
+.pcard .open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  width: 100%;
+  padding: 18px 18px 16px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.item.todo .open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 0;
+  text-align: left;
+}
+.pcard div.open {
+  cursor: default;
+}
+.pcard:hover .more,
+.pcard .more:focus-visible {
+  opacity: 1;
+}
+.pcard .more:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.pcard h3 {
+  padding-right: 30px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.pcard .rename,
+.proj .rename {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--canvas);
+  font: inherit;
+  color: var(--ink);
+}
+/* A description edited in place: the same field, at the size of the text it replaces. */
+.describe {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--canvas);
+  font: inherit;
+  color: var(--ink);
+}
+.pcard .describe {
+  margin-right: 30px;
+  font-size: 14px;
+}
+.proj .describe {
+  width: 100%;
+  height: 34px;
+  margin-bottom: 22px;
+}
+.pcard .rename {
+  margin-right: 30px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.proj .rename {
+  width: 100%;
+  height: 44px;
+  margin-bottom: 4px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+/* A task's title renamed in the project's list: the row's text, in a field the row's width. */
+.proj .item .rename {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 28px;
+  margin: -3px 0 -3px -7px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.bpanel .head .rename {
+  flex: 1;
+  margin-left: -7px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.pcard p {
+  font-size: 14px;
+  color: var(--t2);
+}
+.pcard .meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--t3);
+}
+.pcard .tag:not(.mine) {
+  background: var(--paper);
+}
+.pcard .meta > :not(.grow) {
+  flex: none;
+  white-space: nowrap;
+}
+.pcard.new {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  align-content: center;
+  justify-items: start;
+}
+
+/* One project: Claude-style page with a side column, which goes under the tasks in a small window. */
+.scroll:has(> .proj) {
+  container-type: inline-size;
+}
+.proj {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 48px;
+  max-width: 1080px;
+  padding: 32px 40px 64px;
+}
+@container (max-width: 700px) {
+  .proj {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    padding-inline: 28px;
+  }
+}
+.proj h1 {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin-bottom: 4px;
+}
+.proj .lede {
+  color: var(--t2);
+  margin-bottom: 22px;
+}
+.outputs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.ocard {
+  display: grid;
+  gap: 8px;
+}
+.ocard .pv {
+  height: 118px;
+  border-radius: 10px;
+  background: var(--panel);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.ocard .pv .mini {
+  width: 74%;
+  height: 92px;
+  margin-top: 26px;
+  background: var(--paper);
+  border-radius: 4px 4px 0 0;
+  box-shadow: var(--page-shadow);
+  padding: 10px 10px 0;
+  display: grid;
+  gap: 5px;
+  align-content: start;
+}
+.ocard .pv .mini i {
+  display: block;
+  height: 3px;
+  background: var(--line);
+  border-radius: 2px;
+}
+.ocard .pv .mini i:first-child {
+  width: 60%;
+  background: var(--t3);
+}
+.ocard .pv .mini.sheet {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+}
+.ocard .pv .mini.sheet i {
+  height: 7px;
+  width: auto;
+  background: var(--line-2);
+}
+.ocard .nm {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ocard .sb {
+  font-size: 12px;
+  color: var(--t3);
+  margin-top: -6px;
+}
+.sidecol h3 {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t3);
+  margin: 6px 0 4px;
+}
+
+/* Done task: check against the brief */
+.check-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 28px 0 4px;
+}
+.chk {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  gap: 10px;
+  align-items: start;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-2);
+  font-size: 15px;
+}
+.chk .ic.ok {
+  color: var(--ink);
+}
+.chk .sub {
+  display: block;
+  font-size: 13px;
+  color: var(--t3);
+}
+.chk .act:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.grp-k {
+  font-size: 13px;
+  color: var(--t3);
+  margin: 18px 0 2px;
+}
+/* File names stay on one line: long ones are cut, and a row too wide for the card scrolls sideways. */
+/* Tabs that don't fit fade out at the edge where more of them are hidden, instead of being cut off mid-word. The fades
+   follow the scroll position; a strip that fits has no scroll timeline, so the animation and its fades stay off. */
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes ftabs-fade {
+  from {
+    --fade-start: 0px;
+    --fade-end: 40px;
+  }
+  15% {
+    --fade-start: 40px;
+  }
+  85% {
+    --fade-end: 40px;
+  }
+  to {
+    --fade-start: 40px;
+    --fade-end: 0px;
+  }
+}
+.ftabs {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-start),
+    #000 calc(100% - var(--fade-end)),
+    transparent
+  );
+  animation: ftabs-fade linear both;
+  animation-timeline: scroll(self inline);
+}
+.ftabs a {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  color: var(--t2);
+}
+.ftabs a.on {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--raised);
+}
+
+/* Quick edit: one panel lists what changed. 360px while it lists files; the change cards will need the mockup's 440px. */
+.qe {
+  --panel-w: clamp(200px, 30%, 360px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--panel-w);
+  flex: 1;
+  min-height: 0;
+}
+.qe .mid {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.agent {
+  font-size: 15px;
+  line-height: 1.6;
+  margin-top: 22px;
+}
+.agent p,
+.agent ul,
+.agent ol,
+.agent blockquote,
+.agent pre {
+  margin: 0 0 10px;
+}
+.agent > :last-child {
+  margin-bottom: 0;
+}
+.agent ul,
+.agent ol {
+  padding-left: 22px;
+}
+.msteps li {
+  padding: 9px 10px;
+  border-radius: 8px;
+  display: grid;
+  gap: 1px;
+}
+.changes li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-2);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--t2);
+}
+.activity li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--t2);
+}
+.agent li + li {
+  margin-top: 4px;
+}
+/* What a task failed on: a message may list files, one to a line, and a long path wraps instead of widening the page. */
+.agent.failure,
+.agent > .failure {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The way to fix it, under the message of a task that failed. */
+.fail-acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+/* Tables in a message, now that a "take stock" answer comes in the chat. Wide ones scroll sideways. */
+.agent table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.agent th,
+.agent td {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line-2);
+  text-align: left;
+  vertical-align: top;
+}
+.agent th {
+  font-weight: 600;
+  color: var(--t2);
+  border-bottom-color: var(--line);
+}
+.tbl td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line-2);
+}
+.pv-table td {
+  white-space: nowrap;
+}
+.md-editor .ProseMirror td {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.agent tr:last-child td {
+  border-bottom: 0;
+}
+.agent h1,
+.agent h2,
+.agent h3,
+.agent h4 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 16px 0 6px;
+}
+.agent code {
+  font:
+    500 13px / 1 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
+}
+.agent blockquote {
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+  color: var(--t2);
+}
+.wc {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.wc .head {
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line-2);
+}
+.wc .head b {
+  font-weight: 600;
+}
+.wc .body {
+  flex: 1;
+  overflow: auto;
+  padding: 4px 16px 16px;
+}
+.wc .foot2 {
+  flex: none;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.chg {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-2);
+  display: grid;
+  gap: 7px;
+  justify-items: start;
+}
+.chg .ba,
+.chg .why {
+  justify-self: stretch;
+}
+.chg .ba {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.chg .why {
+  font-size: 13px;
+  color: var(--t3);
+}
+.chg .acts {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.chg.done {
+  opacity: 0.5;
+}
+.chg.open {
+  padding-left: 12px;
+  margin: 6px -4px;
+  padding-right: 10px;
+  border-radius: 10px;
+  background: var(--panel);
+  border-bottom: 0;
+}
+del {
+  color: #9b2c1f;
+  text-decoration-thickness: 1px;
+}
+ins {
+  text-decoration: none;
+  background: rgba(79, 114, 50, 0.14);
+  border-radius: 3px;
+  padding: 0 2px;
+}
+:root[data-theme="dark"] del {
+  color: #f0998d;
+}
+:root[data-theme="dark"] ins {
+  background: rgba(157, 187, 124, 0.22);
+}
+.alts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-top: 8px;
+}
+.tbl th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--t3);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.tbl tr.tot td {
+  font-weight: 600;
+  border-bottom: 0;
+}
+.wc h3 {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t3);
+  margin: 16px 0 6px;
+}
+
+/* Skills */
+/* In a small window the side column goes under the editor, so the editor keeps the width. */
+.main:has(> .skills) {
+  container-type: inline-size;
+}
+.skills {
+  display: grid;
+  /* The editor keeps most of the room in a small window: the list and the side column give way first. At 1024 px the
+     side column still fits its button on one line. */
+  grid-template-columns: clamp(170px, 20vw, 240px) minmax(0, 1fr) clamp(190px, 23vw, 260px);
+  flex: 1;
+  min-height: 0;
+}
+@container (max-width: 760px) {
+  .skills {
+    grid-template-columns: clamp(150px, 26%, 200px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .skills > .slist {
+    grid-row: 1 / span 2;
+  }
+  .skills > .smeta {
+    grid-column: 2;
+    max-height: 32vh;
+    border-left: 0;
+    border-top: 1px solid var(--line-2);
+  }
+}
+.slist {
+  border-right: 1px solid var(--line-2);
+  overflow: auto;
+  padding: 6px 10px 16px;
+}
+.slist .sitem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.slist .sitem:hover {
+  background: var(--hover);
+}
+.slist .sitem.on {
+  background: var(--paper);
+  box-shadow: var(--raised);
+  font-weight: 500;
+}
+/* Each row holds the open button and the … button, as Recent's do. */
+.slist .sitem .open {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* In a narrow window the button goes under the name rather than squeezing it to a few letters. At 1024 px, Save still
+   fits beside the name. */
+.editor > .row:first-child {
+  flex-wrap: wrap;
+}
+.editor .title-input {
+  min-width: min(100%, 140px);
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  padding: 2px 8px;
+  /* Pulled out on the left only, to line the text up with the rest; a long name ends in … before the buttons. */
+  margin: 0 0 0 -8px;
+  text-overflow: ellipsis;
+  border-radius: 8px;
+}
+.editor .title-input:hover,
+.editor .title-input:focus {
+  background: var(--hover);
+  outline: none;
+}
+.editor textarea.editable {
+  display: block;
+  width: calc(100% + 16px);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.7;
+  /* No limit: the page scrolls, as a document would. */
+  min-height: 2lh;
+}
+/* A skill's steps, edited formatted, like a page in Word: no box, just the text with a few formatting buttons. */
+.md-editor {
+  margin: 0 -8px;
+}
+/* The formatting bubble over selected text: dark, like the menus people know from Notes and Notion. */
+.md-bubble {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, calc(-100% - 8px));
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: var(--bubble);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+.md-bubble.below {
+  transform: translate(-50%, 8px);
+}
+.md-bubble button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.md-bubble button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.18);
+}
+.md-body {
+  position: relative;
+}
+.md-placeholder {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  right: 8px;
+  color: var(--t3);
+  pointer-events: none;
+}
+/* Where headings and lists come from, a line under the placeholder and fainter than it. */
+.md-placeholder-hint {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+}
+/* The slash menu: the app's menu, under the "/" or over it when there's no room below. */
+.md-slash {
+  position: absolute;
+  z-index: 3;
+  transform: translateY(6px);
+}
+.md-slash.above {
+  transform: translateY(calc(-100% - 6px));
+}
+.md-slash .menu-item:hover {
+  background: var(--hover);
+}
+.md-editor .ProseMirror {
+  min-height: 10lh;
+  padding: 6px 8px;
+  border-radius: 8px;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+.pv-md > :first-child {
+  margin-top: 0;
+}
+.worked-body > :first-child {
+  margin-top: 8px;
+}
+.md-editor .ProseMirror > :first-child {
+  margin-top: 0;
+}
+.smeta p {
+  font-size: 14px;
+  color: var(--t2);
+}
+.jempty p {
+  margin: 4px 0 0;
+  color: var(--t2);
+  font-size: 14px;
+}
+.about p {
+  color: var(--t2);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.legal p,
+.legal ul {
+  margin: 0 0 10px;
+}
+.dbg p {
+  margin: 0;
+}
+.dbg-strip p {
+  margin: 6px 0 0;
+}
+.sbody > p,
+.sbody > section > p {
+  color: var(--t3);
+  margin-bottom: 18px;
+}
+.legal h1 + p {
+  color: var(--t3);
+  font-size: 14px;
+}
+.legal ul {
+  padding-left: 20px;
+}
+.answered ol {
+  display: grid;
+  gap: 12px;
+  margin: 8px 0 0 7px;
+  padding: 2px 0 2px 19px;
+  border-left: 2px solid var(--line);
+  list-style: none;
+}
+/* The activity log shares the answered round's line; its entries are single lines with the action's icon. */
+.activity ol {
+  gap: 6px;
+}
+.dbg pre {
+  max-height: 320px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--panel);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.md-editor .ProseMirror p,
+.md-editor .ProseMirror ul,
+.md-editor .ProseMirror ol,
+.md-editor .ProseMirror blockquote,
+.md-editor .ProseMirror pre,
+.md-editor .ProseMirror table {
+  margin: 0 0 10px;
+}
+.editor h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.smeta h3 {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t3);
+  margin: 18px 0 6px;
+}
+.sbody h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin-bottom: 4px;
+}
+.sgroup h2 {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.setup h1 {
+  font-size: 30px;
+  line-height: 1.12;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.about h1 {
+  font-size: 30px;
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+.doc h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin-bottom: 4px;
+}
+.legal h2 {
+  margin: 28px 0 8px;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+.pv-md h1,
+.pv-md h2,
+.pv-md h3 {
+  font-size: 16px;
+  margin: 16px 0 6px;
+}
+.md-editor .ProseMirror h1,
+.md-editor .ProseMirror h2,
+.md-editor .ProseMirror h3,
+.md-editor .ProseMirror h4 {
+  margin: 22px 0 8px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.md-editor .ProseMirror h1 {
+  font-size: 22px;
+}
+.md-editor .ProseMirror h2 {
+  font-size: 18px;
+}
+.md-editor .ProseMirror h3 {
+  font-size: 16px;
+}
+.md-editor .ProseMirror h4 {
+  font-size: 15px;
+}
+.md-editor .ProseMirror ul,
+.md-editor .ProseMirror ol {
+  padding-left: 24px;
+}
+.confirmmodal .cb p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.md-editor .ProseMirror li > p {
+  margin: 0;
+}
+/* The app's tabular digits space "1." out like a table column. */
+.md-editor .ProseMirror li::marker {
+  font-variant-numeric: normal;
+  color: var(--t2);
+}
+.you-text li::marker {
+  font-variant-numeric: normal;
+}
+.md-editor .ProseMirror blockquote {
+  padding-left: 14px;
+  border-left: 2px solid var(--line);
+  color: var(--t2);
+}
+.legal code {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.92em;
+}
+.dbg-k code,
+.dbg-strip code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--t2);
+}
+.dbg-strip dd code {
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.md-editor .ProseMirror code {
+  font:
+    500 13px / 1.5 "IBM Plex Mono",
+    monospace;
+  background: var(--panel);
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+.md-editor .ProseMirror pre {
+  background: var(--panel);
+  border-radius: 8px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  white-space: pre;
+}
+.md-editor .ProseMirror pre code {
+  background: none;
+  padding: 0;
+}
+/* What the formatted view can't show, such as a comment or a tag: grey, as it is in the file, and not editable there. */
+.md-editor .ProseMirror span[data-type="html"] {
+  font:
+    500 12px / 1.7 "IBM Plex Mono",
+    monospace;
+  color: var(--t2);
+  background: var(--panel);
+  border-radius: 5px;
+  padding: 1px 5px;
+  white-space: pre-wrap;
+}
+.md-editor .ProseMirror p.md-raw {
+  margin: 0 0 6px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: var(--panel);
+  cursor: default;
+}
+.md-editor .ProseMirror p.md-raw span[data-type="html"] {
+  padding: 0;
+  background: none;
+}
+.md-editor .ProseMirror .md-raw + :not(.md-raw) {
+  margin-top: 10px;
+}
+/* "What to do" with the switch between the formatted text and its Markdown on the same line. */
+.doc-h.steps-h {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  margin-bottom: 8px;
+}
+/* One line over the formatted text, about the grey lines it can't show. */
+.md-note {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--t3);
+}
+.md-note-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+}
+/* A skill written by the AI (#161): the task box's frame at the top of an empty skill, with a button that says what it
+   does, the examples under it, and the note over the draft. */
+.ai-make {
+  margin-top: 22px;
+}
+.ai-make > .doc-h {
+  margin-top: 0;
+}
+.col .ai-make {
+  margin-top: 18px;
+}
+.ai-box textarea {
+  display: block;
+  min-height: calc(3lh + 20px);
+}
+.ai-box textarea[readonly] {
+  color: var(--t2);
+}
+.ai-box .in {
+  gap: 8px;
+  padding: 6px 10px 10px 12px;
+}
+.ai-box .in .grow {
+  flex: 1;
+  min-width: 0;
+}
+.ai-box .working {
+  margin: 0;
+  min-width: 0;
+  font-size: 14px;
+}
+.ai-make .under .model-pick {
+  margin-left: 0;
+}
+.ai-hint {
+  margin: 10px 2px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--t3);
+}
+.ai-ex {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 2px 0;
+  font-size: 13px;
+  color: var(--t3);
+}
+.ai-ex button {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+  color: var(--t2);
+  font-size: 13px;
+}
+.ai-ex button:hover {
+  border-color: var(--t3);
+  color: var(--ink);
+}
+.ai-error {
+  display: flex;
+  gap: 8px;
+  margin: 10px 2px 0;
+}
+.ai-error .ic {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+}
+.invite-or {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--t3);
+}
+/* The fields while the AI writes them: lines the shape of the text to come. */
+.skel {
+  display: grid;
+  gap: 11px;
+  padding: 10px 0 4px;
+}
+.skel i {
+  height: 11px;
+  border-radius: 6px;
+  background: var(--sel);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skel i {
+    animation: skel 1.4s ease-in-out infinite alternate;
+  }
+  @keyframes skel {
+    from {
+      opacity: 0.55;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+.editor .title-input.pending {
+  color: var(--t3);
+}
+.md-note.ai-note {
+  gap: 10px;
+  margin: 18px 0 0;
+  font-size: 14px;
+  color: var(--t2);
+}
+.ai-note > .ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--taupe);
+}
+.ai-note b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.ai-note .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.ai-note .acts .btn {
+  height: 28px;
+  padding: 0 11px;
+  font-size: 13px;
+}
+.md-note-open {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--taupe);
+  text-underline-offset: 3px;
+}
+/* The same text as plain Markdown: a field in the app's monospaced type, growing with what it holds. */
+.md-plain {
+  display: block;
+  width: 100%;
+  min-height: 10lh;
+  field-sizing: content;
+  resize: none;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    500 13px / 1.75 "IBM Plex Mono",
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 2;
+  outline: none;
+}
+.md-plain:focus {
+  border-color: var(--ink);
+}
+.md-editor .ProseMirror hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 18px 0;
+}
+.md-editor .ProseMirror table {
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.md-editor .ProseMirror th {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.md-editor .ProseMirror th {
+  font-weight: 600;
+}
+.legal a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.md-editor .ProseMirror a {
+  color: inherit;
+  text-decoration: underline;
+}
+.editor textarea.editable:focus {
+  background: var(--hover);
+  outline: none;
+}
+.slist .sitem .v {
+  margin-left: auto;
+  font:
+    500 11px / 1 "IBM Plex Mono",
+    monospace;
+  color: var(--t3);
+}
+.editor {
+  overflow: auto;
+  padding: 28px clamp(20px, 3.5vw, 44px) 64px;
+}
+.doc-h {
+  display: block;
+  font-size: 13px;
+  color: var(--t3);
+  margin: 26px 0 6px;
+}
+.editable {
+  font-size: 15px;
+  line-height: 1.7;
+  padding: 4px 8px;
+  margin: 0 -8px;
+  border-radius: 8px;
+}
+.editable:hover {
+  background: var(--hover);
+}
+ol.editable {
+  list-style: none;
+  padding-left: 8px;
+  counter-reset: n;
+}
+ol.editable li {
+  counter-increment: n;
+  padding-left: 26px;
+  position: relative;
+}
+ol.editable li::before {
+  content: counter(n) ".";
+  position: absolute;
+  left: 0;
+  color: var(--t3);
+  font-variant-numeric: tabular-nums;
+}
+.hl {
+  background: var(--panel);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.smeta {
+  border-left: 1px solid var(--line-2);
+  overflow: auto;
+  padding: 18px 14px;
+}
+.smeta h3:first-child {
+  margin-top: 0;
+}
+.dbg-strip dl > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+/* Every row is the same height, whether it ends in Restore or in the current version's mark. */
+.smeta .vers div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  height: 38px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line-2);
+  color: var(--t2);
+}
+.smeta .vers div.current {
+  color: var(--ink);
+  font-weight: 600;
+}
+.smeta .vers .now {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 24px;
+  padding: 0 9px 0 7px;
+  border-radius: 999px;
+  background: var(--btn);
+  color: var(--on-btn);
+  font-size: 12px;
+  font-weight: 500;
+}
+.smeta .vers .now .ic {
+  width: 13px;
+  height: 13px;
+}
+/* Restore's text lines up with "current" on the right edge, as its padding only shows on hover. */
+.smeta .vers .tbtn {
+  margin-right: -10px;
+  font-size: 13px;
+}
+/* Files dragged over Skills: the whole page takes them. */
+.main.dropping {
+  position: relative;
+}
+.dropzone {
+  position: absolute;
+  inset: 8px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1.5px dashed var(--t3);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--canvas) 90%, transparent);
+  font-size: 15px;
+  color: var(--ink);
+  pointer-events: none;
+}
+.md {
+  font:
+    13px / 1.6 "IBM Plex Mono",
+    monospace;
+  background: var(--panel);
+  border-radius: 10px;
+  padding: 14px 16px;
+  white-space: pre-wrap;
+  margin: 16px 0 0;
+  color: var(--t2);
+}
+
+/* Jobs: one list grouped by next run */
+/* The columns share the width, so a wide window gives room to the last run's file name too, not only to the gap. */
+.jrow {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(150px, 2fr) minmax(170px, 2.5fr) auto;
+  gap: 18px;
+  align-items: center;
+  padding: 14px 12px;
+  margin: 0 -12px;
+  border-radius: 10px;
+}
+.jrow:hover {
+  background: var(--hover);
+}
+/* The column names, in the row's own grid so they sit over their columns, and kept at the top as a long list scrolls. */
+.jrow.jhead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--canvas);
+  padding-top: 18px;
+  padding-bottom: 8px;
+  border-radius: 0;
+  font-size: 13px;
+  color: var(--t3);
+}
+/* The line under the names spans the columns, not the row's hover padding on each side. */
+.jrow.jhead::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  border-bottom: 1px solid var(--line-2);
+}
+.jrow.jhead:hover {
+  background: var(--canvas);
+}
+.jrow.jhead > :last-child {
+  justify-self: end;
+}
+.jrow .when {
+  font-weight: 600;
+  font-size: 15px;
+}
+.jrow .what {
+  font-size: 15px;
+}
+.jrow .meta {
+  font-size: 13px;
+  color: var(--t3);
+}
+/* One column that can't grow past its track, so a long file name shortens instead of running under the switch. */
+.jrow .col2,
+.jrow .col3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 5px;
+  justify-items: start;
+  font-size: 13px;
+  color: var(--t2);
+}
+.jrow.off {
+  color: var(--t3);
+}
+.jrow.off .when,
+.jrow.off .what {
+  color: var(--t3);
+}
+/* The group's name; the line under the column names above already separates the list. */
+.jgh {
+  font-size: 13px;
+  color: var(--t3);
+  padding: 22px 0 4px;
+}
+/* The card's left part opens the builder; it reads as text, not as a button. */
+.jrow .jmain {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.jrow .jmain .meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jrow .col2 .tbtn {
+  margin-left: -10px;
+}
+/* Restore sits beside the note: a narrow button leaves the note its whole width in a narrow panel. */
+.fileline .grow:has(.kept) ~ .tbtn {
+  padding: 0 6px;
+  margin-right: -6px;
+}
+/* The tag and the time stay whole: in a narrow column the time moves under the tag rather than breaking in two. */
+.jrow .jlast {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  max-width: 100%;
+  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.jrow .col3 .out {
+  max-width: 100%;
+  cursor: pointer;
+}
+.jrow .col3 .row {
+  gap: 8px;
+}
+.jempty {
+  margin-top: 8px;
+  padding: 18px 20px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+}
+/* A question before something that can't be undone: the message, what follows from it, and two buttons. */
+.modal.confirmmodal {
+  position: fixed;
+  width: min(440px, calc(100vw - 48px));
+}
+.confirmmodal .cb {
+  display: grid;
+  gap: 6px;
+  padding: 20px 20px 18px;
+}
+.confirmmodal .cb b {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+/* The project's instructions: a page of formatted text in a dialog. */
+.modal.instrmodal {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  width: min(680px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+}
+.modal.legalmodal {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  width: min(680px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+}
+.legalmodal .ib {
+  padding: 16px 20px;
+  overflow: auto;
+  font-size: 14px;
+}
+.instrmodal .ib {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-height: 280px;
+  padding: 16px 20px;
+  overflow: auto;
+  font-size: 14px;
+}
+/* The instructions sit in a field, as other inputs do, so the example inside reads apart from the hint above it. */
+.instrmodal .md-editor .ProseMirror {
+  min-height: 12lh;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.instrmodal .md-editor .ProseMirror:focus {
+  border-color: var(--ink);
+}
+.instrmodal .md-placeholder {
+  top: 11px;
+  left: 13px;
+  right: 13px;
+}
+/* The builder: the mockup's modal, fixed over the window like the other dialogs. */
+.modal.jobmodal {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 48px);
+}
+.jobmodal .mb {
+  min-height: 380px;
+  overflow: auto;
+}
+.legal li + li {
+  margin-top: 4px;
+}
+.jobmodal .msteps li {
+  padding: 0;
+}
+.jobmodal .msteps li button {
+  display: grid;
+  gap: 1px;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.jobmodal .mform fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+fieldset.fld > legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--t3);
+}
+.jobmodal .mform .fld > legend {
+  margin-bottom: 6px;
+}
+.jobmodal .radio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink);
+}
+.jobmodal .radio input {
+  accent-color: var(--btn);
+}
+/* The modal's labels sit above their field, as in the rest of the app's forms. */
+.jobmodal .mform label.fld {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.jobmodal .note {
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+/* A field that shows a folder and the buttons to change it, sized like the inputs around it. */
+.jobmodal .outfield {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 4px;
+}
+.jobmodal .outfield .btn {
+  height: 26px;
+  padding: 0 10px;
+}
+.summary {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--t2);
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--panel);
+}
+.jobmodal .summary {
+  margin: 0;
+}
+
+/* Modal */
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(250, 248, 244, 0.72);
+  backdrop-filter: blur(2px);
+}
+:root[data-theme="dark"] .scrim {
+  background: rgba(20, 18, 16, 0.7);
+}
+.modal {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(820px, calc(100% - 80px));
+  background: var(--canvas);
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 24px 70px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+.modal .mh {
+  display: flex;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line-2);
+}
+.modal .mh b {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.modal .mb {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  min-height: 360px;
+}
+.msteps {
+  list-style: none;
+  margin: 0;
+  padding: 14px 12px;
+  border-right: 1px solid var(--line-2);
+  display: grid;
+  gap: 2px;
+  align-content: start;
+}
+.msteps li.on {
+  background: var(--paper);
+  box-shadow: var(--raised);
+}
+.mform {
+  padding: 18px 22px;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.mform label {
+  font-size: 13px;
+  color: var(--t3);
+  display: block;
+  margin-bottom: 6px;
+}
+.choice {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.field {
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--line);
+  background: var(--paper);
+  font-size: 14px;
+  min-width: 120px;
+}
+.modal .mf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line-2);
+}
+
+/* Settings */
+.settings {
+  display: grid;
+  grid-template-columns: 232px 1fr;
+  flex: 1;
+  min-height: 0;
+}
+.snav {
+  border-right: 1px solid var(--line-2);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* Report a problem, What's new and About sit at the bottom of the list, apart from the settings themselves. */
+.snav .report {
+  margin-top: auto;
+}
+.snav a.on,
+.snav button.on {
+  background: var(--paper);
+  box-shadow: var(--raised);
+  color: var(--ink);
+  font-weight: 500;
+}
+.scontent {
+  overflow: auto;
+}
+.sbody {
+  max-width: 760px;
+  padding: 28px 44px 64px;
+}
+.sgroup {
+  margin-top: 30px;
+}
+.srow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line-2);
+}
+/* With no room for 220px of label beside the control, the control drops under the label instead of squeezing it. */
+.srow .lbl {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.srow .lbl b {
+  display: block;
+  font-weight: 500;
+  font-size: 15px;
+}
+.srow .lbl span {
+  display: block;
+  font-size: 13px;
+  color: var(--t3);
+}
+/* A setting that belongs to the one above it, such as each kind of notification. */
+.srow.sub {
+  padding-left: 18px;
+}
+.sbody .note {
+  font-size: 13px;
+  margin: 10px 0 0;
+}
+.switch {
+  width: 38px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--line);
+  position: relative;
+  flex: none;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.switch:not(.on) {
+  box-shadow: inset 0 0 0 1px var(--field-line);
+}
+.switch.on {
+  background: var(--ink);
+}
+.switch.on::after {
+  left: 18px;
+  background: var(--canvas);
+}
+/* Four across where they fit, two by two in a small window, so no card is cut off at the edge. */
+.levels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.lv {
+  padding: 14px 14px 12px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--line);
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.lv .d {
+  font-size: 13px;
+  color: var(--t2);
+  line-height: 1.45;
+}
+.lv.on {
+  box-shadow: 0 0 0 2px var(--ink);
+  background: var(--paper);
+}
+.acct {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-2);
+}
+.lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--t3);
+}
+
+.snav .off {
+  color: var(--t3);
+  cursor: default;
+}
+.snav .off .lock {
+  margin-left: auto;
+}
+.lv {
+  position: relative;
+  cursor: pointer;
+}
+:root[data-keys] :is(.lv:has(input:focus-visible), .switch:focus-visible, .choice input:focus-visible + span) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.switch:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.choice label {
+  cursor: pointer;
+}
+.acct .err {
+  display: block;
+  color: var(--need);
+  margin-top: 4px;
+}
+/* The AI's program under its account: the version, what the last update did, and the Update button. */
+.acct:has(.prog) {
+  row-gap: 8px;
+}
+.settings .acct > .btn {
+  justify-self: end;
+}
+.acct .prog {
+  grid-column: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.acct .prog + .btn {
+  align-self: start;
+}
+.prog-ic {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2.5px;
+}
+.prog.ok .prog-ic {
+  color: var(--done);
+}
+.acct .prog.bad,
+.acct .prog.bad span {
+  color: var(--need);
+}
+.prog-cmd {
+  display: table;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font:
+    500 12px / 1.5 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
+  user-select: all;
+}
+.acct .btn.busy {
+  gap: 8px;
+}
+.asking .q .err {
+  color: var(--need);
+}
+
+.opt.wide {
+  grid-template-columns: 1fr;
+}
+
+/* First-run setup, About and empty states */
+.solo {
+  flex: 1;
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.solo .chrome {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+}
+.setup {
+  width: 560px;
+  display: grid;
+  gap: 20px;
+  position: relative;
+  z-index: 1;
+}
+/* Setup starts at the same height on every step, so the name, the steps and the title don't move as the step's content
+   grows or shrinks. A tall step scrolls rather than being cut. */
+.solo:has(> .setup) {
+  align-items: start;
+  overflow: auto;
+}
+.solo > .setup {
+  margin: clamp(40px, 16vh, 150px) 0 40px;
+}
+.setup .brand2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.setup .brand2 svg {
+  width: 28px;
+  height: 28px;
+}
+.setup .brand2 b {
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.dots {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--t3);
+}
+.dots i.on {
+  background: var(--ink);
+}
+.setup .lede {
+  color: var(--t2);
+  font-size: 15px;
+  margin-top: -8px;
+}
+.opt {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--line);
+  background: var(--paper);
+}
+.opt .d {
+  display: block;
+  font-size: 13px;
+  color: var(--t3);
+}
+.asking .q .d {
+  margin: 4px 0 0;
+}
+.opt.on {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.keybox {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+.acct .keybox {
+  max-width: 420px;
+}
+.keybox .field {
+  flex: 1;
+  color: var(--t3);
+}
+.about {
+  width: 520px;
+  display: grid;
+  gap: 18px;
+  position: relative;
+  z-index: 1;
+}
+.about .ver {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.links {
+  display: grid;
+  border-top: 1px solid var(--line-2);
+}
+.links :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 2px;
+  border-bottom: 1px solid var(--line-2);
+  font-size: 15px;
+}
+.links :is(a, button):hover {
+  color: var(--ink);
+}
+/* About on a short window: the page scrolls instead of clipping, and still sits in the middle when it fits. */
+.solo.scrolls {
+  overflow: auto;
+  place-items: safe center;
+  padding: 24px 0;
+}
+/* Beside the page there is room for the drawing only on a wide window; below that it would sit over the links. */
+@media (max-width: 1199px) {
+  .about ~ .sprig {
+    display: none;
+  }
+}
+.doc {
+  padding-top: 48px;
+}
+.doc .sub {
+  color: var(--t3);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.doc .sgroup .sub {
+  margin-top: 8px;
+}
+/* The terms and the privacy notice: running text from Markdown, set for reading. */
+.legal {
+  padding-bottom: 48px;
+  color: var(--t2);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.md-editor .ProseMirror li + li {
+  margin-top: 3px;
+}
+.legal :is(strong, b) {
+  color: var(--ink);
+  font-weight: 600;
+}
+.changes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.starters {
+  display: grid;
+  margin-top: 8px;
+}
+.starter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--line-2);
+  font-size: 15px;
+}
+.starter span.t3 {
+  font-size: 13px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .search {
+    background: var(--panel);
+  }
+  /* Not while it's focused: the ink border is then the only sign of the focus. */
+  :root:not([data-theme="light"]) .search:not(:focus-within) {
+    border-color: transparent;
+  }
+  :root:not([data-theme="light"]) .sprig {
+    opacity: 0.5;
+  }
+  :root:not([data-theme="light"]) .composer {
+    box-shadow: none;
+  }
+  :root:not([data-theme="light"]) del {
+    color: #f0998d;
+  }
+  :root:not([data-theme="light"]) ins {
+    background: rgba(157, 187, 124, 0.22);
+  }
+  :root:not([data-theme="light"]) .scrim {
+    background: rgba(20, 18, 16, 0.7);
+  }
+  :root:not([data-theme="light"]) .sbx-code {
+    background: var(--side);
+  }
+}
+
+/* The window has no title bar on Mac: the sidebar top and the page top bar drag the window. */
+.side .chrome,
+.top {
+  -webkit-app-region: drag;
+}
+.lights-space {
+  width: 64px;
+}
+/* A ring shows only while the user moves with the keyboard (lib/keyboardNav.ts): Chromium also matches :focus-visible
+   when any key, Shift included, is pressed after a click. Text fields keep theirs, since they're focused to type in. */
+:focus-visible {
+  outline: none;
+}
+:root[data-keys] :focus-visible:not(.input),
+input:not([type="radio"], [type="checkbox"], .input):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+/* What the app focuses itself, such as the next question after an answer, is there for screen readers to read out. */
+:root [tabindex="-1"]:focus-visible {
+  outline: none;
+}
+/* A text box shows its focus on its own frame, so the keyboard ring above stays off it. */
+:root[data-keys] textarea:not(.input):focus-visible,
+:root[data-keys] .composer .ProseMirror:focus-visible {
+  outline: none;
+}
+:root[data-keys] .composer:has(textarea:focus-visible, .ProseMirror:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+/* Rows that cut off what overflows them (a recent task, a skill) and the file tabs, which fade at their ends: the
+   ring goes inside, where it can't be cut. The row's own button rings the whole row. */
+:root[data-keys] :is(.rec, .slist .sitem):has(> .open:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+:root[data-keys] :is(.rec, .slist .sitem) > .open:focus-visible {
+  outline: none;
+}
+:root[data-keys] :is(.rec, .slist .sitem, .ftabs) :focus-visible,
+:root[data-keys] .rec:focus-visible {
+  outline-offset: -2px;
+}
+.side .nav {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ===== App controls that the mockup only drew ===== */
+button.item,
+button.notice,
+button.rec {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+button.notice {
+  border: 0;
+}
+button.item {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line-2);
+}
+.link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* A button waiting for its work to end is dimmed less, so its spinner and label stay readable. */
+.btn.busy:disabled {
+  opacity: 0.75;
+}
+.composer textarea:disabled {
+  cursor: default;
+}
+
+/* Menus (Base UI) */
+.menu {
+  min-width: 220px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 12px 32px rgba(27, 23, 18, 0.14);
+  outline: none;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: default;
+  outline: none;
+}
+.menu-item[data-highlighted] {
+  background: var(--hover);
+}
+.menu-sep {
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--line-2);
+}
+
+/* Dialogs (Base UI) */
+.dlg-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(250, 248, 244, 0.7);
+  backdrop-filter: blur(2px);
+}
+:root[data-theme="dark"] .dlg-backdrop {
+  background: rgba(20, 18, 16, 0.7);
+}
+.dlg {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(520px, calc(100vw - 48px));
+  display: grid;
+  gap: 14px;
+  padding: 22px;
+  border-radius: 16px;
+  background: var(--canvas);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 24px 70px rgba(0, 0, 0, 0.18);
+}
+/* A button with no frame until hovered, for the quieter of two actions. */
+.btn.quiet {
+  border-color: transparent;
+  background: none;
+  color: var(--t2);
+  padding: 0 8px;
+}
+.btn.quiet:hover {
+  border-color: transparent;
+  background: var(--hover);
+  color: var(--ink);
+}
+
+/* Report this result: the quiet row under the task's panel, and its card, drawn as Report a problem's. */
+.result-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--t2);
+  text-align: left;
+  cursor: pointer;
+}
+.result-row:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.dlg.result-report {
+  width: min(568px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+}
+/* Three lines to start with, where other text areas start with five, so the card fits a small window. */
+.dlg .result-note {
+  width: 100%;
+  min-height: calc(3lh + 20px);
+  max-height: 30vh;
+  font-size: 15px;
+}
+/* Why the button is off, kept close to the kinds it asks about. */
+.result-hint {
+  margin: -6px 0 0;
+  font-size: 13px;
+  color: var(--t2);
+}
+/* The note with its counter. min-width 0 lets a long unbroken paste wrap in the field instead of widening the card. */
+.result-notebox {
+  min-width: 0;
+}
+/* The note's counter and its "shortened" line sit under the field and take no room while both are empty. */
+.result-limit {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--t2);
+}
+.result-limit > :not(:empty) {
+  margin-top: 6px;
+}
+.result-count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+/* The address to write to, selectable so it can be copied by hand. */
+.result-address {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.result-facts dd {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.result-attach {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.result-what {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.result-sent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+}
+
+/* Report a problem: what the bug form will know, the public warning, and the logs. */
+.dlg.report {
+  gap: 12px;
+}
+.report-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -4px -6px 0 0;
+}
+.report-p {
+  margin: 0;
+  color: var(--t2);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.report-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--panel);
+  font-size: 14px;
+}
+.report-facts dt {
+  color: var(--t3);
+}
+.report-facts dd {
+  margin: 0;
+}
+.report-logs {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-2);
+}
+.report-logs-text {
+  flex: 1;
+  margin: 0;
+  color: var(--t2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.report-logs-title {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+.report-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+/* The welcome card of a pre-release: a cover with the tilted document and the stage's stamp, and a note from Tost. */
+.dlg.welcome {
+  width: min(700px, calc(100vw - 48px));
+  grid-template-columns: 250px 1fr;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.welcome-art {
+  position: relative;
+  min-height: 400px;
+  background: var(--panel);
+  border-right: 1px solid var(--line-2);
+  overflow: hidden;
+}
+.welcome-logo {
+  position: absolute;
+  left: 22px;
+  top: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.welcome-sheet {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 132px;
+  height: 172px;
+  padding: 18px 14px;
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: var(--page-shadow);
+  transform: translate(-50%, -50%) rotate(-5deg);
+}
+.welcome-sheet.back {
+  opacity: 0.7;
+  transform: translate(-42%, -54%) rotate(4deg);
+}
+.welcome-line {
+  display: block;
+  border-radius: 2px;
+}
+.welcome-line.head {
+  width: 46%;
+  height: 7px;
+  margin-bottom: 12px;
+  background: var(--ink);
+}
+.welcome-line:not(.head) {
+  height: 4px;
+  margin-bottom: 7px;
+  background: var(--line);
+}
+.welcome-line:nth-child(4) {
+  width: 82%;
+}
+.welcome-line:nth-child(6) {
+  width: 64%;
+}
+.welcome-stamp {
+  position: absolute;
+  left: 50%;
+  top: 66%;
+  padding: 7px 11px 6px;
+  border: 2px solid var(--need);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  color: var(--need);
+  font:
+    500 13px / 1 "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(-9deg);
+}
+.welcome-text {
+  display: flex;
+  flex-direction: column;
+  padding: 30px 30px 20px;
+}
+.welcome-title {
+  margin: 0 0 12px;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+.welcome-thanks {
+  display: block;
+  color: var(--taupe);
+}
+.welcome-p {
+  margin: 0 0 10px;
+  color: var(--t2);
+  font-size: 15px;
+  line-height: 1.6;
+}
+/* Tost's signature, drawn in the text colour so it reads in both themes. It follows the last word and rises into its
+   line; the room it takes below is left under the note. */
+.welcome-sign {
+  display: inline-block;
+  width: 150px;
+  height: 86px;
+  margin: 6px 0 -68px 12px;
+  vertical-align: top;
+  background: var(--ink);
+  mask: no-repeat left center / contain;
+}
+.welcome-body {
+  padding-bottom: 72px;
+}
+.welcome-acts {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: auto;
+  padding-top: 18px;
+}
+.welcome-acts .btn.quiet {
+  margin: 0 auto 0 -8px;
+}
+/* In a narrow window the picture goes, and the note keeps the card. */
+@media (max-width: 640px) {
+  .dlg.welcome {
+    grid-template-columns: 1fr;
+  }
+  .welcome-art {
+    display: none;
+  }
+}
+/* Search: high on the window, so the results grow down from where the eye already is. */
+.search-dlg {
+  top: 14vh;
+  transform: translateX(-50%);
+  width: min(600px, calc(100vw - 48px));
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  /* The close button's own box makes up the rest, so its icon is as far from the edge as the search icon. */
+  padding: 0 12px 0 18px;
+  color: var(--t3);
+}
+.search-field input::placeholder {
+  color: var(--t3);
+}
+.search-hits:empty {
+  display: none;
+}
+.search-hit.on {
+  background: var(--hover);
+}
+.dlg-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.fld {
+  display: grid;
+  gap: 6px;
+}
+.fld > span:first-child {
+  font-size: 13px;
+  color: var(--t3);
+}
+.jobmodal .mform .fld > legend,
+.jobmodal .mform .fld > span:first-child {
+  font-size: 13px;
+  color: var(--t3);
+}
+.fld-path {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fld-error {
+  color: var(--need);
+  font-size: 13px;
+}
+.input {
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--field-line);
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    400 15px "Schibsted Grotesk",
+    sans-serif;
+}
+/* One ring, for the mouse and the keyboard alike: the field's own border turns ink and a second ink line sits against
+   it, as a chosen card's does. A ring set off from the border, as the keyboard ring elsewhere is, drew two outlines. */
+.input:focus {
+  border-color: var(--ink);
+}
+.input:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 0;
+}
+/* The system's arrow sits against the edge and differs per platform, so a select draws its own, inset like the text. */
+select.input {
+  appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23878070' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  background-size: 16px;
+}
+/* Where Chromium can customise a select (Electron 45 can), its list is drawn here, as the app's own menu: the same
+   paper, radius, shadow, row height and hover as .menu, and the select keeps its keyboard and screen-reader behaviour. */
+@supports (appearance: base-select) {
+  select.input,
+  select.input::picker(select) {
+    appearance: base-select;
+  }
+  /* A long choice, such as a project's name, stays on one line and is cut off before the arrow. The select's own text
+     can't be styled, so the arrow sits on a block of the field's paper that covers the text's end. */
+  select.input {
+    display: block;
+    position: relative;
+    padding: 0 34px 0 11px;
+    line-height: 34px;
+    overflow: hidden;
+    white-space: nowrap;
+    background-image: none;
+    cursor: default;
+  }
+  select.input::picker-icon {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 34px;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23878070' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      center / 16px no-repeat,
+      var(--paper);
+    transition: rotate 150ms ease-out;
+  }
+  select.input:open::picker-icon {
+    rotate: 180deg;
+  }
+  select.input::picker(select) {
+    box-sizing: border-box;
+    min-width: anchor-size(width);
+    /* As wide as the select, so a long choice can't push the list past the window. */
+    max-width: max(anchor-size(width), 280px);
+    margin: 4px 0;
+    /* Below the select, and above it only when there's no room, rather than on the side with the most. */
+    position-try-order: normal;
+    padding: 5px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 12px 32px rgba(27, 23, 18, 0.14);
+  }
+  select.input option {
+    display: block;
+    position: relative;
+    padding: 0 34px 0 10px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    border-radius: 8px;
+    font:
+      400 14px / 32px "Schibsted Grotesk",
+      sans-serif;
+    color: var(--ink);
+    cursor: default;
+  }
+  select.input option:is(:hover, :focus) {
+    background: var(--hover);
+  }
+  select.input option:checked {
+    background: var(--sel);
+  }
+  select.input option::checkmark {
+    content: "";
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    margin-top: -7.5px;
+    width: 15px;
+    height: 15px;
+    background-color: currentColor;
+    mask: url("../assets/icons/check.svg") center / contain no-repeat;
+  }
+  /* In forced colours the list's shadow and the chosen row's tint are gone, and the check takes the list's own
+     colour. The list gets a real border, and the check the text colour. */
+  @media (forced-colors: active) {
+    select.input::picker(select) {
+      border: 1px solid CanvasText;
+    }
+    select.input option::checkmark {
+      forced-color-adjust: none;
+      background-color: CanvasText;
+    }
+  }
+}
+fieldset.fld {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+/* Thin scrollbars in the palette, on every platform. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border: 3px solid transparent;
+  border-radius: 6px;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--t3);
+}
+
+/* Messages at the bottom of the window: an action that failed, until dismissed, and a task saved for later. */
+.toasts {
+  /* In the middle of the page beside the sidebar, under the task box, not in the middle of the whole window. */
+  --beside: 248px;
+  position: fixed;
+  left: calc(50% + var(--beside) / 2);
+  bottom: 20px;
+  transform: translateX(-50%);
+  width: min(520px, calc(100% - var(--beside) - 48px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 50;
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 16px;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 12px 32px rgba(27, 23, 18, 0.14);
+  font-size: 14px;
+}
+.app.side-hidden .toasts {
+  --beside: var(--rail-w);
+}
+/* It rises into place; SavedToast plays the same in reverse when it goes. */
+.toast {
+  animation: toast-in 220ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}
+.toast.saved {
+  padding-left: 14px;
+}
+.toast.saved .btn {
+  height: 30px;
+}
+
+/* ===== File previews ===== */
+.ftabs button.on {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--raised);
+}
+.page.pv {
+  height: auto;
+  max-height: 460px;
+  overflow: auto;
+  mask-image: none;
+  -webkit-mask-image: none;
+  padding: 0;
+}
+.pv-note {
+  padding: 20px 24px;
+  color: var(--t3);
+  font-size: 14px;
+}
+.pv-md {
+  padding: 26px 36px;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.pv-text {
+  margin: 0;
+  padding: 20px 24px;
+  font:
+    13px / 1.6 "IBM Plex Mono",
+    monospace;
+  white-space: pre-wrap;
+}
+.pv-img {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+}
+.pv-table {
+  padding: 8px 14px 14px;
+  overflow: auto;
+}
+.pv-pdf {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  justify-items: center;
+  background: var(--panel);
+}
+.pv-pdf canvas {
+  max-width: 100%;
+  height: auto;
+  box-shadow: var(--page-shadow);
+}
+/* docx-preview draws real pages; on the panel they look like paper. A document can position its own shapes and
+   text, so paint containment keeps all of it inside this box: even a fixed element is placed in it and clipped. */
+.pv-docx {
+  padding: 16px;
+  background: var(--panel);
+  /* Content wider than the box, such as a fixed-width table, scrolls into view. Without this it would be cut off. */
+  overflow: auto;
+  contain: paint;
+}
+.pv-docx section.docx {
+  margin: 0 auto 16px;
+  box-shadow: var(--page-shadow);
+  max-width: 100%;
+  /* Word's page is white unless the document sets a color, which docx-preview writes inline and so wins. */
+  background-color: #fff;
+  color: #000;
+}
+
+/* Word's default fonts ship with Office, not with macOS or Linux, so a document in Calibri or Cambria would preview in
+   Times. Carlito and Caladea have the same letter widths, so lines and pages break where Word breaks them. The
+   installed font wins when there is one. */
+@font-face {
+  font-family: "Calibri";
+  src:
+    local("Calibri"),
+    url("../assets/fonts/Carlito-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Calibri";
+  src:
+    local("Calibri Bold"),
+    url("../assets/fonts/Carlito-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Calibri";
+  src:
+    local("Calibri Italic"),
+    url("../assets/fonts/Carlito-Italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+}
+@font-face {
+  font-family: "Calibri";
+  src:
+    local("Calibri Bold Italic"),
+    url("../assets/fonts/Carlito-BoldItalic.ttf") format("truetype");
+  font-weight: 700;
+  font-style: italic;
+}
+@font-face {
+  font-family: "Calibri Light";
+  src:
+    local("Calibri Light"),
+    local("Calibri"),
+    url("../assets/fonts/Carlito-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Calibri Light";
+  src:
+    local("Calibri Light Bold"),
+    local("Calibri Bold"),
+    url("../assets/fonts/Carlito-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Calibri Light";
+  src:
+    local("Calibri Light Italic"),
+    local("Calibri Italic"),
+    url("../assets/fonts/Carlito-Italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+}
+@font-face {
+  font-family: "Calibri Light";
+  src:
+    local("Calibri Light Bold Italic"),
+    local("Calibri Bold Italic"),
+    url("../assets/fonts/Carlito-BoldItalic.ttf") format("truetype");
+  font-weight: 700;
+  font-style: italic;
+}
+@font-face {
+  font-family: "Cambria";
+  src:
+    local("Cambria"),
+    url("../assets/fonts/Caladea-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Cambria";
+  src:
+    local("Cambria Bold"),
+    url("../assets/fonts/Caladea-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Cambria";
+  src:
+    local("Cambria Italic"),
+    url("../assets/fonts/Caladea-Italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+}
+@font-face {
+  font-family: "Cambria";
+  src:
+    local("Cambria Bold Italic"),
+    url("../assets/fonts/Caladea-BoldItalic.ttf") format("truetype");
+  font-weight: 700;
+  font-style: italic;
+}
+
+/* Setup steps built from the mockup's option cards */
+.opts {
+  display: grid;
+  gap: 10px;
+}
+.opts {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+label.opt {
+  cursor: pointer;
+  position: relative;
+}
+label.opt:hover:not(.on) {
+  box-shadow: 0 0 0 1px var(--t3);
+}
+:root[data-keys] label.opt:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.opt.off b,
+.opt.off .d {
+  color: var(--t3);
+}
+.opt .soon {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.opt .d.ok {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+.opt .d.ok .ic {
+  width: 14px;
+  height: 14px;
+}
+.opt .d.err {
+  color: var(--need);
+  margin-top: 6px;
+}
+.opt .link {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+}
+/* Windows: the note under Claude's row, spanning the row's two columns. */
+.unconfined {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: -2px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--t2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.unconfined-ic {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--need);
+}
+/* The confirmation card's paragraphs. */
+.confirmmodal .cb .detail {
+  display: grid;
+  gap: 10px;
+}
+
+/* Linux: what the sandbox lacks, in setup (.sbx) and in a task that couldn't start (.sbx-fail). */
+.sbx {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--panel);
+}
+.sbx-fail {
+  display: grid;
+  gap: 12px;
+}
+.sbx-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.sbx-ic {
+  width: 16px;
+  height: 16px;
+  color: var(--need);
+}
+.sbx.ok .sbx-ic {
+  color: var(--ink);
+}
+.sbx-p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--t2);
+}
+.sbx-fail .sbx-p {
+  font-size: inherit;
+  color: inherit;
+}
+.sbx-p.small {
+  font-size: 13px;
+  color: var(--t3);
+}
+.sbx-p.err {
+  color: var(--need);
+}
+.sbx-name {
+  font:
+    500 13px / 1 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
+}
+.sbx-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sbx-tags .tag {
+  background: var(--canvas);
+}
+.sbx-step {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.sbx-step-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t2);
+}
+.sbx-raw {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--canvas);
+  color: var(--ink);
+  font:
+    500 12px / 1.45 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sbx-code {
+  position: relative;
+  border-radius: 8px;
+  background: var(--canvas);
+  box-shadow: 0 0 0 1px var(--line);
+  padding: 10px 96px 10px 12px;
+  color: var(--ink);
+}
+:root[data-theme="dark"] .sbx-code {
+  background: var(--side);
+}
+.sbx-cmd {
+  margin: 0;
+  font:
+    500 12.5px / 1.5 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
+  white-space: pre;
+  overflow-x: auto;
+  user-select: all;
+}
+.sbx-copy {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.sbx-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sbx-status {
+  font-size: 13px;
+  color: var(--t3);
+}
+.opt .cmd {
+  display: block;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font:
+    400 13px / 1.4 "IBM Plex Mono",
+    monospace;
+  user-select: all;
+}
+/* In full screen macOS hides the traffic lights, so the sidebar doesn't keep their space. */
+[data-full-screen] .lights-space {
+  display: none;
+}
+/* With no window buttons, in full screen and on Windows and Linux (whose title bar is the system's, above the page),
+   the sidebar button moves up into the logo's row instead of leaving an empty band over it. */
+:is([data-full-screen], :where(.app):not(.mac)) .side .chrome {
+  position: relative;
+  height: 0;
+}
+:is([data-full-screen], :where(.app):not(.mac)) .side .chrome .iconbtn {
+  position: absolute;
+  top: 14px;
+  right: 4px;
+}
+.panel .brand {
+  padding: 0;
+  gap: 8px;
+}
+:is([data-full-screen], :where(.app):not(.mac)) .side .brand {
+  padding-top: 16px;
+}
+.rail-chrome {
+  flex: none;
+  width: 100%;
+  height: 44px;
+  -webkit-app-region: drag;
+}
+/* The rail's logo stays level with the sidebar's. */
+:is([data-full-screen], :where(.app):not(.mac)) .rail-chrome {
+  height: 10px;
+}
+/* A round of answered questions: one grey line like the steps, which opens onto each question and its answer. */
+.answered {
+  margin-top: 20px;
+}
+.answered > button:hover {
+  color: var(--ink);
+}
+/* When the answers were sent, beside the line, on hover or focus like every other message's time. */
+.answered > .sent {
+  margin-left: 4px;
+  font-size: 12px;
+  color: var(--t3);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.msg-tools .sent {
+  align-self: center;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--t3);
+  white-space: nowrap;
+}
+.answered:is(:hover, :focus-within) > .sent {
+  opacity: 1;
+}
+.answered .chev {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.15s;
+}
+.prow .chev {
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+}
+.prow:hover .chev,
+.prow:focus-visible .chev {
+  opacity: 1;
+}
+.answered > button[aria-expanded="true"] .chev {
+  transform: rotate(180deg);
+}
+.answered .q {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--t3);
+}
+.answered .a {
+  display: block;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The answers ticked on a question that took several, one to a line with a check, and the user's words under them. */
+.answered .a .picks {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: normal;
+}
+.answered .a .pick {
+  display: grid;
+  grid-template-columns: 15px 1fr;
+  gap: 8px;
+}
+.answered .a .picks .ic {
+  width: 15px;
+  height: 15px;
+  margin-top: 4px;
+  color: var(--t3);
+}
+.answered .a .picks + .own {
+  display: block;
+  margin-top: 3px;
+}
+/* A turn that ended, folded into one line: opened, what it holds sits behind the same rule as an answered round. */
+.worked-body {
+  margin: 4px 0 0 7px;
+  padding: 0 0 4px 19px;
+  border-left: 2px solid var(--line);
+}
+.rp .more-files[aria-expanded="true"] .ic {
+  transform: rotate(180deg);
+}
+.activity li:last-child {
+  color: var(--ink);
+}
+/* A note the agent wrote between steps: its own words, so up to three lines of them, with the icon on the first. */
+.activity li:has(.note) {
+  align-items: flex-start;
+}
+.activity .note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  line-height: 1.45;
+}
+/* What happens to the original, or where the copy went: a line of its own above the button when the panel is narrow,
+   never cut to a letter. */
+.wc .foot2 .note {
+  flex: 1 1 12em;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+/* Debug mode: a line with tool calls behind it is a button that opens onto them, under the line. */
+.activity li.dbg-line {
+  display: block;
+}
+.activity li.dbg-line > button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.activity li.dbg-line > button:hover {
+  color: var(--ink);
+}
+.jobmodal .msteps li:not(.on) button:hover {
+  background: var(--hover);
+}
+.activity li.dbg-line > button[aria-expanded="true"] .chev {
+  transform: rotate(180deg);
+}
+.activity li.dbg-line:has(.note) > button {
+  align-items: flex-start;
+}
+.activity li.dbg-think {
+  align-items: flex-start;
+  color: var(--t3);
+}
+.activity li.dbg-think span {
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+:root[data-keys] .seg label:has(input:focus-visible) > span {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.dbg {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 4px 24px;
+  font-size: 13px;
+  color: var(--t2);
+}
+.dbg + .dbg {
+  padding-top: 8px;
+  border-top: 1px solid var(--line-2);
+}
+.dbg-k {
+  font-size: 12px;
+  color: var(--t3);
+}
+.dbg pre.dbg-err {
+  color: var(--danger);
+}
+.dbg .dbg-think {
+  color: var(--t3);
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+.dbg-sub {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+}
+/* The technical facts above a task's messages, in one wrapping row. */
+.dbg-strip {
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.dbg-strip dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+}
+.dbg-strip dt {
+  color: var(--t3);
+}
+.dbg-strip dd {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  color: var(--t2);
+}
+/* The button takes no room of its own: it sits in the gap above whatever comes next, so spacing stays as it was. */
+.msg-tools {
+  display: flex;
+  /* The 15px icon sits in a 26px button: pulling the row left by the padding puts the glyph under the text's edge. */
+  margin: 2px 0 -20px -5.5px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.dbg-strip .msg-tools {
+  margin: 0;
+  opacity: 1;
+}
+/* Skills list: the built-in guides under their own heading, and Import at the end. */
+.slist .sgroup {
+  margin: 14px 10px 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t3);
+}
+.slist .sep {
+  margin: 10px 0 6px;
+  border-top: 1px solid var(--line-2);
+}
+.slist .sitem.action {
+  width: 100%;
+  gap: 9px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--t2);
+  text-align: left;
+  cursor: pointer;
+}
+.slist .sitem.action:hover {
+  color: var(--ink);
+}
+.slist .sitem .open .v {
+  flex: none;
+  margin-left: 8px;
+}
+/* The … takes the version's place on hover, as a Finder row's actions do, so the list stays quiet at rest. */
+.slist .sitem .more {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+}
+.slist .sitem:hover .open .v,
+.slist .sitem:has(.more:focus-visible) .open .v {
+  visibility: hidden;
+}
+/* Without a version, a long name fades out under the …, so it doesn't move to make room. */
+.slist .sitem:is(:hover, :has(.more:focus-visible)):has(.more):not(:has(.v)) .open {
+  mask-image: linear-gradient(to left, transparent 24px, #000 40px);
+}
+/* A message with its copy button underneath, shown on hover or keyboard focus, like T3 Code. */
+.msg {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.msg.mine {
+  align-items: flex-end;
+}
+.msg.mine .you {
+  margin-left: 0;
+}
+.msg:hover .msg-tools,
+.msg-tools:focus-within {
+  opacity: 1;
+}
+/* Under the user's own message, the copy button keeps the bubble's right edge and the time sits before it. */
+.msg.mine .msg-tools {
+  flex-direction: row-reverse;
+  margin-left: 0;
+  margin-right: -5.5px;
+}
+
+/* ===== Menu-bar panel ===== */
+/* Its own window: a Mac gives it a frosted background, so the page lets that show through around the cards. */
+html:has(.panel),
+html:has(.panel) body {
+  height: auto;
+  background: transparent;
+}
+.panel {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  background: color-mix(in srgb, var(--side) 72%, transparent);
+  user-select: none;
+}
+.panel .ph {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 2px 4px 4px;
+}
+.panel .brand svg {
+  width: 20px;
+  height: 20px;
+}
+.panel .brand b {
+  font-size: 15px;
+}
+.srow.sub .lbl b {
+  font-size: 14px;
+  color: var(--t2);
+}
+.panel .ph .btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 13px;
+  gap: 5px;
+}
+.panel .psec {
+  display: grid;
+  padding: 8px 6px 6px;
+  border-radius: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.panel .psec h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 2px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--t2);
+}
+.panel .psec h3 .count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--need);
+  color: var(--paper);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-grid;
+  place-items: center;
+}
+.prow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* Rows that light up under the pointer keep apart, so two lit at once never touch. */
+.nav + .nav,
+.rec + .rec,
+.slist .sitem + .sitem,
+.menu-item + .menu-item,
+.search-hit + .search-hit,
+.prow + .prow {
+  margin-top: 2px;
+}
+.prow:hover {
+  background: var(--hover);
+}
+.prow.still {
+  cursor: default;
+}
+.prow.still:hover {
+  background: none;
+}
+.prow .dot {
+  width: 8px;
+  height: 8px;
+  margin: 0 4px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--need);
+}
+.ptext {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.pmeta {
+  font-size: 12px;
+  color: var(--t3);
+}
+.pwhen {
+  flex: none;
+  font-size: 13px;
+  color: var(--t2);
+}
+.panel .psec.quiet p {
+  margin: 0;
+  padding: 6px 8px 8px;
+  font-size: 13px;
+  color: var(--t2);
+}
+.pfoot {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 0 0;
+}
+
+/* The collapsed sidebar: a rail of icons, which opens the whole sidebar over the page on a resting pointer. */
+/* On a Mac the rail is wide enough for the window buttons to sit on it. */
+.app {
+  --rail-w: 56px;
+}
+.app.mac {
+  /* As RAIL_WIDTH in main/windowButtons.ts, which centres the window buttons on it. */
+  --rail-w: 80px;
+}
+.railbox {
+  position: relative;
+  flex: none;
+  width: var(--rail-w);
+}
+/* No gap: each icon sits at the height of its row in the sidebar, so the sidebar opens with the items in place. */
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  padding: 0 0 10px;
+  background: var(--side);
+  border-right: 1px solid var(--line-2);
+}
+.rail-logo {
+  display: grid;
+  padding: 2px 0 10px;
+}
+/* The logo turns into the sidebar button under the pointer. Its 32px box sits 4px out, so the logo stays in place. */
+.logo-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--t2);
+  cursor: pointer;
+}
+.rail-logo .logo-btn {
+  margin: 0;
+}
+.logo-btn > * {
+  grid-area: 1 / 1;
+  transition: opacity 120ms;
+}
+.logo-btn:is(:hover, :focus-visible) {
+  background: var(--hover);
+  color: var(--ink);
+}
+.logo-btn:is(:hover, :focus-visible) svg {
+  opacity: 0;
+}
+.railbtn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--t2);
+  cursor: pointer;
+}
+/* The icons' names, beside the shut rail. Once the sidebar opens, its labels say the same. */
+.railbtn {
+  position: relative;
+}
+/* Apart as the sidebar's sections are, so each icon stays at its row's height. */
+.railbtn:not([data-nav="search"], :has(.avatar)) + .railbtn {
+  margin-top: 2px;
+}
+.railbtn:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.railbtn.on {
+  background: var(--paper);
+  box-shadow: var(--raised);
+  color: var(--ink);
+}
+/* The search sits a little apart from the sections, as its box does in the sidebar. */
+.railbtn[data-nav="search"] {
+  margin-bottom: 8px;
+}
+.railbtn:has(.avatar) {
+  height: 36px;
+  margin-bottom: 2px;
+}
+/* Over the page, the rail grows into the whole sidebar: the same items at the same heights, revealed left to right.
+   A transition, so reopening while it folds carries on from the width it has reached. */
+.peek {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  width: var(--peek-w);
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px var(--line-2),
+    0 16px 48px rgba(27, 23, 18, 0.18);
+  transition: width 160ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+@starting-style {
+  .peek {
+    width: var(--rail-w);
+  }
+}
+/* It still takes the pointer while it folds, so coming back over any part of it opens it again. */
+.peek.folding {
+  width: var(--rail-w);
+  transition: width 120ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+.peek-grace {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--peek-w);
+  z-index: 20;
+  width: 10px;
+}
+.railbtn .tip {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 8px);
+  z-index: 30;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--canvas);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-50%);
+}
+.railbox:not(:has(.peek)) .railbtn:hover .tip {
+  opacity: 1;
+}
+/* Its top bar doesn't drag the window there, or the pointer would leave the sidebar on the way to its buttons. The page's
+   top bar comes later in the page, so its drag area would win where the sidebar covers it: it stops while it's open. */
+.peek .side .chrome,
+.app:has(.peek) .top {
+  -webkit-app-region: no-drag;
+}
+:root[data-theme="dark"] .peek {
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 16px 48px rgba(0, 0, 0, 0.5);
+}
+.peek .side {
+  height: 100%;
+  border-right: 0;
+}
+/* Its icons sit where the rail's are, at their size, so nothing moves as it opens: the logo, the search and the
+   sections are centred on the rail's middle, inside its border. On a Mac that column is wider, and so is the sidebar
+   by as much. */
+.railbox {
+  --peek-pad: calc((var(--rail-w) - 1px) / 2 - 18px);
+  --peek-w: calc(var(--rail-w) / 2 + 220px);
+}
+.peek .side {
+  width: var(--peek-w);
+  padding-left: var(--peek-pad);
+}
+/* Its rows start where the rail's 44px buttons do, so the highlight under the pointer keeps its left edge. */
+.peek .side .nav {
+  width: calc(100% + 4px);
+  margin-left: -4px;
+  padding-left: 12px;
+}
+.peek .side :is(.nav, .search) .ic {
+  width: 20px;
+  height: 20px;
+}
+.peek .side .search {
+  padding-left: 7px;
+}
+.peek .side .me .who-btn {
+  padding-left: 5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .peek,
+  .peek.folding {
+    transition: none;
+  }
+}
+/* macOS "Increase contrast": secondary text as strong as the second level, and dividers and field edges at 3:1. */
+@media (prefers-contrast: more) {
+  :root {
+    --t3: var(--t2);
+    --line: #8f877b;
+    --line-2: #8f877b;
+  }
+  :root[data-theme="dark"] {
+    --t3: var(--t2);
+    --line: #807869;
+    --line-2: #807869;
+  }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --t3: var(--t2);
+    --line: #807869;
+    --line-2: #807869;
+  }
+}
+
+/* The update notice (#149): at the bottom of the sidebar, above the account row, until the restart or its ×. */
+.side .upd {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 8px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: var(--raised);
+}
+.side .upd .go {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px;
+  border-radius: 7px;
+  text-align: left;
+}
+.side .upd .go:hover {
+  background: var(--hover);
+}
+.side .upd .go .ic {
+  color: var(--t2);
+}
+.side .upd .go b {
+  display: block;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.side .upd .go .d {
+  display: block;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--t3);
+}
+.side .upd + .me {
+  margin-top: 10px;
+}
+/* On the shut rail the notice is one button, apart from the account below it. */
+.railbtn.upd-rail {
+  margin-bottom: 6px;
+  color: var(--ink);
+}
+
+/* The Updates row in Settings: the state under the version, its actions, and the download's bar. */
+.sgroup.first {
+  margin-top: 22px;
+}
+.srow .lbl .state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.srow .lbl .state.bad {
+  align-items: flex-start;
+  color: var(--need);
+}
+.sbody .srow .lbl .state.bad span {
+  color: inherit;
+}
+.srow .lbl .state.bad .ic {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+}
+.srow .acts {
+  display: flex;
+  gap: 8px;
+}
+progress.upbar {
+  flex: 1 1 100%;
+  height: 4px;
+  appearance: none;
+  border: 0 solid;
+  border-radius: 2px;
+  overflow: clip;
+  background: var(--line);
+}
+progress.upbar::-webkit-progress-bar {
+  background: transparent;
+}
+progress.upbar::-webkit-progress-value {
+  background: var(--ink);
+  border-radius: 2px;
+  transition: inline-size 300ms ease-out;
+}
+
+/* The reset card (#150): what goes, what stays, and the name to type before its button turns on. */
+.modal.confirmmodal.resetmodal {
+  width: min(500px, calc(100vw - 48px));
+}
+.resetmodal .cb {
+  gap: 14px;
+}
+.modal.resetmodal .cb > b {
+  margin-bottom: -8px;
+}
+.resetmodal .fate {
+  display: grid;
+  gap: 5px;
+}
+.resetmodal .fate .k {
+  font-size: 13px;
+  color: var(--t3);
+}
+.resetmodal .fate ul + .k,
+.resetmodal .fate .fld-error + .k {
+  margin-top: 8px;
+}
+.resetmodal .fate .fld-error {
+  margin: 0;
+}
+/* The folders a reset couldn't remove: whole paths, which wrap anywhere rather than run off the card. */
+.resetmodal .leftover {
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  max-height: 180px;
+  overflow: auto;
+}
+.resetmodal .leftover .path {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12.5px;
+  color: var(--t2);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.resetmodal .fate ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.resetmodal .fate .fl {
+  display: grid;
+  grid-template-columns: 15px 1fr;
+  gap: 9px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.resetmodal .fate .fic {
+  margin-top: 3px;
+}
+.resetmodal .fate .goes .fic {
+  color: var(--danger);
+}
+.resetmodal .fate .stays .fic {
+  color: var(--t3);
+}
+.resetmodal .fld strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+.resetmodal .fld .input {
+  width: 100%;
+}
+/* In Skills: the button that picks the projects the open skill is on in, and its menu of ticks. */
+.smeta .where-acts {
+  margin-top: 10px;
+}
+.menu.pick-menu {
+  max-width: min(320px, calc(100vw - 24px));
+  max-height: min(var(--available-height, 80vh), 420px);
+  overflow-y: auto;
+}
+.pick-menu .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A choice that can't be undone here, ticked, reads as set rather than out of reach. */
+.pick-menu .menu-item[data-checked][data-disabled] {
+  opacity: 1;
+}
+.mtick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--t3);
+  border-radius: 5px;
+}
+.mtick:has(.mtick-on) {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.mtick-on {
+  display: grid;
+  color: var(--canvas);
+}
+.mtick-on .ic {
+  width: 12px;
+  height: 12px;
+}
+/* The fields of a skill the user can edit are boxes, so they read as places to type; a guide's stay plain text. */
+.editor.own textarea.editable,
+.editor.own .md-editor .ProseMirror {
+  width: 100%;
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.editor.own .md-plain {
+  border-color: var(--field-line);
+}
+.editor.own .md-editor {
+  margin: 0;
+}
+.editor.own .md-placeholder {
+  top: 12px;
+  left: 15px;
+  right: 15px;
+}
+.editor.own textarea.editable {
+  min-height: calc(2lh + 24px);
+}
+.editor.own :is(textarea.editable, .md-plain, .md-editor .ProseMirror):focus {
+  border-color: var(--ink);
+  background: var(--paper);
+}
+:root[data-keys] .editor.own .md-editor .ProseMirror:focus-visible {
+  outline: none;
+}
+/* The side column's buttons stay in the column: with large text in a narrow window, a long label goes on to a second
+   line. */
+.smeta .btn {
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding-block: 5px;
+  white-space: normal;
+  text-align: start;
+}
+/* A project's skills: the rows and switches of Settings, each with its "When to use it". Near the end, so these
+   narrower rules come after the general rows and dialogs they adjust. */
+.modal.skillsmodal {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  width: min(600px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+}
+.skillsmodal .sb {
+  padding: 14px 20px 6px;
+  overflow: auto;
+}
+.skillsmodal .sb > p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--t2);
+}
+.skillsmodal .sb > p.none {
+  margin-top: 10px;
+  color: var(--t3);
+}
+.skillsmodal h3 {
+  margin: 14px 0 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t3);
+}
+.skillsmodal .srow {
+  flex-wrap: nowrap;
+  padding: 8px 0;
+}
+.skillsmodal .srow:has(+ :is(h3, p.fld-error)),
+.skillsmodal .srow:last-child {
+  border-bottom: 0;
+}
+/* The first row under the lead paragraph keeps a little room from it. */
+.skillsmodal .sb > p + .srow {
+  margin-top: 6px;
+}
+.skillsmodal .srow .lbl {
+  flex: 1 1 auto;
+}
+.skillsmodal .srow .lbl b {
+  font-size: 14px;
+}
+.skillsmodal .srow .lbl span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skillsmodal .srow.plain {
+  padding: 5px 0;
+}
+.skillsmodal .srow .tbtn {
+  flex: none;
+  font-size: 13px;
+}
+.skillsmodal .tbtn.add {
+  margin: 2px 0 0 -10px;
+}
+.skillsmodal .mf .t3 {
+  font-size: 13px;
+}
+
+/* ===== The skill a task follows (#158). Last, so these narrower rules come after the menus and rows they adjust. ===== */
+/* The skill a task follows, beside the project: quiet while the AI chooses, in ink once the user has. */
+.skill-pick {
+  gap: 5px;
+  min-width: 0;
+  max-width: 280px;
+}
+.skill-pick .lead {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.skill-pick .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skill-pick.auto .lead {
+  color: var(--t3);
+}
+.skill-pick[data-popup-open] {
+  background: var(--sel);
+  color: var(--ink);
+}
+/* Its menu: plain rows under a first choice explained as the AI's choices are. */
+.menu.skill-menu {
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  max-height: min(var(--available-height, 80vh), 560px);
+  overflow-y: auto;
+}
+.skill-menu .menu-item > .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skill-menu .model-text {
+  flex: 1;
+}
+.skill-menu .menu-hint {
+  flex: none;
+  font-size: 12px;
+  color: var(--t3);
+}
+/* The check keeps its room on every row, so the "only here" hints line up. */
+.skill-menu .menu-check {
+  flex: none;
+  margin-left: 0;
+}
+.skill-menu .menu-check[data-unchecked] {
+  visibility: hidden;
+}
+.rp .setrow.press[data-popup-open] .act {
+  background: var(--sel);
+  color: var(--ink);
+}
+.skill-menu .menu-note {
+  margin-top: 5px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line-2);
+}
+/* A trial of a skill's draft (#162): the side column, a little wider, holds the files, the request and then the result.
+   Below 1180 px the skill list gives way to it, so the editor keeps its room: picking another skill ends the trial
+   anyway. At 760 px and below the trial goes under the editor, and the two share the height. */
+@container (min-width: 1180px) {
+  .skills.trying {
+    grid-template-columns: clamp(170px, 18vw, 220px) minmax(0, 1fr) clamp(260px, 27vw, 320px);
+  }
+}
+@container (min-width: 761px) and (max-width: 1179px) {
+  .skills.trying {
+    grid-template-columns: minmax(0, 1fr) clamp(260px, 32vw, 320px);
+  }
+  .skills.trying > .slist {
+    display: none;
+  }
+}
+@container (max-width: 760px) {
+  .skills.trying {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .skills.trying > .slist {
+    display: none;
+  }
+  .skills.trying > .smeta {
+    grid-column: 1;
+    grid-row: 2;
+    max-height: none;
+  }
+}
+.smeta.trial h3 {
+  margin-top: 18px;
+}
+.trial-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px -6px 2px 0;
+}
+.smeta.trial .trial-h b {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+}
+.smeta.trial .lead {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--t2);
+}
+.trial-note {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.smeta.trial .trial-note > :first-child {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--t3);
+}
+.trial-pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 46px;
+  border: 1px dashed var(--field-line);
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--t2);
+}
+.trial-pick:hover {
+  border-color: var(--t3);
+  color: var(--ink);
+  background: var(--hover);
+}
+.smeta.trial .fileline .x {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  color: var(--t3);
+}
+.smeta.trial .fileline .x:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.smeta.trial .fileline .x .ic {
+  width: 14px;
+  height: 14px;
+}
+.smeta.trial .tbtn.add {
+  margin: 2px 0 0 -8px;
+}
+.smeta.trial textarea.input.area {
+  display: block;
+  width: 100%;
+  min-height: calc(3lh + 20px);
+  font-size: 14px;
+  resize: none;
+  background: var(--paper);
+}
+.smeta.trial .asked {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.smeta.trial div.go {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.smeta.trial div.go .btn {
+  flex: 1;
+  justify-content: center;
+}
+.smeta.trial .fine {
+  margin-top: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--t3);
+}
+.smeta.trial .ai-error {
+  margin: 14px 0 0;
+}
+.trial-doing {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+  font-size: 14px;
+  color: var(--t2);
+}
+.smeta.trial .trial-doing li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.smeta.trial .trial-doing li > :first-child {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.smeta.trial .trial-doing li:last-child {
+  color: var(--ink);
+}
+.trial-answer {
+  margin-top: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+.trial-answer > :first-child {
+  margin-top: 0;
+}
+.trial-answer > :last-child {
+  margin-bottom: 0;
+}
+.trial-decided {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.trial-meta {
+  margin-top: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--t3);
+}
+.trial-stale {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 2px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.smeta.trial .trial-stale > :first-child {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--need);
+}
+.trial-was {
+  opacity: 0.6;
+}
