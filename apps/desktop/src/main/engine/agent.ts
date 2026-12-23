@@ -71,6 +71,7 @@ import {
   writtenPaths,
 } from "./commands";
 import type { AnswersOnce, Engine, OnceAnswer, OnceRequest, RunContext } from "./engine";
+import { handoverPrompt } from "./handover";
 import { folderInstructions, GUIDES, instructionsFor } from "./instructions";
 import { type Listed, listFolder, pathKey, sameStamp, stampOf, untilStop } from "./listing";
 import { type AppLog, OVERWRITE_NOTE, withFiles } from "./runner";
@@ -214,9 +215,10 @@ const SCRIPTS_MAX = 20;
 /**
  * What a run asks the AI. A task with no conversation yet was stopped, or failed, before its AI read anything, so the
  * user's earlier messages go along with the next one. On their own, the words "go on" would reach an AI that doesn't
- * know the task.
+ * know the task. An AI that takes the task over from another one gets that one's conversation as a record.
  */
 function promptOf(task: Task, followUp: string | null): string {
+  if (task.handover && !task.sessionId) return handoverPrompt(task, followUp);
   // Files sent without a message come with a note that says so, in place of an empty prompt.
   const brief = task.brief || withFiles("", task.attachments);
   if (followUp === null) return brief;
@@ -1322,6 +1324,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       folderConfig: ignore ? "ignore" : "load",
       cwd: workdir,
       ...(task.sessionId ? { sessionId: task.sessionId } : {}),
+      ...(task.handover && !task.sessionId ? { handoverFrom: task.handover.provider } : {}),
       followUp: followUp !== null,
     });
     // The folder as it is before the CLI starts, so no file the run makes is in it, with how each file looked, for the

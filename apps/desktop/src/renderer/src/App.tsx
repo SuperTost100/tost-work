@@ -824,12 +824,16 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
             )
           }
           onSaveCopy={() => api.tasks.saveCopy(task.id)}
-          onDecide={(decision) => claudeGate({ taskId: task.id }, () => api.tasks.decide(task.id, decision))}
+          onDecide={(decision) =>
+            claudeGate({ taskId: task.id, stays: true }, () => api.tasks.decide(task.id, decision))
+          }
           onRestore={(path) => api.files.restore(task.id, path)}
           onStop={() => void api.tasks.stop(task.id).catch(report)}
           onResume={() => void claudeGate({ taskId: task.id }, () => api.tasks.resume(task.id)).catch(report)}
           onStartSaved={(projectId) => void startSaved(task.id, projectId)}
           modelPicker={pickerFor}
+          level={current.level}
+          onModel={(pick) => api.tasks.setModel(task.id, pick).then(addTask, report)}
           skills={ownSkills}
           onSkill={(skill) => void api.tasks.setSkill(task.id, skill).then(addTask, report)}
           projects={projects}

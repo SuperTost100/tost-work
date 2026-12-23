@@ -1,11 +1,12 @@
 import { type EngineEvent, MAX_ACTIVITY, MAX_LINE_IDS, type Task } from "./model";
+import { aiOf } from "./modelChoice";
 
 /** Applies one engine event to a task. Pure, so the main process and the tests share it. */
 export function applyEvent(task: Task, event: EngineEvent, at: string): Task {
   const next: Task = { ...task, updatedAt: at };
   switch (event.type) {
     case "session":
-      return { ...next, sessionId: event.sessionId };
+      return startedOn(next, event.sessionId);
     case "plan":
       return { ...next, steps: event.steps };
     case "chosen":
@@ -129,6 +130,18 @@ export function applyEvent(task: Task, event: EngineEvent, at: string): Task {
     case "stopped":
       return { ...next, status: "stopped", question: null, approval: null };
   }
+}
+
+/**
+ * The AI's conversation started. When it took the task over, the conversation gets a line there, unless the task only
+ * came back to the AI that answered last, because the one it moved to never started.
+ */
+function startedOn({ handover, ...task }: Task, sessionId: string): Task {
+  const provider = task.provider ?? "codex";
+  const auth = task.auth === "key" ? { auth: "key" as const } : {};
+  if (!handover || task.sessionId || aiOf(handover) === aiOf(task)) return { ...task, sessionId };
+  const takeovers = [...(task.takeovers ?? []), { provider, ...auth, msg: task.messages.length }];
+  return { ...task, sessionId, takeovers };
 }
 
 /**

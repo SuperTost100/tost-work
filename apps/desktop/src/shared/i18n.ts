@@ -773,12 +773,15 @@ const en = {
   "task.skillAuto": "Automatic: the AI picks them",
   "task.skillNext": "from your next message",
   "task.skillChange": "Change",
+  "task.tookOver": "From here {ai} answers, with the conversation so far and the files in the folder.",
   "skillPick.button": "Automatic skill",
   "skillPick.label": "Skill for this task",
   "skillPick.auto": "Automatic",
   "skillPick.auto.d": "The AI reads the skills that fit the request.",
   "skillPick.onlyHere": "only here",
   "skillPick.next": "It counts from the next message you send.",
+  "model.nextAny":
+    "It counts from the next message you send. Another AI reads the conversation and the files, not the steps already taken.",
   "skills.new": "New skill",
   "skills.untitled": "New skill",
   "skills.draft": "Draft",
@@ -960,6 +963,8 @@ const en = {
   "error.reportMaybeSent":
     "{maker} didn't confirm the report in time. It may have arrived anyway, so send it again only if you don't mind {maker} getting it twice.",
   "error.reportSending": "The report for this task is still being sent.",
+  "error.reportMoved":
+    "Another AI has taken this task over in the meantime, so nothing was sent. This card is now about {ai}: check who gets the report, then send it.",
   "error.projectName": "A project needs a name",
   "error.changeFirst": "Write what to change first",
   "error.waitToSave": "Wait for the task to finish before saving",
@@ -1030,6 +1035,9 @@ const en = {
   "error.waitRestore": "Wait for the restore to finish",
   "error.waitingAnswer": "This task is waiting for an answer",
   "error.startFirst": "Start this task first",
+  "error.modelGone": "{model} isn't available any more. Choose another model.",
+  "error.aiNotConnected":
+    "The AI this task uses isn't connected. Connect it in Settings, or choose another AI's model.",
   "error.noDecision": "This task isn't waiting for a decision",
   "error.deciding": "This decision is already being carried out",
   "error.waitFinishRestore": "Wait for the task to finish before restoring",
@@ -1884,12 +1892,15 @@ const it: Record<MessageKey, string> = {
   "task.skillAuto": "Automatica: le sceglie l'AI",
   "task.skillNext": "dal prossimo messaggio",
   "task.skillChange": "Cambia",
+  "task.tookOver": "Da qui risponde {ai}, con la conversazione fin qui e i file della cartella.",
   "skillPick.button": "Skill automatica",
   "skillPick.label": "Skill per questa attività",
   "skillPick.auto": "Automatica",
   "skillPick.auto.d": "L'AI legge le skill adatte alla richiesta.",
   "skillPick.onlyHere": "solo qui",
   "skillPick.next": "Vale dal prossimo messaggio che invii.",
+  "model.nextAny":
+    "Vale dal prossimo messaggio che invii. Un'altra AI legge la conversazione e i file, non i passaggi già fatti.",
   "skills.new": "Nuova skill",
   "skills.untitled": "Nuova skill",
   "skills.draft": "Bozza",
@@ -2072,6 +2083,8 @@ const it: Record<MessageKey, string> = {
   "error.reportMaybeSent":
     "{maker} non ha confermato in tempo la segnalazione. Potrebbe essere arrivata lo stesso: inviala di nuovo solo se non ti importa che {maker} la riceva due volte.",
   "error.reportSending": "La segnalazione di questa attività è ancora in invio.",
+  "error.reportMoved":
+    "Nel frattempo a questa attività è passata un'altra AI, quindi non è partito niente. Ora questa scheda riguarda {ai}: controlla chi riceve la segnalazione, poi inviala.",
   "error.projectName": "Dai un nome al progetto",
   "error.changeFirst": "Scrivi prima cosa cambiare",
   "error.waitToSave": "Aspetta che l'attività finisca prima di salvare",
@@ -2143,6 +2156,9 @@ const it: Record<MessageKey, string> = {
   "error.waitRestore": "Aspetta che il ripristino finisca",
   "error.waitingAnswer": "Questa attività aspetta una risposta",
   "error.startFirst": "Avvia prima questa attività",
+  "error.modelGone": "{model} non è più disponibile. Scegli un altro modello.",
+  "error.aiNotConnected":
+    "L'AI di questa attività non è collegata. Collegala nelle Impostazioni, oppure scegli il modello di un'altra AI.",
   "error.noDecision": "Questa attività non aspetta una decisione",
   "error.deciding": "Sto già applicando questa decisione",
   "error.waitFinishRestore": "Aspetta che l'attività finisca prima di ripristinare",

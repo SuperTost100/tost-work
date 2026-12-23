@@ -4,12 +4,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import type { EngineEvent, Task } from "../../shared/model";
-import { PRESET_MODELS } from "../../shared/modelChoice";
+import { type ModelPick, PRESET_MODELS, SAMPLE_CHOICES } from "../../shared/modelChoice";
 import { Store } from "../store/store";
 import { CliTooOld, SandboxNotReady, UserError } from "../userError";
 import type { Engine, RunContext } from "./engine";
 import { FakeEngine, PROPOSAL_SCRIPT } from "./fake";
-import { decisionNote, FILES_ONLY, RESUME_PROMPT, TaskRunner, taskTitle, titleFrom, withFiles } from "./runner";
+import {
+  decisionNote,
+  FILES_ONLY,
+  RESUME_HANDED,
+  RESUME_PROMPT,
+  TaskRunner,
+  taskTitle,
+  titleFrom,
+  withFiles,
+} from "./runner";
 
 function setup() {
   const store = new Store(":memory:");
@@ -1684,5 +1693,421 @@ describe("TaskRunner when the user decides while the run is still ending", () =>
     expect(final.activity?.map((a) => [a.kind, a.target])).toEqual([
       ["note", "I need your approval to change the file again, as the Word guide says."],
     ]);
+  });
+});
+
+describe("changing what a started task runs on", () => {
+  const CLAUDE: ModelPick = { ai: "claude", model: "claude-sonnet-5-5", effort: "high" };
+  const CHATGPT: ModelPick = { ai: "chatgpt", model: "gpt-6.1-terra", effort: "medium" };
+  /** What each run got, and how it should go. */
+  type Run = { task: Task; followUp: string | null };
+
+  /**
+   * An engine that ends its turn to ask, as the real one does. `script` gives a run's events, after the conversation
+   * starts; `hold` keeps a run going until it's called.
+   */
+  function engineOf(script: (run: Run, n: number) => EngineEvent[] = () => []) {
+    const runs: Run[] = [];
+    let choices = async () => SAMPLE_CHOICES;
+    let gate: Promise<void> | null = null;
+    const engine: Engine = {
+      defaults: async () => ({ provider: "codex", model: "gpt-6.1-terra", effort: "medium" }),
+      choices: () => choices(),
+      async *run({ task, followUp }: RunContext) {
+        const run = { task, followUp };
+        runs.push(run);
+        const events = script(run, runs.length);
+        if (events[0]?.type !== "failed") yield { type: "session", sessionId: task.sessionId ?? `s${runs.length}` };
+        for (const e of events) yield e;
+        await gate;
+        const over = events.some((e) => e.type === "failed" || e.type === "stopped");
+        if (!over) {
+          if (!events.some((e) => e.type === "question" || e.type === "approval"))
+            yield { type: "message", text: `answer ${runs.length}` };
+          yield { type: "done" };
+        }
+      },
+      answer: () => false,
+      decide: () => false,
+    };
+    return {
+      engine,
+      runs,
+      setChoices: (next: typeof choices) => (choices = next),
+      hold: () => {
+        let release = () => {};
+        gate = new Promise((r) => (release = r));
+        return () => {
+          gate = null;
+          release();
+        };
+      },
+    };
+  }
+
+  function rig(script?: Parameters<typeof engineOf>[0], store = new Store(":memory:")) {
+    const made = engineOf(script);
+    const runner = new TaskRunner(store, made.engine, () => {});
+    const get = (id: string) => store.getTask(id) as Task;
+    const idle = (id: string) => waitFor(() => !runner.isRunning(id) && get(id).status !== "running");
+    /** A task that has run once on ChatGPT. */
+    const started = async () => {
+      const { id } = runner.create({ projectId: null, brief: "Write a proposal", workdir: "/tmp/p" });
+      await runner.start(id);
+      return id;
+    };
+    const say = async (id: string, text: string) => {
+      runner.followUp(id, text);
+      return runner.start(id, text);
+    };
+    return { ...made, store, runner, get, idle, started, say };
+  }
+
+  it("waits for the next message, then keeps the conversation on the same AI", async () => {
+    const { runner, runs, get, started, say } = rig();
+    const id = await started();
+    await runner.setModel(id, { preset: "thorough" });
+    expect(get(id)).toMatchObject({
+      ...PRESET_MODELS.balanced.codex,
+      next: { provider: "codex", choice: "thorough", ...PRESET_MODELS.thorough.codex },
+    });
+    await say(id, "Shorter");
+    expect(runs[1]?.task).toMatchObject({ ...PRESET_MODELS.thorough.codex, choice: "thorough", sessionId: "s1" });
+    expect(get(id).next).toBeUndefined();
+    expect(get(id).handover).toBeUndefined();
+    expect(get(id).takeovers).toBeUndefined();
+  });
+
+  it("moves to the other AI without the first one's conversation, and back again the same way", async () => {
+    const { runner, runs, get, started, say } = rig();
+    const id = await started();
+    await runner.setModel(id, CLAUDE);
+    expect(get(id)).toMatchObject({ provider: "codex", sessionId: "s1", next: { provider: "claude" } });
+    await say(id, "Shorter");
+    expect(runs[1]?.task.sessionId).toBeUndefined();
+    expect(runs[1]?.task).toMatchObject({
+      provider: "claude",
+      model: "claude-sonnet-5-5",
+      choice: "custom",
+      handover: { provider: "codex", model: "gpt-6.1-terra", sessionId: "s1" },
+    });
+    expect(get(id)).toMatchObject({ sessionId: "s2", takeovers: [{ provider: "claude", msg: 3 }] });
+    expect(get(id).handover).toBeUndefined();
+
+    // The three choices stay on the AI the task is on now.
+    await runner.setModel(id, { preset: "fast" });
+    expect(get(id).next).toMatchObject({ provider: "claude", ...PRESET_MODELS.fast.claude });
+
+    await runner.setModel(id, CHATGPT);
+    await say(id, "Add a table");
+    // ChatGPT's first conversation knows nothing of Claude's turn, so it isn't opened again.
+    expect(runs[2]?.task.sessionId).toBeUndefined();
+    expect(runs[2]?.task.handover).toMatchObject({ provider: "claude", sessionId: "s2" });
+    expect(get(id)).toMatchObject({
+      sessionId: "s3",
+      takeovers: [
+        { provider: "claude", msg: 3 },
+        { provider: "codex", msg: 5 },
+      ],
+    });
+  });
+
+  it("counts the course key as another AI, since the subscription's conversation isn't its own", async () => {
+    const { runner, runs, setChoices, started, say } = rig();
+    const id = await started();
+    const [chatgpt] = SAMPLE_CHOICES.lists;
+    if (!chatgpt) throw new Error("no sample list");
+    setChoices(async () => ({ ...SAMPLE_CHOICES, lists: [chatgpt, { ...chatgpt, ai: "key" }] }));
+    await runner.setModel(id, { ai: "key", model: "gpt-6.1-terra", effort: "medium" });
+    await say(id, "Shorter");
+    expect(runs[1]?.task).toMatchObject({ provider: "codex", auth: "key", handover: { provider: "codex" } });
+    expect(runs[1]?.task.sessionId).toBeUndefined();
+  });
+
+  it("survives a restart, and the change is still there for the next message", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "tw-next-"));
+    const file = join(dir, "tost.db");
+    try {
+      const first = rig(undefined, new Store(file));
+      const id = await first.started();
+      await first.runner.setModel(id, CLAUDE);
+      first.store.close();
+
+      const second = rig(undefined, new Store(file));
+      expect(second.get(id).next).toMatchObject({ provider: "claude", model: "claude-sonnet-5-5" });
+      await second.say(id, "Shorter");
+      expect(second.runs[0]?.task).toMatchObject({ provider: "claude", handover: { sessionId: "s1" } });
+      second.store.close();
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
+
+  it("leaves a run under way on its model, and takes the change with the message after it", async () => {
+    const { runner, runs, get, started, say, hold } = rig();
+    const id = await started();
+    const release = hold();
+    runner.followUp(id, "Shorter");
+    const run = runner.start(id, "Shorter");
+    await waitFor(() => runs.length === 2);
+    await runner.setModel(id, CLAUDE);
+    expect(get(id)).toMatchObject({ status: "running", provider: "codex", next: { provider: "claude" } });
+    release();
+    await run;
+    expect(get(id)).toMatchObject({ provider: "codex", next: { provider: "claude" } });
+    await say(id, "Longer");
+    expect(runs.map((r) => r.task.provider)).toEqual(["codex", "codex", "claude"]);
+  });
+
+  it("answers a question on the new AI, with the change the answer was sent with", async () => {
+    const question = { id: "q", text: "Who pays?", options: ["We do"] };
+    const { runner, runs, get, idle, hold } = rig((_run, n) => (n === 1 ? [{ type: "question", question }] : []));
+    const { id } = runner.create({ projectId: null, brief: "Write a proposal", workdir: "/tmp/p" });
+    const release = hold();
+    const first = runner.start(id);
+    await waitFor(() => get(id).status === "needs-you");
+    await runner.setModel(id, CLAUDE);
+    // Sent while the first run still ends its turn, then changed again: that one waits for the message after.
+    runner.answer(id, ["We do"]);
+    await runner.setModel(id, CHATGPT);
+    release();
+    await first;
+    await waitFor(() => runs.length === 2);
+    await idle(id);
+    expect(runs[1]?.task).toMatchObject({ provider: "claude", handover: { sessionId: "s1" } });
+    expect(runs[1]?.followUp).toBe('My answer to your question "Who pays?": We do');
+    expect(get(id)).toMatchObject({ provider: "claude", next: { provider: "codex", model: "gpt-6.1-terra" } });
+  });
+
+  it("carries out a decision on the AI that asked, and keeps the change for the next message", async () => {
+    const approval = { id: "a", action: "overwrite" as const, paths: ["/tmp/p/a.docx"] };
+    const { runner, runs, get, idle, say } = rig((_run, n) => (n === 1 ? [{ type: "approval", approval }] : []));
+    const { id } = runner.create({ projectId: null, brief: "Write a proposal", workdir: "/tmp/p" });
+    await runner.start(id);
+    await runner.setModel(id, CLAUDE);
+    await runner.decide(id, "refuse");
+    await waitFor(() => runs.length === 2);
+    await idle(id);
+    expect(runs[1]?.task).toMatchObject({ provider: "codex", sessionId: "s1" });
+    expect(get(id).next).toMatchObject({ provider: "claude" });
+    await say(id, "Shorter");
+    expect(runs[2]?.task.provider).toBe("claude");
+  });
+
+  it("goes on with the other AI after a run that failed, such as at a usage limit", async () => {
+    const { runner, runs, get, started, say } = rig((_run, n) =>
+      n === 2
+        ? [
+            { type: "activity", kind: "work" },
+            { type: "failed", error: "Limit reached" },
+          ]
+        : [],
+    );
+    const id = await started();
+    await say(id, "Shorter");
+    expect(get(id).status).toBe("failed");
+    await runner.setModel(id, CLAUDE);
+    const after = await say(id, "Go on");
+    expect(after.status).toBe("done");
+    expect(runs[2]?.task).toMatchObject({ provider: "claude", handover: { provider: "codex", sessionId: "s1" } });
+  });
+
+  it("still hands the conversation over when the new AI fails before it starts, whichever AI is tried next", async () => {
+    const { runner, runs, get, started, say } = rig((_run, n) =>
+      n === 2 || n === 3 ? [{ type: "failed", error: "No connection" }] : [],
+    );
+    const id = await started();
+    await runner.setModel(id, CLAUDE);
+    await say(id, "Shorter");
+    expect(get(id)).toMatchObject({ status: "failed", provider: "claude", handover: { sessionId: "s1" } });
+    await say(id, "Again");
+    expect(runs[2]?.task).toMatchObject({ provider: "claude", handover: { provider: "codex", sessionId: "s1" } });
+    await runner.setModel(id, CHATGPT);
+    await say(id, "Once more");
+    expect(runs[3]?.task).toMatchObject({ provider: "codex", handover: { provider: "codex", sessionId: "s1" } });
+    expect(runs[3]?.task.sessionId).toBeUndefined();
+    // Claude never answered, so nothing in the conversation says it did.
+    expect(get(id).takeovers).toBeUndefined();
+  });
+
+  it("starts from the brief, with nothing handed over, when no AI had read the task", async () => {
+    const { runner, runs, get, started, say } = rig((_run, n) =>
+      n === 1 ? [{ type: "failed", error: "No connection" }] : [],
+    );
+    const id = await started();
+    await runner.setModel(id, CLAUDE);
+    await say(id, "Try again");
+    expect(runs[1]?.task.provider).toBe("claude");
+    expect(runs[1]?.task.handover).toBeUndefined();
+    expect(get(id).takeovers).toBeUndefined();
+  });
+
+  it("resumes a task the app closed on with the change waiting on it", async () => {
+    const { runner, runs, store, get, idle, started } = rig();
+    const id = await started();
+    store.saveTask({ ...get(id), status: "stopped", interrupted: true });
+    await runner.setModel(id, CLAUDE);
+    runner.resume(id);
+    await waitFor(() => runs.length === 2);
+    await idle(id);
+    expect(runs[1]).toMatchObject({ followUp: RESUME_HANDED, task: { provider: "claude" } });
+    // On the same AI its conversation is there to go back to.
+    store.saveTask({ ...get(id), status: "stopped", interrupted: true });
+    await runner.setModel(id, { preset: "fast" });
+    runner.resume(id);
+    await waitFor(() => runs.length === 3);
+    await idle(id);
+    expect(runs[2]).toMatchObject({ followUp: RESUME_PROMPT, task: { provider: "claude", sessionId: "s2" } });
+  });
+
+  it("keeps the change when the run isn't let start", async () => {
+    const { store, engine, runs } = rig();
+    let allowed = true;
+    const runner = new TaskRunner(
+      store,
+      engine,
+      () => {},
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => {
+        if (!allowed) throw new UserError("error.stillWorking");
+      },
+    );
+    const { id } = runner.create({ projectId: null, brief: "Write a proposal", workdir: "/tmp/p" });
+    await runner.start(id);
+    await runner.setModel(id, CLAUDE);
+    allowed = false;
+    expect((await runner.start(id, "Shorter")).status).toBe("failed");
+    expect(store.getTask(id)).toMatchObject({ provider: "codex", sessionId: "s1", next: { provider: "claude" } });
+    expect(runs).toHaveLength(1);
+  });
+
+  it("keeps the files the task made, the copies kept, its job and its skill across the move", async () => {
+    const { runner, store, runs, get, started, say } = rig();
+    const id = await started();
+    const kept = [{ path: "/tmp/p/a.docx", copy: "/k/a.docx", at: "", reason: "overwrite" as const }];
+    const record = {
+      status: "failed" as const,
+      own: ["/tmp/p/a.docx"],
+      ownSeen: { "/tmp/p/a.docx": { mtimeMs: 1, size: 2 } },
+      kept,
+      files: [{ path: "/tmp/p/a.docx", kind: "add" as const, role: "made" as const }],
+      jobId: "j1",
+      skill: "proposals",
+    };
+    store.saveTask({ ...get(id), ...record });
+    await runner.setModel(id, CLAUDE);
+    await say(id, "Shorter");
+    const { status: _status, ...same } = record;
+    expect(runs[1]?.task).toMatchObject({ provider: "claude", ...same });
+  });
+
+  it("takes a change back when the user chooses what the task runs on already", async () => {
+    const { runner, get, started } = rig();
+    const id = await started();
+    await runner.setModel(id, CLAUDE);
+    await runner.setModel(id, { preset: "balanced" });
+    expect(get(id).next).toBeUndefined();
+    expect(get(id)).toMatchObject({ provider: "codex", choice: "balanced", sessionId: "s1" });
+  });
+
+  it("refuses a model or an AI that isn't on offer, and leaves the task as it was", async () => {
+    const { runner, get, started, setChoices } = rig();
+    const id = await started();
+    const gone: ModelPick = { ai: "claude", model: "claude-opus-4", effort: "high" };
+    await expect(runner.setModel(id, gone)).rejects.toMatchObject({ key: "error.modelGone" });
+    // Signed out of ChatGPT: its three choices would run on Claude for a new task, but not for this one.
+    const lists = SAMPLE_CHOICES.lists.filter((l) => l.ai === "claude");
+    setChoices(async () => ({ ai: "claude", provider: "claude", lists }));
+    await expect(runner.setModel(id, { preset: "fast" })).rejects.toMatchObject({ key: "error.aiNotConnected" });
+    expect(get(id).next).toBeUndefined();
+    await runner.setModel(id, CLAUDE);
+    expect(get(id).next).toMatchObject({ provider: "claude" });
+  });
+
+  it("refuses a task that hasn't started", async () => {
+    const { runner } = rig();
+    const { id } = runner.create({ projectId: null, brief: "Write a proposal", workdir: "/tmp/p" });
+    await expect(runner.setModel(id, CLAUDE)).rejects.toMatchObject({ key: "error.startFirst" });
+  });
+
+  it("keeps the later of two quick changes, and settles before a message sent right after", async () => {
+    const { runner, get, started, setChoices } = rig();
+    const id = await started();
+    const waits: (() => void)[] = [];
+    setChoices(() => new Promise((r) => waits.push(() => r(SAMPLE_CHOICES))));
+    const first = runner.setModel(id, CLAUDE);
+    const second = runner.setModel(id, { preset: "fast" });
+    let settled = false;
+    const sending = runner.modelSettled(id).then(() => (settled = true));
+    waits[1]?.();
+    await second;
+    await sending;
+    expect(settled).toBe(true);
+    waits[0]?.();
+    await first;
+    expect(get(id).next).toMatchObject({ choice: "fast" });
+  });
+
+  it("runs a message on the choice made before it, when another comes while it waits", async () => {
+    const { runner, runs, get, started, setChoices } = rig();
+    const id = await started();
+    const waits: (() => void)[] = [];
+    setChoices(() => new Promise((r) => waits.push(() => r(SAMPLE_CHOICES))));
+    const first = runner.setModel(id, CLAUDE);
+    const sending = runner.modelSettled(id);
+    const second = runner.setModel(id, { preset: "fast" });
+    waits[1]?.();
+    await second;
+    waits[0]?.();
+    await first;
+    runner.followUp(id, "Shorter");
+    await runner.start(id, "Shorter", await sending);
+    expect(runs[1]?.task).toMatchObject({ provider: "claude", model: CLAUDE.model });
+    expect(get(id).next).toMatchObject({ provider: "codex", choice: "fast" });
+  });
+
+  it("leaves a choice made while a message's files are copied for the message after it", async () => {
+    const { runner, runs, get, started } = rig();
+    const id = await started();
+    const change = await runner.modelSettled(id);
+    await runner.setModel(id, CLAUDE);
+    runner.followUp(id, "Shorter");
+    await runner.start(id, "Shorter", change);
+    expect(runs[1]?.task).toMatchObject({ provider: "codex" });
+    expect(get(id).next).toMatchObject({ provider: "claude" });
+  });
+
+  it("doesn't bring back a task removed while the models were read", async () => {
+    const { runner, store, started, setChoices } = rig();
+    const id = await started();
+    let answer = () => {};
+    setChoices(() => new Promise((r) => (answer = () => r(SAMPLE_CHOICES))));
+    const change = runner.setModel(id, CLAUDE);
+    await runner.remove(id);
+    answer();
+    await expect(change).rejects.toThrow(/No task/);
+    expect(store.getTask(id)).toBeUndefined();
+  });
+
+  it("runs the fake engine on each AI in turn, each with a conversation of its own", async () => {
+    const { runner, store } = setup();
+    const { id } = runner.create({ projectId: null, brief: "Write a proposal", workdir: "/tmp/p" });
+    const first = runner.start(id);
+    await waitFor(() => store.getTask(id)?.status === "needs-you");
+    runner.answer(id, ["The client pays it"]);
+    await first;
+    const sessions = [store.getTask(id)?.sessionId];
+    for (const pick of [CLAUDE, CHATGPT]) {
+      await runner.setModel(id, pick);
+      runner.followUp(id, "Again");
+      expect((await runner.start(id, "Again")).status).toBe("done");
+      sessions.push(store.getTask(id)?.sessionId);
+    }
+    expect(new Set(sessions).size).toBe(3);
+    expect(store.getTask(id)?.takeovers?.map((x) => x.provider)).toEqual(["claude", "codex"]);
   });
 });

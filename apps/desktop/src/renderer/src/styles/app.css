@@ -1977,6 +1977,7 @@ textarea {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  container: panel / inline-size;
 }
 .rp .body {
   padding: 6px 16px 16px;
@@ -2186,6 +2187,24 @@ textarea {
 /* The project's AI when it isn't on offer: the whole sentence, since it says what runs instead. */
 .project-ai .v.gone {
   white-space: normal;
+}
+/* A started task's model: in a narrow window Change goes under the lines, so the model and when a change counts have the
+   panel's whole width and are never cut. */
+@container panel (max-width: 260px) {
+  .model-row {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .model-row .grow {
+    flex: 1 0 calc(100% - 28px);
+    max-width: calc(100% - 28px);
+  }
+  .model-row .v {
+    white-space: normal;
+  }
+  .model-row .act {
+    margin-left: 22px;
+  }
 }
 .setrow .act:hover {
   background: var(--hover);
@@ -3224,6 +3243,28 @@ label.opt input {
   flex-direction: column;
   min-height: 0;
   min-width: 0;
+}
+/* Another AI took the task over: said between the messages, on a line across the conversation. */
+.turn-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 26px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--t3);
+  text-align: center;
+}
+.turn-note::before,
+.turn-note::after {
+  content: "";
+  flex: 1;
+  min-width: 24px;
+  height: 1px;
+  background: var(--line);
+}
+.turn-note span {
+  max-width: 430px;
 }
 .agent {
   font-size: 15px;
@@ -7165,7 +7206,8 @@ progress.upbar::-webkit-progress-value {
   background: var(--sel);
   color: var(--ink);
 }
-.skill-menu .menu-note {
+/* When a change counts, under a started task's choices. */
+:is(.skill-menu, .model-menu) .menu-note {
   margin-top: 5px;
   padding-top: 9px;
   border-top: 1px solid var(--line-2);

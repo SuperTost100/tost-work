@@ -3,7 +3,7 @@
  * from the full list. The main process starts tasks from this, and the interface shows the same result in the picker.
  */
 
-import { type AgentProvider, AIS, type AiId, type Level } from "./model";
+import { type AgentProvider, AIS, type AiId, type Level, type Task } from "./model";
 
 /** The three plain choices, from quickest to most thorough. */
 export type Preset = "fast" | "balanced" | "thorough";
@@ -296,6 +296,80 @@ export interface RanOn {
   model: string;
 }
 
+/** What a run uses, with the choice the user made for it. */
+export interface RunsOn {
+  provider: AgentProvider;
+  /** Set when it runs on the course key. */
+  auth?: "key";
+  model: string;
+  effort: string;
+  choice: Choice;
+}
+
+/** The AI, as the picker lists it, that something ran on. */
+export const aiOf = (ran: { provider?: AgentProvider; auth?: "account" | "key" }): AiId =>
+  ran.auth === "key" ? "key" : ran.provider === "claude" ? "claude" : "chatgpt";
+
+/**
+ * The model lists as a started task's menu reads them: the three choices stay on the AI the task is on, whatever the
+ * default AI is. Null when that AI isn't among the ones on offer, such as after a sign-out.
+ */
+export function choicesOn(ai: AiId, choices: ModelChoices): ModelChoices | null {
+  const list = choices.lists.find((l) => l.ai === ai);
+  return list ? { ...choices, ai, provider: list.provider } : null;
+}
+
+/** What a pick on a started task gives, or null when its AI or model isn't on offer: nothing stands in for it. */
+export function pickExactly(pick: ModelPick, ai: AiId, choices: ModelChoices): RunsOn | null {
+  const on = choicesOn("ai" in pick ? pick.ai : ai, choices);
+  const picked = on && pickOn(pick, on);
+  if (!picked || ("ai" in pick && picked.model.id !== pick.model)) return null;
+  return {
+    provider: picked.provider,
+    ...(picked.ai === "key" ? { auth: "key" as const } : {}),
+    model: picked.model.id,
+    effort: picked.effort,
+    choice: "ai" in pick ? "custom" : pick.preset,
+  };
+}
+
+/** What a task runs on now. */
+export const runsOn = (task: Pick<Task, "provider" | "auth" | "model" | "effort" | "choice">): RunsOn => ({
+  provider: task.provider ?? "codex",
+  ...(task.auth === "key" ? { auth: "key" as const } : {}),
+  model: task.model,
+  effort: task.effort,
+  choice: task.choice ?? choiceFromModel(task.model, task.effort),
+});
+
+const sameAi = (a: RunsOn, b: RunsOn) => aiOf(a) === aiOf(b) && a.provider === b.provider;
+
+/** Whether two runs use the same AI, model and level, whichever way the user chose them. */
+export const sameRun = (a: RunsOn, b: RunsOn): boolean => sameAi(a, b) && a.model === b.model && a.effort === b.effort;
+
+/**
+ * The task on what the user changed it to. On the same AI the conversation goes on with the new model. Another AI, or
+ * the same one on the course key instead of the subscription, can't open that conversation, so the task lets go of it
+ * and the new one is handed the messages (`handover`). That holds on the way back to the first AI too: its old
+ * conversation lacks what happened since, may end in the middle of a turn, and its program may have deleted it, while
+ * the messages are always here.
+ */
+export function movedTo(task: Task, to: RunsOn): Task {
+  const from = runsOn(task);
+  if (sameAi(from, to)) return { ...task, ...to };
+  const { auth: _auth, sessionId, handover, ...rest } = task;
+  // An AI that never started has nothing to add to what the one before it left.
+  const before = (!sessionId && handover) || {
+    provider: from.provider,
+    ...(from.auth ? { auth: from.auth } : {}),
+    model: from.model,
+    ...(sessionId ? { sessionId } : {}),
+  };
+  // Nothing to hand over when no AI has read the task yet.
+  const began = before.sessionId || task.messages.some((m) => m.from === "agent");
+  return { ...rest, ...to, ...(began ? { handover: before } : {}) };
+}
+
 /**
  * The choice a task started on, from the pick and what it got. No pick means the middle choice, as the engine reads
  * it. A model picked from the list that no longer runs as picked starts on the middle choice instead (see `defaults`
@@ -305,8 +379,7 @@ export interface RanOn {
 export function choiceOf(pick: ModelPick | undefined, ran: RanOn): Choice {
   if (!pick) return DEFAULT_PICK.preset;
   if ("preset" in pick) return pick.preset;
-  const ai: AiId = ran.auth === "key" ? "key" : ran.provider === "claude" ? "claude" : "chatgpt";
-  return pick.ai === ai && pick.model === ran.model ? "custom" : DEFAULT_PICK.preset;
+  return pick.ai === aiOf(ran) && pick.model === ran.model ? "custom" : DEFAULT_PICK.preset;
 }
 
 /**

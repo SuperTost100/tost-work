@@ -174,7 +174,7 @@ export function Board({
         () => api.tasks.startSaved(id),
         (task) => go && onOpenTask(task.id),
       ),
-    decide: (id, decision) => run({ taskId: id }, () => api.tasks.decide(id, decision)),
+    decide: (id, decision) => run({ taskId: id, stays: true }, () => api.tasks.decide(id, decision)),
     review: (id) => act(api.tasks.markReviewed(id)),
     answer: (id, answer) => run({ taskId: id }, () => api.tasks.answer(id, [answer])),
   };

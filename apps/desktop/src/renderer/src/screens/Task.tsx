@@ -3,7 +3,7 @@ import { ApprovalCard } from "@/components/Approval";
 import { type Attachments, attachments, Composer } from "@/components/Composer";
 import { CallDetail, DebugStrip, useDebugLog } from "@/components/DebugDetails";
 import { FileLine, fileName } from "@/components/FileLine";
-import { ModelUsed } from "@/components/ModelPicker";
+import { TaskModel } from "@/components/ModelPicker";
 import { Preview } from "@/components/Preview";
 import { ProjectPicker } from "@/components/ProjectPicker";
 import { ResultReportDialog, ResultReportRow } from "@/components/ResultReportDialog";
@@ -24,6 +24,7 @@ import {
   type Activity,
   type ActivityKind,
   type AgentProvider,
+  AI_NAME,
   type Answer,
   type AnsweredQuestion,
   answersText,
@@ -31,14 +32,17 @@ import {
   type Decision,
   type FileChange,
   hasResult,
+  type Level,
   type Project,
   type Question,
   questionItems,
   type ReviewItem,
   type Skill,
+  type Takeover,
   type Task as TaskT,
   toReview,
 } from "../../../shared/model";
+import type { ModelPick } from "../../../shared/modelChoice";
 import {
   AgentMessage,
   CopyButton,
@@ -836,6 +840,17 @@ export function duration(ms: number): string {
   return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
 }
 
+/** Where another AI took the task over: a line across the conversation that says who answers from there. */
+function TookOver({ by }: { by: Takeover }) {
+  const t = useT();
+  const name = AI_NAME[by.provider];
+  return (
+    <p className="turn-note">
+      <span>{t("task.tookOver", { ai: by.auth ? `${name} (${t("ai.key.short").toLowerCase()})` : name })}</span>
+    </p>
+  );
+}
+
 /** A turn that has ended, folded: one grey line, like an answered round, that opens onto how the agent got there. */
 function WorkedLine({ ms, children }: { ms: number; children: React.ReactNode }) {
   const t = useT();
@@ -1055,6 +1070,8 @@ export function Task({
   onNewProject,
   onSaveDraft,
   modelPicker,
+  level,
+  onModel,
   skills,
   onSkill,
 }: {
@@ -1098,6 +1115,10 @@ export function Task({
   onSaveDraft: (edit: NewTaskInput) => Promise<boolean>;
   /** For a task saved for later, the AI and model it starts on, for the project picked in its editor. */
   modelPicker?: (projectId: string | null) => React.ReactNode;
+  /** The user's level: only Expert has the "Maximum" reasoning level. */
+  level: Level;
+  /** Changes what the task runs on from the user's next message. Resolves once it's saved, or was refused. */
+  onModel: (pick: ModelPick) => Promise<unknown>;
   /**
    * Every skill, while the Skills section is on and the user has one of their own: the task's panel then has the
    * "Skill" row, and a task saved for later the skill button.
@@ -1318,6 +1339,11 @@ export function Task({
     );
   };
   const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, k) => note(from + k));
+  // The lines for the AIs that took over between the messages before `from` and before `to`.
+  const tookOver = (from: number, to: number) =>
+    (task.takeovers ?? [])
+      .filter((by) => by.msg >= from && by.msg <= to)
+      .map((by) => <TookOver key={`took-over-${by.msg}`} by={by} />);
   const end = task.messages.length;
   const stepsBlock = task.steps.length > 0 && (
     <div className="steps" key="steps">
@@ -1340,8 +1366,15 @@ export function Task({
   const turn = ({ start, to, latest }: Turn) => {
     const last = turnAnswer(task.messages, start, to);
     const folded = last > 0 && !(latest && live) && (last > start + 1 || (before[last]?.length ?? 0) > 0 || latest);
-    if (!folded) return [latest && stepsBlock, ...range(start + 1, to)];
+    // An AI can also take over halfway, when the message that brought it is an answer to the other one's question.
+    if (!folded)
+      return [
+        ...tookOver(start + 1, start + 1),
+        latest && stepsBlock,
+        ...range(start + 1, to).flatMap((shown, k) => [shown, ...tookOver(start + k + 2, start + k + 2)]),
+      ];
     return [
+      ...tookOver(start + 1, start + 1),
       <WorkedLine key={`worked-${start}`} ms={workedMs(task.messages, before, start, last, task.waited)}>
         {latest && stepsBlock}
         {range(start + 1, last)}
@@ -1354,6 +1387,8 @@ export function Task({
           />
         )}
       </WorkedLine>,
+      // One that took over halfway comes after the question it didn't ask, and before its own answer.
+      ...tookOver(start + 2, to),
       note(last, false),
     ];
   };
@@ -1684,12 +1719,7 @@ export function Task({
                   ))}
                   <SkillsFollowed task={task} titles={skillTitles} />
                   <h3>{t("task.settings")}</h3>
-                  <div className="setrow">
-                    <Icon name="chip" />
-                    <span className="grow">
-                      <ModelUsed task={task} />
-                    </span>
-                  </div>
+                  <TaskModel api={api} task={task} level={level} onChange={onModel} />
                   {skills && onSkill && (
                     <SkillPicker
                       row

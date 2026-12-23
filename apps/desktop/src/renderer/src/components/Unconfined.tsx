@@ -57,13 +57,17 @@ function useUnconfinedCard(api: TostWorkApi | undefined): () => Promise<boolean>
 
 /**
  * A run about to start: on an existing task, or on a new one with what it runs on. A pick left out is the one in the
- * settings, as the main process does for a task.
+ * settings, as the main process does for a task. `stays` is for a decision on a card, which leaves a change of model
+ * waiting for the user's next message.
  */
-export type RunOn = { taskId: string } | { pick?: ModelPick };
+export type RunOn = { taskId: string; stays?: true } | { pick?: ModelPick };
 
 /** The AI a run will use, as the main process will choose it. */
 async function providerOf(api: TostWorkApi, on: RunOn, saved: ModelPick): Promise<AgentProvider> {
-  if ("taskId" in on) return (await api.tasks.get(on.taskId))?.provider ?? "codex";
+  if ("taskId" in on) {
+    const task = await api.tasks.get(on.taskId);
+    return (on.stays ? null : task?.next?.provider) ?? task?.provider ?? "codex";
+  }
   const pick = on.pick ?? saved;
   if ("ai" in pick && pick.ai !== "key") return pick.ai === "claude" ? "claude" : "codex";
   // A preset runs on the default AI, and the course key on its vendor's: the main process knows both.

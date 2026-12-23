@@ -47,7 +47,18 @@ import {
   skillOn,
   type Task,
 } from "../../../shared/model";
-import { choiceOf, limitChoices, type ModelPick, pickOn, SAMPLE_CHOICES } from "../../../shared/modelChoice";
+import {
+  aiOf,
+  choiceOf,
+  limitChoices,
+  type ModelPick,
+  movedTo,
+  pickExactly,
+  pickOn,
+  runsOn,
+  SAMPLE_CHOICES,
+  sameRun,
+} from "../../../shared/modelChoice";
 import { removalText } from "../../../shared/projectText";
 import { applyEvent, resume } from "../../../shared/reduce";
 import { nextRun } from "../../../shared/schedule";
@@ -327,6 +338,14 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       (s) => s.id === t.skill && skillOn(s, t.projectId),
     );
     return applyEvent(run, { type: given ? "chosen" : "skillOff", skill: t.skill }, t.updatedAt);
+  };
+  // A change of model waiting on the task counts from the message that starts a run, as in the runner. On another AI the
+  // run starts a conversation of its own.
+  const onNext = (t: Task): Task => {
+    if (!t.next) return t;
+    const { next, ...rest } = t;
+    const moved = movedTo(rest, next);
+    return moved.sessionId ? moved : applyEvent(moved, { type: "session", sessionId: `memory-${t.id}` }, t.updatedAt);
   };
   // The short script every task runs: two steps, then one question that `answer` finishes.
   const run = (id: string, at = now()): Task => {
@@ -742,14 +761,16 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         const text = answersText(t.question, fit);
         if (text.length > BRIEF_MAX) throw new Error("These answers are too long to send together");
         const answered = answeredOf(t.question, fit);
-        save({
-          ...resume(withSkillRun(t), now()),
-          attachments: [...new Set([...t.attachments, ...files])],
-          messages: [
-            ...t.messages,
-            { from: "user", text, at: now(), answers: answered, ...(files.length ? { attachments: files } : {}) },
-          ],
-        });
+        save(
+          onNext({
+            ...resume(withSkillRun(t), now()),
+            attachments: [...new Set([...t.attachments, ...files])],
+            messages: [
+              ...t.messages,
+              { from: "user", text, at: now(), answers: answered, ...(files.length ? { attachments: files } : {}) },
+            ],
+          }),
+        );
         emit(id, { type: "file", change: { path: "/tmp/Proposta.docx", kind: "add", role: "made" } });
         emit(id, {
           type: "review",
@@ -775,16 +796,18 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         if (!t || t.status === "running" || t.status === "draft" || t.question)
           throw new Error("This task can't take a follow-up now");
         const { reviewedAt: _reviewed, ...rest } = withSkillRun(t);
-        save({
-          ...rest,
-          status: "running",
-          review: null,
-          attachments: [...new Set([...t.attachments, ...files])],
-          messages: [
-            ...t.messages,
-            { from: "user", text, at: now(), followUp: true, ...(files.length ? { attachments: files } : {}) },
-          ],
-        });
+        save(
+          onNext({
+            ...rest,
+            status: "running",
+            review: null,
+            attachments: [...new Set([...t.attachments, ...files])],
+            messages: [
+              ...t.messages,
+              { from: "user", text, at: now(), followUp: true, ...(files.length ? { attachments: files } : {}) },
+            ],
+          }),
+        );
         emit(id, { type: "plan", steps: [{ text: "Make the change", status: "in_progress" }] });
         emit(id, { type: "message", text: "Done, I made the change." });
         emit(id, { type: "done" });
@@ -801,7 +824,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         if (!t?.interrupted && !t?.sandboxNotReady)
           throw new Error("Only a task stopped by closing Tost Work can be resumed");
         const { sandboxNotReady: _fixed, ...rest } = t;
-        return save({ ...rest, status: "running", error: null, interrupted: undefined });
+        return save(onNext({ ...rest, status: "running", error: null, interrupted: undefined }));
       },
       // Only what the real menu offers the task as it is now: a pick it wouldn't show comes back as nothing.
       menu: async (id) => {
@@ -815,6 +838,14 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         const t = tasks.get(id);
         if (!t) throw new Error("That task doesn't exist");
         return save({ ...t, title: title.trim() });
+      },
+      setModel: async (id, pick) => {
+        const found = tasks.get(id);
+        if (!found) throw new Error("That task doesn't exist");
+        const { next: _next, ...t } = found;
+        const picked = pickExactly(pick, aiOf(t), limitChoices(SAMPLE_CHOICES, settings.level));
+        if (!picked) throw new Error("That model isn't available any more");
+        return save({ ...t, ...(sameRun(picked, runsOn(t)) ? {} : { next: picked }) });
       },
       setSkill: async (id, skill) => {
         const found = tasks.get(id);

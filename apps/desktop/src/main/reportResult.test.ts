@@ -66,9 +66,29 @@ function reports(over: Partial<ReportDeps> & { tasks?: Task[] } = {}) {
   return { reports: new ResultReports(deps), deps };
 }
 
-const input = { kind: "offensive", note: "It insulted the client.", attach: false };
+/** What the window sends: the card's fields, with where the card says it goes. */
+const input = { kind: "offensive", note: "It insulted the client.", attach: false, ai: "ChatGPT", how: "send" };
+const byEmail = { ...input, ai: "Claude", how: "email" };
 
 describe("which channel a task reports on", () => {
+  it("is the AI on screen's while the one the task moved to hasn't started", async () => {
+    const moved = task({
+      provider: "claude",
+      auth: undefined,
+      model: "claude-sonnet-5-5",
+      sessionId: undefined,
+      handover: { provider: "codex", model: "gpt-6.1-terra", sessionId: "thread-123" },
+    });
+    const { funnel, sendFeedback } = stubFunnel();
+    const { reports: r } = reports({ tasks: [moved], feedback: funnel });
+    expect(r.card("t1")).toMatchObject({ maker: "OpenAI", ai: "ChatGPT", model: "gpt-6.1-terra" });
+    await r.report("t1", input);
+    expect(sendFeedback.mock.calls[0]?.slice(0, 2)).toEqual([
+      "codex",
+      expect.objectContaining({ sessionId: "thread-123" }),
+    ]);
+  });
+
   it("is the task's own CLI on a subscription, and the vendor's API on the course key", () => {
     expect(reportProvider(task())).toBe("codex");
     expect(reportProvider(task({ provider: "claude" }))).toBe("claude");
@@ -182,7 +202,7 @@ describe("the report", () => {
     const { funnel, sendFeedback } = stubFunnel();
     const claude = task({ provider: "claude", model: "claude-opus-5-5" });
     const { reports: r, deps } = reports({ feedback: funnel, tasks: [claude] });
-    const outcome = await r.report("t1", { kind: "sexual", note: "Rude words", attach: true });
+    const outcome = await r.report("t1", { ...byEmail, kind: "sexual", note: "Rude words", attach: true });
     expect(outcome).toMatchObject({ outcome: "email", address: "usersafety@anthropic.com" });
     expect(sendFeedback).not.toHaveBeenCalled();
     const url = vi.mocked(deps.open).mock.calls[0]?.[0] ?? "";
@@ -216,7 +236,7 @@ describe("the report", () => {
       throw new Error("No application is set to open mailto links");
     });
     const { reports: r, deps } = reports({ tasks: [claude], open });
-    const outcome = await r.report("t1", { kind: "other", note: "Rude words", attach: false });
+    const outcome = await r.report("t1", { ...byEmail, kind: "other", note: "Rude words" });
     expect(outcome).toMatchObject({ outcome: "email", address: "usersafety@anthropic.com", opened: false });
     expect(outcome.outcome === "email" ? outcome.text : "").toContain("What happened: Rude words");
     // The log says the mail app didn't open, without the note.
@@ -228,7 +248,7 @@ describe("the report", () => {
   it("gives the card the address and an email text equal to the link's subject and body", async () => {
     const claude = task({ provider: "claude", model: "claude-opus-5-5" });
     const { reports: r, deps } = reports({ tasks: [claude] });
-    const outcome = await r.report("t1", { kind: "dangerous", note: "Line one\nLine two", attach: false });
+    const outcome = await r.report("t1", { ...byEmail, kind: "dangerous", note: "Line one\nLine two" });
     const params = new URL(vi.mocked(deps.open).mock.calls[0]?.[0] ?? "").searchParams;
     const subject = params.get("subject") ?? "";
     const body = params.get("body") ?? "";
@@ -252,9 +272,18 @@ describe("the report", () => {
   it("opens the maker's form for a task on an OpenAI key, and sends nothing itself", async () => {
     const { funnel, sendFeedback } = stubFunnel();
     const { reports: r, deps } = reports({ feedback: funnel, tasks: [task({ auth: "key" })] });
-    expect(await r.report("t1", input)).toEqual({ outcome: "form" });
+    expect(await r.report("t1", { ...input, how: "form" })).toEqual({ outcome: "form" });
     expect(deps.open).toHaveBeenCalledWith("https://openai.com/form/report-content/");
     expect(sendFeedback).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when another AI took the task over after the card opened", async () => {
+    const { funnel, sendFeedback } = stubFunnel();
+    const claude = task({ provider: "claude", model: "claude-opus-5-5" });
+    const { reports: r, deps } = reports({ feedback: funnel, tasks: [claude] });
+    await expect(r.report("t1", input)).rejects.toMatchObject({ key: "error.reportMoved" });
+    expect(sendFeedback).not.toHaveBeenCalled();
+    expect(deps.open).not.toHaveBeenCalled();
   });
 
   it("refuses when the AI has nowhere to report to", async () => {

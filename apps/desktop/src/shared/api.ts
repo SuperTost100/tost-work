@@ -118,8 +118,11 @@ export interface ResultReportCard {
   model: string;
 }
 
-/** What the user filled in on the card. `attach` sends the task's conversation too, where the AI can send it. */
-export interface ResultReportInput {
+/**
+ * What the user filled in on the card. `attach` sends the task's conversation too, where the AI can send it. `ai` and
+ * `how` are the card's own: a report goes only where the card said, even if another AI took the task over meanwhile.
+ */
+export interface ResultReportInput extends Pick<ResultReportCard, "ai" | "how"> {
   kind: ResultKind;
   note: string;
   attach: boolean;
@@ -365,6 +368,11 @@ export interface TostWorkApi {
     rename(id: string, title: string): Promise<Task>;
     /** Chooses the skill the task follows, by folder name, or null to let the AI choose. It counts from the next run. */
     setSkill(id: string, skill: string | null): Promise<Task>;
+    /**
+     * Changes what a started task runs on, from the user's next message (`Task.next`). The three choices stay on the AI
+     * the task is on, and a model from the full list can move it to the other one.
+     */
+    setModel(id: string, pick: ModelPick): Promise<Task>;
     /** Opens the folder the task works in. */
     reveal(id: string): Promise<void>;
     /** Removes the task. The files stay. The window asks the user first. */
@@ -648,6 +656,7 @@ export const IPC = {
   tasksMenu: "tasks:menu",
   tasksRename: "tasks:rename",
   tasksSetSkill: "tasks:set-skill",
+  tasksSetModel: "tasks:set-model",
   tasksReveal: "tasks:reveal",
   tasksRemove: "tasks:remove",
   tasksReportCard: "tasks:report-card",

@@ -209,6 +209,8 @@ export class FakeEngine implements Engine, AnswersOnce {
   private waiting = new Map<string, (reply: string) => void>();
   /** Gives each tool call an id of its own, across runs, as the real agents do. */
   private calls = 0;
+  /** Gives each new conversation an id of its own. */
+  private sessions = 0;
 
   constructor(
     private script: FakeScript = PROPOSAL_SCRIPT,
@@ -255,9 +257,11 @@ export class FakeEngine implements Engine, AnswersOnce {
       cwd: workdir,
       followUp: !!followUp,
     });
-    log.write({ type: "session", sessionId: `fake-${task.id}` });
+    // As the real engines do: each AI has a conversation of its own, and a run without one starts a new one.
+    const sessionId = task.sessionId ?? `fake-${task.id}-${++this.sessions}`;
+    log.write({ type: "session", sessionId });
     // As the real engine does when the AI's conversation starts: the task has a result to report from here on.
-    yield { type: "session", sessionId: `fake-${task.id}` };
+    yield { type: "session", sessionId };
     for (let i = 0; i < steps.length; i++) {
       if (signal.aborted) return yield { type: "stopped" };
       if (s.question && s.question.beforeStep === i) {
