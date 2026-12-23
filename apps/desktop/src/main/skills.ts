@@ -472,6 +472,7 @@ export class SkillFolder {
   private async read(id: string, places?: Record<string, SkillRecord>): Promise<Skill | null> {
     const folder = join(this.root, id);
     // A SKILL.md that is a link isn't read: saving would replace the link and leave the file it points to unchanged.
+    // Its date is taken before its text, so a save in between shows as a change the next time and never goes unseen.
     const info = await lstat(join(folder, "SKILL.md")).catch(() => null);
     if (!info?.isFile()) return null;
     const text = await readFile(join(folder, "SKILL.md"), "utf8").catch(() => null);
@@ -481,7 +482,6 @@ export class SkillFolder {
       .filter((e) => e.isFile() && e.name !== "SKILL.md" && !e.name.startsWith("."))
       .map((e) => e.name)
       .sort();
-    const { mtime } = await stat(join(folder, "SKILL.md"));
     return {
       id,
       name: name || id,
@@ -490,7 +490,7 @@ export class SkillFolder {
       steps: stepsOf(body),
       files,
       folder,
-      updatedAt: mtime.toISOString(),
+      updatedAt: info.mtime.toISOString(),
       version: (await this.versions?.current(id, text)) ?? 0,
       ...placeIn(places ?? (await this.allPlaces()), id),
     };

@@ -1406,6 +1406,9 @@ export function Task({
   const showFile = (path: string) => {
     setPicked(path);
     setPickedInRun(runStart);
+    // The page goes to the file, so it stops keeping to its end or to the message it was opened at.
+    holdEnd.current = false;
+    firstAt.current = undefined;
     const scroll = () =>
       document.querySelector(".artifact")?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
     // A hidden preview comes in with the next render, so it can only be scrolled to after that.

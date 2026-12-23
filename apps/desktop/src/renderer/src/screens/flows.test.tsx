@@ -156,7 +156,10 @@ describe("where the page stops when a task finishes", () => {
 });
 
 describe("where a finished task opens", () => {
-  it("keeps to its end while the preview loads, until the user scrolls up, and shows what they send", async () => {
+  it.each([
+    ["scrolls up", (page: HTMLElement) => fireEvent.wheel(page, { deltaY: -200 })],
+    ["picks a file in the side panel", () => fireEvent.click(screen.getByRole("button", { name: "a.docx" }))],
+  ])("keeps to its end while the preview loads, until the user %s, and shows what they send", async (_what, leave) => {
     // jsdom lays nothing out, so the page's height, and its growing, are told by hand.
     let height = 2000;
     const tall = vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(() => height);
@@ -180,8 +183,12 @@ describe("where a finished task opens", () => {
     };
     try {
       const api = createMemoryApi();
-      const { id } = await api.tasks.start({ brief: "Write a proposal", projectId: null, attachments: [] });
+      const folder = "/home/giulia/Proposals";
+      const project = await api.projects.create({ name: "Proposals", folder });
+      const { id } = await api.tasks.start({ brief: "Write a proposal", projectId: project.id, attachments: [] });
       await api.tasks.answer(id, ["The client"]);
+      for (const name of ["a.docx", "b.docx"])
+        api.emit(id, { type: "file", change: { path: `${folder}/${name}`, kind: "add", role: "made" } });
       // The window hears that the next message is being worked on, and nothing after it.
       const listen = api.tasks.onChange;
       api.tasks.onChange = (l) => listen((t) => t.messages.at(-1)?.from === "user" && l(t));
@@ -196,7 +203,7 @@ describe("where a finished task opens", () => {
       fireEvent.scroll(page);
       await grow(3000);
       expect(page.scrollTop).toBe(3000);
-      fireEvent.wheel(page, { deltaY: -200 });
+      await act(async () => void leave(page));
       page.scrollTop = 900;
       fireEvent.scroll(page);
       await grow(3400);

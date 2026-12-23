@@ -247,6 +247,7 @@ function promptOf(task: Task, followUp: string | null): string {
 
 /** A skill or guide the AI read or was told to follow, which is switched off in the task's project now. */
 interface SkillOff {
+  id: string;
   /** How the note names it: 'the skill "Title"' or "the pdf guide". */
   name: string;
   file: string;
@@ -271,12 +272,12 @@ export function skillsOff(
     if (id.startsWith("@")) {
       const kind = id.slice(1);
       return guides && guidesOff.includes(kind)
-        ? [{ name: `the ${kind} guide`, file: join(guides, kind, "SKILL.md"), chosen: false }]
+        ? [{ id, name: `the ${kind} guide`, file: join(guides, kind, "SKILL.md"), chosen: false }]
         : [];
     }
     const skill = listed?.find((s) => !s.builtIn && s.id === id);
     return skill && !skillOn(skill, task.projectId)
-      ? [{ name: `the skill "${skill.title}"`, file: join(skill.folder, "SKILL.md"), chosen: chosen.includes(id) }]
+      ? [{ id, name: `the skill "${skill.title}"`, file: join(skill.folder, "SKILL.md"), chosen: chosen.includes(id) }]
       : [];
   });
 }
@@ -1460,19 +1461,26 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       !skills.some((s) => s.id === task.skill) &&
       (listed.some((s) => !s.builtIn && s.id === task.skill) || (await this.skillGone(task.skill).catch(() => false)));
     // The skill this run follows, with when it was last changed, so an edit counts as new. A resumed conversation is told
-    // when it isn't the one it was told before. When the skills can't be read, nothing is known to have changed.
+    // when it isn't the one it was told before. When the skills, or the chosen one alone, can't be read, nothing is known
+    // to have changed.
     const chosen = skills.find((s) => s.id === task.skill) ?? null;
     const skillTold = chosen && { id: chosen.id, updatedAt: chosen.updatedAt };
     const tellSkill =
-      !!listed && (skillTold?.id !== task.skillTold?.id || skillTold?.updatedAt !== task.skillTold?.updatedAt);
+      !!listed &&
+      (!task.skill || !!chosen || choiceLost) &&
+      (skillTold?.id !== task.skillTold?.id || skillTold?.updatedAt !== task.skillTold?.updatedAt);
     // The CLAUDE.md and AGENTS.md of a project's folder, read again for each run so an edit shows in the next one.
     // Neither CLI loads them in a Tost Work task (agentHomes.ts and "ignore"), so they come with the instructions.
-    const folderFiles = (project && (await untilStop(folderInstructions(workdir, log), signal))) || [];
+    const ofFolder = project && (await untilStop(folderInstructions(workdir, log), signal));
+    const folderFiles = ofFolder?.files ?? [];
     // The same for the project's own instructions, by their hash. A task from before doesn't say what it was told, so its
-    // next run only records it.
+    // next run only records it. When one of the folder's files can't be read, a conversation that goes on keeps what it
+    // has, since the instructions aren't known to have changed.
+    // shortcut: with a file that can never be read, it isn't told of other changes either; a new task gets them all.
     const ofProject = projectPart(project, folderFiles);
     const projectTold = ofProject && createHash("sha256").update(ofProject).digest("hex");
-    const tellProject = resumed && task.projectTold !== undefined && projectTold !== task.projectTold;
+    const newProject = !!project && projectTold !== task.projectTold && (!resumed || !!ofFolder?.whole);
+    const tellProject = newProject && resumed && task.projectTold !== undefined;
     // Given a signal that's already aborted, cli-funnel still starts the CLI before it ends it.
     if (signal.aborted) {
       release();
@@ -1482,11 +1490,10 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       yield* channel;
       return;
     }
-    // Only a choice the run gets goes on the task as the user's, so the task never lists one it couldn't follow. One the
-    // run can't follow, because it's off in the project or gone, goes back to the AI's choice, so the task shows what
+    // Only a choice the conversation gets goes on the task as the user's, once it's there (below), so the task never
+    // lists one it couldn't follow. One the run can't follow, because it's off in the project or gone, goes back to the AI's choice, so the task shows what
     // the run does. When the skills can't be read, the choice stays for a run that can read them.
-    if (task.skill && skills.some((s) => s.id === task.skill)) channel.push({ type: "chosen", skill: task.skill });
-    else if (task.skill && choiceLost) channel.push({ type: "skillOff", skill: task.skill });
+    if (task.skill && choiceLost) channel.push({ type: "skillOff", skill: task.skill });
     // Claude Code can leave a command or a subagent running in the background and end its turn, saying it will look
     // later. Nothing would wake it to look, and the task would show as finished, so here it waits for each one.
     // CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR starts each of Claude Code's commands in the task's folder. Its shell
@@ -1533,7 +1540,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       promptOf(task, followUp),
       ...(off.length ? [skillsOffNote(off)] : []),
       // A move's note has the whole instructions, the skill's included, and the note above says when it's switched off.
-      ...(resumed && tellSkill && !movedNow.length && (chosen || !off.some((s) => s.chosen))
+      ...(resumed && tellSkill && !movedNow.length && (chosen || !off.some((s) => s.id === task.skillTold?.id))
         ? [chosenSkillNote(chosen)]
         : []),
       ...(tellProject && !movedNow.length ? [projectNote(ofProject)] : []),
@@ -1622,10 +1629,11 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
           if (event.type === "session") {
             channel.push({ type: "session", sessionId: event.sessionId });
             // Once the conversation is there to have been told.
+            if (chosen) channel.push({ type: "chosen", skill: chosen.id });
             if (fewerQuestions !== !!task.fewerQuestions) channel.push({ type: "fewerQuestions", on: fewerQuestions });
             if (tellSkill) channel.push({ type: "skillTold", skill: skillTold });
             if (guide && !task.guideTold) channel.push({ type: "guideTold" });
-            if (project && projectTold !== task.projectTold) channel.push({ type: "projectTold", hash: projectTold });
+            if (newProject) channel.push({ type: "projectTold", hash: projectTold });
           } else if (event.type === "text.delta") {
             said += event.text;
             channel.push({ type: "text", text: event.text });

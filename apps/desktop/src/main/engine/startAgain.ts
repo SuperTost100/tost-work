@@ -32,9 +32,10 @@ export function startAgain(open: () => RunStream, signal: AbortSignal | undefine
       } catch (err) {
         if (begun || signal?.aborted || !NEVER_STARTED.test(err instanceof Error ? err.message : String(err)))
           throw err;
+        // Stop ends the wait too. Given a signal that's already aborted, cli-funnel would still start the program.
+        await wait(pause, undefined, { signal }).catch(() => {});
+        if (signal?.aborted) throw err;
       }
-      // Stop ends the wait too, and the second run then ends as stopped at once.
-      await wait(pause, undefined, { signal }).catch(() => {});
       run = open();
       yield* run;
     },

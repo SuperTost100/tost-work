@@ -166,15 +166,22 @@ function onlyPointsTo(text: string, other: string): boolean {
  * Only the folder itself is read, not the folders above or inside it, and a link is followed only to a file inside it. A file that's empty, says the same as the one
  * before it, or only imports the other one (a CLAUDE.md holding `@AGENTS.md`) is left out. Each is passed on up to
  * FOLDER_FILE_MAX bytes. A file that can't be read is left out and written to the task's log, and the task still runs.
+ * `whole` is false when the disk gave an error for one, so what's here may not be all there is. A link that leads out of
+ * the folder isn't one of those: it's never read, so nothing is missing.
  * shortcut: Claude Code also follows the imports (`@docs/style.md`) inside a CLAUDE.md; they're passed on as written,
  * not followed. Follow them if people rely on it.
  */
-export async function folderInstructions(folder: string, log: TaskLog): Promise<FolderFile[]> {
+export async function folderInstructions(
+  folder: string,
+  log: TaskLog,
+): Promise<{ files: FolderFile[]; whole: boolean }> {
   const read: FolderFile[] = [];
+  let whole = true;
   for (const name of FOLDER_FILES) {
     const path = join(folder, name);
     const start = await readStart(folder, path, FOLDER_FILE_MAX).catch((err: unknown) => {
       log.write({ type: "instructions.unreadable", path, error: err instanceof Error ? err.message : String(err) });
+      if ((err as NodeJS.ErrnoException).code) whole = false;
       return null;
     });
     if (start?.text.trim()) read.push({ name, ...start });
@@ -190,7 +197,7 @@ export async function folderInstructions(folder: string, log: TaskLog): Promise<
       type: "instructions.folder",
       files: read.map((f) => ({ name: f.name, cut: f.cut, passed: kept.includes(f) })),
     });
-  return kept;
+  return { files: kept, whole };
 }
 
 /** The folder's instruction files as the AI gets them, under the words from instructions.md. */
