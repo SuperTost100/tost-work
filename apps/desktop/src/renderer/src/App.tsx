@@ -679,6 +679,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       }
       if (e.target instanceof Element && e.target.closest(BOLDS)) return;
       e.preventDefault();
+      setShortcutsOpen(false);
       toggleHandler.current();
     };
     window.addEventListener("keydown", onKey);
