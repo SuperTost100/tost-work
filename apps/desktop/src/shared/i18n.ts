@@ -665,12 +665,12 @@ const en = {
   "summary.many": "This conversation has been summarised {times} times.",
   "summary.three": "three",
   "summary.manyWhy":
-    "Every summary loses some detail. For new work a new task is better: it starts with your request, the files made so far and a summary.",
+    "Every summary loses some detail. For new work a new task is better: it starts with your request, the files made so far and a record of this conversation.",
   "summary.closeHint": "Dismiss",
   "summary.closeHintName": "Dismiss the hint",
   "summary.newTask": "Continue in a new task",
   "summary.newTaskHint":
-    "A new task opens with your request in the box, the files made so far and a summary. This one stays as it is.",
+    "A new task opens with your request in the box, the files made so far and a record of this conversation. This one stays as it is.",
   "summary.retry": "Try again here",
   "summary.retryHint": "Summarises the conversation again and goes on in this task",
   "summary.row": "Conversation",
@@ -689,7 +689,7 @@ const en = {
     "What it did so far is safe. It usually happens when one file is so large that it fills the AI's memory by itself.",
   "error.cantSummarise": "This conversation can't be summarised now.",
   "error.summaryFull":
-    "The conversation is too long to be summarised. You can continue in a new task, which starts with your request, the files made so far and a summary.",
+    "The conversation is too long to be summarised. You can continue in a new task, which starts with your request, the files made so far and a record of this conversation.",
   "error.summaryFailed": "The AI couldn't summarise the conversation, which stays as it was. Try again in a moment.",
   "suggestion.how": "How it works",
   "suggestion.close": "Don't suggest it again",
@@ -2206,12 +2206,12 @@ const it: Record<MessageKey, string> = {
   "summary.many": "Questa conversazione è stata riassunta {times} volte.",
   "summary.three": "tre",
   "summary.manyWhy":
-    "Ogni riassunto perde qualche dettaglio. Per un lavoro nuovo conviene un'attività nuova, che parte con la tua richiesta, i file fatti finora e un riassunto.",
+    "Ogni riassunto perde qualche dettaglio. Per un lavoro nuovo conviene un'attività nuova, che parte con la tua richiesta, i file fatti finora e quello che vi siete detti qui.",
   "summary.closeHint": "Chiudi",
   "summary.closeHintName": "Chiudi il suggerimento",
   "summary.newTask": "Continua in una nuova attività",
   "summary.newTaskHint":
-    "Si apre una nuova attività con la tua richiesta nella casella, i file fatti finora e un riassunto. Questa resta com'è.",
+    "Si apre una nuova attività con la tua richiesta nella casella, i file fatti finora e quello che vi siete detti qui. Questa resta com'è.",
   "summary.retry": "Riprova qui",
   "summary.retryHint": "Riassume di nuovo la conversazione e continua in questa attività",
   "summary.row": "Conversazione",
@@ -2230,7 +2230,7 @@ const it: Record<MessageKey, string> = {
     "Quello che ha fatto finora è salvo. Di solito succede quando un solo file è così grande da riempire da solo la memoria dell'AI.",
   "error.cantSummarise": "Adesso questa conversazione non si può riassumere.",
   "error.summaryFull":
-    "La conversazione è troppo lunga per essere riassunta. Puoi continuare in una nuova attività, che parte con la tua richiesta, i file fatti finora e un riassunto.",
+    "La conversazione è troppo lunga per essere riassunta. Puoi continuare in una nuova attività, che parte con la tua richiesta, i file fatti finora e quello che vi siete detti qui.",
   "error.summaryFailed":
     "L'AI non è riuscita a riassumere la conversazione, che resta com'era. Riprova tra un momento.",
   "suggestion.how": "Come funziona",

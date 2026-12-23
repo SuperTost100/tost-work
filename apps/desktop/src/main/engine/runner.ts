@@ -756,7 +756,9 @@ export class TaskRunner {
   async retryShorter(taskId: string): Promise<SummaryOutcome> {
     if (!this.mustGet(taskId).contextFull) throw new UserError("error.cantSummarise");
     const outcome = await this.summarise(taskId);
-    if (outcome !== "stopped") this.launch(taskId, shortenedPrompt(this.mustGet(taskId)));
+    // The AI would stop at the same point again.
+    if (outcome === "nothing") throw new UserError("error.summaryFull");
+    if (outcome === "done") this.launch(taskId, shortenedPrompt(this.mustGet(taskId)));
     return outcome;
   }
 

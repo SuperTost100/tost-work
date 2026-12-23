@@ -116,6 +116,13 @@ describe("a conversation too long to go on", () => {
     expect(await retried).toBe("stopped");
     expect(get()).toMatchObject({ status: "failed", contextFull: {} });
   });
+
+  it("doesn't start the AI again when there was nothing to shorten, and says so", async () => {
+    const { runner, id, get } = await setup("Check [full][short]");
+    await expect(runner.retryShorter(id)).rejects.toEqual(new UserError("error.summaryFull"));
+    expect(runner.isRunning(id)).toBe(false);
+    expect(get()).toMatchObject({ status: "failed", contextFull: {} });
+  });
 });
 
 describe("continuing in a new task", () => {
