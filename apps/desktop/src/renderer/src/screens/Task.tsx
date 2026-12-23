@@ -81,6 +81,9 @@ function MadeFile({
   const copies = (task.kept ?? []).filter((k) => k.path === path);
   if (copies.length === 0)
     return <FileLine path={path} onOpen={onOpen} onSelect={onSelect} sub={unkept ? t("kept.none") : undefined} />;
+  // The copy was removed to free space (#32): nothing to put back, and the file itself is untouched.
+  if (copies.at(-1)?.removed)
+    return <FileLine path={path} onOpen={onOpen} onSelect={onSelect} sub={t("kept.removed")} />;
   // Each restore swaps the file with its last kept copy, so an odd number of restores since the agent's last
   // overwrite means the older version is in place.
   const sinceOverwrite = copies.length - 1 - copies.map((k) => k.reason).lastIndexOf("overwrite");

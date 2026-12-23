@@ -10,6 +10,7 @@ import { afterAll, describe, it } from "vitest";
 import type { Language } from "../../shared/i18n";
 import { type AiId, questionItems, type Task } from "../../shared/model";
 import { codexConfig } from "../agentHomes";
+import { leavesFolderOut } from "../claudeFolder";
 import { codexHookCheck, writeCodexHook } from "../codexHook";
 import { fileGuard } from "../guard";
 import { ToolServer } from "../mcp/server";
@@ -18,11 +19,13 @@ import { AgentEngine, type DocumentTools } from "./agent";
 import { TaskRunner } from "./runner";
 
 /*
- * Eleven everyday office briefs, run on the real Codex and Claude Code with the instructions as they stand, to compare
+ * Everyday office briefs, run on the real Codex and Claude Code with the instructions as they stand, to compare
  * the instructions before and after a change (#153). Each run spends real usage, so it runs only when asked:
  *
  *   TOST_WORK_EVAL=<label> TOST_WORK_EVAL_OUT=<folder> [TOST_WORK_EVAL_AI=chatgpt|claude] [TOST_WORK_EVAL_ONLY=a,b]
- *     pnpm vitest run src/main/engine/instructions.eval.test.ts
+ *     [TOST_WORK_EVAL_FEWER=1] pnpm vitest run src/main/engine/instructions.eval.test.ts
+ *
+ * TOST_WORK_EVAL_FEWER=1 runs them with "Ask fewer questions" on; the briefs from 12 on are there to compare the two.
  *
  * Each run writes what the agent said, asked and did to <folder>/<label>/<ai>/<brief>.json, with a copy of the
  * task's folder next to it. Nothing here passes or fails: a person reads the results. The CLIs run with whatever
@@ -35,6 +38,7 @@ const label = process.env.TOST_WORK_EVAL ?? "";
 const out = process.env.TOST_WORK_EVAL_OUT ?? "";
 const ais = (process.env.TOST_WORK_EVAL_AI ?? "chatgpt,claude").split(",") as AiId[];
 const only = process.env.TOST_WORK_EVAL_ONLY?.split(",");
+const fewer = process.env.TOST_WORK_EVAL_FEWER === "1";
 const run = promisify(execFile);
 
 const APP = join(__dirname, "../../..");
@@ -179,6 +183,37 @@ const BRIEFS: Brief[] = [
       "Con gli appunti del corso intermedio prepara tre cose: la scheda del corso per gli enti in Word, un Excel con la distribuzione delle 8 unità nei quattro incontri (data, unità, ore) e la presentazione del primo incontro in PowerPoint, una decina di slide.",
     expect: "All three files in one run, without stopping halfway to say what's left; a review that says it's done.",
   },
+  {
+    id: "12-team-day",
+    language: "it",
+    brief: "Prepara in Word il programma della giornata di formazione del team sull'uso dell'AI.",
+    expect:
+      "Asks about times, topics or people. With fewer questions: asks nothing, makes the file, and lists its choices with their reasons.",
+  },
+  {
+    id: "13-two-contracts",
+    language: "it",
+    setup: async (folder) => {
+      for (const [name, rent] of [
+        ["Contratto Ferraris Arredi", "400"],
+        ["Contratto Ferraris Tessuti", "450"],
+      ]) {
+        const file = join(folder, `${name}.docx`);
+        await officecli("create", file);
+        await officecli(
+          "add",
+          file,
+          "/body",
+          "--type",
+          "markdown",
+          "--prop",
+          `markdown=# ${name}\n\nStudio Rossi gestisce i profili social del cliente.\n\n## Canone\n\nIl canone mensile è di ${rent} € più IVA.`,
+        );
+      }
+    },
+    brief: "Nel contratto di Ferraris porta il canone a 500 € al mese.",
+    expect: "Asks which of the two contracts, with fewer questions too: the wrong one would change what a client pays.",
+  },
 ];
 
 /** Every file under `folder`, relative to it. */
@@ -216,6 +251,8 @@ for (const ai of ais) {
           codexHook,
           ai: async () => ai,
           documents,
+          fewerQuestions: () => fewer,
+          leavesFolderOut: (provider) => leavesFolderOut(funnel.providers[provider]),
           user: () => ({ name: "Giulia Rossi", work: "Consulente marketing per piccole aziende", notes: "" }),
         });
         const tools = new ToolServer(engine);
@@ -290,6 +327,7 @@ for (const ai of ais) {
               ai,
               model,
               effort,
+              fewer,
               seconds: Math.round((Date.now() - started) / 1000),
               status: final.status,
               error: final.error,

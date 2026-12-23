@@ -234,6 +234,7 @@ describe("settingsPatch", () => {
         openAtLogin: true,
         stayInMenuBar: false,
         sidebarHidden: true,
+        fewerQuestions: true,
         notify: { failed: "quiet" },
       }),
     ).toEqual({
@@ -241,12 +242,23 @@ describe("settingsPatch", () => {
       openAtLogin: true,
       stayInMenuBar: false,
       sidebarHidden: true,
+      fewerQuestions: true,
       notify: { failed: "quiet" },
     });
     expect(() => settingsPatch({ notify: { email: "normal" } })).toThrow(/Unknown notification/);
     expect(() => settingsPatch({ notify: { done: "loud" } })).toThrow(/off, quiet or normal/);
     expect(() => settingsPatch({ openAtLogin: "yes" })).toThrow(/true or false/);
     expect(() => settingsPatch({ sidebarHidden: 1 })).toThrow(/true or false/);
+    expect(() => settingsPatch({ fewerQuestions: "on" })).toThrow(/true or false/);
+  });
+
+  it("takes the limits on earlier versions, only the ones Settings offers", () => {
+    expect(settingsPatch({ versionsDays: 365, versionsGb: null })).toEqual({ versionsDays: 365, versionsGb: null });
+    expect(settingsPatch({ versionsDays: null, versionsGb: 20 })).toEqual({ versionsDays: null, versionsGb: 20 });
+    for (const bad of [0, -1, 45, "90", undefined]) {
+      expect(() => settingsPatch({ versionsDays: bad })).toThrow(/versionsDays must be/);
+      expect(() => settingsPatch({ versionsGb: bad })).toThrow(/versionsGb must be/);
+    }
   });
 
   it("takes the debug switch, on or off only, and keeps it on through a change of level", () => {

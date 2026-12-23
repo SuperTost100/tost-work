@@ -1390,6 +1390,51 @@ describe("AgentEngine with the document tools", () => {
     }
   });
 
+  it.each(["codex", "claude"] as const)(
+    "tells an open conversation when Ask fewer questions changes, and only then, on %s",
+    async (provider) => {
+      const work = await mkdtemp(join(tmpdir(), "tw-fewer-"));
+      const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
+      // One task across runs, as the runner keeps it, with the switch read afresh by each.
+      let current: Task = task({ workdir: work, provider, model });
+      let on = false;
+      const { funnel, inputs } = fakeFunnel(async (_input, emit) => {
+        emit({ type: "session", sessionId: "s1" } as FunnelEvent);
+        return { text: "" };
+      });
+      const engine = new AgentEngine(funnel, () => "en", { ...PASSES, fewerQuestions: () => on });
+      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+      const send = async (followUp: string | null) => {
+        for await (const e of engine.run({
+          task: current,
+          project: null,
+          workdir: work,
+          followUp,
+          signal: new AbortController().signal,
+        }))
+          current = applyEvent(current, e, "2026-12-23T10:00:00.000Z");
+        const input = inputs.at(-1);
+        return { prompt: input?.prompt ?? "", system: input?.system ?? "" };
+      };
+      const turnedOn = 'The user turned on "Ask fewer questions"';
+      const turnedOff = 'the user turned off "Ask fewer questions"';
+      expect((await send(null)).system).not.toContain(turnedOn);
+      expect(current.sessionId).toBeTruthy();
+      expect(await send("Shorter")).toMatchObject({ prompt: "Shorter" });
+      on = true;
+      const first = await send("Add a table");
+      expect(first.system).toContain(turnedOn);
+      expect(first.prompt).toMatch(/^Add a table\n\nNote from Tost Work: from this message on/);
+      expect(first.prompt).toContain(turnedOn);
+      expect(await send("Again")).toMatchObject({ prompt: "Again" });
+      on = false;
+      const off = await send("One more");
+      expect(off.system).not.toContain(turnedOn);
+      expect(off.prompt).toContain(turnedOff);
+      expect(await send("Last")).toMatchObject({ prompt: "Last" });
+    },
+  );
+
   it("names in a follow-up each skill one command read, when one of them is off now", async () => {
     const work = await mkdtemp(join(tmpdir(), "tw-off-"));
     const skill = (id: string, place: Partial<Skill> = {}): Skill => ({

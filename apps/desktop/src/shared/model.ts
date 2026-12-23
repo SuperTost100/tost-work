@@ -165,6 +165,8 @@ export interface KeptCopy {
   at: string;
   /** "overwrite" when the agent replaced the file, "restore" when the user put an older copy back. */
   reason: "overwrite" | "restore";
+  /** The copy was removed to free space, so there's nothing to restore. The record stays: the file was the user's. */
+  removed?: boolean;
 }
 
 export interface ReviewItem {
@@ -323,6 +325,11 @@ export interface Task {
   skillsChosen?: string[];
   /** What the agent did, a line per tool call, across every run. Missing on tasks from before. */
   activity?: Activity[];
+  /**
+   * The latest run was told to ask fewer questions. The next one compares it with the switch in Settings, so a
+   * conversation that goes on is told when it changed. Missing when it wasn't, and on tasks from before.
+   */
+  fewerQuestions?: boolean;
   /** Set on a run of a job. */
   jobId?: string;
   /** The agent's conversation, so a follow-up continues it. Set by the real engine. */
@@ -377,6 +384,8 @@ export interface Moving {
 export type EngineEvent =
   | { type: "session"; sessionId: string }
   | { type: "plan"; steps: Step[] }
+  /** Whether this run was told to ask fewer questions. */
+  | { type: "fewerQuestions"; on: boolean }
   /** The run follows the skill the user chose for the task: it's there and on in the task's project. */
   | { type: "chosen"; skill: string }
   /**
@@ -435,6 +444,10 @@ export const BOARD_GROUPS: BoardGroup[] = ["status", "project"];
 export type SkillView = "formatted" | "markdown";
 export const SKILL_VIEWS: SkillView[] = ["formatted", "markdown"];
 
+/** The choices for how long earlier versions of files are kept, in days, and for how many GB they may take. */
+export const VERSIONS_DAYS = [30, 90, 365, null] as const;
+export const VERSIONS_GB = [1, 5, 20, null] as const;
+
 /** The user's choices, kept on this computer. */
 export interface Settings {
   /** Shown in the greeting and on the avatar. Empty until setup asks for it. */
@@ -477,6 +490,15 @@ export interface Settings {
    */
   debug: boolean;
   setupDone: boolean;
+  /**
+   * The AI asks only when a wrong guess would cost the user work, money or data. It decides the rest and lists each
+   * choice in its review. Read at each run, so it counts from the next message of every task.
+   */
+  fewerQuestions: boolean;
+  /** How long earlier versions of files are kept, in days. Null keeps them always. */
+  versionsDays: (typeof VERSIONS_DAYS)[number];
+  /** How much space they may take all together, in GB. Null sets no limit. */
+  versionsGb: (typeof VERSIONS_GB)[number];
   /**
    * The user pressed Continue on the notice that Claude on Windows isn't limited to the task's folder. Until then no
    * task runs on Claude there: the window shows the notice first, and a job's run is refused.
@@ -587,6 +609,9 @@ export const DEFAULT_SETTINGS: Settings = {
   skillView: "formatted",
   debug: false,
   setupDone: false,
+  fewerQuestions: false,
+  versionsDays: 90,
+  versionsGb: 5,
   unconfinedAcknowledged: false,
   welcomed: null,
 };

@@ -6881,6 +6881,29 @@ html:has(.panel) body {
   display: flex;
   gap: 8px;
 }
+/* The space the earlier versions take, against the limit (#32). */
+.srow .lbl .meter {
+  display: block;
+  width: 260px;
+  max-width: 100%;
+  height: 6px;
+  margin: 9px 0 3px;
+  border-radius: 3px;
+  background: var(--sel);
+  overflow: hidden;
+}
+.srow .lbl .meter i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--taupe);
+}
+.srow .lbl .freed {
+  color: var(--ink);
+}
+.sbody .srow .btn:disabled {
+  opacity: 0.5;
+}
 progress.upbar {
   flex: 1 1 100%;
   height: 4px;

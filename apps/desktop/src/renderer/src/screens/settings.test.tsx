@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
 import { write } from "@/testing";
@@ -49,6 +49,68 @@ describe("settings", () => {
     expect(await api.settings.get()).toMatchObject({ textSize: "large", theme: "dark" });
     expect((screen.getByRole("radio", { name: "Dark" }) as HTMLInputElement).checked).toBe(true);
     expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+
+  it("keeps Ask fewer questions off until the user turns it on, on its own page", async () => {
+    const api = createMemoryApi();
+    render(<Root api={api} />);
+    await click("Settings");
+    await click("Tasks and files");
+    expect((await api.settings.get()).fewerQuestions).toBe(false);
+    await click("Ask fewer questions", "switch");
+    expect((await api.settings.get()).fewerQuestions).toBe(true);
+    expect(screen.getByRole("switch", { name: "Ask fewer questions" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("shows the space earlier versions take, frees it after a card, and saves the two limits", async () => {
+    const api = createMemoryApi();
+    render(<Root api={api} />);
+    // Two tasks with a copy each; the first is checked, so its copy can go.
+    for (const [id, name] of [
+      ["t1", "Listino.xlsx"],
+      ["t2", "Note.docx"],
+    ] as const) {
+      await act(async () => {
+        await api.tasks.start({ projectId: null, brief: "Update the list" });
+      });
+      act(() => {
+        const copy = { path: `/tmp/${name}`, copy: `/k/${id}`, at: "t", reason: "overwrite" as const };
+        api.emit(id, { type: "kept", copy, kind: "update" });
+        api.emit(id, { type: "withdrawn", id: "" });
+        api.emit(id, { type: "stopped" });
+        if (id === "t2") api.emit(id, { type: "done" });
+      });
+    }
+    await click("Settings");
+    await click("Tasks and files");
+    const page = screen.getByRole("region", { name: "Tasks and files" });
+    expect(await within(page).findByText("0.2 GB of 5 GB · 2 versions of 2 tasks")).toBeTruthy();
+    await click("1 GB", "radio");
+    await click("1 year", "radio");
+    expect(await api.settings.get()).toMatchObject({ versionsGb: 1, versionsDays: 365 });
+    await click("None", "radio");
+    await click("Always", "radio");
+    expect(await api.settings.get()).toMatchObject({ versionsGb: null, versionsDays: null });
+    expect(within(page).getByText("0.2 GB · 2 versions of 2 tasks")).toBeTruthy();
+
+    // A double click counts once, so the card removes what it lists.
+    const counts = vi.spyOn(api.files, "versions");
+    const freeUp = within(page).getByRole("button", { name: "Free up space…" });
+    await act(async () => {
+      fireEvent.click(freeUp);
+      fireEvent.click(freeUp);
+    });
+    expect(counts).toHaveBeenCalledTimes(1);
+    const card = await screen.findByRole("alertdialog", { name: "Remove the earlier versions?" });
+    expect(within(card).getByText(/^This frees 0\.1 GB\./)).toBeTruthy();
+    expect(within(card).getByText("1 earlier version of 1 task that isn't open any more")).toBeTruthy();
+    expect(within(card).getByText("1 version of 1 task still open, 0.1 GB")).toBeTruthy();
+    await click("Remove");
+    expect(await within(page).findByText("0.1 GB freed.")).toBeTruthy();
+    expect(within(page).getByText("0.1 GB · 1 version of 1 task still open")).toBeTruthy();
+    expect(within(page).getByRole("button", { name: "Free up space…" })).toHaveProperty("disabled", true);
+    expect((await api.tasks.get("t1"))?.kept?.[0]?.removed).toBe(true);
+    expect((await api.tasks.get("t2"))?.kept?.[0]?.removed).toBeUndefined();
   });
 
   it("says what a task sends at the top of AI accounts and opens the privacy notice, in both languages", async () => {

@@ -757,6 +757,11 @@ describe("a user's file the task changed without a card", () => {
     expect(screen.getByRole("button", { name: "Restore" })).toBeTruthy();
     expect(screen.getByText("No earlier version")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Restore" })).toHaveLength(1);
+
+    // Once the copy is removed to free space, the row says so and offers nothing to restore.
+    act(() => api.emit("t1", { type: "kept", copy: { ...copy, removed: true }, kind: "update" }));
+    expect(screen.getByText("Earlier version removed")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
   });
 });
 

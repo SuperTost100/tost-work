@@ -225,6 +225,22 @@ describe("instructionsFor", () => {
     expect(text).not.toMatch(/^# /m);
   });
 
+  it("asks fewer questions only while the switch is on, in a job too, and never in a trial", () => {
+    const with_ = (job: { title: string; output: string } | null, trial: boolean, on: boolean) =>
+      instructionsFor(task, project, "it", null, undefined, [], job, "linux", [], [], [], trial, on);
+    const job = { title: "Follow-up check", output: "" };
+    const turnedOn = 'The user turned on "Ask fewer questions"';
+    expect(with_(null, false, false)).not.toContain(turnedOn);
+    expect(with_(null, true, true)).not.toContain(turnedOn);
+    for (const j of [null, job]) {
+      const text = with_(j, false, true);
+      expect(text).toContain(turnedOn);
+      // The cards before a file is replaced or deleted stay, and each choice is listed with its reason.
+      expect(text).toContain("request_approval stays as rules 2 and 3 say");
+      expect(text).toContain("with its reason in the detail");
+    }
+  });
+
   it("leaves a job's folder out when the job has none", () => {
     const job = { title: "Follow-up check", output: "" };
     const text = instructionsFor(task, project, "it", null, undefined, [], job);

@@ -72,7 +72,7 @@ import {
 } from "./commands";
 import type { AnswersOnce, Engine, OnceAnswer, OnceRequest, RunContext } from "./engine";
 import { handoverPrompt } from "./handover";
-import { folderInstructions, GUIDES, instructionsFor, movedNote } from "./instructions";
+import { fewerQuestionsNote, folderInstructions, GUIDES, instructionsFor, movedNote } from "./instructions";
 import { type Listed, listFolder, pathKey, sameStamp, stampOf, untilStop } from "./listing";
 import { type AppLog, OVERWRITE_NOTE, withFiles } from "./runner";
 
@@ -1010,6 +1010,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   private taskLog: (taskId: string, secrets: (string | undefined)[]) => TaskLog;
   private verbose: () => boolean;
   private level: () => Level;
+  private fewerQuestions: () => boolean;
   private platform: string;
   private sandboxReady: (provider: AgentProvider) => Promise<SandboxReadiness>;
   private codexHook: (workdir: string) => Promise<void>;
@@ -1053,6 +1054,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       verbose?: () => boolean;
       /** The user's level, read for each use: below Expert, no model offers the "max" reasoning level. Expert when not given. */
       level?: () => Level;
+      /** Whether "Ask fewer questions" is on, read at each run. Off when not given. */
+      fewerQuestions?: () => boolean;
       /** The task's debug log, which writes only while debug is on. `secrets` are masked in every line. */
       taskLog?: (taskId: string, secrets: (string | undefined)[]) => TaskLog;
       /** The system the CLIs run on, which decides whether Claude Code gets a sandbox. */
@@ -1109,6 +1112,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     this.job = options.job ?? (() => undefined);
     this.verbose = options.verbose ?? (() => false);
     this.level = options.level ?? (() => "expert");
+    this.fewerQuestions = options.fewerQuestions ?? (() => false);
     this.taskLog = options.taskLog ?? (() => ({ write: () => {} }));
     this.platform = options.platform ?? process.platform;
     this.sandboxReady = options.sandboxReady ?? (async () => READY);
@@ -1390,8 +1394,9 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     // the project now come with the message, so the AI stops following them. Without a conversation to resume, the run
     // starts afresh with only the skills on. shortcut: the note comes with every follow-up while the skill stays off;
     // keep which ones the AI was told about on the task if the repeats get in its way.
-    const off =
-      followUp !== null && task.sessionId ? skillsOff(task, listed, knownGuidesOff ?? [], this.documents?.skills) : [];
+    const resumed = followUp !== null && !!task.sessionId;
+    const off = resumed ? skillsOff(task, listed, knownGuidesOff ?? [], this.documents?.skills) : [];
+    const fewerQuestions = !trial && this.fewerQuestions();
     // The chosen skill the run can't follow: off in the project, or gone. One left out of the list only because its
     // SKILL.md can't be read for now isn't known to be gone, so its choice stays.
     const choiceLost =
@@ -1450,6 +1455,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       finished,
       folderFiles,
       !!trial,
+      fewerQuestions,
     );
     // Until the AI has taken in where its files went (applyEvent marks it), each message says so first.
     const { moved } = task;
@@ -1457,6 +1463,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       ...(project && moved && !moved.told && task.sessionId ? [movedNote(moved, project, workdir, system)] : []),
       promptOf(task, followUp),
       ...(off.length ? [skillsOffNote(off)] : []),
+      ...(resumed && fewerQuestions !== !!task.fewerQuestions ? [fewerQuestionsNote(fewerQuestions)] : []),
     ].join("\n\n");
     const stream = this.funnel.stream({
       selection: { provider, model: task.model, effort, cwd: workdir, access },
@@ -1528,8 +1535,11 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
             }
             continue;
           }
-          if (event.type === "session") channel.push({ type: "session", sessionId: event.sessionId });
-          else if (event.type === "text.delta") {
+          if (event.type === "session") {
+            channel.push({ type: "session", sessionId: event.sessionId });
+            // Once the conversation is there to have been told.
+            if (fewerQuestions !== !!task.fewerQuestions) channel.push({ type: "fewerQuestions", on: fewerQuestions });
+          } else if (event.type === "text.delta") {
             said += event.text;
             channel.push({ type: "text", text: event.text });
           } else if (event.type === "plan") channel.push({ type: "plan", steps: event.steps });

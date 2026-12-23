@@ -199,6 +199,9 @@ describe("Store", () => {
       setupDone: false,
       unconfinedAcknowledged: false,
       welcomed: null,
+      fewerQuestions: false,
+      versionsDays: 90,
+      versionsGb: 5,
     });
     store.saveSettings({ ...DEFAULT_SETTINGS, name: "Giulia", level: "advanced", language: "it", setupDone: true });
     expect(store.getSettings().name).toBe("Giulia");

@@ -13,7 +13,16 @@ import type {
   Project,
   Task,
 } from "../../shared/model";
-import { type Answer, answeredOf, answerFor, answersText, BRIEF_MAX, questionItems } from "../../shared/model";
+import {
+  type Answer,
+  answeredOf,
+  answerFor,
+  answersText,
+  BRIEF_MAX,
+  busyStatus,
+  questionItems,
+  toReview,
+} from "../../shared/model";
 import {
   aiOf,
   type Choice,
@@ -84,6 +93,7 @@ const REFUSE: Guard = {
   trash: () => Promise.reject(new Error("No guard is set up to move files to the Trash")),
   restore: () => Promise.reject(new Error("No guard is set up to restore copies")),
   drop: async () => {},
+  missing: async () => false,
 };
 
 /** What the agent hears when the user decides on an approval after its turn ended. */
@@ -809,8 +819,16 @@ export class TaskRunner {
     if (this.moving.has(taskId)) throw new UserError("error.moving");
     const latest = (task.kept ?? []).filter((k) => k.path === path).at(-1);
     if (!latest) throw new UserError("error.noKeptCopy");
+    if (latest.removed) throw new UserError("error.versionRemoved");
     this.restoring.add(taskId);
     try {
+      // A copy that went some other way, such as by hand: the row says so from now on, and nothing is replaced.
+      if (await this.guard.missing(latest)) {
+        const now = this.mustGet(taskId);
+        const kept = now.kept?.map((k) => (k.copy === latest.copy ? { ...k, removed: true } : k));
+        this.save({ ...now, kept });
+        throw new UserError("error.versionRemoved");
+      }
       // The version being replaced is kept so Undo can bring it back. A file removed since has nothing to keep.
       const current = await this.guard.keep(task, path, "restore").catch((err: NodeJS.ErrnoException) => {
         if (err.code === "ENOENT") return null;
@@ -824,6 +842,40 @@ export class TaskRunner {
     } finally {
       this.restoring.delete(taskId);
     }
+  }
+
+  /**
+   * Whether the task's earlier versions must stay (#32): it's working, waiting for the user or still to check, or it
+   * stopped only because Tost Work closed, and Resume carries on. So does a task about to change its files.
+   */
+  keepsVersions(task: Task): boolean {
+    return (
+      busyStatus(task.status) ||
+      toReview(task) ||
+      !!task.interrupted ||
+      this.running.has(task.id) ||
+      this.queued.has(task.id) ||
+      this.deciding.has(task.id) ||
+      this.restoring.has(task.id) ||
+      this.moving.has(task.id) ||
+      // The next run may still make a change the user allowed, and it won't ask or copy the file again.
+      this.unconfirmed.get(task.id)?.some((u) => u.next) ||
+      this.starting.has(task.id) ||
+      (task.projectId !== null && this.removing.has(task.projectId))
+    );
+  }
+
+  /**
+   * Notes on the task that these copies, by file name, are about to be deleted, so its files stop offering Restore. No,
+   * when the task must keep them after all. A task that was deleted has nothing to note.
+   */
+  versionsGoing(taskId: string, names: Set<string>): boolean {
+    const task = this.store.getTask(taskId);
+    if (!task) return true;
+    if (this.keepsVersions(task)) return false;
+    if (task.kept?.some((k) => !k.removed && names.has(basename(k.copy))))
+      this.save({ ...task, kept: task.kept.map((k) => (names.has(basename(k.copy)) ? { ...k, removed: true } : k)) });
+    return true;
   }
 
   /** Gives the task a name of the user's choosing. Its place in Recent stays where it was. */
