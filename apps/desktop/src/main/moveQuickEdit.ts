@@ -1,7 +1,7 @@
 import { lstat, mkdir, open, readdir, realpath, rm, rmdir, stat } from "node:fs/promises";
 import { basename, extname, join, relative, sep } from "node:path";
 import type { MovePlan } from "../shared/api";
-import { eachMention, mentionText, placeMentions, wholePath } from "../shared/mention";
+import { eachMention, mentionsIn, mentionText, placeMentions, slashed, wholePath } from "../shared/mention";
 import type { FileStamp, Moving, Project, Task } from "../shared/model";
 import { folderThere, pathKey, sameStamp, stampOf } from "./engine/listing";
 import type { AppLog } from "./engine/runner";
@@ -83,7 +83,24 @@ const pathsOf = (task: Task) =>
     ...(task.kept ?? []).map((k) => k.path),
     ...(task.own ?? []),
     ...(task.unkept ?? []),
+    // A file only a chip names, such as one pasted from another message.
+    ...task.messages.flatMap((m) =>
+      m.from === "user" ? mentionsIn(m.text).map((path) => wholePath(path, task.workdir)) : [],
+    ),
   ]);
+
+/**
+ * A message with each chip's file where the move put it. One written before the quick edit moved and sent after it
+ * still names the file in the temporary folder.
+ */
+export function chipsSinceMove(task: Pick<Task, "moved">, text: string): string {
+  const places = (task.moved?.files ?? []).map(({ from, to }) => [slashed(from), slashed(to)] as const);
+  return eachMention(text, (path) => {
+    // What moved can be a folder, whose files went with it.
+    const place = places.find(([from]) => path === from || path.startsWith(`${from}/`));
+    return mentionText(place ? place[1] + path.slice(place[0].length) : path);
+  });
+}
 
 /**
  * Where a path of the task's is, relative to its folder, or null for one outside it. A link is followed, and the
