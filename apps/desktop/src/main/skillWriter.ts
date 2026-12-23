@@ -64,7 +64,7 @@ export function fromTaskPrompt(record: string, keep: string, skills: string): st
     skills
       ? `The skills the user already has, to choose "similar" from:\n${skills}`
       : `The user has no other skills, so "similar" is "".`,
-    "Every field is in the language the user writes in. Nothing about this one job stays in the skill.",
+    'Every field, "leftOut" and "decided" included, is in the language the user writes in. Nothing about this one job stays in the skill. Each line that says what a message with an id asked for ends with that id.',
   ].join("\n\n");
 }
 
