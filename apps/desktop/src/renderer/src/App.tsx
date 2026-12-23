@@ -23,6 +23,7 @@ import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
 import { isSlash } from "@/lib/shortcut";
 import { useAsk, useConfirm } from "@/lib/useConfirm";
+import { type GuideActions, GuideContext } from "@/lib/useGuide";
 import { NEW_SKILL, useSkillEdits } from "@/lib/useSkillEdits";
 import { useT } from "@/lib/useT";
 import { useUpdates } from "@/lib/useUpdates";
@@ -40,6 +41,7 @@ import { Task } from "@/screens/Task";
 import { RECENT, type ReadyUpdate, type Section, Sidebar, SidebarRail } from "@/shell/Sidebar";
 import { useData } from "@/state/useData";
 import type { MenuAction, ProjectMenuAction, TaskMenuAction, TostWorkApi } from "../../shared/api";
+import { NEWS, suggestionShown } from "../../shared/guideAi";
 import {
   type AgentProvider,
   ATTACH_MAX,
@@ -170,6 +172,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   const quickCount = useRef(0);
   const pickProject = (id: string | null) => {
     beforeQuick.current = null;
+    if (id) setAsking(false);
     setProjectId(id);
   };
   /** The quick edit in the box now, for quickSent once what the user sent has started or been saved. */
@@ -178,6 +181,16 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     if (!beforeQuick.current || beforeQuick.current.quick !== quick) return;
     setProjectId(beforeQuick.current.id);
     beforeQuick.current = null;
+  };
+  // The box holds a question about the app (#222), which has no project also with the quick edit off. What was in the
+  // box before comes back once the question is sent or saved.
+  const [asking, setAsking] = useState(false);
+  const beforeAsking = useRef<{ brief: string; files: string[] } | null>(null);
+  const emptyBox = () => {
+    setBrief(beforeAsking.current?.brief ?? "");
+    setFiles(beforeAsking.current?.files ?? []);
+    beforeAsking.current = null;
+    setAsking(false);
   };
   const [dialogOpen, setDialogOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -590,7 +603,8 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   // turned off, "No project" isn't on offer, so the composer always works in a project.
   const lastUsed =
     tasks.find((x) => x.projectId && projects.some((p) => p.id === x.projectId))?.projectId ?? projects[0]?.id ?? null;
-  const homeProjectId = projectId === undefined || (projectId === null && !quickEdit) ? lastUsed : projectId;
+  const noProject = quickEdit || asking;
+  const homeProjectId = projectId === undefined || (projectId === null && !noProject) ? lastUsed : projectId;
 
   // The menu bar's items. The handler is read through a ref, so the subscription doesn't change with every render.
   // On the next frame, once the page asked for is on screen: a task's own box, still there now, must not take it.
@@ -670,6 +684,26 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       const last = openTask.files.filter((f) => f.kind !== "delete" && f.role === "made").at(-1);
       void (last ? api.files.reveal(openTask.id, last.path) : api.tasks.reveal(openTask.id)).catch(report);
     }
+  };
+  const guideActions: GuideActions = {
+    // shortcut: an article opens nothing until the guide has its page (#127), which goes to it from here.
+    openGuide: (id, _heading) => {
+      if (id === NEWS) setRoute({ name: "about", page: "news" });
+    },
+    askAboutApp: (question) => {
+      // Asked again before the first one was sent, the box still gives back what was there before both.
+      if (!asking && (brief.trim() || files.length)) beforeAsking.current = { brief, files };
+      setAsking(true);
+      setBrief(question);
+      setFiles([]);
+      beforeQuick.current = {
+        id: beforeQuick.current ? beforeQuick.current.id : projectIdNow.current,
+        quick: ++quickCount.current,
+      };
+      setProjectId(null);
+      setRoute({ name: "home" });
+      focusComposer();
+    },
   };
   // A pre-release greets the user on Home once per stage, after setup.
   const stage = stageOf(__APP_VERSION__);
@@ -768,26 +802,24 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         onBriefChange={setBrief}
         projectId={homeProjectId}
         onProjectChange={pickProject}
-        allowNoProject={quickEdit}
+        allowNoProject={noProject}
         projects={projects}
         tasks={tasks}
         onStart={() => {
-          if (!quickEdit && homeProjectId === null) return setDialogOpen(true);
+          if (!noProject && homeProjectId === null) return setDialogOpen(true);
           const quick = quickNow();
           void start(brief, homeProjectId, files, () => {
-            setBrief("");
-            setFiles([]);
+            emptyBox();
             quickSent(quick);
           });
         }}
         onSaveLater={
           boardOn
             ? () => {
-                if (!quickEdit && homeProjectId === null) return setDialogOpen(true);
+                if (!noProject && homeProjectId === null) return setDialogOpen(true);
                 const quick = quickNow();
                 void saveLater(brief, homeProjectId, files, () => {
-                  setBrief("");
-                  setFiles([]);
+                  emptyBox();
                   quickSent(quick);
                 });
               }
@@ -947,6 +979,14 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
             )
           }
           onMarkReviewed={() => void api.tasks.markReviewed(task.id).then(addTask, report)}
+          suggestion={suggestionShown(task, current)}
+          onCloseSuggestion={() => {
+            const section = task.suggestion?.section;
+            if (!section) return;
+            // The line goes, and the button with the focus in it: the focus goes on to the task's box.
+            focusComposer();
+            void api.settings.update({ suggestionsClosed: [section] }).then((next) => onSettings?.(next), report);
+          }}
           onOpenProject={() => project && setRoute({ name: "project", id: project.id })}
           onOpenSettings={(ai) => setRoute({ name: "settings", group: "accounts", ...(ai ? { ai } : {}) })}
           onError={report}
@@ -1087,7 +1127,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       ) : (
         sidebar(true)
       )}
-      {screen ?? <main className="main" />}
+      <GuideContext value={guideActions}>{screen ?? <main className="main" />}</GuideContext>
       <div className="toasts">
         {error && (
           <div className="toast" role="alert">

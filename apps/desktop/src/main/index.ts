@@ -24,6 +24,7 @@ import {
   type QuestionAnswer,
   type WindowQuestion,
 } from "../shared/api";
+import { maySuggest, SUGGESTED_SECTIONS } from "../shared/guideAi";
 import { languageFrom, type MessageKey, translate } from "../shared/i18n";
 import { CLI_NAME } from "../shared/install";
 import { type AgentProvider, livePlaces, type Settings } from "../shared/model";
@@ -44,6 +45,7 @@ import { type AppLog, TaskRunner } from "./engine/runner";
 import { Snapshots } from "./engine/snapshots";
 import { EventLog } from "./eventLog";
 import { fileGuard } from "./guard";
+import { writeGuide } from "./guide";
 import { findInstalledCodex, Installer } from "./installer";
 import { aisInUse, registerIpc } from "./ipc";
 import { Jobs, startJobRun } from "./jobs";
@@ -369,6 +371,21 @@ app.whenReady().then(async () => {
       verbose: () => debugOn,
       level: () => store.getSettings().level,
       fewerQuestions: () => store.getSettings().fewerQuestions,
+      guide: () =>
+        writeGuide(
+          app.isPackaged ? join(process.resourcesPath, "guide") : join(app.getAppPath(), "resources", "guide"),
+          join(app.getPath("userData"), "guide"),
+          {
+            language: language(),
+            platform: process.platform,
+            version: __APP_VERSION__,
+            settings: store.getSettings(),
+          },
+        ),
+      suggested: () => {
+        const settings = store.getSettings();
+        return SUGGESTED_SECTIONS.filter((section) => maySuggest(settings, section));
+      },
       taskLog: (taskId, secrets) => debugLogs.forTask(taskId, secrets),
       copies: guard,
       signIn: (provider, works) => (works ? accounts[provider].signInWorked() : accounts[provider].signInRefused()),

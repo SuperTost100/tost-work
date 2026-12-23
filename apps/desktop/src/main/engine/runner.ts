@@ -730,13 +730,14 @@ export class TaskRunner {
     const at = this.now();
     // The old review checked the old brief, so it goes until the agent writes a new one. The new run's work hasn't
     // been looked at yet either.
-    const { reviewedAt: _reviewed, ...rest } = task;
+    const { reviewedAt, reviewedBefore: _earlier, ...rest } = task;
     // The line that says the folder was put back stays in the conversation, above this message.
     const { restored } = task.folder ?? {};
     const left = restored?.failed?.map((f) => f.path);
     const folderBack = restored && task.folder ? { to: task.folder.at, ...(left ? { left } : {}) } : null;
     return this.save({
       ...rest,
+      ...(reviewedAt ? { reviewedBefore: reviewedAt } : {}),
       review: null,
       error: null,
       attachments: joined(task.attachments, files),

@@ -2,7 +2,7 @@
 import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { FunnelEvent, RunRequest } from "cli-funnel";
+import type { ApprovalRequest, FunnelEvent, RunRequest } from "cli-funnel";
 import { describe, expect, it, vi } from "vitest";
 import type { Decision, EngineEvent, Level, Project, Skill, Task } from "../../shared/model";
 import { applyEvent } from "../../shared/reduce";
@@ -21,6 +21,7 @@ import {
   isSignInError,
   outside,
 } from "./agent";
+import type { RunContext } from "./engine";
 
 /** A hook check that passes, for engines whose Codex runs aren't about the hook. */
 const PASSES = { codexHook: async () => {} };
@@ -1468,6 +1469,175 @@ describe("AgentEngine with the document tools", () => {
       expect(await send("Last")).toMatchObject({ prompt: "Last" });
     },
   );
+
+  describe.each(["codex", "claude"] as const)("the app's guide on %s", (provider) => {
+    const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
+    const GUIDE = { index: "/data/guide/guide.md", folders: ["/app/guide", "/data/guide"] };
+    const told = "open /data/guide/guide.md before you answer";
+    /** What the AI does in a run: the files it opens, and the review it sends with a section. */
+    interface Does {
+      reads?: string[];
+      suggests?: "jobs" | "skills";
+      asks?: boolean;
+    }
+    const start = async (
+      over: Partial<Task> = {},
+      options: NonNullable<ConstructorParameters<typeof AgentEngine>[2]> = {},
+    ) => {
+      const work = await mkdtemp(join(tmpdir(), "tw-guide-run-"));
+      let current: Task = task({ workdir: work, provider, model, messages: [], ...over });
+      let does: Does = {};
+      let allowed: ("jobs" | "skills")[] = ["jobs", "skills"];
+      const offered: string[][] = [];
+      const decisions: unknown[] = [];
+      const { funnel, inputs } = fakeFunnel(async (input, emit) => {
+        emit({ type: "session", sessionId: "s1" } as FunnelEvent);
+        for (const [n, path] of (does.reads ?? []).entries()) {
+          const id = `read-${n}`;
+          if (provider === "codex") {
+            const answer = await engine.gate(current.id, step("Bash", { command: `cat ${path}` }, work, id));
+            decisions.push(answer.decision);
+            emit({
+              type: "tool.start",
+              id,
+              name: "command",
+              input: { command: `cat ${path}`, cwd: work },
+            } as FunnelEvent);
+          } else {
+            const request = { id, tool: "Read", input: { file_path: path } } as unknown as ApprovalRequest;
+            decisions.push(await input.onApproval?.(request));
+            emit({ type: "tool.start", id, name: "Read", input: { file_path: path } } as FunnelEvent);
+          }
+        }
+        if (does.asks) await engine.ask(current.id, [{ text: "Which one?", options: [] }]);
+        await engine.review(current.id, { asked: [], decided: [], checkYourself: [] });
+        const { suggests } = does;
+        if (suggests) {
+          const name = suggests === "jobs" ? "Jobs" : "Skills";
+          engine.suggest(current.id, { section: suggests, ask: "Do you do this often?", how: `${name} can help.` });
+        }
+        return { text: "Done" };
+      });
+      const engine: AgentEngine = new AgentEngine(funnel, () => "en", {
+        ...PASSES,
+        guide: async () => GUIDE,
+        suggested: () => allowed,
+        ...options,
+      });
+      engine.attachTools({
+        open: (_id, sections = []) => {
+          offered.push(sections.map((s) => `${s.section}: ${s.name}`));
+          return { url: "http://127.0.0.1:1/mcp", token: "tok" };
+        },
+        close: () => {},
+      });
+      const send = async (text: string, now: Does = {}, trial?: RunContext["trial"]) => {
+        does = now;
+        const first = !current.messages.length;
+        const at = "2026-12-23T10:00:00.000Z";
+        current = {
+          ...current,
+          status: "running",
+          messages: [...current.messages, { from: "user", text, at, ...(first ? {} : { followUp: true }) }],
+        };
+        const signal = new AbortController().signal;
+        const followUp = first && !current.sessionId ? null : text;
+        for await (const e of engine.run({ task: current, project: null, workdir: work, followUp, signal, trial }))
+          current = applyEvent(current, e, at);
+        const { prompt = "", system = "" } = inputs.at(-1) ?? {};
+        return { prompt, system, task: current };
+      };
+      return { send, offered, decisions, allow: (sections: typeof allowed) => (allowed = sections) };
+    };
+
+    it("comes with the instructions, is read without asking, and names the articles under the answer", async () => {
+      const { send, decisions } = await start();
+      const reads = ["/data/guide/guide.md", "/app/guide/en/restore.md"];
+      const { system, prompt, task: done } = await send("How do I put a file back?", { reads });
+      expect(system).toContain(told);
+      expect(prompt).not.toContain("Note from Tost Work");
+      expect(decisions).toEqual(["allow", "allow"]);
+      expect(done.activity?.map((a) => [a.kind, a.target])).toEqual([
+        ["guide", undefined],
+        ["guide", "restore"],
+      ]);
+      expect(done.messages.at(-1)?.guide).toEqual(["restore"]);
+      expect(done).toMatchObject({ status: "done", guideTold: true });
+      expect(done.approval).toBeNull();
+      expect(done.reviewedAt).toBeTruthy();
+    });
+
+    it("is told once to a conversation from before it, and not again", async () => {
+      const { send } = await start({ sessionId: "old" });
+      const first = await send("How do I put a file back?");
+      expect(first.prompt).toMatch(/^How do I put a file back\?\n\nNote from Tost Work: from this message on/);
+      expect(first.prompt).toContain(told);
+      expect(await send("Thanks")).toMatchObject({ prompt: "Thanks" });
+    });
+
+    it("never breaks a task when it can't be written", async () => {
+      const { send } = await start({}, { guide: () => Promise.reject(new Error("EACCES")) });
+      const { system, task: done } = await send("Write the proposal");
+      expect(system).not.toContain("When the user asks about Tost Work itself");
+      expect(done.status).toBe("done");
+      expect(done.guideTold).toBeUndefined();
+    });
+
+    it("puts a suggested section on the task as the run ends, once for the whole task", async () => {
+      const { send, offered } = await start();
+      const first = await send("Write this month's summary", { suggests: "jobs" });
+      expect(offered[0]).toEqual(["jobs: Jobs", "skills: Skills"]);
+      expect(first.task.suggestion).toEqual({
+        section: "jobs",
+        ask: "Do you do this often?",
+        how: "Jobs can help.",
+      });
+      const second = await send("And shorter", { suggests: "skills" });
+      expect(offered[1]).toEqual([]);
+      expect(second.task.suggestion?.section).toBe("jobs");
+    });
+
+    it("suggests nothing when the settings don't allow it, also when they changed while it worked", async () => {
+      const off = await start();
+      off.allow([]);
+      expect((await off.send("Write it", { suggests: "jobs" })).task.suggestion).toBeUndefined();
+      const skills = await start();
+      skills.allow(["skills"]);
+      expect((await skills.send("Write it", { suggests: "jobs" })).task.suggestion).toBeUndefined();
+      let calls = 0;
+      const meanwhile = await start({}, { suggested: () => (calls++ ? [] : ["jobs"]) });
+      expect((await meanwhile.send("Write it", { suggests: "jobs" })).task.suggestion).toBeUndefined();
+      expect(meanwhile.offered[0]).toEqual(["jobs: Jobs"]);
+    });
+
+    it("suggests nothing on a job's run, in a trial, or while it waits for the user", async () => {
+      const job = await start({ jobId: "j1" });
+      expect((await job.send("Write it", { suggests: "jobs" })).task.suggestion).toBeUndefined();
+      expect(job.offered[0]).toEqual([]);
+      const trial = await start();
+      const skill = { id: "x", title: "X", description: "", steps: "Do it", folder: "/skills/x" };
+      const tried = await trial.send("Write it", { suggests: "jobs" }, { skill });
+      expect(tried.task.suggestion).toBeUndefined();
+      expect(tried.system).not.toContain(told);
+      expect(trial.offered[0]).toEqual([]);
+      const asking = await start();
+      const waiting = await asking.send("Write it", { suggests: "jobs", asks: true });
+      expect(waiting.task).toMatchObject({ status: "needs-you" });
+      expect(waiting.task.suggestion).toBeUndefined();
+    });
+
+    it("suggests nothing after an answer about the app, nor Skills for work that followed one", async () => {
+      const about = await start();
+      const answered = await about.send("Can it run monthly?", { reads: ["/app/guide/en/jobs.md"], suggests: "jobs" });
+      expect(answered.task.suggestion).toBeUndefined();
+      const followed = await start();
+      const done = await followed.send("Write it", { reads: ["/docs/Skills/voice/SKILL.md"], suggests: "skills" });
+      expect(done.task.skillsUsed).toEqual(["voice"]);
+      expect(done.task.suggestion).toBeUndefined();
+      await followed.send("Again", { suggests: "skills" });
+      expect(followed.offered[1]).toEqual(["jobs: Jobs"]);
+    });
+  });
 
   it.each(["codex", "claude"] as const)(
     "tells %s in a follow-up of the skill the user chose since, once, and when it's edited or given back",

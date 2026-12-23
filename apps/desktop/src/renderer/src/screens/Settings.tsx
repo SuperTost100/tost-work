@@ -524,6 +524,17 @@ export function Settings({
                       onChange={(fewerQuestions) => save({ fewerQuestions })}
                     />
                   </div>
+                  <div className="srow">
+                    <div className="lbl">
+                      <b>{t("settings.suggestions")}</b>
+                      <span>{t("settings.suggestions.d")}</span>
+                    </div>
+                    <Switch
+                      label={t("settings.suggestions")}
+                      on={settings.suggestions}
+                      onChange={(suggestions) => save({ suggestions })}
+                    />
+                  </div>
                 </div>
                 <EarlierVersions api={api} settings={settings} onSave={save} />
               </section>

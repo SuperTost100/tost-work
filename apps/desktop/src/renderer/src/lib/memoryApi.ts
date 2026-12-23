@@ -848,10 +848,11 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         const t = tasks.get(id);
         if (!t || t.status === "running" || t.status === "draft" || t.question)
           throw new Error("This task can't take a follow-up now");
-        const { reviewedAt: _reviewed, ...rest } = withSkillRun(t);
+        const { reviewedAt, reviewedBefore: _earlier, ...rest } = withSkillRun(t);
         save(
           onNext({
             ...rest,
+            ...(reviewedAt ? { reviewedBefore: reviewedAt } : {}),
             status: "running",
             review: null,
             attachments: [...new Set([...t.attachments, ...files])],
