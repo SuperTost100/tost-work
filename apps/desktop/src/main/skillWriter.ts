@@ -23,9 +23,12 @@ export function writerSystem(language: Language): string {
     .replaceAll("{{language}}", LANGUAGE_NAMES[language]);
 }
 
-/** The message the AI gets: the user's description, set apart so a line in it can't pass for an instruction. */
+/**
+ * The message the AI gets: the user's description, set apart so a line in it can't pass for an instruction. The language
+ * comes again after it, since on an Italian computer an English description often got an Italian skill.
+ */
 export const writerPrompt = (description: string): string =>
-  `Write the skill from this description:\n\n<description>\n${description.trim()}\n</description>`;
+  `Write the skill from this description:\n\n<description>\n${description.trim()}\n</description>\n\nEvery field is in the language of the description.`;
 
 /**
  * The AI's answer as JSON: the parsed answer the CLI gave, or else its text without the code fence a model sometimes

@@ -79,6 +79,12 @@ const DESCRIPTIONS: Description[] = [
     expect:
       "Can't order or pay: the closest skill it can follow (e.g. a message to send), and decided says what's left out.",
   },
+  {
+    id: "07-plants-en",
+    language: "en",
+    text: "Turn a list of house plants into a watering plan for one week, as a short table.",
+    expect: "English, also on a computer with Italy's region and time zone: it came out in Italian 5 times in 6 once.",
+  },
 ];
 
 /** How long since `start`, in seconds with one decimal. */
