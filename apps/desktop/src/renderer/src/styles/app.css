@@ -3813,21 +3813,20 @@ ins {
 }
 /* A file the user pointed to with "@": in the box, and in the message once it's sent. */
 .mention {
-  display: inline;
-  padding: 1px 7px 1px 5px;
+  position: relative;
+  padding: 1px 7px 1px 23px;
   border-radius: 6px;
   background: var(--sel);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
   overflow-wrap: anywhere;
 }
+/* In the space at the start and not in the line, where the name could break away from it. */
 .mention::before {
   content: "";
-  display: inline-block;
+  position: absolute;
+  top: calc(0.6em - 6px);
+  left: 5px;
   width: 14px;
   height: 14px;
-  margin-right: 4px;
-  vertical-align: -2px;
   background: var(--t3);
   -webkit-mask: url("../assets/icons/file.svg") center / contain no-repeat;
   mask: url("../assets/icons/file.svg") center / contain no-repeat;

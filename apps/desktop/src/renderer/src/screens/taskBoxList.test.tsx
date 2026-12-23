@@ -153,6 +153,16 @@ describe("the list in the task box", () => {
     expect(chip.closest(".you")?.textContent).toBe("Leggi note.md");
     fireEvent.click(chip);
     expect(open).toHaveBeenCalledWith(expect.any(String), `${FOLDER}/note.md`);
+    // It counts as one of the task's own files from then on.
+    fireEvent.click(await screen.findByRole("button", { name: /We do/ }));
+    await waitFor(() => expect(document.querySelector(".composer [aria-label='Say what to do next']")).toBeTruthy());
+    await type("@");
+    const own = await screen.findByRole("group", { name: "Of this task" });
+    expect(
+      within(own)
+        .getAllByRole("option")
+        .map((row) => row.title),
+    ).toContain(`${FOLDER}/note.md`);
   });
 
   it("gives the task a skill, as the button under the box does, and takes what was typed out of the text", async () => {

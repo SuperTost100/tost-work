@@ -24,7 +24,7 @@ import { editableTitle, RenameField } from "@/shell/Sidebar";
 import type { NewTaskInput, SaveResult, TostWorkApi } from "../../../shared/api";
 import type { DebugView } from "../../../shared/debug";
 import type { MessageKey } from "../../../shared/i18n";
-import { textBefore } from "../../../shared/mention";
+import { mentionsIn, textBefore, wholePath } from "../../../shared/mention";
 import {
   type Activity,
   type ActivityKind,
@@ -1429,6 +1429,10 @@ export function Task({
   const newest = task.activity?.at(-1);
   const thinkingAfter = (lines: Activity[]) => (log && newest && lines.at(-1) === newest ? log.finalReasoning : "");
   const chosenSkill = skills ? skillNow(task, skills) : null;
+  // The files the user pointed to with "@" are ones it was given, as those attached.
+  const pointed = task.messages.flatMap((m) =>
+    m.from === "user" ? mentionsIn(m.text).map((path) => wholePath(path, task.workdir)) : [],
+  );
   const offers: BoxOffers = {
     skills:
       onSkill &&
@@ -1443,7 +1447,7 @@ export function Task({
         : []),
     ],
     // Its newest work first, then what it was given and what it read.
-    own: [...new Set([...previewed.map((f) => f.path).reverse(), ...used.map((f) => f.path)])],
+    own: [...new Set([...previewed.map((f) => f.path).reverse(), ...pointed, ...used.map((f) => f.path)])],
     folder: quick
       ? null
       : {
