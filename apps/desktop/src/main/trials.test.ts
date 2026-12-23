@@ -112,6 +112,43 @@ describe("a skill's trial", () => {
     expect(existsSync(ctx.workdir)).toBe(false);
   });
 
+  it("asks once for the list of what it decided when the AI ended without it, and keeps the answer", async () => {
+    const prompts: (string | null)[] = [];
+    const reviews: boolean[] = [];
+    const runs = (giveIt: boolean) => {
+      const engine = new FakeEngine(undefined, 0);
+      engine.run = async function* ({ followUp }) {
+        prompts.push(followUp);
+        yield { type: "session", sessionId: "s1" };
+        if (followUp === null) yield { type: "message", text: "The menu" };
+        else {
+          yield { type: "message", text: "Done" };
+          const review = { asked: [], decided: [{ text: "Tomato soup" }], checkYourself: [] };
+          if (giveIt) yield { type: "review", review };
+          else throw new Error("offline");
+        }
+        yield { type: "done" };
+      };
+      return trials({ engine });
+    };
+    for (const giveIt of [true, false]) {
+      const { all, ended } = runs(giveIt);
+      const { id } = await all.start({ skillId: null, draft: DRAFT, files: [], ask: "Try it." });
+      const last = await ended(id);
+      expect(last).toMatchObject({ status: "done", answer: "The menu", error: null });
+      reviews.push(last.decided.length === 1);
+      await all.discard(id);
+    }
+    expect(reviews).toEqual([true, false]);
+    // Asked once each time, never again.
+    expect(prompts).toEqual([
+      null,
+      expect.stringMatching(/submit_review/),
+      null,
+      expect.stringMatching(/submit_review/),
+    ]);
+  });
+
   it("runs a new skill that isn't saved, with its files copied from where they were picked", async () => {
     const template = join(dir, "template.docx");
     await writeFile(template, "the template");
