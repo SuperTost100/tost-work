@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { SkillPlace } from "../shared/model";
+import type { Skill, SkillPlace } from "../shared/model";
 import { UserError } from "./userError";
+
+/** What's kept about a skill outside its folder: where it's on, and the tasks it comes from (#165). */
+export type SkillRecord = SkillPlace & Pick<Skill, "madeFrom" | "updatedFrom">;
 
 /**
  * Where each skill is on, by skill id (its folder's name, or @ and a guide's): the projects a skill of some
@@ -14,9 +17,9 @@ import { UserError } from "./userError";
 export class SkillPlaces {
   constructor(private file: string) {}
 
-  async all(): Promise<Record<string, SkillPlace>> {
+  async all(): Promise<Record<string, SkillRecord>> {
     // Without a prototype, a skill named "__proto__" or "constructor" is a key like any other.
-    const all: Record<string, SkillPlace> = Object.create(null);
+    const all: Record<string, SkillRecord> = Object.create(null);
     let data: unknown;
     try {
       data = JSON.parse(await readFile(this.file, "utf8"));
@@ -26,20 +29,20 @@ export class SkillPlaces {
     }
     if (typeof data !== "object" || data === null || Array.isArray(data))
       throw new UserError("error.skillPlacesUnreadable");
-    for (const [id, p] of Object.entries(data as Record<string, SkillPlace>)) all[id] = clean(p);
+    for (const [id, p] of Object.entries(data as Record<string, SkillRecord>)) all[id] = clean(p);
     return all;
   }
 
-  async get(id: string): Promise<SkillPlace> {
+  async get(id: string): Promise<SkillRecord> {
     const all = await this.all();
     return Object.hasOwn(all, id) ? (all[id] ?? {}) : {};
   }
 
-  /** Sets where a skill is on. An empty place drops it, so the skill is on everywhere again. */
-  async set(id: string, place: SkillPlace): Promise<void> {
+  /** Sets all that's kept about a skill. An empty record drops it, so the skill is on everywhere again. */
+  async set(id: string, place: SkillRecord): Promise<void> {
     const all = await this.all();
     const next = clean(place);
-    if (next.only?.length || next.off?.length) all[id] = next;
+    if (Object.keys(next).length) all[id] = next;
     else delete all[id];
     await this.write(all);
   }
@@ -58,7 +61,7 @@ export class SkillPlaces {
     await this.write(all);
   }
 
-  private async write(all: Record<string, SkillPlace>): Promise<void> {
+  private async write(all: Record<string, SkillRecord>): Promise<void> {
     await mkdir(dirname(this.file), { recursive: true });
     const temp = join(dirname(this.file), `.skill-places.${randomUUID()}`);
     const saved = Object.fromEntries(Object.entries(all).map(([id, place]) => [id, stored(place)]));
@@ -68,22 +71,29 @@ export class SkillPlaces {
 }
 
 /** A place as saved: the first project alone in `only`, the others in `more`. */
-type Stored = { only?: unknown; more?: unknown; off?: unknown };
+type Stored = { only?: unknown; more?: unknown; off?: unknown; madeFrom?: unknown; updatedFrom?: unknown };
 
-/** Only the fields known here, with project ids that are strings, each once. */
-function clean(place: Stored | null | undefined): SkillPlace {
+/** Only the fields known here, with ids that are strings, each once. */
+function clean(place: Stored | null | undefined): SkillRecord {
   const first = place?.only;
   const only = ids([...(Array.isArray(first) ? first : [first]), ...ids(place?.more)]);
   const off = ids(place?.off);
-  return { ...(only.length ? { only } : {}), ...(off.length ? { off } : {}) };
+  const [madeFrom] = ids([place?.madeFrom]);
+  const updatedFrom = ids(place?.updatedFrom);
+  return {
+    ...(only.length ? { only } : {}),
+    ...(off.length ? { off } : {}),
+    ...(madeFrom ? { madeFrom } : {}),
+    ...(updatedFrom.length ? { updatedFrom } : {}),
+  };
 }
 
 /**
  * Until 0.1.5-dev a skill belonged to one project at most, and `only` was its id. Those versions take a list for no
  * limit at all, so going back to one would switch the skill on everywhere. Saved this way it stays in its first project.
  */
-function stored({ only: [first, ...more] = [], off }: SkillPlace): Stored {
-  return { ...(first ? { only: first } : {}), ...(more.length ? { more } : {}), ...(off?.length ? { off } : {}) };
+function stored({ only: [first, ...more] = [], ...rest }: SkillRecord): Stored {
+  return { ...(first ? { only: first } : {}), ...(more.length ? { more } : {}), ...rest };
 }
 
 const ids = (value: unknown): string[] =>

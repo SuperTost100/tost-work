@@ -3,7 +3,9 @@ import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { EngineEvent, Task } from "../../shared/model";
+import type { EngineEvent, Skill, Task } from "../../shared/model";
+import { withMarkers } from "../../shared/skillFromTask";
+import { SkillWriter } from "../skillWriter";
 import { FakeEngine, type FakeScript } from "./fake";
 
 const script: FakeScript = {
@@ -114,4 +116,42 @@ describe("FakeEngine debug log", () => {
     ]);
     expect(lines.filter((l) => l.type === "tool.start").map((l) => l.id)).toEqual(ids);
   });
+});
+
+describe("the fake engine's skill from a task", () => {
+  it.each(["en", "it"] as const)(
+    "answers as a real AI would, so the app can be tried with it (%s)",
+    async (language) => {
+      const engine = new FakeEngine(undefined, 0);
+      const writer = new SkillWriter(
+        engine,
+        () => language,
+        () => "expert",
+      );
+      const at = "2026-12-20T14:30:00Z";
+      const task = {
+        messages: [
+          { from: "user", text: "Scrivi una proposta per Ferraris Trasporti", at },
+          { from: "user", text: "round", at, answers: [{ question: "Chi paga?", answer: "Il cliente" }] },
+          { from: "user", text: "Tre opzioni", at },
+        ],
+        attachments: ["/p/appunti.docx"],
+        files: [],
+        review: null,
+      } as unknown as Task;
+      const title = language === "it" ? "Proposte commerciali" : "Sales proposals";
+      const steps =
+        language === "it" ? "1. Leggi gli appunti.\n\n- Prezzi senza IVA." : "1. Read the notes.\n\n- No VAT.";
+      const skill = { id: "proposals", title, description: "Proposte.", steps } as Skill;
+      const made = await writer.fromTask("r1", { task, keep: "", skills: async () => [skill] }, () => {});
+      expect(made).toMatchObject({ similar: "proposals", stillIn: [] });
+      expect(made?.marks.map((m) => m.source)).toEqual(["m1", "m2"]);
+      expect(made?.leftOut).toHaveLength(2);
+      if (!made) return;
+      const draft = { ...made, steps: withMarkers(made.steps, made.marks) };
+      const update = await writer.update("r2", { task, skill, draft, ids: ["m1", "m2"] }, () => {});
+      expect(update?.marks.map((m) => m.source)).toEqual(["m1", "m2"]);
+      expect(update?.steps).toMatch(/^1\. .+\n2\. .+\n\n- .+\n- .+$/);
+    },
+  );
 });

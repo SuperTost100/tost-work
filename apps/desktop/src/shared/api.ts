@@ -22,6 +22,7 @@ import type {
 import type { ModelChoices, ModelPick } from "./modelChoice";
 import type { SandboxReadiness } from "./sandbox";
 import type { SkillByAi, Trial, TrialInput, WritingProgress } from "./skillAi";
+import type { SkillFromTask, SkillUpdate, SkillUpdateInput } from "./skillFromTask";
 
 export interface NewProjectInput {
   name: string;
@@ -512,8 +513,11 @@ export interface TostWorkApi {
     setOn(id: string, projectId: string, on: boolean): Promise<SkillPlace>;
     /** Keeps one of the user's skills in these projects only, or with null makes it a skill of every project again. */
     keepIn(id: string, projectIds: string[] | null): Promise<SkillPlace>;
-    /** Saves the editor's fields. A new title renames the skill's folder too. */
-    save(id: string, draft: SkillDraft, note?: string): Promise<Skill>;
+    /**
+     * Saves the editor's fields. A new title renames the skill's folder too. `update` comes with changes the AI proposed
+     * from a task (#165), and refuses to save them when the skill isn't as it was then.
+     */
+    save(id: string, draft: SkillDraft, note?: string, update?: { task: string; base: SkillDraft }): Promise<Skill>;
     /** Copies a built-in guide among the user's skills, to change. */
     duplicate(id: string): Promise<Skill>;
     /**
@@ -541,6 +545,13 @@ export interface TostWorkApi {
      * Null when stopped.
      */
     write(runId: string, description: string, pick?: ModelPick): Promise<SkillByAi | null>;
+    /**
+     * Has the AI write a skill from a copy of a finished task's conversation (#165), as `write` does. `keep` is what the
+     * user wants it to keep, or "" to leave that to the AI. The task doesn't change.
+     */
+    writeFromTask(runId: string, taskId: string, keep: string): Promise<SkillFromTask | null>;
+    /** Has the AI add a draft's new rules to a skill, for the editor. Nothing is saved. */
+    writeUpdate(runId: string, input: SkillUpdateInput): Promise<SkillUpdate | null>;
     stopWriting(runId: string): Promise<void>;
     /** Called as a skill is written: once the AI is known, and again as each field arrives whole. */
     onWriting(listener: (runId: string, progress: WritingProgress) => void): () => void;
@@ -587,6 +598,7 @@ export type TaskMenuAction =
   | "start"
   | "review"
   | "unreview"
+  | "make-skill"
   | "move-new"
   | `move:${string}`
   | "delete"
@@ -602,6 +614,8 @@ export interface NewSkill {
   only?: string[];
   /** Files to copy into its folder, by path. */
   files?: string[];
+  /** The task it's made from (#165). */
+  task?: string;
 }
 
 /** What the skill menu offers: Rename, Show in folder and Delete, as a task's, and Export as .zip. */
@@ -685,6 +699,8 @@ export const IPC = {
   skillsHistory: "skills:history",
   skillsRestore: "skills:restore",
   skillsWrite: "skills:write",
+  skillsWriteFromTask: "skills:write-from-task",
+  skillsWriteUpdate: "skills:write-update",
   skillsStopWriting: "skills:stop-writing",
   skillsWriting: "skills:writing",
   trialsStart: "trials:start",

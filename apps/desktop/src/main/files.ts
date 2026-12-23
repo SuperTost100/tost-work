@@ -149,6 +149,19 @@ export async function freeName(folder: string, name: string): Promise<string> {
   throw new UserError("error.tooManyFiles", { name });
 }
 
+/** The files of these that are still where they were. */
+export async function filesThere(paths: string[]): Promise<string[]> {
+  const there = await Promise.all(
+    paths.map((path) =>
+      stat(path).then(
+        (info) => info.isFile(),
+        () => false,
+      ),
+    ),
+  );
+  return paths.filter((_, i) => there[i]);
+}
+
 /** Copies the user's files into a quick edit's folder, so the agent edits copies and the originals stay untouched. */
 export async function copyInto(paths: string[], folder: string): Promise<string[]> {
   const copies: string[] = [];

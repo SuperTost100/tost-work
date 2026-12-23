@@ -11,14 +11,21 @@ import {
   type SkillDraft,
   type SkillPlace,
   type SkillVersion,
+  sameDraft,
   trimSteps,
 } from "../shared/model";
-import type { SkillPlaces } from "./skillPlaces";
+import type { SkillPlaces, SkillRecord } from "./skillPlaces";
 import type { SkillVersions } from "./skillVersions";
 import { UserError } from "./userError";
 
 /** The most an imported skill may hold, so a folder or zip picked by mistake can't fill the disk. */
 export const IMPORT_LIMITS = { files: 500, bytes: 50 * 1024 * 1024 };
+
+/** The task some proposed changes come from, and the skill as it was when they were made. */
+export interface SkillUpdateBase {
+  task: string;
+  base: SkillDraft;
+}
 
 /** What to show for a built-in guide, by its folder name, such as in the user's language; null shows the file's text. */
 export type GuideText = (name: string) => { title: string; description: string; steps?: string } | null;
@@ -298,7 +305,8 @@ export class SkillFolder {
     title: string,
     description = "",
     steps = "",
-    more: { only?: string[]; files?: string[] } = {},
+    /** `task` is the one it's made from (#165). */
+    more: { only?: string[]; files?: string[]; task?: string } = {},
   ): Promise<Skill> {
     return this.serial(() => this.createNow(title, description, steps, more));
   }
@@ -307,13 +315,13 @@ export class SkillFolder {
     title: string,
     description: string,
     steps: string,
-    { only = [], files = [] }: { only?: string[]; files?: string[] },
+    { only = [], files = [], task }: { only?: string[]; files?: string[]; task?: string },
   ): Promise<Skill> {
     await mkdir(this.root, { recursive: true });
     const id = await this.freeName(skillName(title));
     // The place is saved before the folder is there, so a skill of one project is never one of every project, not even
     // when saving the place fails. A skill deleted earlier under this name may have left its place: it goes.
-    await this.places?.set(id, { only });
+    await this.places?.set(id, { only, ...(task ? { madeFrom: task } : {}) });
     // Made in a hidden folder, which no list reads, and named once it's whole: no task finds half a skill.
     const temp = `.new-${randomUUID()}`;
     const folder = join(this.root, temp);
@@ -338,15 +346,20 @@ export class SkillFolder {
    * Saves the editor's fields. A title whose name changes renames the folder too, so it keeps matching the skill's
    * name; a skill in a numbered folder keeps its folder while its title's name stays the same. A failed write puts
    * the folder back.
+   *
+   * `update` comes with changes the AI proposed from a task (#165): the skill as it was then. They aren't saved over a
+   * skill that has changed or gone since.
    */
-  save(id: string, draft: SkillDraft, note = ""): Promise<Skill> {
-    return this.serial(() => this.saveNow(id, draft, note));
+  save(id: string, draft: SkillDraft, note = "", update?: SkillUpdateBase): Promise<Skill> {
+    return this.serial(() => this.saveNow(id, draft, note, update));
   }
 
-  private async saveNow(id: string, draft: SkillDraft, note: string): Promise<Skill> {
+  private async saveNow(id: string, draft: SkillDraft, note: string, update?: SkillUpdateBase): Promise<Skill> {
+    if (update && !(await lstat(join(this.root, valid(id))).catch(() => null))) throw new UserError("error.skillGone");
     const current = await this.checked(id);
     const before = await this.read(current);
     if (!before) throw new UserError("error.skillGone");
+    if (update && !sameDraft(before, update.base)) throw new UserError("error.skillChanged");
     let target = current;
     const wanted = skillName(draft.title);
     if (wanted !== skillName(before.title) && wanted !== current) {
@@ -381,6 +394,10 @@ export class SkillFolder {
       await this.places?.set(current, {});
     }
     await this.keep(target, { note });
+    if (update && this.places) {
+      const place = await this.places.get(target);
+      await this.places.set(target, { ...place, updatedFrom: [...(place.updatedFrom ?? []), update.task] });
+    }
     return (await this.read(target)) as Skill;
   }
 
@@ -452,7 +469,7 @@ export class SkillFolder {
     return join(this.root, await this.checked(id));
   }
 
-  private async read(id: string, places?: Record<string, SkillPlace>): Promise<Skill | null> {
+  private async read(id: string, places?: Record<string, SkillRecord>): Promise<Skill | null> {
     const folder = join(this.root, id);
     // A SKILL.md that is a link isn't read: saving would replace the link and leave the file it points to unchanged.
     const info = await lstat(join(folder, "SKILL.md")).catch(() => null);
@@ -479,7 +496,7 @@ export class SkillFolder {
     };
   }
 
-  private async allPlaces(): Promise<Record<string, SkillPlace>> {
+  private async allPlaces(): Promise<Record<string, SkillRecord>> {
     return (await this.places?.all()) ?? {};
   }
 
@@ -503,7 +520,7 @@ export class SkillFolder {
     if (place.only && !place.only.includes(projectId)) throw new UserError("error.notSkill");
     const off = (place.off ?? []).filter((p) => p !== projectId);
     await places.set(key, { ...place, off: on ? off : [...off, projectId] });
-    return places.get(key);
+    return placeOf(await places.get(key));
   }
 
   /**
@@ -529,8 +546,8 @@ export class SkillFolder {
       if (!places) throw new Error("Skills can't be kept in some projects here");
       const before = await places.get(key);
       const off = (before.off ?? []).filter((p) => before.only?.includes(p) && projectIds?.includes(p));
-      await places.set(key, projectIds?.length ? { only: projectIds, off } : {});
-      return places.get(key);
+      await places.set(key, { ...before, ...(projectIds?.length ? { only: projectIds, off } : { only: [], off: [] }) });
+      return placeOf(await places.get(key));
     });
   }
 
@@ -604,14 +621,13 @@ export class SkillFolder {
   }
 }
 
-/** A skill's place, as its fields: none for a skill on everywhere. */
-function placeIn(places: Record<string, SkillPlace>, id: string): SkillPlace {
-  const place = Object.hasOwn(places, id) ? places[id] : undefined;
-  return {
-    ...(place?.only?.length ? { only: [...place.only] } : {}),
-    ...(place?.off?.length ? { off: [...place.off] } : {}),
-  };
+/** What's kept about a skill, as its fields: none for a skill on everywhere that comes from no task. */
+function placeIn(places: Record<string, SkillRecord>, id: string): SkillRecord {
+  return Object.hasOwn(places, id) ? structuredClone(places[id] ?? {}) : {};
 }
+
+/** Where the skill is on, alone. */
+const placeOf = ({ only, off }: SkillRecord): SkillPlace => ({ ...(only ? { only } : {}), ...(off ? { off } : {}) });
 
 /** A folder name and nothing more: no path separators, not hidden, "." or "..", and not a built-in guide's @ id. */
 function valid(id: string): string {

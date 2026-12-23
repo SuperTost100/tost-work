@@ -49,6 +49,7 @@ import {
   toReview,
 } from "../../../shared/model";
 import type { ModelPick } from "../../../shared/modelChoice";
+import { skillFrom } from "../../../shared/skillFromTask";
 import {
   AgentMessage,
   CopyButton,
@@ -150,17 +151,26 @@ const skillNow = (task: TaskT, skills: Skill[]): string | null =>
 
 /**
  * The skills a task followed, by title: the ones the user chose first, marked as theirs, then the ones the AI read by
- * itself. Nothing when there are none.
+ * itself. Nothing when there are none, unless a skill can be made from the task.
  */
-function SkillsFollowed({ task, titles }: { task: TaskT; titles: Map<string, string> }) {
+function SkillsFollowed({
+  task,
+  titles,
+  makeRow,
+}: {
+  task: TaskT;
+  titles: Map<string, string>;
+  /** The row that makes a skill from the task (#165), after them. */
+  makeRow?: React.ReactNode;
+}) {
   const t = useT();
   const chosen = task.skillsChosen ?? [];
   const names = [...chosen, ...(task.skillsUsed ?? []).filter((name) => !chosen.includes(name))];
-  if (names.length === 0) return null;
+  if (names.length === 0 && !makeRow) return null;
   const title = (name: string) => titles.get(name) ?? name.replace(/^@/, "");
   return (
     <>
-      <h3>{t("task.skills")}</h3>
+      <h3>{t(names.length ? "task.skills" : "task.skill")}</h3>
       {names.map((name) =>
         chosen.includes(name) ? (
           <div className="setrow" key={name}>
@@ -177,6 +187,7 @@ function SkillsFollowed({ task, titles }: { task: TaskT; titles: Map<string, str
           </div>
         ),
       )}
+      {makeRow}
     </>
   );
 }
@@ -191,6 +202,7 @@ function WhatChanged({
   onError,
   onRestore,
   skillTitles,
+  makeSkillRow,
 }: {
   api: TostWorkApi;
   task: TaskT;
@@ -201,6 +213,7 @@ function WhatChanged({
   onRestore: (path: string) => Promise<unknown>;
   /** Titles of the skills the task read, by name. */
   skillTitles: Map<string, string>;
+  makeSkillRow?: React.ReactNode;
 }) {
   const t = useT();
   const [saved, setSaved] = useState<SaveResult | null>(null);
@@ -249,7 +262,7 @@ function WhatChanged({
         )}
         {group(t("quick.edited"), edited)}
         {group(t("quick.new"), added)}
-        <SkillsFollowed task={task} titles={skillTitles} />
+        <SkillsFollowed task={task} titles={skillTitles} makeRow={makeSkillRow} />
       </div>
       <div className="foot2">
         <span className="t3 note" role="status" title={saved?.folder}>
@@ -879,9 +892,18 @@ function TookOver({ by }: { by: Takeover }) {
 }
 
 /** A turn that has ended, folded: one grey line, like an answered round, that opens onto how the agent got there. */
-function WorkedLine({ ms, children }: { ms: number; children: React.ReactNode }) {
+function WorkedLine({
+  ms,
+  startOpen = false,
+  children,
+}: {
+  ms: number;
+  /** The message the task is opened at is in it. */
+  startOpen?: boolean;
+  children: React.ReactNode;
+}) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   return (
     <div className="answered worked">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -898,11 +920,22 @@ function WorkedLine({ ms, children }: { ms: number; children: React.ReactNode })
  * A round of questions the user answered: one grey line between the agent's messages, like the steps, that opens to
  * show each question with its answer.
  */
-function AnswerLine({ answers, files, at }: { answers: AnsweredQuestion[]; files?: string[]; at?: string }) {
+function AnswerLine({
+  answers,
+  files,
+  at,
+  opened = false,
+}: {
+  answers: AnsweredQuestion[];
+  files?: string[];
+  at?: string;
+  /** The task is opened at this round. */
+  opened?: boolean;
+}) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(opened);
   return (
-    <div className="answered">
+    <div className="answered" data-opened={opened || undefined}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="question" />
         {answers.length === 1 ? t("task.answeredOne") : t("task.answered", { n: String(answers.length) })}
@@ -1140,6 +1173,9 @@ export function Task({
   skills,
   onSkill,
   skillOffers,
+  makeSkillRow,
+  onMakeSkill,
+  openAt,
 }: {
   api: TostWorkApi;
   task: TaskT;
@@ -1199,6 +1235,12 @@ export function Task({
   onSkill?: (skill: string | null) => void;
   /** What "/" lists of the user's skills, for the project and the skill given. Missing where nothing offers them. */
   skillOffers?: SkillOffers;
+  /** The row that makes a skill from the task (#165), while that can be offered. */
+  makeSkillRow?: React.ReactNode;
+  /** Makes a skill from the task, as that row does: "/" offers it too, once the task has stopped. */
+  onMakeSkill?: () => void;
+  /** The message to open the task at, by its place, instead of at its end. It counts as the screen opens. */
+  openAt?: number;
 }) {
   const t = useT();
   // What is typed and attached stays with the task when the user opens another one and comes back.
@@ -1264,7 +1306,7 @@ export function Task({
   }
   // Typing follows the text down the page while the user is at the bottom; scrolling up leaves them there.
   const scroller = useRef<HTMLDivElement>(null);
-  const pinned = useRef(true);
+  const pinned = useRef(openAt === undefined);
   // Set when a run ends with the user at the bottom: the page then holds the start of the last answer at its top.
   const settled = useRef(false);
   // Where the page last scrolled itself to. Its scroll event can come after the page has grown again, and must not
@@ -1375,6 +1417,12 @@ export function Task({
       watch?.disconnect();
     };
   }, []);
+  // Opened at one message: it goes to the middle of the page, and stays there as the preview below it loads.
+  const firstAt = useRef(openAt);
+  useLayoutEffect(() => {
+    if (firstAt.current === undefined) return;
+    scroller.current?.querySelector("[data-opened]")?.scrollIntoView?.({ block: "center" });
+  }, []);
   const { before, tail, older } = activityByMessage(task.activity ?? [], task.messages.length);
   const log = useDebugLog(api, task.id, debug, task.updatedAt);
   // The thinking after the last tool call goes under the newest line, wherever that line shows.
@@ -1388,7 +1436,12 @@ export function Task({
         setSkillPicked(skill ?? "");
         onSkill(skill);
       }),
-    actions: quick ? (live ? [] : [menuAction(t, "move")]) : [menuAction(t, "model", "box.modelChange")],
+    actions: [
+      ...(quick ? (live ? [] : [menuAction(t, "move")]) : [menuAction(t, "model", "box.modelChange")]),
+      ...(onMakeSkill && skillFrom(task) === "ready"
+        ? [{ id: "make-skill", icon: "magic-2", label: t("task.makeSkill"), run: onMakeSkill }]
+        : []),
+    ],
     // Its newest work first, then what it was given and what it read.
     own: [...new Set([...previewed.map((f) => f.path).reverse(), ...used.map((f) => f.path)])],
     folder: quick
@@ -1431,9 +1484,9 @@ export function Task({
       <Fragment key={i}>
         {done.length > 0 && <ActivityLog activity={done} live={false} debug={log} thinking={thinkingAfter(done)} />}
         {m.answers ? (
-          <AnswerLine answers={m.answers} files={m.attachments} at={m.at} />
+          <AnswerLine answers={m.answers} files={m.attachments} at={m.at} opened={i === openAt} />
         ) : m.from === "user" ? (
-          <div className="msg mine" style={{ marginTop: 18 }}>
+          <div className="msg mine" style={{ marginTop: 18 }} data-opened={i === openAt || undefined}>
             {/* Files sent without a message show alone, with nothing to copy. */}
             <div className="you">
               {m.text && <BoxText text={m.text} folder={task.workdir} onOpenFile={openPointed} />}
@@ -1486,7 +1539,11 @@ export function Task({
       ];
     return [
       ...tookOver(start + 1, start + 1),
-      <WorkedLine key={`worked-${start}`} ms={workedMs(task.messages, before, start, last, task.waited)}>
+      <WorkedLine
+        key={`worked-${start}`}
+        ms={workedMs(task.messages, before, start, last, task.waited)}
+        startOpen={openAt !== undefined && openAt > start && openAt < last}
+      >
         {latest && stepsBlock}
         {range(start + 1, last)}
         {(before[last]?.length ?? 0) > 0 && (
@@ -1828,6 +1885,7 @@ export function Task({
                 onRestore={onRestore}
                 onError={onError}
                 skillTitles={skillTitles}
+                makeSkillRow={makeSkillRow}
               />
             ) : (
               <aside className="rp">
@@ -1852,7 +1910,7 @@ export function Task({
                   {used.map(({ path, attached }) => (
                     <FileLine key={path} path={path} sub={attached ? t("task.attachedFile") : undefined} />
                   ))}
-                  <SkillsFollowed task={task} titles={skillTitles} />
+                  <SkillsFollowed task={task} titles={skillTitles} makeRow={makeSkillRow} />
                   <h3>{t("task.settings")}</h3>
                   <TaskModel api={api} task={task} level={level} onChange={onModel} />
                   {skills && onSkill && (

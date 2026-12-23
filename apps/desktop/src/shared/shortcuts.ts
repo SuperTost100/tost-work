@@ -56,6 +56,8 @@ export const SHORTCUTS: ShortcutGroup[] = [
     rows: [
       { label: "shortcuts.send", keys: "enter", more: { join: "or", keys: "mod enter" } },
       { label: "shortcuts.newLine", keys: "shift enter" },
+      { label: "shortcuts.slash", keys: "/" },
+      { label: "shortcuts.mention", keys: "@" },
       { label: "editor.bold", keys: "mod B" },
       { label: "editor.italic", keys: "mod I" },
       { label: "editor.bullets", note: "shortcuts.lineStart", keys: "- space" },
