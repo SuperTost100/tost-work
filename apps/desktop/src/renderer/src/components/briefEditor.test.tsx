@@ -137,6 +137,15 @@ describe("the task box's editor", () => {
     expect(b.onEnter).toHaveBeenCalledTimes(1);
   });
 
+  it("sends on Ctrl+Enter and ⌘+Enter too, which the send button and the Task menu name", async () => {
+    const b = await box();
+    await type(b.editor(), "Riassumi il verbale");
+    await key(b.el, { key: "Enter", ctrlKey: true });
+    await key(b.el, { key: "Enter", metaKey: true });
+    expect(b.onEnter).toHaveBeenCalledTimes(2);
+    expect(b.last()).toBe("Riassumi il verbale");
+  });
+
   it("starts a new line on Shift+Enter, written as a plain newline", async () => {
     const b = await box();
     await type(b.editor(), "Prima riga");
