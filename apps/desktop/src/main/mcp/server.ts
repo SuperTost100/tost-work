@@ -44,33 +44,40 @@ export interface SectionToSuggest {
 /** What each section does for the user, and what in a task calls for it. */
 const FITS: Record<SuggestedSection, (name: string) => string> = {
   jobs: (name) =>
-    `"jobs" is "${name}", which starts the same work by itself at set times. It fits only when the user's own words say this work comes back at set times, such as every month or each Monday.`,
+    `"jobs" is "${name}", which starts the same work by itself at set times. Choose it when the user says they do this work at set times: "as every month", "every Monday I…".`,
   skills: (name) =>
-    `"skills" is "${name}", where the user writes once how they want a kind of work done and every task follows it. It fits only when the user's own words say they do this kind of work again and again, or give rules to follow every time.`,
+    `"skills" is "${name}", where the user writes once how they want a kind of work done and every task follows it. Choose it when the user says they do this kind of work often, or always the same way: "I write a lot of these", "always like this".`,
 };
 
 /**
- * The review's optional field for a section that fits the work (#222). It's there only in a session that may suggest
- * one, so the agent never hears of it otherwise, and it adds nothing to the instructions. It's in the review because
- * the agent sends that once the work is done. A value that isn't as described is dropped, and the review still counts.
+ * The review's field for a section that fits the work (#222). It's there only in a session that may suggest one, so the
+ * agent never hears of it otherwise, and it adds nothing to the instructions. It's in the review because the agent
+ * sends that once the work is done. The agent has to answer it, with "none" when nothing fits: as a field it could
+ * leave out, Claude left it out 15 times of 16 where a section fitted. A value that isn't as described is dropped, and
+ * the review still counts.
  */
 function suggestionField(sections: SectionToSuggest[]) {
   const names = sections.map((s) => s.section) as [SuggestedSection, ...SuggestedSection[]];
   return z
     .object({
-      section: z.enum(names),
-      ask: z.string().describe("Why it fits, as a question of 3 to 8 words: Do you do this every month?"),
+      section: z.enum(["none", ...names]),
+      ask: z
+        .string()
+        .optional()
+        .describe("Not with none. Why it fits, as a question of 3 to 8 words: Do you do this every month?"),
       how: z
         .string()
+        .optional()
         .describe(
-          "One sentence of up to 25 words on what the section would do for this very work, with its name in it",
+          `Not with none. One sentence of up to 25 words on what the section would do for this very work. It has the section's name in it, letter for letter: ${sections.map((s) => `"${s.name}"`).join(" or ")}.`,
         ),
     })
-    .optional()
-    .catch(undefined)
-    .describe(
-      `Leave it out unless a section of Tost Work clearly fits, which is rare. ${sections.map((s) => FITS[s.section](s.name)).join(" ")} Tost Work shows it as one line under your work, so write it in the language you write to the user in, with the section's name exactly as it is here, and say nothing about it in your message. Don't open the guide for it.`,
-    );
+    .catch({ section: "none" })
+    .meta({
+      // What a bad value becomes isn't for the agent: read as the usual answer, it would invite "none".
+      default: undefined,
+      description: `Whether the user said this work comes back, and the section of Tost Work for it. Look for it in their messages before you answer: they often say it in passing. ${sections.map((s) => FITS[s.section](s.name)).join(" ")} Otherwise it's "none": don't guess that work comes back when they didn't say so, and a repeated day that is only part of what the file says doesn't count. Tost Work shows a section as one line under your work, so write it in the language you write to the user in, with the section's name exactly as it is here, and say nothing about it in your message. Don't open the guide for it.`,
+    });
 }
 
 /** One agent session: its task, and the MCP server and transport that live as long as it. */
@@ -175,7 +182,12 @@ function toolsFor(session: Session, handler: ToolHandler): McpServer {
     },
     async ({ asked, decided, check_yourself, suggestion }) => {
       await handler.review(taskId, { asked, decided, checkYourself: check_yourself });
-      if (suggestion) handler.suggest(taskId, suggestion);
+      if (suggestion && suggestion.section !== "none")
+        handler.suggest(taskId, {
+          section: suggestion.section,
+          ask: suggestion.ask ?? "",
+          how: suggestion.how ?? "",
+        });
       return text("noted");
     },
   );

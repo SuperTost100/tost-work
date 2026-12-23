@@ -59,8 +59,8 @@ export const suggestionShown = (
 export const SUGGESTION_MAX = { ask: 80, how: 180 } as const;
 
 /**
- * The AI's words as the line shows them, or null when they don't fit it: an empty part, one too long to read at a
- * glance, or a line that never says the section's name. `name` is the section's as the user's screen has it.
+ * The AI's words as the line shows them, or null when they don't fit it: an empty part, or one too long to read at a
+ * glance. `name` is the section's as the user's screen has it, and goes first when the AI's words never say it.
  */
 export function suggestionWords(
   words: { ask: string; how: string },
@@ -72,7 +72,8 @@ export function suggestionWords(
       .replace(/\s+/g, " ")
       .trim();
   const ask = plain(words.ask);
-  const how = plain(words.how);
+  const said = plain(words.how);
+  const how = !said || `${ask} ${said}`.toLowerCase().includes(name.toLowerCase()) ? said : `${name}: ${said}`;
   if (!ask || !how || ask.length > SUGGESTION_MAX.ask || how.length > SUGGESTION_MAX.how) return null;
-  return `${ask} ${how}`.toLowerCase().includes(name.toLowerCase()) ? { ask, how } : null;
+  return { ask, how };
 }
