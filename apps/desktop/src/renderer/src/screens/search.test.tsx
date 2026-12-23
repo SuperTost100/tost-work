@@ -135,7 +135,8 @@ describe("search", () => {
     await openApp(api);
     await key(window.document.body, { key: "k", ctrlKey: true });
     await type("collina");
-    expect(options()).toEqual([expect.stringContaining("Agriturismo La Collina")]);
+    // The projects may still be loading when the app is already on screen.
+    await expectOptions((shown) => expect(shown).toEqual([expect.stringContaining("Agriturismo La Collina")]));
     await type("zzz");
     expect(await screen.findByText("Nothing matches “zzz”.")).toBeTruthy();
     await key(window.document.body, { key: "k", ctrlKey: true });
