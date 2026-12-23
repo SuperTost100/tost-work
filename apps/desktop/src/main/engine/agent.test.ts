@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { chmod, mkdir, mkdtemp, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FunnelEvent, RunRequest } from "cli-funnel";
@@ -3191,6 +3191,61 @@ describe("a skill's trial run", () => {
     expect(system).toContain("This task is a trial of the skill above");
     expect(system).toContain('For this task the user chose the skill "Proposals". Read /t/skill/proposals/SKILL.md');
     expect(system).not.toContain("Meeting minutes");
+  });
+});
+
+describe("the run that asks a finished trial for its list", () => {
+  it("runs no command and leaves every file as it is, on both AIs, and still takes the list", async () => {
+    const workdir = await realpath(await mkdtemp(join(tmpdir(), "tost-work-trial-")));
+    const menu = join(workdir, "menu.txt");
+    await writeFile(menu, "soup");
+    const answers: unknown[] = [];
+    const seen: EngineEvent[] = [];
+    try {
+      for (const provider of ["codex", "claude"] as const) {
+        const holder: { engine?: AgentEngine } = {};
+        const { funnel } = fakeFunnel(async (input) => {
+          const engine = holder.engine;
+          if (!engine) throw new Error("no engine");
+          if (provider === "codex") {
+            answers.push(await engine.gate("t1", step("Bash", { command: "echo x > new.txt" }, workdir)));
+            answers.push(await engine.gate("t1", update(menu)));
+            answers.push(
+              await engine.gate("t1", step("apply_patch", { command: patch(`*** Delete File: ${menu}`) }, workdir)),
+            );
+          } else {
+            const ask = (tool: string, toolInput: unknown) => input.onApproval?.({ id: tool, tool, input: toolInput });
+            answers.push(await ask("Bash", { command: "echo x > new.txt" }));
+            answers.push(await ask("Write", { file_path: menu, content: "x" }));
+          }
+          answers.push(await engine.approve("t1", "delete", [menu]));
+          answers.push(await engine.makePdf("t1", menu));
+          await engine.review("t1", { asked: [], decided: [{ text: "Tomato soup" }], checkYourself: [] });
+          return { text: "Done" };
+        });
+        const engine = new AgentEngine(funnel, () => "en", PASSES);
+        holder.engine = engine;
+        engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+        for await (const e of engine.run({
+          task: task({ workdir, projectId: null, attachments: [], own: [menu], provider, sessionId: "s1" }),
+          project: null,
+          workdir,
+          followUp: "Send the list.",
+          signal: new AbortController().signal,
+          trial: {
+            skill: { id: "proposals", title: "Proposals", description: "A proposal.", folder: "/t/skill/p" },
+            listOnly: true,
+          },
+        }))
+          seen.push(e);
+      }
+      expect(await readFile(menu, "utf8")).toBe("soup");
+    } finally {
+      await rm(workdir, { recursive: true, force: true });
+    }
+    expect(answers).toHaveLength(9);
+    for (const answer of answers) expect(JSON.stringify(answer)).toMatch(/Only call submit_review/);
+    expect(seen.filter((e) => e.type === "review")).toHaveLength(2);
   });
 });
 

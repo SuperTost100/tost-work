@@ -339,15 +339,17 @@ export function toggleList(view: EditorView, kind: ListKind): void {
 }
 
 /**
- * The task box's keys. Enter sends, inside a list too, as in a chat app. Shift+Enter starts the next item in a list, takes an
+ * The task box's keys. Enter sends, inside a list too, as in a chat app, and so does Ctrl+Enter or ⌘+Enter. Shift+Enter starts the next item in a list, takes an
  * empty item out of it, and elsewhere starts a new line.
  */
 export function briefKeys(view: EditorView, event: KeyboardEvent, onEnter: () => void): boolean {
-  if (event.key !== "Enter" || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return false;
+  if (event.key !== "Enter" || event.isComposing || event.altKey) return false;
   if (!event.shiftKey) {
-    onEnter();
+    // A key held down sends once.
+    if (!event.repeat) onEnter();
     return true;
   }
+  if (event.metaKey || event.ctrlKey) return false;
   const { state } = view;
   const { list_item: item, hardbreak } = state.schema.nodes;
   if (item && listAt(state)) {

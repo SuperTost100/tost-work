@@ -81,7 +81,7 @@ export function menuTemplate(o: MenuOptions): MenuItemConstructorOptions[] {
   const task: MenuItemConstructorOptions = {
     label: t("appMenu.task"),
     submenu: [
-      // Enter in the box already sends, so the shortcut only shows here.
+      // The box itself sends on Enter and on this shortcut, which only shows here.
       { label: t("appMenu.send"), accelerator: "CmdOrCtrl+Enter", registerAccelerator: false, click: action("send") },
       { label: t("appMenu.stop"), accelerator: "CmdOrCtrl+.", enabled: o.task.running, click: action("stop") },
       { type: "separator" },

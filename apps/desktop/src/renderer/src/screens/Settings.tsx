@@ -246,7 +246,7 @@ export function Settings({
             <Icon name="sparkles" />
             {t("news.title")}
           </button>
-          <button type="button" className="about" onClick={onAbout}>
+          <button type="button" onClick={onAbout}>
             <Icon name="information" />
             {t("about.crumb")}
           </button>

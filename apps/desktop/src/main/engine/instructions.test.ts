@@ -156,6 +156,8 @@ describe("instructionsFor", () => {
     expect(text).toContain("About the user, from their profile in Tost Work:");
     expect(text).toContain("What they do: Formatrice AI per aziende");
     expect(text).toContain("What else to know:\nPreferisco documenti brevi.");
+    // The profile's own language isn't the one to answer in.
+    expect(text).toContain("Preferisco documenti brevi.\nThese lines tell you who the user is. Unless they ask");
     const bare = instructionsFor(task, project, "it", null, { name: "Giulia", work: "", notes: "" });
     expect(bare).not.toContain("What they do");
   });

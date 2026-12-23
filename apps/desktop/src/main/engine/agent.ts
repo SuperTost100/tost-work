@@ -148,6 +148,9 @@ const END_TURN =
 const TRIAL_NO_QUESTIONS =
   "This is a trial of a skill and nobody will answer. Choose each of these yourself, as the skill suggests or else as the user most likely wants, and carry on with the work. List what you chose in submit_review.";
 
+/** What the agent hears when it does anything but send its list, in the run that only asks a finished trial for it. */
+const LIST_ONLY = "The work of this trial is over and its files stay as they are. Only call submit_review, then end.";
+
 /** What request_approval tells the agent in a skill's trial, where every file in the folder is a copy. */
 const trialNoApproval = (paths: string[]) =>
   `No approval is needed for ${paths.join(", ")}: in a trial every file in the folder is a copy. Go ahead without asking.`;
@@ -548,6 +551,8 @@ interface Live {
   log: TaskLog;
   /** A skill's trial (#162): nothing goes to the user, and every file in the folder is a copy. */
   trial: boolean;
+  /** The trial's work is over and the run only gives its list of decisions, so no command runs and no file changes. */
+  listOnly: boolean;
 }
 
 /** The paths, kinds and new paths of a file change, from Codex's item or from the hook's patch. */
@@ -1370,6 +1375,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       allowed: new Set(),
       log,
       trial: !!trial,
+      listOnly: !!trial?.listOnly,
     };
     this.live.set(task.id, live);
     // What the task owns is saved on the task as it is: files the user saved since the last run are no longer in it.
@@ -1774,6 +1780,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
    */
   async approve(taskId: string, action: "overwrite" | "delete", paths: string[]): Promise<string> {
     const live = this.mustLive(taskId);
+    if (live.listOnly) return LIST_ONLY;
     paths = paths.map((path) => fromFolder(live.workdir, path));
     if (live.trial) {
       const away: string[] = [];
@@ -1816,6 +1823,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   /** Makes a PDF next to an Office file in the task's folder, under a free name, and adds it to the task. */
   async makePdf(taskId: string, path: string): Promise<string> {
     const live = this.mustLive(taskId);
+    if (live.listOnly) return LIST_ONLY;
     if (!this.documents) throw new Error("This build of Tost Work can't make PDFs");
     const source = await realpath(fromFolder(live.workdir, path));
     if (!inside(await realpath(live.workdir), source)) throw new UserError("error.fileOutside");
@@ -1880,6 +1888,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const live = this.live.get(taskId);
     if (!live) return { decision: "deny", message: "This task isn't running any more." };
     if (request.tool.startsWith("mcp:")) return "allow";
+    if (live.listOnly && (request.tool === "command" || request.tool === "file_change"))
+      return { decision: "deny", message: LIST_ONLY };
     // Claude Code's own question tool can't reach the user from here, so questions go through ask_user.
     if (request.tool === "AskUserQuestion")
       return { decision: "deny", message: "Ask the user with the ask_user tool, then end your turn." };

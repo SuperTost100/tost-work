@@ -57,6 +57,13 @@ interface Run {
 }
 
 /**
+ * What a trial that ended without its review is asked, once, in the same conversation. GPT-6 Luna left the review out in
+ * 6 of 78 trials, whether or not the request ended with a reminder.
+ */
+const ASK_REVIEW =
+  "Note from Tost Work: you ended without calling submit_review. Call it now for the work you just did, in the language of your answer, with what you decided on your own. Do nothing else: change no file, and write no more than one word.";
+
+/**
  * Trials of a skill's draft (#162). Each runs the skill as it is on screen on copies of the user's files, in a folder of
  * its own, like a task, but it's never saved as one: it isn't listed, it asks the user nothing and puts up no card, and
  * it goes, folder and all, when the window discards it, tries again or the app quits.
@@ -206,20 +213,37 @@ export class Trials {
       // A trial discarded while it ran tells the window nothing more.
       if (this.runs.get(run.trial.id) === run) this.deps.changed(run.trial);
     };
-    try {
-      const events = this.deps.engine.run({
+    // With a follow-up, the work is over and the run gives only the list: the engine lets it change nothing.
+    const events = (followUp: string | null) =>
+      this.deps.engine.run({
         task,
         project: null,
         workdir: run.workdir,
-        followUp: null,
+        followUp,
         signal: run.controller.signal,
-        trial: { skill },
+        trial: { skill, ...(followUp === null ? {} : { listOnly: true }) },
       });
-      for await (const event of events) {
+    try {
+      for await (const event of events(null)) {
         // Live words aren't shown: the answer comes whole at the end.
         if (event.type === "text") continue;
+        // Ended without the list of what it decided: that's asked for below, once this run is over.
+        if (event.type === "done" && !task.review && task.sessionId) continue;
         show(applyEvent(task, event, this.now()));
       }
+      if (task.status === "running" && !task.review && task.sessionId && !run.controller.signal.aborted) {
+        // The answer stays as it is: only the list comes from here. Without it, or with Stop pressed meanwhile, the
+        // trial is still done.
+        try {
+          for await (const event of events(ASK_REVIEW))
+            if (event.type === "review") show(applyEvent(task, event, this.now()));
+        } catch (err) {
+          console.error(`Trial ${task.id}: couldn't ask for its list of decisions`, err);
+        }
+        show({ ...task, status: "done" });
+      }
+      if (run.controller.signal.aborted && task.status === "running")
+        show(applyEvent(task, { type: "stopped" }, this.now()));
       // A run that ended with nothing left to do but still running, as when the AI asked anyway, is over.
       if (task.status === "running" || task.status === "needs-you") show({ ...task, status: "done" });
     } catch (err) {

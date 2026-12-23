@@ -11,9 +11,10 @@ export interface RunContext {
   signal: AbortSignal;
   /**
    * Set for a trial of a skill's draft (#162): the run follows this skill only, written into the trial's own folder,
-   * asks the user nothing and puts up no card, since every file in its folder is a copy.
+   * asks the user nothing and puts up no card, since every file in its folder is a copy. With `listOnly` the trial's work
+   * is over and the run only gives its list of decisions: it can't run a command or touch a file.
    */
-  trial?: { skill: Pick<Skill, "id" | "title" | "description" | "folder"> };
+  trial?: { skill: Pick<Skill, "id" | "title" | "description" | "folder">; listOnly?: boolean };
   /**
    * Whether a file that changed after `since` (milliseconds) was changed by another task working in the same folder, so
    * this run doesn't list it as its own work.

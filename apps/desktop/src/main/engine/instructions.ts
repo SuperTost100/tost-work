@@ -9,6 +9,13 @@ import { inside } from "../files";
 
 const LANGUAGE_NAMES = { en: "English", it: "Italian" } as const;
 
+/**
+ * Follows the profile, which is often in another language than the request. Without it 5 of 8 short requests in English
+ * got an answer in Italian from an Italian profile, and the general rule on the language didn't change that.
+ */
+const PROFILE_LANGUAGE =
+  "These lines tell you who the user is. Unless they ask for a language in so many words, they say nothing about which one to write in. Look at the words of the request instead: when it's in English, every message you write to them is in English, also when these lines are in Italian, and the other way round.";
+
 /** The parts of resources/instructions.md, by heading, in the order the file has them. */
 export const PARTS = [
   "Every task",
@@ -269,7 +276,8 @@ export function instructionsFor(
     user.work.trim() && `What they do: ${user.work.trim()}`,
     user.notes.trim() && `What else to know:\n${user.notes.trim()}`,
   ].filter(Boolean);
-  if (about.length) parts.push(`About the user, from their profile in Tost Work:\n${about.join("\n")}`);
+  if (about.length)
+    parts.push(`About the user, from their profile in Tost Work:\n${about.join("\n")}\n${PROFILE_LANGUAGE}`);
   if (skills.length)
     parts.push(
       [
