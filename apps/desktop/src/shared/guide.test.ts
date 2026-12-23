@@ -148,6 +148,20 @@ describe("searchGuide", () => {
     ]);
   });
 
+  it("tells one shortcut from another", () => {
+    const keys = [
+      { id: "open", title: "Open", find: "", texts: ["Press Ctrl+O or ⌘O."] },
+      { id: "new", title: "New", find: "", texts: ["Press Ctrl+N, ⌘N or Ctrl+Shift+N."] },
+    ];
+    const found = (query: string) => searchGuide(keys, query).map((h) => h.id);
+    expect(found("ctrl+o")).toEqual(["open"]);
+    expect(found("what does Ctrl+N?")).toEqual(["new"]);
+    expect(found("⌘O")).toEqual(["open"]);
+    expect(found("ctrl+shift+n")).toEqual(["new"]);
+    // Half typed, it finds every shortcut that starts so.
+    expect(found("ctrl+")).toEqual(["open", "new"]);
+  });
+
   it("searches keys as this computer writes them", () => {
     expect(guideTexts(parseGuide(ARTICLE), () => "Ctrl+Shift+N")[0]).toBe(
       "What this is, with Restore and Ctrl+Shift+N.",

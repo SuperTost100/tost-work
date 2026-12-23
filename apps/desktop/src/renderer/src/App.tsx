@@ -43,7 +43,7 @@ import { Task } from "@/screens/Task";
 import { RECENT, type ReadyUpdate, type Section, Sidebar, SidebarRail } from "@/shell/Sidebar";
 import { useData } from "@/state/useData";
 import type { MenuAction, ProjectMenuAction, TaskMenuAction, TostWorkApi } from "../../shared/api";
-import { type GuidePlace, guideEntry } from "../../shared/guide";
+import { type GuideEntry, type GuidePlace, guideEntry } from "../../shared/guide";
 import { NEWS, suggestionShown } from "../../shared/guideAi";
 import {
   type AgentProvider,
@@ -212,27 +212,54 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   };
   // Home's box holds a question from the guide, which has no project also with the quick edit off.
   const [asking, setAsking] = useState(false);
-  // What waited in the box when the question took its place, and that question.
-  const asked = useRef<{ question: string; brief: string; files: string[] } | null>(null);
-  /** Empties Home's box once what was in it has started or been saved, or brings back what waited there. */
-  const homeSent = (quick: number | undefined) => {
-    setBrief(asked.current?.brief ?? "");
-    setFiles(asked.current?.files ?? []);
+  // What waited in the box when the question took its place, and that question. `quick` is its number when it was a
+  // quick edit.
+  const asked = useRef<{ question: string; brief: string; files: string[]; quick?: number } | null>(null);
+  /** Gives the box back to what waited there, on the project it was on. */
+  const giveBack = useCallback(() => {
+    const waited = asked.current;
+    if (!waited) return;
     asked.current = null;
+    setBrief(waited.brief);
+    setFiles(waited.files);
     setAsking(false);
-    quickSent(quick);
+    // The pick from before, or the one made in the box while the question was in it.
+    const id = beforeQuick.current ? beforeQuick.current.id : projectIdNow.current;
+    const { quick } = waited;
+    beforeQuick.current = quick === undefined ? null : { id, quick };
+    setProjectId(quick === undefined ? id : null);
+  }, [setProjectId]);
+  /**
+   * What to do once what's in Home's box now has started or been saved: the box empties, or goes back to what waited
+   * there. Until then the user may have left, which gave the box back already, or put a question in it.
+   */
+  const whenSent = () => {
+    const quick = quickNow();
+    const question = asked.current;
+    return () => {
+      if (question) {
+        if (asked.current === question) giveBack();
+      } else if (asked.current) {
+        const waited = asked.current;
+        asked.current = {
+          question: waited.question,
+          brief: "",
+          files: [],
+          ...(waited.quick !== quick ? { quick: waited.quick } : {}),
+        };
+      } else {
+        setBrief("");
+        setFiles([]);
+        quickSent(quick);
+      }
+    };
   };
   // A question left as it was, or emptied, gives the box back to what waited for it.
   useEffect(() => {
     if (route.name === "home" || !asked.current) return;
     if (brief.trim() && brief !== asked.current.question) return;
-    setBrief(asked.current.brief);
-    setFiles(asked.current.files);
-    asked.current = null;
-    setAsking(false);
-    if (beforeQuick.current) setProjectId(beforeQuick.current.id);
-    beforeQuick.current = null;
-  }, [route, brief, setProjectId]);
+    giveBack();
+  }, [route, brief, giveBack]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -706,7 +733,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   const cameFrom = route.name === "guide" ? route.back : undefined;
   const cameFromName = cameFrom && nameOf(cameFrom);
   // A place an article's button opened, and the way back to the article, which shows while that place is on screen.
-  const [shown, setShown] = useState<{ place: Route; from: Route; title: string } | null>(null);
+  const [shown, setShown] = useState<{ place: Route; from: Route; entry: GuideEntry } | null>(null);
   const closeShown = useCallback(() => setShown(null), []);
   const openPlace = (place: GuidePlace) => {
     const to: Route =
@@ -716,7 +743,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           ? { name: "soon", section: place }
           : { name: "settings", group: SETTINGS_PLACES[place] };
     const entry = article ? guideEntry(article) : undefined;
-    setShown(entry ? { place: to, from: route, title: entry.title[lang] } : null);
+    setShown(entry ? { place: to, from: route, entry } : null);
     setSavedId(null);
     setMovedTo(null);
     setRoute(to);
@@ -726,7 +753,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   // sent, or when the user leaves without having changed it.
   const askAi = (typed: string) => {
     const question = typed || t("guide.ask.start");
-    asked.current = asked.current ? { ...asked.current, question } : { question, brief, files };
+    asked.current = asked.current ? { ...asked.current, question } : { question, brief, files, quick: quickNow() };
     setAsking(true);
     setBrief(question);
     setFiles([]);
@@ -892,15 +919,13 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         tasks={tasks}
         onStart={() => {
           if (!noProject && homeProjectId === null) return setDialogOpen(true);
-          const quick = quickNow();
-          void start(brief, homeProjectId, files, () => homeSent(quick));
+          void start(brief, homeProjectId, files, whenSent());
         }}
         onSaveLater={
           boardOn
             ? () => {
                 if (!noProject && homeProjectId === null) return setDialogOpen(true);
-                const quick = quickNow();
-                void saveLater(brief, homeProjectId, files, () => homeSent(quick));
+                void saveLater(brief, homeProjectId, files, whenSent());
               }
             : undefined
         }
@@ -1263,10 +1288,12 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
             <SavedToast
               icon="book-2"
               stays
-              text={t("guide.toast", { title: shown.title })}
+              text={t("guide.toast", { title: shown.entry.title[lang] })}
               action={t("guide.toast.back")}
               onOpen={() => {
                 setShown(null);
+                // Another article may have been opened since.
+                if (article !== shown.entry.id) guide.open(shown.entry.id);
                 setRoute(shown.from);
               }}
               onClose={closeShown}

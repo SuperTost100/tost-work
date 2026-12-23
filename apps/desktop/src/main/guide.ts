@@ -81,8 +81,7 @@ async function writeWhole(path: string, text: string): Promise<void> {
     throw err;
   });
   if (before === text) return;
-  // The name of its own keeps two tasks that start together from writing into one file.
-  const part = `${path}.${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const part = `${path}.part`;
   try {
     await writeFile(part, text);
     await rename(part, path);
@@ -92,12 +91,22 @@ async function writeWhole(path: string, text: string): Promise<void> {
   }
 }
 
+let writing: Promise<unknown> = Promise.resolve();
+
 /**
  * Writes the list and What's new into `folder`, before each run, and returns where they are. The list keeps one path,
  * so a conversation that goes on finds what holds now: another language, another level, or articles that moved with an
- * update, as an AppImage's do at every start. An article whose file isn't there is left out of the list.
+ * update, as an AppImage's do at every start. Tasks that start together write one after the other, so what's left is
+ * what held for the last one. An article whose file isn't there is left out of the list.
  */
-export async function writeGuide(articles: string, folder: string, about: About): Promise<GuideForAi> {
+export function writeGuide(articles: string, folder: string, about: About): Promise<GuideForAi> {
+  const write = () => writeNow(articles, folder, about);
+  const written = writing.then(write, write);
+  writing = written;
+  return written;
+}
+
+async function writeNow(articles: string, folder: string, about: About): Promise<GuideForAi> {
   const names = await readdir(join(articles, about.language)).catch((err: NodeJS.ErrnoException) => {
     if (err.code === "ENOENT") return [];
     throw err;

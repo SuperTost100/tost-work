@@ -52,6 +52,19 @@ describe("the guide's list for the AI", () => {
     expect((await written({ platform: "win32" })).index).toContain("This one is {windows}");
   });
 
+  it("leaves what holds for the task that started last when two start together", async () => {
+    // The first one's articles take longer to list: 300 more files are there.
+    for (let i = 0; i < 300; i++) await writeFile(join(articles, "en", `extra-${i}.md`), "");
+    for (let round = 0; round < 5; round++) {
+      await Promise.all([
+        writeGuide(articles, folder, about),
+        writeGuide(articles, folder, { ...about, language: "it" }),
+      ]);
+      expect(await readFile(join(folder, "guide.md"), "utf8")).toContain("Rimettere un file com'era");
+      expect(await readFile(join(folder, "news.md"), "utf8")).toContain("# Novità");
+    }
+  });
+
   it("still gives What's new when no article is there, and leaves nothing half written", async () => {
     await rm(articles, { recursive: true });
     const { index } = await written();

@@ -219,6 +219,22 @@ describe("an article about a section that's hidden", () => {
     await title(JOBS);
     expect(screen.queryByText(`Guide: ${JOBS}`)).toBeNull();
   });
+
+  it("goes back to the article that opened the place, also after another one was read", async () => {
+    await api.projects.create({ name: "Alpi Logistica", folder: "/Alpi Logistica" });
+    await openGuide("intermediate");
+    fireEvent.click(row("Make a skill"));
+    await title("Make a skill");
+    const page = within(document.querySelector(".gread") as HTMLElement);
+    fireEvent.click(page.getAllByRole("button", { name: "Open Skills" })[0] as HTMLElement);
+    fireEvent.click(await screen.findByRole("button", { name: "How to make a skill" }));
+    fireEvent.click(row(JOBS));
+    await title(JOBS);
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Guide" })).getByRole("button", { name: "Skills" }));
+    await screen.findByText("Guide: Make a skill");
+    fireEvent.click(screen.getByRole("button", { name: "Back to the article" }));
+    await title("Make a skill");
+  });
 });
 
 describe("the ways into the guide", () => {

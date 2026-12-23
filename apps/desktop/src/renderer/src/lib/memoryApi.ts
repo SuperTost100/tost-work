@@ -64,7 +64,7 @@ import {
   sameRun,
 } from "../../../shared/modelChoice";
 import { removalText } from "../../../shared/projectText";
-import { applyEvent, resume } from "../../../shared/reduce";
+import { applyEvent, resume, unreviewed } from "../../../shared/reduce";
 import { nextRun } from "../../../shared/schedule";
 import { SEARCH_LIMIT, searchWords, taskMatches } from "../../../shared/search";
 import type { SkillByAi, Trial, TrialInput, WritingProgress } from "../../../shared/skillAi";
@@ -848,11 +848,9 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         const t = tasks.get(id);
         if (!t || t.status === "running" || t.status === "draft" || t.question)
           throw new Error("This task can't take a follow-up now");
-        const { reviewedAt, reviewedBefore: _earlier, ...rest } = withSkillRun(t);
         save(
           onNext({
-            ...rest,
-            ...(reviewedAt ? { reviewedBefore: reviewedAt } : {}),
+            ...unreviewed(withSkillRun(t)),
             status: "running",
             review: null,
             attachments: [...new Set([...t.attachments, ...files])],
