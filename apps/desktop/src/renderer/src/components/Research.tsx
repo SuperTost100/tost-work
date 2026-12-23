@@ -26,6 +26,7 @@ import {
   goodSources,
   MAX_SOURCES,
   mayOpen,
+  ofWeek,
   PLAN_QUESTIONS_MAX,
   type PlanUse,
   planFrom,
@@ -254,7 +255,8 @@ export function ResearchPlanCard({
   const run = task.next ?? task;
   const provider: AgentProvider = run.provider ?? "codex";
   const ai = AI_NAME[provider];
-  const range = RESEARCH_USE[provider][plan.depth];
+  // Measured on the five hours, so it says nothing about a week.
+  const range = ofWeek(use) ? undefined : RESEARCH_USE[provider][plan.depth];
   const hours = String(Math.round((use?.minutes ?? 300) / 60));
   const hasFiles = project !== null || task.attachments.length > 0;
   return (
@@ -372,7 +374,7 @@ export function ResearchPlanCard({
             <div className="key">
               <span className="now">
                 <i />
-                {t("research.use.now", { n: String(Math.round(use.percent)) })}
+                {t(ofWeek(use) ? "research.use.nowWeek" : "research.use.now", { n: String(Math.round(use.percent)) })}
               </span>
               {range && (
                 <span className="lo">
@@ -582,7 +584,7 @@ export function ResearchRunView({ api, task, reading }: { api: TostWorkApi; task
         <span className="tag">{read === 1 ? t("research.read.one") : t("research.read", { n: String(read) })}</span>
         {live && use && usedAtStart && use.percent >= usedAtStart.percent && (
           <span className="use">
-            {t("research.use.running", {
+            {t(ofWeek(use) ? "research.use.runningWeek" : "research.use.running", {
               hours: String(Math.round((use.minutes ?? 300) / 60)),
               n: String(Math.round(use.percent)),
               before: String(Math.round(usedAtStart.percent)),

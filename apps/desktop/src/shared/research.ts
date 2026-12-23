@@ -105,14 +105,17 @@ export interface Research {
   unresolved?: number[];
 }
 
-/** How much of the plan's short window is used, in percent. */
+/** How much of the plan is used, in percent: of its five hours, or of its week when it has no shorter limit. */
 export interface PlanUse {
   percent: number;
   /** When the window resets. */
   resetsAt?: string;
-  /** How long the window is, in minutes: 300 on both AIs. */
+  /** How long the window is, in minutes: 300 for five hours. */
   minutes?: number;
 }
+
+/** Whether a plan's use is of its week. */
+export const ofWeek = (use: PlanUse | null | undefined): boolean => (use?.minutes ?? 0) > 24 * 60;
 
 /**
  * What the user can do with a research from its cards: give it up, go on with it, have the report from what's there,

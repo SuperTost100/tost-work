@@ -1,3 +1,4 @@
+import type { RateLimits } from "cli-funnel";
 import type { AgentProvider, Task } from "../shared/model";
 import { aiOf, resolvePreset } from "../shared/modelChoice";
 import { applyEvent } from "../shared/reduce";
@@ -23,6 +24,12 @@ import { UserError } from "./userError";
 const USE_FRESH = 60_000;
 /** How long the start waits for it. The research goes ahead without. */
 const USE_WAIT = 4_000;
+
+/** The use to show: the five hours' window, or the week's on a plan that has no other. */
+export function shownUse({ primary, secondary }: RateLimits): PlanUse | null {
+  const window = primary ?? secondary;
+  return window ? { percent: window.usedPercent, resetsAt: window.resetsAt, minutes: window.windowMinutes } : null;
+}
 
 /** A plan as the window sends it, checked again here because IPC is a trust boundary. */
 export function planInput(value: unknown): ResearchPlan {
