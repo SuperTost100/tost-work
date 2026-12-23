@@ -16,6 +16,8 @@ export interface Guard {
   restore(task: Task, kept: KeptCopy): Promise<void>;
   /** Removes a copy that turned out not to be needed. */
   drop(kept: KeptCopy): Promise<void>;
+  /** Whether a copy is no longer on disk. */
+  missing(kept: KeptCopy): Promise<boolean>;
 }
 
 /** The guard on disk: copies go to `keptDir/<task id>/`, deletions through the system Trash. */
@@ -58,6 +60,12 @@ export function fileGuard(keptDir: string, trashItem: (path: string) => Promise<
     async drop(kept) {
       if (!inside(keptDir, kept.copy)) throw new Error(`${kept.copy} isn't a kept copy`);
       await rm(kept.copy, { force: true });
+    },
+    async missing(kept) {
+      return access(kept.copy).then(
+        () => false,
+        (err: NodeJS.ErrnoException) => err.code === "ENOENT" || err.code === "ENOTDIR",
+      );
     },
   };
 }

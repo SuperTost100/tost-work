@@ -84,6 +84,7 @@ import {
   skillInput,
   text,
 } from "./validate";
+import type { Versions } from "./versions";
 
 /** How much of the events log a problem report carries, so the bug form's link stays under GitHub's limit. */
 const EVENTS_IN_REPORT = 3000;
@@ -130,6 +131,8 @@ export function registerIpc(
   trials: Trials,
   /** Moves quick edits into projects (#156). */
   moves: QuickEditMoves,
+  /** The earlier versions of files (#32). */
+  versions: Versions,
 ): void {
   // Every channel answers only the app's own page (see appIpc). A handler that fails goes to the app's debug log too,
   // and on to the window as before.
@@ -830,4 +833,6 @@ export function registerIpc(
   handle(IPC.filesRestore, (_e, taskId: unknown, path: unknown) =>
     runner.restore(text(taskId, "taskId", 100), absolutePath(path, "path")),
   );
+  handle(IPC.filesVersions, () => versions.space());
+  handle(IPC.filesFreeVersions, () => versions.free());
 }

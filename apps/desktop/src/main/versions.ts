@@ -1,0 +1,189 @@
+import { lstat, readdir, rm } from "node:fs/promises";
+import { basename, join } from "node:path";
+import type { VersionsCount, VersionsFreed, VersionsSpace } from "../shared/api";
+import type { Settings, Task } from "../shared/model";
+import { GB } from "../shared/sizeText";
+import type { AppLog, TaskRunner } from "./engine/runner";
+import type { Store } from "./store/store";
+
+/** One earlier version on disk: a file in `<kept>/<task id>/`. */
+export interface Version {
+  taskId: string;
+  path: string;
+  /** When it was kept, in milliseconds. */
+  at: number;
+  size: number;
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Null for something that went while the folder was read, which any run or decision can cause. */
+const gone = (err: NodeJS.ErrnoException) => {
+  if (err.code === "ENOENT" || err.code === "ENOTDIR") return null;
+  throw err;
+};
+
+/**
+ * Every earlier version on disk, oldest first, whatever the tasks say: copies left by a task that was deleted count
+ * too, since they take space. Links aren't followed, and only what the app itself puts there is looked at.
+ */
+export async function versionsIn(keptDir: string): Promise<Version[]> {
+  const found: Version[] = [];
+  for (const folder of (await readdir(keptDir, { withFileTypes: true }).catch(gone)) ?? []) {
+    if (!folder.isDirectory()) continue;
+    const at = join(keptDir, folder.name);
+    for (const entry of (await readdir(at, { withFileTypes: true }).catch(gone)) ?? []) {
+      if (!entry.isFile()) continue;
+      const path = join(at, entry.name);
+      const info = await lstat(path).catch(gone);
+      if (info) found.push({ taskId: folder.name, path, at: keptAt(entry.name) ?? info.mtimeMs, size: info.size });
+    }
+  }
+  return found.sort((a, b) => a.at - b.at);
+}
+
+/** When a copy was made, from the time its name starts with (guard.ts), or null for a name without one. */
+function keptAt(name: string): number | null {
+  const [, ms] = /^(\d{12,14})-[0-9a-f]{8}-/.exec(name) ?? [];
+  return ms ? Number(ms) : null;
+}
+
+/**
+ * The versions the limits remove, oldest first: the ones older than `days`, then as many more as it takes for the rest
+ * to fit in `max` bytes. The ones that must stay count towards the size, but never go.
+ */
+export function pastLimits(
+  versions: Version[],
+  stays: (version: Version) => boolean,
+  limits: { days: number | null; max: number | null },
+  now: number,
+): Version[] {
+  const { days, max } = limits;
+  let left = versions.reduce((sum, v) => sum + v.size, 0);
+  const going: Version[] = [];
+  for (const v of [...versions].sort((a, b) => a.at - b.at)) {
+    const old = days !== null && now - v.at > days * DAY;
+    const over = max !== null && left > max;
+    if (stays(v) || !(old || over)) continue;
+    going.push(v);
+    left -= v.size;
+  }
+  return going;
+}
+
+const count = (versions: Version[]): VersionsCount => ({
+  size: versions.reduce((sum, v) => sum + v.size, 0),
+  versions: versions.length,
+  tasks: new Set(versions.map((v) => v.taskId)).size,
+});
+
+/**
+ * The earlier versions of files (#32): how much space they take, and their removal, by the limits in Settings or by the
+ * user's button. The runner says which tasks keep theirs, and takes note on the task before a copy goes, so a restore
+ * never starts on a copy that is being deleted. What the page shows and what the button frees come from the same scan.
+ */
+export class Versions {
+  /** One look at the folder at a time, so a clean-up and the button can't count or delete the same copy twice. */
+  private queue: Promise<unknown> = Promise.resolve();
+  /** When the last clean-up ran. */
+  private cleaned: number | null = null;
+
+  constructor(
+    private deps: {
+      kept: string;
+      store: Pick<Store, "listAllTasks" | "getSettings">;
+      runner: Pick<TaskRunner, "keepsVersions" | "versionsGoing">;
+      log: AppLog;
+      now?: () => number;
+      remove?: (path: string) => Promise<void>;
+    },
+  ) {}
+
+  private now = () => this.deps.now?.() ?? Date.now();
+
+  private inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(work);
+    this.queue = next.catch(() => {});
+    return next;
+  }
+
+  /** Which versions stay whatever the limits say, from the tasks as they are now. */
+  private stays(): (version: Version) => boolean {
+    const tasks = new Map<string, Task>(this.deps.store.listAllTasks().map((t) => [t.id, t]));
+    const open = new Map<string, boolean>();
+    return ({ taskId }) => {
+      const task = tasks.get(taskId);
+      if (!task) return false;
+      if (!open.has(taskId)) open.set(taskId, this.deps.runner.keepsVersions(task));
+      return open.get(taskId) === true;
+    };
+  }
+
+  private async look(): Promise<VersionsSpace> {
+    const versions = await versionsIn(this.deps.kept);
+    const stays = this.stays();
+    return {
+      ...count(versions),
+      free: count(versions.filter((v) => !stays(v))),
+      open: count(versions.filter(stays)),
+    };
+  }
+
+  /** The space the versions take now, and how much of it the button frees. */
+  space(): Promise<VersionsSpace> {
+    return this.inTurn(() => this.look());
+  }
+
+  /** Removes every version that can go. */
+  free(): Promise<VersionsFreed> {
+    return this.inTurn(async () => {
+      const versions = await versionsIn(this.deps.kept);
+      const stays = this.stays();
+      const done = await this.removeAll(versions.filter((v) => !stays(v)));
+      this.deps.log("info", "Earlier versions removed by the user", done);
+      return { ...done, space: await this.look() };
+    });
+  }
+
+  /** Removes the versions past the limits in Settings, unless that was done less than a day ago. */
+  cleanUp(): Promise<void> {
+    return this.inTurn(async () => {
+      const now = this.now();
+      // A clock set back can't put the next clean-up off for longer than a day.
+      if (this.cleaned !== null && Math.abs(now - this.cleaned) < DAY) return;
+      const { versionsDays, versionsGb }: Settings = this.deps.store.getSettings();
+      const limits = { days: versionsDays, max: versionsGb === null ? null : versionsGb * GB };
+      const versions = await versionsIn(this.deps.kept);
+      const done = await this.removeAll(pastLimits(versions, this.stays(), limits, now));
+      this.cleaned = now;
+      if (done.freed || done.failed) this.deps.log("info", "Earlier versions past the limits removed", done);
+    });
+  }
+
+  /**
+   * Deletes these versions, a task at a time. Each task hears first, in the same step that checks it again: one that
+   * started working since, or is restoring a file, keeps its versions. A copy that can't be deleted, such as one a
+   * virus scanner has open on Windows, is counted, and the next clean-up tries it again.
+   */
+  private async removeAll(versions: Version[]): Promise<{ freed: number; failed: number }> {
+    const remove = this.deps.remove ?? ((path: string) => rm(path, { force: true }));
+    let freed = 0;
+    let failed = 0;
+    const byTask = new Map<string, Version[]>();
+    for (const v of versions) byTask.set(v.taskId, [...(byTask.get(v.taskId) ?? []), v]);
+    for (const [taskId, going] of byTask) {
+      if (!this.deps.runner.versionsGoing(taskId, new Set(going.map((v) => basename(v.path))))) continue;
+      for (const v of going)
+        await remove(v.path).then(
+          () => {
+            freed += v.size;
+          },
+          (err: unknown) => {
+            failed++;
+            this.deps.log("warn", "An earlier version couldn't be removed", err);
+          },
+        );
+    }
+    return { freed, failed };
+  }
+}

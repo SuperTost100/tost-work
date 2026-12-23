@@ -31,6 +31,8 @@ import {
   type TextSize,
   THEMES,
   type Theme,
+  VERSIONS_DAYS,
+  VERSIONS_GB,
 } from "../shared/model";
 import { isModelPick, type ModelPick } from "../shared/modelChoice";
 import { folderThere } from "./engine/listing";
@@ -213,6 +215,14 @@ export const settingsPatch = (v: unknown): Partial<Settings> => {
     ) {
       if (typeof value !== "boolean") throw new Error(`${key} must be true or false`);
       patch[key] = value;
+    } else if (key === "versionsDays") {
+      if (!VERSIONS_DAYS.includes(value as Settings["versionsDays"]))
+        throw new Error("versionsDays must be 30, 90, 365 or null");
+      patch.versionsDays = value as Settings["versionsDays"];
+    } else if (key === "versionsGb") {
+      if (!VERSIONS_GB.includes(value as Settings["versionsGb"]))
+        throw new Error("versionsGb must be 1, 5, 20 or null");
+      patch.versionsGb = value as Settings["versionsGb"];
     } else if (key === "loginOpens") {
       if (!LOGIN_OPENS.includes(value as LoginOpens)) throw new Error("loginOpens must be menuBar or window");
       patch.loginOpens = value as LoginOpens;

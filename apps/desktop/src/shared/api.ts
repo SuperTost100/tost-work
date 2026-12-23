@@ -191,6 +191,26 @@ export type UpdateFailure = "offline" | "network" | "rateLimited" | "missingFile
 /** What the main process adds to a window's arguments when its profile isn't the default one (managesLoginItem). */
 export const OTHER_PROFILE = "--tost-work-other-profile";
 
+/** Some earlier versions of files: the bytes they take, how many they are, and of how many tasks. */
+export interface VersionsCount {
+  size: number;
+  versions: number;
+  tasks: number;
+}
+
+/** Every earlier version, split into the ones that can go and the ones of tasks still open, which stay. */
+export interface VersionsSpace extends VersionsCount {
+  free: VersionsCount;
+  open: VersionsCount;
+}
+
+/** What removing them did: the bytes freed, how many copies couldn't be deleted, and the space after. */
+export interface VersionsFreed {
+  freed: number;
+  failed: number;
+  space: VersionsSpace;
+}
+
 export interface TostWorkApi {
   platform: "darwin" | "win32" | "linux";
   /**
@@ -417,6 +437,10 @@ export interface TostWorkApi {
     reveal(taskId: string, path: string): Promise<void>;
     /** Puts back the copy kept before the file was replaced. Restoring again undoes it. */
     restore(taskId: string, path: string): Promise<Task>;
+    /** The space the earlier versions of every task take, and how much of it `freeVersions` frees (#32). */
+    versions(): Promise<VersionsSpace>;
+    /** Removes every earlier version that can go: all but those of tasks still open. */
+    freeVersions(): Promise<VersionsFreed>;
   };
   /** The debug logs, kept on this computer only while Settings' debug switch is on. */
   debug: {
@@ -697,6 +721,8 @@ export const IPC = {
   filesOpen: "files:open",
   filesReveal: "files:reveal",
   filesRestore: "files:restore",
+  filesVersions: "files:versions",
+  filesFreeVersions: "files:free-versions",
   debugTaskLog: "debug:task-log",
   debugRevealTaskLog: "debug:reveal-task-log",
   debugCopyTaskLog: "debug:copy-task-log",

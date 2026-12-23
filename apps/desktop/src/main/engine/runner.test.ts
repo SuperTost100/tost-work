@@ -691,6 +691,7 @@ describe("TaskRunner replaying a run the sandbox stopped", () => {
       trash: async () => {},
       restore: async () => {},
       drop: async () => {},
+      missing: async () => false,
     });
     const task = runner.create({ projectId: null, brief: "Who pays the transport?", workdir: "/w" });
     /** Fixes the sandbox, resumes, and gives the prompt the replayed run got. */
@@ -974,6 +975,7 @@ function turnTaking(
     trash: async (_t, path) => trash(path),
     restore: async () => {},
     drop: async () => {},
+    missing: async () => false,
   });
   const task = runner.create({ projectId: null, brief: "Prepare the call", workdir: "/w" });
   return {
@@ -1195,6 +1197,7 @@ describe("TaskRunner when the agent ends its turn to wait", () => {
       trash: async () => {},
       restore: () => new Promise<void>((r) => (gate.finish = r)),
       drop: async () => {},
+      missing: async () => false,
     });
     store.saveTask({
       ...(store.getTask(task.id) as Task),
@@ -1366,6 +1369,7 @@ describe("stopping a project's tasks", () => {
       trash: async () => {},
       restore: () => new Promise<void>((r) => (gate.finish = r)),
       drop: async () => {},
+      missing: async () => false,
     });
     const task = runner.create({ projectId: "p", brief: "Write a proposal", workdir: "/p" });
     store.saveTask({

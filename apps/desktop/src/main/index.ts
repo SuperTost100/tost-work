@@ -75,6 +75,7 @@ import {
   unavailableReason,
 } from "./updater";
 import { UserError } from "./userError";
+import { Versions } from "./versions";
 import { buttonsPosition } from "./windowButtons";
 
 const isMac = process.platform === "darwin";
@@ -322,7 +323,6 @@ app.whenReady().then(async () => {
   // Tasks run on Codex or Claude Code. TOST_WORK_ENGINE=fake replays a script instead, for trying the interface without an account.
   let engine: Engine & AnswersOnce;
   let tools: ToolServer | null = null;
-  // shortcut: kept copies are never cleaned up; add a size limit or an age limit before the public beta.
   const folders = dataFolders(app.getPath("userData"));
   const guard = fileGuard(folders.kept, (path) => shell.trashItem(path));
   if (process.env.TOST_WORK_ENGINE === "fake") {
@@ -664,6 +664,18 @@ app.whenReady().then(async () => {
     });
   };
   setInterval(lookAtJobs, 30_000);
+  // The earlier versions past the limits in Settings (#32): once the start is over, then once a day. The hourly look
+  // finds the day has passed on a computer that slept through it. A reset removes the whole folder, so it goes first.
+  const versions = new Versions({ kept: folders.kept, store, runner, log });
+  const cleanVersions = () => {
+    if (startsHeld()) return;
+    void versions.cleanUp().catch((err: unknown) => {
+      appLog("error", "The earlier versions of files couldn't be cleaned up", err);
+      events.error("versions", err);
+    });
+  };
+  setTimeout(cleanVersions, 20_000);
+  setInterval(cleanVersions, 60 * 60_000);
   powerMonitor.on("resume", lookAtJobs);
   powerMonitor.on("unlock-screen", lookAtJobs);
   lookAtJobs();
@@ -838,6 +850,7 @@ app.whenReady().then(async () => {
     writer,
     trials,
     moves,
+    versions,
   );
   // Quitting stops the tasks still working, so it asks first, in the window's card. They show as interrupted, with
   // Resume, next time. Quit again while the card is open only brings the window forward.

@@ -1,6 +1,8 @@
-import { type CSSProperties, type ReactNode, useCallback, useContext, useState } from "react";
+import { type ReactNode, useCallback, useContext, useState } from "react";
 import { AccountRow } from "@/components/AccountRow";
 import { AiSends } from "@/components/AiSends";
+import { Choice } from "@/components/Choice";
+import { EarlierVersions } from "@/components/EarlierVersions";
 import { KeyRow } from "@/components/KeyRow";
 import { Switch } from "@/components/Switch";
 import { versionLabel } from "@/lib/changelog";
@@ -48,39 +50,6 @@ const SECTIONS: { key: SectionKey; label: MessageKey }[] = [
   { key: "jobs", label: "nav.jobs" },
   { key: "board", label: "nav.board" },
 ];
-
-/** A segmented choice: radios kept for the keyboard and screen readers, drawn as the mockup's pills. */
-function Choice<T extends string>({
-  label,
-  name,
-  options,
-  value,
-  text,
-  look,
-  onChange,
-}: {
-  label: string;
-  name: string;
-  options: readonly T[];
-  value: T;
-  text: (option: T) => string;
-  /** How an option's own label looks, when it can show what it does. */
-  look?: (option: T) => CSSProperties;
-  onChange: (option: T) => void;
-}) {
-  return (
-    <div className="choice" role="radiogroup" aria-label={label}>
-      {options.map((option) => (
-        <label key={option}>
-          <input type="radio" className="sr" name={name} checked={value === option} onChange={() => onChange(option)} />
-          <span className={value === option ? "on" : undefined} style={look?.(option)}>
-            {text(option)}
-          </span>
-        </label>
-      ))}
-    </div>
-  );
-}
 
 /**
  * The Updates row: this version, and where the updater stands, with the one action that fits. A copy that doesn't
@@ -549,6 +518,7 @@ export function Settings({
                     />
                   </div>
                 </div>
+                <EarlierVersions api={api} settings={settings} onSave={save} />
               </section>
             )}
 
