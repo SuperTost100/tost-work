@@ -54,9 +54,8 @@ export class EventLog {
     private now: () => Date = () => new Date(),
   ) {}
 
-  /** Drops the lines older than a week, and the oldest past the size limit. */
+  /** Drops the lines older than a week, and the oldest past the size limit. A stable build does it to a test build's file. */
   async prune(): Promise<void> {
-    if (!this.on) return;
     await this.enqueue(() => this.trim());
   }
 

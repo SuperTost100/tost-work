@@ -116,6 +116,13 @@ describe("the events log of a test build", () => {
     expect(await new EventLog(path, false, () => at).tail(10_000)).toBe("");
   });
 
+  it("drops the old lines of an earlier test build in a stable one", async () => {
+    const path = file();
+    writeFileSync(path, "2026-10-20 10:00:00 started\n");
+    await new EventLog(path, false, () => at).prune();
+    expect(readFileSync(path, "utf8")).toBe("");
+  });
+
   it("writes nothing in a stable build", async () => {
     const path = file();
     const log = new EventLog(path, false, () => at);
