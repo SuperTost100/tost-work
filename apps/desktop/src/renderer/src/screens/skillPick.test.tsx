@@ -29,8 +29,8 @@ const setup = async (level: Level = "beginner") => {
   const proposals = await api.skills.create("Sales proposals");
   const minutes = await api.skills.create("Meeting minutes");
   await api.skills.setOn(minutes.id, alpi.id, false);
-  await api.skills.create("Alpi terms", alpi.id);
-  await api.skills.create("Ferraris rates", ferraris.id);
+  await api.skills.create("Alpi terms", { only: [alpi.id] });
+  await api.skills.create("Ferraris rates", { only: [ferraris.id] });
   render(<Root api={api} />);
   return { api, alpi, ferraris, proposals };
 };

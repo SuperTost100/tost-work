@@ -10,7 +10,7 @@ import { TRIAL_ID_PREFIX, type Trial, type TrialInput, trialPick } from "../shar
 import type { Engine } from "./engine/engine";
 import type { AppLog } from "./engine/runner";
 import { copyInto, inside } from "./files";
-import { formatSkill } from "./skills";
+import { formatSkill, skillName } from "./skills";
 import { StartsHeld, UserError, userMessage } from "./userError";
 
 export interface TrialsDeps {
@@ -106,10 +106,11 @@ export class Trials {
     const id = `${TRIAL_ID_PREFIX}${randomUUID()}`;
     const folder = join(this.deps.root, id);
     const workdir = join(folder, "files");
-    const skillDir = join(folder, "skill", input.skillId);
+    const skillId = input.skillId ?? skillName(input.draft.title);
+    const skillDir = join(folder, "skill", skillId);
     let copies: string[];
     try {
-      const saved = await this.deps.skill(input.skillId);
+      const saved = input.skillId === null ? null : await this.deps.skill(input.skillId);
       // Only the user's own account may open the trials' folder: it holds copies of their files.
       await mkdir(this.deps.root, { recursive: true, mode: 0o700 });
       await chmod(this.deps.root, 0o700);
@@ -118,8 +119,9 @@ export class Trials {
       // The skill as on screen, unsaved changes included, with the files the saved one brings.
       for (const name of saved?.files ?? [])
         await cp(join(saved?.folder ?? "", name), join(skillDir, name), { recursive: true });
+      await copyInto(input.skillFiles ?? [], skillDir);
       const body = `# ${input.draft.title.trim()}\n\n${trimSteps(input.draft.steps)}`;
-      await writeFile(join(skillDir, "SKILL.md"), formatSkill(input.skillId, input.draft.description, body));
+      await writeFile(join(skillDir, "SKILL.md"), formatSkill(skillId, input.draft.description, body));
       copies = await copyInto(input.files, workdir);
       // A reset or an update's restart that began while the files were copied, or an update of this AI, stops it here.
       // From here to the run's start nothing waits, so none can begin in between.
@@ -160,7 +162,7 @@ export class Trials {
     const controller = new AbortController();
     const trial: Trial = {
       id,
-      skillId: input.skillId,
+      skillId,
       status: "running",
       provider,
       model,
@@ -178,7 +180,7 @@ export class Trials {
     const run: Run = { trial, folder, workdir, controller, ended: new Promise((r) => (done = r)) };
     this.runs.set(id, run);
     this.ending.add(run.ended);
-    const skill = { id: input.skillId, title: task.title, description: input.draft.description, folder: skillDir };
+    const skill = { id: skillId, title: task.title, description: input.draft.description, folder: skillDir };
     void this.follow(run, task, skill).finally(() => {
       this.release(use);
       this.ending.delete(run.ended);

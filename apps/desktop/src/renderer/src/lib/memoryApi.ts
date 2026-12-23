@@ -197,6 +197,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
   };
   // Where the Word guide is on, as the app keeps it for each guide.
   let guidePlace: SkillPlace = {};
+  let unsaved: string | null = null;
   const placeOf = (id: string): SkillPlace => (id === WORD_GUIDE.id ? guidePlace : {});
   const withoutPlace = ({ only: _only, off: _off, ...rest }: Skill): Skill => rest;
   const mustSkill = (id: string) => {
@@ -934,23 +935,28 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         skills = skills.map((s) => (s.id === id ? { ...withoutPlace(s), ...next } : s));
         return next;
       },
-      create: async (title, projectId) => {
+      unsaved: async () => unsaved,
+      keepUnsaved: async (value) => {
+        unsaved = value;
+      },
+      create: async (title, more = {}) => {
         let id = skillId(title);
         for (let n = 2; skills.some((s) => s.id === id); n++) id = `${skillId(title)}-${n}`;
         const skill: Skill = {
           id,
           name: id,
           title,
-          description: "",
-          steps: "",
-          files: [],
+          description: more.description ?? "",
+          steps: more.steps ?? "",
+          files: (more.files ?? []).map((path) => path.split(/[\\/]/).at(-1) ?? path),
           folder: `/Users/giulia/Documents/Tost Work/Skills/${id}`,
           updatedAt: now(),
-          ...(projectId ? { only: [projectId] } : {}),
+          ...(more.only?.length ? { only: more.only } : {}),
         };
         // As the app: a blank skill isn't a version yet, so its first save is version 1.
-        skills = [...skills, skill];
-        return skill;
+        const made = skill.description || skill.steps ? keep(skill) : skill;
+        skills = [...skills, made];
+        return made;
       },
       save: async (id, draft, note) => {
         const current = mustSkill(id);
@@ -975,13 +981,6 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       remove: async (id) => {
         mustSkill(id);
         skills = skills.filter((s) => s.id !== id);
-      },
-      removeIfBlank: async (id, title) => {
-        const skill = skills.find((s) => s.id === id);
-        const blank =
-          skill?.title === title.trim() && !skill.description && !skill.steps && !skill.files.length && !skill.version;
-        if (blank) skills = skills.filter((s) => s.id !== id);
-        return blank;
       },
       exportZip: async (id) => {
         mustSkill(id);
@@ -1049,7 +1048,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       start: async (input) => {
         const trial: Trial = {
           id: `trial-${api.trialRuns.length + 1}`,
-          skillId: input.skillId,
+          skillId: input.skillId ?? skillId(input.draft.title),
           status: "running",
           provider: "codex",
           model: "gpt-6.1-terra",

@@ -28,7 +28,7 @@ import {
 } from "../shared/model";
 import { choiceOf } from "../shared/modelChoice";
 import { removalText } from "../shared/projectText";
-import { DESCRIBE_MAX, TRIAL_ASK_MAX, TRIAL_FILES_MAX } from "../shared/skillAi";
+import { DESCRIBE_MAX, SKILL_FILES_MAX, TRIAL_ASK_MAX, TRIAL_FILES_MAX } from "../shared/skillAi";
 import { type MenuItem, taskMenuItems } from "../shared/taskMenu";
 import type { Accounts } from "./accounts";
 import { appIpc } from "./appPage";
@@ -562,6 +562,11 @@ export function registerIpc(
 
   // Skills. Ids are folder names, which SkillFolder checks; the text fields have the format's limits.
   const skillId = (id: unknown) => text(id, "id", 200);
+  /** The projects a skill is kept in: at least one, each still there. */
+  const projectsOf = (ids: unknown) => {
+    if (!Array.isArray(ids) || ids.length === 0) throw new Error("A skill is kept in at least one project");
+    return ids.map((id) => projectOf(id).id);
+  };
   const draft = (value: unknown) => {
     const d = (value ?? {}) as Record<string, unknown>;
     const title = text(d.title, "title", 200).trim();
@@ -585,21 +590,30 @@ export function registerIpc(
       new Set(store.listProjects().map((p) => p.id)),
     ),
   );
-  handle(IPC.skillsCreate, (_e, title: unknown, projectId: unknown) => {
-    const name = text(title, "title", 200).trim();
-    if (!name) throw new UserError("error.skillName");
-    return skills.create(name, "", "", projectId == null ? undefined : projectOf(projectId).id);
+  handle(IPC.skillsCreate, (_e, title: unknown, more: unknown) => {
+    const { only, files, ...rest } = (more ?? {}) as Record<string, unknown>;
+    const { title: name, description, steps } = draft({ description: "", steps: "", ...rest, title });
+    return skills.create(name, description, steps, {
+      only: only == null ? [] : projectsOf(only),
+      files: paths(files, "files", SKILL_FILES_MAX),
+    });
+  });
+  // The new skill the user hasn't saved, kept while the app runs so closing the window doesn't lose it. It's the window's
+  // own text, never read here, and quitting drops it.
+  const UNSAVED_MAX = 1_000_000;
+  let unsaved: string | null = null;
+  handle(IPC.skillsUnsaved, () => unsaved);
+  handle(IPC.skillsKeepUnsaved, (_e, value: unknown) => {
+    unsaved = value == null ? null : text(value, "value", UNSAVED_MAX);
   });
   handle(IPC.skillsSetOn, (_e, id: unknown, projectId: unknown, on: unknown) => {
     if (typeof on !== "boolean") throw new Error("on must be true or false");
     const projects = new Set(store.listProjects().map((p) => p.id));
     return skills.setOn(skillId(id), projectOf(projectId).id, on, projects);
   });
-  handle(IPC.skillsKeepIn, (_e, id: unknown, projectIds: unknown) => {
-    if (projectIds != null && (!Array.isArray(projectIds) || projectIds.length === 0))
-      throw new Error("projectIds must be a list of projects, or null for every project");
-    return skills.keepIn(skillId(id), projectIds == null ? null : projectIds.map((p) => projectOf(p).id));
-  });
+  handle(IPC.skillsKeepIn, (_e, id: unknown, projectIds: unknown) =>
+    skills.keepIn(skillId(id), projectIds == null ? null : projectsOf(projectIds)),
+  );
   handle(IPC.skillsSave, (_e, id: unknown, value: unknown, note: unknown) =>
     skills.save(skillId(id), draft(value), note == null ? "" : text(note, "note", 200)),
   );
@@ -652,9 +666,6 @@ export function registerIpc(
     if (error) throw new Error(error);
   });
   handle(IPC.skillsRemove, (_e, id: unknown) => skills.remove(skillId(id)));
-  handle(IPC.skillsRemoveIfBlank, (_e, id: unknown, title: unknown) =>
-    skills.removeIfBlank(skillId(id), text(title, "title", 200)),
-  );
   // Asks where to save, writes the zip beside it first and moves it over, and shows it in its folder.
   const saveZip = async (title: string, name: string, data: Buffer) => {
     const options = { title, defaultPath: join(app.getPath("downloads"), name) };
@@ -705,7 +716,8 @@ export function registerIpc(
     const i = (input ?? {}) as Record<string, unknown>;
     const pick = pickInput(i);
     return trials.start({
-      skillId: skillId(i.skillId),
+      skillId: i.skillId == null ? null : skillId(i.skillId),
+      skillFiles: paths(i.skillFiles, "skillFiles", SKILL_FILES_MAX),
       draft: draft(i.draft),
       files: paths(i.files, "files", TRIAL_FILES_MAX),
       ask: text(i.ask, "ask", TRIAL_ASK_MAX),

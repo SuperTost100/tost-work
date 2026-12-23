@@ -6361,6 +6361,11 @@ label.opt:hover:not(.on) {
 .slist .sitem:has(.more:focus-visible) .open .v {
   visibility: hidden;
 }
+/* The draft's tag has no menu button to make room for. */
+.slist .sitem:hover .open .v.stays {
+  visibility: visible;
+  opacity: 1;
+}
 /* Without a version, a long name fades out under the …, so it doesn't move to make room. */
 .slist .sitem:is(:hover, :has(.more:focus-visible)):has(.more):not(:has(.v)) .open {
   mask-image: linear-gradient(to left, transparent 24px, #000 40px);
@@ -6941,6 +6946,40 @@ progress.upbar::-webkit-progress-value {
 .mtick-on .ic {
   width: 12px;
   height: 12px;
+}
+/* Who writes a new skill, the first thing on its page: the same switch as elsewhere, a little larger. */
+.editor .seg.way {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin: 20px 0 0;
+  padding: 4px;
+  border-radius: 11px;
+}
+.editor .way label > span {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.editor .way + .ai-make {
+  margin-top: 16px;
+}
+.editor .already {
+  margin: 16px 0 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--panel);
+  font-size: 14px;
+  color: var(--t2);
+}
+/* A skill with changes that wait for Save. */
+.sitem .unsaved {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--taupe);
 }
 /* The fields of a skill the user can edit are boxes, so they read as places to type; a guide's stay plain text. */
 .editor.own textarea.editable,

@@ -236,7 +236,9 @@ const api: TostWorkApi = {
   },
   skills: {
     list: () => ipcRenderer.invoke(IPC.skillsList),
-    create: (title, projectId) => ipcRenderer.invoke(IPC.skillsCreate, title, projectId),
+    create: (title, more) => ipcRenderer.invoke(IPC.skillsCreate, title, more),
+    unsaved: () => ipcRenderer.invoke(IPC.skillsUnsaved),
+    keepUnsaved: (value) => ipcRenderer.invoke(IPC.skillsKeepUnsaved, value),
     setOn: (id, projectId, on) => ipcRenderer.invoke(IPC.skillsSetOn, id, projectId, on),
     keepIn: (id, projectIds) => ipcRenderer.invoke(IPC.skillsKeepIn, id, projectIds),
     save: (id, draft, note) => ipcRenderer.invoke(IPC.skillsSave, id, draft, note),
@@ -248,7 +250,6 @@ const api: TostWorkApi = {
     addFiles: (id) => ipcRenderer.invoke(IPC.skillsAddFiles, id),
     reveal: (id) => ipcRenderer.invoke(IPC.skillsReveal, id),
     remove: (id) => ipcRenderer.invoke(IPC.skillsRemove, id),
-    removeIfBlank: (id, title) => ipcRenderer.invoke(IPC.skillsRemoveIfBlank, id, title),
     exportZip: (id) => ipcRenderer.invoke(IPC.skillsExport, id),
     menu: (id) => ipcRenderer.invoke(IPC.skillsMenu, id),
     write: (runId, description, pick) => ipcRenderer.invoke(IPC.skillsWrite, runId, description, pick),

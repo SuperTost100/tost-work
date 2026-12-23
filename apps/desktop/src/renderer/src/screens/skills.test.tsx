@@ -2,8 +2,14 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { createMemoryApi } from "@/lib/memoryApi";
+import { useSkillEdits } from "@/lib/useSkillEdits";
 import { Root } from "@/Root";
 import { Skills } from "./Skills";
+
+/** Skills with the edits the app keeps above it. */
+function Page(props: Omit<Parameters<typeof Skills>[0], "edits">) {
+  return <Skills {...props} edits={useSkillEdits(props.api, "New skill")} />;
+}
 
 // Find first, then act: waiting inside act holds back the updates the wait is for.
 const click = async (name: string | RegExp) => {
@@ -76,109 +82,127 @@ describe("skills", () => {
     expect(screen.getByText(/^Version 1/)).toBeTruthy();
   });
 
-  it("takes back a new skill left as it was made, when another opens or Skills is left, and keeps a saved one", async () => {
-    const api = createMemoryApi({ name: "Giulia", setupDone: true });
-    await api.skills.create("Old one");
-    const own = async () => (await api.skills.list()).filter((s) => !s.builtIn).map((s) => s.title);
-    /** The page's New skill button, which a new skill's own row in the list shares its name with. */
-    const newSkill = async () => {
-      const button = (await screen.findAllByRole("button", { name: "New skill" })).find((b) =>
-        b.classList.contains("btn"),
-      );
-      if (!button) throw new Error("No New skill button");
-      await act(async () => {
-        fireEvent.click(button);
-      });
-    };
-    const view = render(<Root api={api} />);
-    await click("Skills");
-    await newSkill();
-    await screen.findByDisplayValue("New skill");
-    expect(await own()).toEqual(["New skill", "Old one"]);
-    await click("Old one");
-    await waitFor(async () => expect(await own()).toEqual(["Old one"]));
-
-    // A second New skill while the first is still empty leaves one, not two.
-    await newSkill();
-    await screen.findByDisplayValue("New skill");
-    await newSkill();
-    await waitFor(async () => expect(await own()).toEqual(["New skill", "Old one"]));
-
-    // Leaving Skills takes it back too.
-    await click("New task");
-    await waitFor(async () => expect(await own()).toEqual(["Old one"]));
-
-    // One that was saved stays.
-    await click("Skills");
-    await newSkill();
-    fireEvent.change(await screen.findByLabelText("Skill name"), { target: { value: "Kept" } });
-    await click("Save");
-    await click("Old one");
-    view.unmount();
-    expect((await own()).sort()).toEqual(["Kept", "Old one"]);
-  });
-
-  it("hides a new skill while it's taken back, and takes back one made after Skills was left", async () => {
-    const api = createMemoryApi({ name: "Giulia", setupDone: true });
-    await api.skills.create("Old one");
-    const own = async () => (await api.skills.list()).filter((s) => !s.builtIn).map((s) => s.title);
-    // The removal waits, as it does behind a slow save.
-    let release = () => {};
-    const removeIfBlank = api.skills.removeIfBlank;
-    api.skills.removeIfBlank = async (id, title) => {
-      await new Promise<void>((r) => (release = r));
-      return removeIfBlank(id, title);
-    };
-    const view = render(<Root api={api} />);
-    await click("Skills");
-    await click("New skill");
-    await screen.findByDisplayValue("New skill");
-    await click("Old one");
-    // It's out of the list before it goes, so it can't be opened again meanwhile.
-    expect(screen.queryAllByRole("button", { name: "New skill" }).filter((b) => !b.classList.contains("btn"))).toEqual(
-      [],
+  /** The page's New skill button, which the new skill's own row in the list shares its name with. */
+  const newSkill = async () => {
+    const button = (await screen.findAllByRole("button", { name: /^New skill/ })).find((b) =>
+      b.classList.contains("btn"),
     );
-    await act(async () => release());
-    await waitFor(async () => expect(await own()).toEqual(["Old one"]));
+    if (!button) throw new Error("No New skill button");
+    await act(async () => {
+      fireEvent.click(button);
+    });
+  };
+  const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+  const own = async (api: ReturnType<typeof createMemoryApi>) =>
+    (await api.skills.list()).filter((s) => !s.builtIn).map((s) => s.title);
 
-    // A New skill that's made only after Skills was left goes too.
-    api.skills.removeIfBlank = removeIfBlank;
-    let made = () => {};
-    const create = api.skills.create;
-    api.skills.create = async (title, projectId) => {
-      await new Promise<void>((r) => (made = r));
-      return create(title, projectId);
-    };
-    await click("New skill");
-    view.unmount();
-    await act(async () => made());
-    await waitFor(async () => expect(await own()).toEqual(["Old one"]));
+  it("keeps a new skill as a draft while the user opens other skills and sections, and saves it only on Save", async () => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true });
+    await api.skills.create("Old one", { description: "An old thing." });
+    render(<Root api={api} />);
+    await click("Skills");
+    await newSkill();
+    fireEvent.click(screen.getByRole("radio", { name: "Write it yourself" }));
+    fireEvent.change(field("Skill name"), { target: { value: "Reminders" } });
+    fireEvent.change(field("When to use it"), { target: { value: "An invoice is late." } });
+    await typeSteps("<p>Write politely.</p>");
+    await click("Add a file");
+    expect(await screen.findByText("letter-bank.docx")).toBeTruthy();
+
+    // No question on the way out, nothing in the user's skills, and the draft in the list.
+    await click(/^Old one/);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(field("Skill name").value).toBe("Old one");
+    expect(await own(api)).toEqual(["Old one"]);
+    await click("New task");
+    await click("Skills");
+    expect(field("Skill name").value).toBe("Old one");
+    await click(/^Reminders\s*Draft/);
+    expect(field("When to use it").value).toBe("An invoice is late.");
+    await waitFor(async () => expect((await stepsBox()).textContent).toContain("Write politely."));
+
+    await click("Save");
+    expect((await api.skills.list()).find((s) => s.title === "Reminders")).toMatchObject({
+      description: "An invoice is late.",
+      steps: "Write politely.",
+      files: ["letter-bank.docx"],
+    });
+    expect(screen.queryByText("Draft")).toBeNull();
+    expect(await api.skills.unsaved()).toBeNull();
   });
 
-  it("asks before leaving unsaved changes, and deletes a skill once confirmed", async () => {
+  it("has one new skill at a time: New skill leads back to it, and Delete the draft frees the place", async () => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true });
+    await api.skills.create("Old one");
+    render(<Root api={api} />);
+    await click("Skills");
+    // One left empty goes by itself, so New skill starts another with no message.
+    await newSkill();
+    await click(/^Old one/);
+    expect(screen.queryByText("Draft")).toBeNull();
+    await newSkill();
+    expect(screen.queryByText(/already have a new skill/)).toBeNull();
+    fireEvent.change(field("Skill name"), { target: { value: "Reminders" } });
+    await click(/^Old one/);
+    await newSkill();
+    expect(field("Skill name").value).toBe("Reminders");
+    expect(screen.getByText(/^You already have a new skill in progress/)).toBeTruthy();
+    await click("Delete the draft");
+    await answer("Delete");
+    await waitFor(() => expect(field("Skill name").value).toBe("Old one"));
+    await newSkill();
+    expect(field("Skill name").value).toBe("New skill");
+    expect(await own(api)).toEqual(["Old one"]);
+  });
+
+  it("brings the new skill back in a window opened again", async () => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true });
+    await api.skills.create("Old one");
+    const view = render(<Root api={api} />);
+    await click("Skills");
+    await newSkill();
+    fireEvent.change(field("Skill name"), { target: { value: "Reminders" } });
+    await waitFor(async () => expect(await api.skills.unsaved()).toContain("Reminders"));
+    view.unmount();
+    render(<Root api={api} />);
+    await click("Skills");
+    expect(((await screen.findByLabelText("Skill name")) as HTMLInputElement).value).toBe("Reminders");
+  });
+
+  it("keeps the draft when saving it fails", async () => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true });
+    await api.skills.create("Old one");
+    render(<Root api={api} />);
+    await click("Skills");
+    await newSkill();
+    fireEvent.change(field("Skill name"), { target: { value: "Reminders" } });
+    vi.spyOn(api.skills, "create").mockRejectedValueOnce(new Error("The disk is full"));
+    await click("Save");
+    expect(await screen.findByText(/The disk is full/)).toBeTruthy();
+    expect(field("Skill name").value).toBe("Reminders");
+    await click("Save");
+    await waitFor(async () => expect((await own(api)).sort()).toEqual(["Old one", "Reminders"]));
+  });
+
+  it("keeps a skill's unsaved changes while another is open, and deletes a skill once confirmed", async () => {
     const api = createMemoryApi();
-    await api.skills.create("Brand voice");
-    await api.skills.create("Price table");
+    await api.skills.create("Brand voice", { description: "A text for clients." });
+    await api.skills.create("Price table", { description: "A client asks for prices." });
     render(<Root api={api} />);
     await click("Skills");
     await screen.findByLabelText("Skill name");
 
-    fireEvent.change(screen.getByLabelText("When to use it"), { target: { value: "Changed" } });
-    await click("Price table");
-    const card = await screen.findByRole("alertdialog");
-    expect(within(card).getByText("Leave without saving?")).toBeTruthy();
-    expect(within(card).getByText("This skill has changes you haven't saved.")).toBeTruthy();
-    // Discarding is destructive, so its button is red.
-    expect(within(card).getByRole("button", { name: "Leave without saving" }).classList.contains("danger")).toBe(true);
-    // Refused: the edit stays on screen.
-    await answer("Cancel");
+    fireEvent.change(field("When to use it"), { target: { value: "Changed" } });
+    await click(/^Price table/);
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect((screen.getByLabelText("Skill name") as HTMLInputElement).value).toBe("Brand voice");
-    expect((screen.getByLabelText("When to use it") as HTMLInputElement).value).toBe("Changed");
-
-    await click("Price table");
-    await answer("Leave without saving");
-    expect((screen.getByLabelText("Skill name") as HTMLInputElement).value).toBe("Price table");
+    expect(field("When to use it").value).toBe("A client asks for prices.");
+    expect(screen.getAllByRole("img", { name: "Unsaved changes" })).toHaveLength(1);
+    await click(/^Brand voice/);
+    expect(field("When to use it").value).toBe("Changed");
+    expect((await api.skills.list()).find((s) => s.title === "Brand voice")?.description).toBe("A text for clients.");
+    await click("Save");
+    expect(screen.queryByRole("img", { name: "Unsaved changes" })).toBeNull();
+    await click(/^Price table/);
 
     await click("Add a file");
     expect(await screen.findByText("template.docx")).toBeTruthy();
@@ -422,7 +446,7 @@ describe("skills", () => {
     const tasks = [{ skillsUsed: ["meeting-notes"] }, { skillsUsed: ["meeting-notes", "@word", "word"] }] as never[];
     render(
       <ConfirmProvider>
-        <Skills api={api} tasks={tasks} />
+        <Page api={api} tasks={tasks} />
       </ConfirmProvider>,
     );
     await click("Import a skill");
@@ -440,7 +464,7 @@ describe("skills", () => {
     };
     render(
       <ConfirmProvider>
-        <Skills api={api} />
+        <Page api={api} />
       </ConfirmProvider>,
     );
     const page = (await screen.findByRole("button", { name: "Import a skill" })).closest(".main") as HTMLElement;
@@ -464,7 +488,7 @@ describe("skills", () => {
       dropped?.name === "notes.txt" ? Promise.reject(new Error("That folder has no SKILL.md")) : realImport(dropped);
     render(
       <ConfirmProvider>
-        <Skills api={api} />
+        <Page api={api} />
       </ConfirmProvider>,
     );
     const page = (await screen.findByRole("button", { name: "Import a skill" })).closest(".main") as HTMLElement;
@@ -642,7 +666,7 @@ describe("a skill written by the AI", () => {
     expect((screen.getByLabelText("When to use it") as HTMLTextAreaElement).value).toBe("An invoice is past due.");
     expect(screen.queryByRole("textbox", { name: "Describe the skill to the AI" })).toBeNull();
     // Still only a draft.
-    expect((await api.skills.list()).find((s) => s.id === "new-skill")?.description).toBe("");
+    expect((await own(api)).map((s) => s.title)).toEqual(["Old one"]);
 
     await click("Save");
     expect((await api.skills.list()).find((s) => s.title === "Payment reminders")).toMatchObject({
@@ -672,8 +696,8 @@ describe("a skill written by the AI", () => {
     expect(await screen.findByText("Draft written by Claude")).toBeTruthy();
     expect(screen.queryByText(/so the AI decided them/)).toBeNull();
 
-    await click("Discard the draft");
-    expect((screen.getByLabelText("When to use it") as HTMLTextAreaElement).value).toBe("");
+    await click("Discard the AI's text");
+    expect(screen.queryByLabelText("When to use it")).toBeNull();
     expect(((await describeBox()) as HTMLTextAreaElement).value).toBe("Remind clients about late invoices");
   });
 
@@ -697,15 +721,55 @@ describe("a skill written by the AI", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("drops a draft that arrives after the user moved to another skill", async () => {
+  it("goes on writing while the user opens another skill or section, and fills the draft it was asked for", async () => {
     const api = await newSkill();
     await describeIt("Something");
     await click("Write the skill");
-    await click("Old one");
+    await click(/^Old one/);
+    expect(nth(api, 0).stopped).toBe(false);
+    expect((screen.getByLabelText("Skill name") as HTMLInputElement).value).toBe("Old one");
+    // One skill at a time.
+    await describeIt("Something else");
+    expect(screen.getByText('The AI is writing "New skill". It can write this one once it\'s done.')).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Write the skill" }).hasAttribute("disabled")).toBe(true);
+    await click("New task");
+    await act(async () => nth(api, 0).done(DRAFT));
+    await click("Skills");
+    expect(((await describeBox()) as HTMLTextAreaElement).value).toBe("Something else");
+    await click(/^Payment reminders\s*Draft/);
+    expect(screen.getByText("Draft written by ChatGPT")).toBeTruthy();
+    expect((screen.getByLabelText("When to use it") as HTMLTextAreaElement).value).toBe(DRAFT.description);
+  });
+
+  it("stops writing a draft that's deleted", async () => {
+    const api = await newSkill();
+    await describeIt("Something");
+    await click("Write the skill");
+    await click("Delete the draft");
+    await answer("Delete");
     expect(nth(api, 0).stopped).toBe(true);
-    await waitFor(() => expect((screen.getByLabelText("Skill name") as HTMLInputElement).value).toBe("Old one"));
-    expect(screen.queryByText(/Draft written by/)).toBeNull();
-    expect(screen.queryByText("Starting the AI")).toBeNull();
+    await act(async () => nth(api, 0).done(DRAFT));
+    expect(screen.queryByText("Draft")).toBeNull();
+  });
+
+  it("asks who writes a new skill, and gives back the user's own text when the AI's is discarded", async () => {
+    const api = await newSkill();
+    // With the AI chosen there's only its box; by hand, only the fields.
+    expect((screen.getByRole("radio", { name: "Have the AI write it" }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByLabelText("When to use it")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Write it yourself" }));
+    expect(screen.queryByRole("textbox", { name: "Describe the skill to the AI" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("When to use it"), { target: { value: "Mine" } });
+    // The choice stays while the user types. Back to the AI, what's typed stays in sight, with a line about it.
+    fireEvent.click(screen.getByRole("radio", { name: "Have the AI write it" }));
+    expect((screen.getByLabelText("When to use it") as HTMLTextAreaElement).value).toBe("Mine");
+    expect(screen.getByText(/^The AI's text takes the place of what's below/)).toBeTruthy();
+    await describeIt("Something");
+    await click("Write the skill");
+    await act(async () => nth(api, 0).done(DRAFT));
+    expect((screen.getByLabelText("When to use it") as HTMLTextAreaElement).value).toBe(DRAFT.description);
+    await click("Discard the AI's text");
+    expect((screen.getByLabelText("When to use it") as HTMLTextAreaElement).value).toBe("Mine");
   });
 
   it("writes a new skill from the page's invitation", async () => {
@@ -738,9 +802,9 @@ describe("a skill written by the AI", () => {
 
     // After Stop the steps the AI sent are gone, because none of them were the user's.
     await click("Stop");
-    await waitFor(() =>
-      expect(screen.getByRole("textbox", { name: "What to do" }).textContent).not.toContain("invoice"),
-    );
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "What to do" })).toBeNull());
+    fireEvent.click(screen.getByRole("radio", { name: "Write it yourself" }));
+    expect((await stepsBox()).textContent).not.toContain("invoice");
   });
 
   /** Skills with nothing open yet, and the description typed in the page's invitation. */
@@ -752,94 +816,26 @@ describe("a skill written by the AI", () => {
   };
   const own = async (api: ReturnType<typeof createMemoryApi>) => (await api.skills.list()).filter((s) => !s.builtIn);
 
-  it("asks the AI nothing, and keeps no skill, when stopped while the invitation makes the skill", async () => {
+  it("keeps the description and the reason in the new skill when the AI fails from the invitation", async () => {
     const api = createMemoryApi();
-    const make = api.skills.create;
-    let made: () => void = () => {};
-    vi.spyOn(api.skills, "create").mockImplementation(
-      (title) => new Promise((resolve) => (made = () => resolve(make(title)))),
-    );
     await invited(api);
     await click("Write the skill");
-    await click("Stop");
-    await act(async () => made());
-    expect(api.writes).toHaveLength(0);
-    await waitFor(async () => expect(await own(api)).toEqual([]));
-    expect(screen.queryByLabelText("Skill name")).toBeNull();
+    await act(async () => nth(api, 0).fail("ChatGPT isn't reachable."));
+    expect((await screen.findByRole("alert")).textContent).toContain("ChatGPT isn't reachable.");
     expect(((await describeBox()) as HTMLTextAreaElement).value).toBe("Minutes of our Monday meeting");
+    expect(await own(api)).toEqual([]);
+    // Deleted, it leads back to the invitation.
+    await click("Delete the draft");
+    await answer("Delete");
+    expect(await screen.findByText("No skills yet.")).toBeTruthy();
   });
 
-  it("asks the AI nothing when Skills is left while the invitation makes the skill", async () => {
+  it("stops the AI when the window closes", async () => {
     const api = createMemoryApi();
-    const make = api.skills.create;
-    let made: () => void = () => {};
-    vi.spyOn(api.skills, "create").mockImplementation(
-      (title) => new Promise((resolve) => (made = () => resolve(make(title)))),
-    );
     const { unmount } = await invited(api);
     await click("Write the skill");
     unmount();
-    await act(async () => made());
-    expect(api.writes).toHaveLength(0);
-    await waitFor(async () => expect(await own(api)).toEqual([]));
-  });
-
-  it("keeps no skill from the invitation when the AI fails or is stopped", async () => {
-    const api = createMemoryApi();
-    await invited(api);
-    await click("Write the skill");
-    await waitFor(() => expect(api.writes).toHaveLength(1));
-    await act(async () => nth(api, 0).fail("ChatGPT isn't reachable."));
-    await waitFor(async () => expect(await own(api)).toEqual([]));
-    // Back at the invitation, with the reason and the description.
-    expect((await screen.findByRole("alert")).textContent).toContain("ChatGPT isn't reachable.");
-    expect(((await describeBox()) as HTMLTextAreaElement).value).toBe("Minutes of our Monday meeting");
-    expect(screen.queryByLabelText("Skill name")).toBeNull();
-
-    await click("Write the skill");
-    await waitFor(() => expect(api.writes).toHaveLength(2));
-    await click("Stop");
-    await waitFor(async () => expect(await own(api)).toEqual([]));
-  });
-
-  it("writes into a new skill when Write is clicked again while the failed one is being taken back", async () => {
-    const api = createMemoryApi();
-    await invited(api);
-    const removeIfBlank = api.skills.removeIfBlank;
-    let letRemove = () => {};
-    api.skills.removeIfBlank = (id, title) => new Promise((done) => (letRemove = () => done(removeIfBlank(id, title))));
-    await click("Write the skill");
-    await waitFor(() => expect(api.writes).toHaveLength(1));
-    await act(async () => nth(api, 0).fail("ChatGPT isn't reachable."));
-    // The skill it made is going, and the user asks again before it's gone.
-    await click("Write the skill");
-    await act(async () => letRemove());
-    api.skills.removeIfBlank = removeIfBlank;
-    await waitFor(() => expect(api.writes).toHaveLength(2));
-    await act(async () => nth(api, 1).done({ ...DRAFT, title: "Meeting minutes" }));
-    expect(((await screen.findByLabelText("Skill name")) as HTMLInputElement).value).toBe("Meeting minutes");
-    expect((await own(api)).map((s) => s.title)).toEqual(["New skill"]);
-    await click("Save");
-    await waitFor(async () => expect((await own(api)).map((s) => s.title)).toEqual(["Meeting minutes"]));
-  });
-
-  it("keeps a skill the user made by hand when the AI is stopped", async () => {
-    const api = await newSkill();
-    await describeIt("Something");
-    await click("Write the skill");
-    await click("Stop");
-    expect((await own(api)).map((s) => s.title)).toContain("New skill");
-  });
-
-  it("keeps a skill from the invitation that got a file while the AI wrote", async () => {
-    const invitedApi = createMemoryApi();
-    await invited(invitedApi);
-    await click("Write the skill");
-    await waitFor(() => expect(invitedApi.writes).toHaveLength(1));
-    await click("Add a file");
-    await click("Stop");
-    expect(invitedApi.writes[0]?.stopped).toBe(true);
-    await waitFor(async () => expect((await own(invitedApi)).map((s) => s.files)).toEqual([["template.docx"]]));
+    expect(nth(api, 0).stopped).toBe(true);
   });
 
   it("offers the AI to write with from Advanced, and the full list only at Expert", async () => {

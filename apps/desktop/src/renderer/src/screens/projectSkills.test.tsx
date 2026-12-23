@@ -97,12 +97,15 @@ describe("a project's skills", () => {
     const { api, alpi } = await setup();
     await click(row());
     await click(within(await card()).getByRole("button", { name: "New skill for this project only" }));
-    const group = await screen.findByRole("region", { name: "Only in Alpi" });
-    expect(within(group).getByRole("button", { name: "New skill" }).getAttribute("aria-current")).toBe("true");
+    expect((await button(/^New skill\s*Draft/)).getAttribute("aria-current")).toBe("true");
     expect(
       await screen.findByText('Only in the project Alpi. A task reads it when the work matches "When to use it".'),
     ).toBeTruthy();
-    expect((await api.skills.list()).find((s) => s.title === "New skill")?.only).toEqual([alpi.id]);
+    fireEvent.change(screen.getByLabelText("Skill name"), { target: { value: "Alpi terms" } });
+    await click(button("Save"));
+    const group = await screen.findByRole("region", { name: "Only in Alpi" });
+    expect(within(group).getByRole("button", { name: "Alpi terms" }).getAttribute("aria-current")).toBe("true");
+    expect((await api.skills.list()).find((s) => s.title === "Alpi terms")?.only).toEqual([alpi.id]);
     // The page's row counts it.
     await click(button(/^Projects$/));
     await click(button(/^Alpi/));
