@@ -114,6 +114,8 @@ export type MenuAction =
   | "reveal"
   | "toggle-sidebar"
   | "report"
+  /** Opens the card with the keyboard shortcuts. */
+  | "shortcuts"
   /** Opens Settings on the Updates row and checks for a new version. */
   | "updates";
 
