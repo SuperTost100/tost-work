@@ -50,7 +50,7 @@ Both go back one step only: the file to before it was last replaced, the folder 
 - **The disk is low on space.** The folder isn't copied in this case either, and the row says so.
 - **Another task is working in the same folder.** You can restore it when that task stops.
 - **Under the file it says No earlier version.** A program the AI used changed it, and Tost Work couldn't keep a copy.
-- {mac}{windows} **The file is only in the cloud.** OneDrive and iCloud can leave a file online without its content on the computer. Tost Work doesn't copy it, because that would download it, and **Restore the folder as it was** leaves it as it is.
+- {mac}{windows} **The file is only in the cloud.** OneDrive and iCloud can leave a file online without its content on the computer. Tost Work doesn't copy it, because that would download it, and **Restore the folder** leaves it as it is.
 - **The earlier versions have been removed.** Tost Work keeps them for 90 days and up to 5 GB of space, and never removes those of a task that is working, waiting for you or still to check. You change the two limits in Settings, under **Tasks and files**.
 
 [Open Tasks and files](app:settings-tasks)
