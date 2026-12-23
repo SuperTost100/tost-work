@@ -18,6 +18,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Task } from "../shared/model";
 import {
   copyInto,
+  filesThere,
   freeName,
   MAX_PREVIEW_BYTES,
   readablePath,
@@ -347,5 +348,14 @@ describe("saving and copying files", () => {
     await symlink(join(root, "nowhere.docx"), join(work, "broken.docx"));
     await expect(writablePath(task, join(work, "broken.docx"))).rejects.toThrow(/broken link/);
     await expect(writablePath(task, join(root, "outside.docx"))).rejects.toThrow(/outside/);
+  });
+});
+
+describe("filesThere", () => {
+  it("leaves out the files that are gone and the folders", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "tw-there-"));
+    const kept = join(dir, "notes.txt");
+    await writeFile(kept, "x");
+    expect(await filesThere([join(dir, "gone.txt"), kept, dir])).toEqual([kept]);
   });
 });

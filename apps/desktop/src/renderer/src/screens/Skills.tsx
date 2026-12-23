@@ -14,13 +14,15 @@ import { fileName } from "@/components/FileLine";
 import { MarkdownEditor } from "@/components/MarkdownEditor";
 import { ModelPicker } from "@/components/ModelPicker";
 import { DraftNote, MakeBox, Skeleton } from "@/components/SkillAi";
+import { FromTaskNote, SimilarSkill, SourceCard, TaskBox } from "@/components/SkillFromTask";
 import { askFor, SkillTrial } from "@/components/SkillTrial";
 import { errorText } from "@/lib/errorText";
 import { Icon } from "@/lib/Icon";
 import { useConfirm } from "@/lib/useConfirm";
-import { draftOf, NEW_SKILL, type SkillEdits, type SkillWay, sameDraft } from "@/lib/useSkillEdits";
+import { draftOf, NEW_SKILL, type SkillEdits, type SkillWay } from "@/lib/useSkillEdits";
 import { LanguageContext, useT } from "@/lib/useT";
 import type { TostWorkApi } from "../../../shared/api";
+import { keysOf, moveMarks } from "../../../shared/draftMarks";
 import {
   DEFAULT_SETTINGS,
   LEVELS,
@@ -33,11 +35,13 @@ import {
   type SkillPlace,
   type SkillVersion,
   type SkillView,
+  sameDraft,
   type Task,
   trimSteps,
 } from "../../../shared/model";
 import type { ModelPick } from "../../../shared/modelChoice";
-import { atLeast, SKILL_FILES_MAX, type Trial } from "../../../shared/skillAi";
+import { atLeast, SKILL_FILES_MAX, TRIAL_FILES_MAX, type Trial } from "../../../shared/skillAi";
+import { holds, markedLines, type SkillSource } from "../../../shared/skillFromTask";
 
 const sameFiles = (a: string[], b: string[]) => a.length === b.length && a.every((name) => b.includes(name));
 const byTitle = (a: Skill, b: Skill) => a.title.localeCompare(b.title);
@@ -68,6 +72,7 @@ export function Skills({
   onSettings,
   openFirst = null,
   onOpenedFirst,
+  onOpenTask,
   edits,
 }: {
   api: TostWorkApi;
@@ -82,6 +87,8 @@ export function Skills({
   openFirst?: string | null;
   /** Called once that skill is open, so a later visit opens where the user left off. */
   onOpenedFirst?: () => void;
+  /** Opens the task a draft comes from (#165), at one of its messages or at its end. */
+  onOpenTask?: (id: string, at?: number) => void;
 }) {
   const t = useT();
   const confirm = useConfirm();
@@ -106,6 +113,13 @@ export function Skills({
   const draft = edit?.draft ?? null;
   const setDraft = (patch: Partial<SkillDraft>) =>
     open && edits.change(open, (e) => ({ draft: { ...e.draft, ...patch } }));
+  // The marks follow their lines as the text changes, in the formatted view and in the Markdown alike.
+  const setSteps = (steps: string) =>
+    open &&
+    edits.change(open, (e) => ({
+      draft: { ...e.draft, steps },
+      marks: e.marks.length ? moveMarks(keysOf(e.draft.steps), keysOf(steps), e.marks) : e.marks,
+    }));
   const changed = (s: Skill) => !s.builtIn && !sameDraft(edits.of(s).draft, draftOf(s));
   const dirty = open !== null && (changed(open) || (isNew && open.files.length > 0));
   // "What to do" formatted or as its Markdown, the same draft either way. Beginner has the formatted view only. The
@@ -170,6 +184,30 @@ export function Skills({
   );
   // Leaving Skills ends the trial: its result goes, as it does when the user leaves the skill.
   useEffect(() => closeTrial, [closeTrial]);
+
+  // The new skill can open from outside this page, as from a task's menu: another skill's trial ends then too.
+  useEffect(() => {
+    if (openId === NEW_SKILL && trialFor.current !== null && trialFor.current !== NEW_SKILL) closeTrial();
+  }, [openId, closeTrial]);
+
+  // The task the open draft comes from, once it's known to be gone. The recent ones are here; an older one is asked for.
+  const fromId = edit?.from?.taskId;
+  const listed = tasks.some((x) => x.id === fromId);
+  const [goneTask, setGoneTask] = useState<string | null>(null);
+  useEffect(() => {
+    if (!fromId || listed) return setGoneTask(null);
+    let alive = true;
+    api.tasks.get(fromId).then(
+      (task) => alive && setGoneTask(task ? null : fromId),
+      () => alive && setGoneTask(fromId),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [api, fromId, listed]);
+  const openTaskOf = fromId && goneTask !== fromId && onOpenTask ? (at?: number) => onOpenTask(fromId, at) : undefined;
+  /** The message a marked line comes from, while its card is open. */
+  const [source, setSource] = useState<{ source: SkillSource; mark: HTMLElement } | null>(null);
 
   const { open: openSkill, clearAlready } = edits;
   const show = useCallback(
@@ -284,6 +322,7 @@ export function Skills({
   const save = () => {
     if (!open || !draft?.title.trim() || edits.saving) return;
     const { id, files, only } = open;
+    const from = edits.of(open).from;
     void run(async () => {
       const saved = await edits.save(open, draft, () =>
         id === NEW_SKILL
@@ -292,8 +331,11 @@ export function Skills({
               steps: draft.steps,
               files,
               ...(only ? { only } : {}),
+              ...(from ? { task: from.taskId } : {}),
             })
-          : api.skills.save(id, draft),
+          : from?.update
+            ? api.skills.save(id, draft, undefined, { task: from.taskId, base: from.update.base })
+            : api.skills.save(id, draft),
       );
       put(saved, id);
       // A new name moves the skill to a new folder: its trial goes with it, and the files it ran with are the copies now.
@@ -325,7 +367,29 @@ export function Skills({
       note: null,
       redo: false,
       filled: e.filled + 1,
+      marks: [],
+      from: e.from && { ...e.from, similar: null },
     }));
+  // The draft's new rules go into the similar skill the user has (#165), as it's on the disk now with what they typed in
+  // it. Discarding them puts that skill back, read again in case it changed meanwhile, and the draft with it.
+  const updateSimilar = (id: string) =>
+    void run(async () => {
+      const list = await api.skills.list();
+      setSkills(list);
+      const into = list.find((s) => s.id === id);
+      if (!into) throw new Error(t("error.skillGone"));
+      const done = await edits.update(into, {
+        nothing: t("fromTask.nothingNew", { name: into.title }),
+        pending: t("fromTask.pending"),
+        movedOn: t("fromTask.movedOn"),
+      });
+      if (done === "done" && trialFor.current === NEW_SKILL) closeTrial();
+    });
+  const discardUpdate = () => {
+    if (!open) return;
+    edits.discardUpdate(open);
+    load();
+  };
   // The trial runs the skill as it is on screen, unsaved changes included, and replaces the one before. The AI counts
   // from Advanced only, as the main process checks again.
   const trialAskNow = trialAsk ?? t(askFor(trialFiles.length));
@@ -370,6 +434,8 @@ export function Skills({
   const toggleTrial = () => {
     if (trialOpen) return closeTrial();
     trialFor.current = openId;
+    // A draft from a task starts with the files that task was given.
+    setTrialFiles((edit?.from?.files ?? []).slice(0, TRIAL_FILES_MAX));
     setTrialOpen(true);
   };
   // One copy per click: a second click while the first is on its way does nothing.
@@ -663,6 +729,8 @@ export function Skills({
   // with no text yet. From Advanced it offers the AI to write with, and the full list of models at Expert.
   const { writing } = edits;
   const here = writing !== null && writing.id === openId ? writing : null;
+  // While the draft's rules go into another skill, the draft stays on screen as it is, read-only.
+  const updating = here?.into !== undefined;
   const elsewhere =
     writing && !here ? (writing.id === NEW_SKILL ? fresh : skills?.find((s) => s.id === writing.id)) : null;
   const picker = atLeast(settings.level, "advanced") && (
@@ -698,21 +766,28 @@ export function Skills({
   );
   // A skill saved with no text, as well as a new one, starts from the choice of who writes it. It goes by what's saved, so
   // nothing on the page moves while the user types.
-  const noted = edit !== null && edit.note !== null && here === null && !edit.redo;
+  const noted = edit !== null && edit.note !== null && (here === null || updating) && !edit.redo;
   const choosing =
     open !== null &&
     edit !== null &&
     !open.builtIn &&
     here === null &&
+    edit.from === null &&
     edit.note === null &&
     !open.description.trim() &&
     !trimSteps(open.steps);
-  const boxed = here !== null || edit?.redo === true || (choosing && edit.way === "ai");
+  const boxed =
+    (here !== null && !updating) ||
+    edit?.redo === true ||
+    (choosing && edit.way === "ai") ||
+    (edit !== null && edit.from !== null && edit.note === null);
+  const from = edit?.from ?? null;
+  const similar = noted && isNew && from?.similar ? skills?.find((s) => s.id === from.similar) : undefined;
   const typed = draft !== null && (draft.description.trim() !== "" || trimSteps(draft.steps) !== "");
   // With the AI chosen the fields wait for its text, unless there's already something in them.
   const fields = !(choosing && edit.way === "ai") || typed || (open?.files.length ?? 0) > 0;
   // While the AI writes, the fields show what arrived and are read-only, so its draft can't overwrite a change.
-  const arrived = here?.fields;
+  const arrived = updating ? undefined : here?.fields;
 
   return (
     <main className={dropping ? "main dropping" : "main"} {...dropZone}>
@@ -849,7 +924,19 @@ export function Skills({
                   ))}
                 </div>
               )}
-              {boxed && edit && (
+              {boxed && open && from && (
+                <TaskBox
+                  from={from}
+                  project={projects.find((p) => p.id === from.projectId)?.name ?? null}
+                  writing={here}
+                  held={elsewhere !== null}
+                  error={edit?.error ?? null}
+                  onKeep={(keep) => edits.change(open, (e) => ({ from: e.from && { ...e.from, keep } }))}
+                  onWrite={() => edits.write(open, undefined)}
+                  onStop={edits.stop}
+                />
+              )}
+              {boxed && edit && !from && (
                 <MakeBox
                   text={edit.describe}
                   onText={(describe) => edits.change(open, () => ({ describe, error: null }))}
@@ -866,7 +953,36 @@ export function Skills({
                   held={elsewhere !== null}
                 />
               )}
-              {noted && edit?.note && (
+              {similar && edit && (
+                <SimilarSkill
+                  name={similar.title}
+                  writing={updating ? here : null}
+                  held={elsewhere !== null}
+                  error={edit.error}
+                  onUpdate={() => updateSimilar(similar.id)}
+                  onKeepNew={() =>
+                    edits.change(open, (e) => ({ error: null, from: e.from && { ...e.from, similar: null } }))
+                  }
+                  onStop={edits.stop}
+                />
+              )}
+              {noted && edit?.note && from && (
+                <FromTaskNote
+                  ai={edit.note.ai}
+                  from={from}
+                  decided={edit.note.decided}
+                  marked={markedLines(keysOf(draft.steps), edit.marks, from.sources)}
+                  stillIn={from.stillIn.filter((words) =>
+                    holds(`${draft.title}\n${draft.description}\n${draft.steps}`, words),
+                  )}
+                  version={version}
+                  busy={here !== null || edits.saving === open.id}
+                  onOpenTask={openTaskOf && (() => openTaskOf())}
+                  onRewrite={() => edits.change(open, () => ({ redo: true, error: null }))}
+                  onDiscard={from.update ? discardUpdate : discardDraft}
+                />
+              )}
+              {noted && edit?.note && !from && (
                 <DraftNote
                   ai={edit.note.ai}
                   decided={edit.note.decided}
@@ -926,7 +1042,7 @@ export function Skills({
                       readOnly={open.builtIn || here !== null}
                       placeholder={t("skills.stepsHint")}
                       value={arrived?.steps ?? draft.steps}
-                      onChange={(e) => setDraft({ steps: e.target.value })}
+                      onChange={(e) => setSteps(e.target.value)}
                     />
                   ) : (
                     <>
@@ -961,7 +1077,13 @@ export function Skills({
                         readOnly={open.builtIn || here !== null}
                         placeholder={t("skills.stepsHint")}
                         value={arrived?.steps ?? draft.steps}
-                        onChange={(steps) => setDraft({ steps })}
+                        onChange={setSteps}
+                        marks={arrived ? undefined : edit?.marks}
+                        markLabel={t("fromTask.source")}
+                        onMark={(id, mark) => {
+                          const found = from?.sources.find((s) => s.id === id);
+                          if (found) setSource((now) => (now?.mark === mark ? null : { source: found, mark }));
+                        }}
                         onRawLines={(lines) => setRaw({ id: open.id, lines })}
                         keepRaw
                       />
@@ -1010,6 +1132,7 @@ export function Skills({
                 api={api}
                 trial={trial}
                 files={trialFiles}
+                taskFiles={from?.files}
                 onFiles={setTrialFiles}
                 ask={trialAskNow}
                 onAsk={setTrialAsk}
@@ -1157,6 +1280,17 @@ export function Skills({
           )}
         </div>
       )}
+      <SourceCard
+        shown={source}
+        onClose={() => setSource(null)}
+        onOpenTask={
+          openTaskOf &&
+          ((at) => {
+            setSource(null);
+            openTaskOf(at);
+          })
+        }
+      />
     </main>
   );
 }

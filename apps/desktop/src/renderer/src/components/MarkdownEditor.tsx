@@ -67,6 +67,7 @@ import { $inputRule, $prose, $remark, callCommand, replaceAll } from "@milkdown/
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/lib/Icon";
 import { useT } from "@/lib/useT";
+import { type DraftMark, lineKey, moveMarks, placedMarks } from "../../../shared/draftMarks";
 import type { MessageKey } from "../../../shared/i18n";
 import { keepWebLink } from "./Preview";
 import { wordLists } from "./wordLists";
@@ -168,6 +169,21 @@ export function rawLines(doc: ProseNode): number {
     return false;
   });
   return n;
+}
+
+/** The marked lines, as they are in the text now. */
+const marksKey = new PluginKey<DraftMark[]>("marks");
+const sameMarks = (a: DraftMark[], b: DraftMark[]) => JSON.stringify(a) === JSON.stringify(b);
+
+/** The words of every line of text, as a draft's marks find them, and where each line is. */
+function linesOf(doc: ProseNode): { keys: string[]; at: { pos: number; node: ProseNode }[] } {
+  const at: { pos: number; node: ProseNode }[] = [];
+  doc.descendants((node, pos) => {
+    if (!node.isTextblock) return true;
+    at.push({ pos, node });
+    return false;
+  });
+  return { keys: at.map(({ node }) => lineKey(node.textBetween(0, node.content.size, " ", " "))), at };
 }
 
 /** The pieces the text came in with, which no edit may take out. */
@@ -595,6 +611,8 @@ function slashFor(
  * file's spelling of the same formatting, such as `*` for bullets becoming `-`, without changing what it says. What it
  * can't show, such as a comment or a tag, shows as grey text that stays in the file as it is.
  */
+const NO_MARKS: DraftMark[] = [];
+
 export function MarkdownEditor({
   id,
   value,
@@ -608,6 +626,9 @@ export function MarkdownEditor({
   brief = false,
   onEnter,
   onFiles,
+  marks = NO_MARKS,
+  markLabel = "",
+  onMark,
 }: {
   id?: string;
   value: string;
@@ -633,6 +654,15 @@ export function MarkdownEditor({
   onEnter?: () => void;
   /** In the task box, files pasted into it. Files dropped on it are left to the box around it. */
   onFiles?: (files: File[]) => void;
+  /**
+   * Lines to mark, such as the ones of a skill's draft that come from the user's messages. They're drawn over the text
+   * and never part of it. They follow it here as it's edited, by the rule their owner uses on the Markdown (moveMarks).
+   */
+  marks?: DraftMark[];
+  /** What the button at the end of a marked line with a source is called. */
+  markLabel?: string;
+  /** That button was pressed. */
+  onMark?: (source: string, button: HTMLElement) => void;
 }) {
   const t = useT();
   const menuId = useId();
@@ -654,6 +684,9 @@ export function MarkdownEditor({
     brief,
     onEnter,
     onFiles,
+    marks,
+    markLabel,
+    onMark,
   });
   latest.current = {
     onChange,
@@ -669,6 +702,9 @@ export function MarkdownEditor({
     brief,
     onEnter,
     onFiles,
+    marks,
+    markLabel,
+    onMark,
   };
   // Set while the editor puts in a new value itself: its own tidying of that text, such as "*" bullets becoming "-",
   // isn't an edit, so the draft keeps the text as it came.
@@ -762,6 +798,59 @@ export function MarkdownEditor({
           },
         }),
     );
+    // The button is part of the drawing, not of the text: the editor leaves its events alone and never saves it.
+    const markButton = (source: string) => () => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "src";
+      button.contentEditable = "false";
+      button.title = latest.current.markLabel;
+      button.setAttribute("aria-label", latest.current.markLabel);
+      button.append(document.createElement("span"));
+      // Keeps the caret where it is.
+      button.addEventListener("mousedown", (e) => e.preventDefault());
+      button.addEventListener("click", () => latest.current.onMark?.(source, button));
+      return button;
+    };
+    const marked = $prose(
+      () =>
+        new Plugin<DraftMark[]>({
+          key: marksKey,
+          state: {
+            init: () => latest.current.marks,
+            apply: (tr, now, old) => {
+              const given = tr.getMeta(marksKey) as DraftMark[] | undefined;
+              if (given) return given;
+              if (!tr.docChanged || !now.length || replacing.current) return now;
+              return moveMarks(linesOf(old.doc).keys, linesOf(tr.doc).keys, now);
+            },
+          },
+          props: {
+            decorations: (state) => {
+              const now = marksKey.getState(state) ?? [];
+              if (!now.length) return null;
+              const { keys, at } = linesOf(state.doc);
+              const drawn: Decoration[] = [];
+              for (const [i, { source }] of placedMarks(keys, now)) {
+                const line = at[i];
+                if (!line) continue;
+                const end = line.pos + line.node.nodeSize;
+                drawn.push(Decoration.node(line.pos, end, { class: source ? "yours from" : "yours" }));
+                if (source)
+                  drawn.push(
+                    Decoration.widget(end - 1, markButton(source), {
+                      side: 1,
+                      key: `mark-${source}`,
+                      ignoreSelection: true,
+                      stopEvent: () => true,
+                    }),
+                  );
+              }
+              return DecorationSet.create(state.doc, drawn);
+            },
+          },
+        }),
+    );
     // The choices that fit what's typed, without the kind of line the caret is already on.
     const shown = (state: EditorState, query: string) => {
       const here = blockAt(state);
@@ -838,7 +927,7 @@ export function MarkdownEditor({
     const plugins = brief
       ? [BRIEF_PLUGINS, history, changes, bubbles, remarkUnsupportedPlugin].flat()
       : // keepDefinitions goes before the presets, whose own step takes the definitions out.
-        [keepDefinitions, commonmark, gfm, history, raw, changes, bubbles, slashes].flat();
+        [keepDefinitions, commonmark, gfm, history, raw, marked, changes, bubbles, slashes].flat();
     const made = Editor.make()
       .config((ctx) => {
         ctx.set(rootCtx, el);
@@ -958,6 +1047,16 @@ export function MarkdownEditor({
     last.current = value;
     replaceQuietly(made, value, replacing);
   }, [value]);
+
+  // Marks that came from elsewhere, such as a new draft's. After an edit here, the ones that come back are the same.
+  useEffect(() => {
+    editor.current?.action((ctx) => {
+      const view = ctx.get(editorViewCtx);
+      const now = marksKey.getState(view.state);
+      if (now && !sameMarks(now, marks))
+        view.dispatch(view.state.tr.setMeta(marksKey, marks).setMeta("addToHistory", false));
+    });
+  }, [marks]);
 
   useEffect(() => {
     editor.current?.action((ctx) => {

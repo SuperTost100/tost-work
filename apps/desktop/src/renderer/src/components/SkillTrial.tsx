@@ -36,6 +36,7 @@ export function SkillTrial({
   api,
   trial,
   files,
+  taskFiles = [],
   onFiles,
   ask,
   onAsk,
@@ -52,6 +53,8 @@ export function SkillTrial({
   /** The trial started last, while it runs and once it ended. Null before the first. */
   trial: Trial | null;
   files: string[];
+  /** The ones of these the draft's task was given (#165), which say so. */
+  taskFiles?: string[];
   onFiles: (files: string[]) => void;
   ask: string;
   onAsk: (text: string) => void;
@@ -145,6 +148,7 @@ export function SkillTrial({
               <FileLine
                 key={path}
                 path={path}
+                sub={taskFiles.includes(path) ? t("fromTask.trialFile") : undefined}
                 action={
                   <button
                     type="button"

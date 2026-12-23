@@ -45,6 +45,8 @@ import {
   type SkillDraft,
   type SkillPlace,
   type SkillVersion,
+  sameDraft,
+  sectionOn,
   skillOn,
   type Task,
   toReview,
@@ -66,6 +68,7 @@ import { applyEvent, resume } from "../../../shared/reduce";
 import { nextRun } from "../../../shared/schedule";
 import { SEARCH_LIMIT, searchWords, taskMatches } from "../../../shared/search";
 import type { SkillByAi, Trial, TrialInput, WritingProgress } from "../../../shared/skillAi";
+import { type SkillFromTask, type SkillUpdate, type SkillUpdateInput, skillFrom } from "../../../shared/skillFromTask";
 import { taskMenuItems } from "../../../shared/taskMenu";
 
 /** The built-in guide the memory API lists, as Tost Work lists its Word, Excel, PowerPoint and PDF guides. */
@@ -128,6 +131,19 @@ export type MemoryApi = TostWorkApi & {
    * The skills the window asked the AI to write, in order, each still waiting for the test to finish it: `progress`
    * tells the window as the main process does, `done` gives the draft (null as when stopped) and `fail` an error.
    */
+  /** The skills being written from a task, or updated from its draft (#165), as `writes`. */
+  taskWrites: {
+    runId: string;
+    taskId: string;
+    /** What the user wants to keep, for a new skill. */
+    keep?: string;
+    /** What an update was asked with. */
+    input?: SkillUpdateInput;
+    stopped: boolean;
+    progress(p: WritingProgress): void;
+    done(result: SkillFromTask | SkillUpdate | null): void;
+    fail(message: string): void;
+  }[];
   writes: {
     runId: string;
     description: string;
@@ -210,6 +226,14 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     versions.set(skill.id, list);
     return { ...skill, version: n };
   };
+  /** What every write a test drives has: its progress, its failure and whether it was stopped. */
+  const writeOf = (runId: string, reject: (err: Error) => void) => ({
+    stopped: false,
+    progress: (p: WritingProgress) => {
+      for (const l of writingListeners) l(runId, p);
+    },
+    fail: (message: string) => reject(new Error(message)),
+  });
   // Where the Word guide is on, as the app keeps it for each guide.
   let guidePlace: SkillPlace = {};
   let unsaved: string | null = null;
@@ -437,6 +461,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     licensesOpened: 0,
     reports: [],
     writes: [],
+    taskWrites: [],
     trialRuns: [],
     holdTrialStarts: () => {
       let release = () => {};
@@ -855,7 +880,14 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       menu: async (id) => {
         const t = tasks.get(id);
         if (!t) throw new Error("That task doesn't exist");
-        const offered = taskMenuItems(t, t.status !== "running", () => "", settings.debug && logs.has(id), projects);
+        const offered = taskMenuItems(
+          t,
+          t.status !== "running",
+          () => "",
+          settings.debug && logs.has(id),
+          projects,
+          sectionOn(settings, "skills") ? skillFrom(t) : "none",
+        );
         const actions = offered.flatMap((item) => {
           if (item === "separator" || item.enabled === false) return [];
           if (!("submenu" in item)) return [item.action];
@@ -1050,15 +1082,25 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
           folder: `/Users/giulia/Documents/Tost Work/Skills/${id}`,
           updatedAt: now(),
           ...(more.only?.length ? { only: more.only } : {}),
+          ...(more.task ? { madeFrom: more.task } : {}),
         };
         // As the app: a blank skill isn't a version yet, so its first save is version 1.
         const made = skill.description || skill.steps ? keep(skill) : skill;
         skills = [...skills, made];
         return made;
       },
-      save: async (id, draft, note) => {
+      save: async (id, draft, note, update) => {
         const current = mustSkill(id);
-        const next = { ...current, ...draft, id: skillId(draft.title), name: skillId(draft.title), updatedAt: now() };
+        // As the app: changes proposed from a task aren't saved over a skill that changed since.
+        if (update && !sameDraft(current, update.base)) throw new Error("This skill changed");
+        const next = {
+          ...current,
+          ...draft,
+          id: skillId(draft.title),
+          name: skillId(draft.title),
+          updatedAt: now(),
+          ...(update ? { updatedFrom: [...(current.updatedFrom ?? []), update.task] } : {}),
+        };
         if (next.id !== id) {
           versions.set(next.id, versions.get(id) ?? []);
           versions.delete(id);
@@ -1124,8 +1166,18 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
           };
           api.writes.push(write);
         }),
+      writeFromTask: (runId, taskId, keep) =>
+        new Promise((resolve, reject) => {
+          const done = (result: SkillFromTask | SkillUpdate | null) => resolve(result as SkillFromTask | null);
+          api.taskWrites.push({ runId, taskId, keep, done, ...writeOf(runId, reject) });
+        }),
+      writeUpdate: (runId, input) =>
+        new Promise((resolve, reject) => {
+          const done = (result: SkillFromTask | SkillUpdate | null) => resolve(result as SkillUpdate | null);
+          api.taskWrites.push({ runId, taskId: input.taskId, input, done, ...writeOf(runId, reject) });
+        }),
       stopWriting: async (runId) => {
-        const write = api.writes.find((w) => w.runId === runId && !w.stopped);
+        const write = [...api.writes, ...api.taskWrites].find((w) => w.runId === runId && !w.stopped);
         if (!write) return;
         write.stopped = true;
         write.done(null);

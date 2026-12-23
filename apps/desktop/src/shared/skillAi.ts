@@ -34,6 +34,8 @@ export type SkillPartial = Partial<Pick<SkillWritten, "title" | "description" | 
 export interface WritingProgress {
   ai: string;
   fields: SkillPartial;
+  /** The AI is taking out of a task's draft what belonged to that one job (#165). */
+  cleaning?: true;
 }
 
 /** A finished draft, with the AI that wrote it. */
