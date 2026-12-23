@@ -113,7 +113,9 @@ try {
   if (errors.length) throw new Error(`The page threw: ${errors.join("; ")}`);
   const log = join(data, "logs", "events.log");
   const logged = existsSync(log) ? readFileSync(log, "utf8") : "";
-  const logErrors = logged.split("\n").filter((l) => / error /.test(l));
+  // GitHub limits how often a shared runner may ask it for updates, which says nothing about the app.
+  const limited = / error where=update name=HttpStatusError status=(403|429)$/;
+  const logErrors = logged.split("\n").filter((l) => / error /.test(l) && !limited.test(l.trim()));
   if (logErrors.length) throw new Error(`The events log has errors:\n${logErrors.join("\n")}`);
   console.log("Smoke test passed");
 } catch (err) {
