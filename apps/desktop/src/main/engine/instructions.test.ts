@@ -71,7 +71,7 @@ describe("instructionsFor", () => {
     expect(text).toContain(`open ${index} before you answer`);
     expect(text).toContain("don't open them for any other work");
     // It goes with every task, so it stays short.
-    expect(guideNote(index).length).toBeLessThan(1200);
+    expect(guideNote(index).length).toBeLessThan(1500);
     expect(instructionsFor(task, project, "it")).not.toContain("When the user asks about Tost Work itself");
   });
 
