@@ -90,7 +90,7 @@ import {
   projectPart,
 } from "./instructions";
 import { type Listed, listFolder, pathKey, sameStamp, stampOf, takesLong, untilStop } from "./listing";
-import { CLAUDE_HELPER_TOOLS, CLAUDE_WEB_TOOLS, ResearchRun } from "./research";
+import { CLAUDE_HELPER_TOOLS, CLAUDE_WEB_TOOLS, PLAN_FIRST, ResearchRun, writesInCode } from "./research";
 import { researchPart } from "./researchText";
 import { type AppLog, OVERWRITE_NOTE, withFiles } from "./runner";
 import { startAgain } from "./startAgain";
@@ -2009,6 +2009,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   async makePdf(taskId: string, path: string): Promise<string> {
     const live = this.mustLive(taskId);
     if (live.listOnly) return LIST_ONLY;
+    if (live.research?.planning) return PLAN_FIRST;
     if (!this.documents) throw new Error("This build of Tost Work can't make PDFs");
     const source = await realpath(fromFolder(live.workdir, path));
     if (!inside(await realpath(live.workdir), source)) throw new UserError("error.fileOutside");
@@ -2257,6 +2258,13 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       });
       if (!entry) added.push(path);
       else if (entry.isFile() && !(await this.mayChange(live, path))) overwrites.push(path);
+    }
+    // A research leaves the user's files as they are, so code that says it writes one is refused, not only copied.
+    if (live.research?.readOnly) {
+      const code = [command, ...scripts.map((s) => s.text)].join("\n");
+      for (const path of live.theirs?.named(code, live.workdir, from) ?? [])
+        if (!overwrites.includes(path) && writesInCode(code, basename(path)) && !(await this.mayChange(live, path)))
+          overwrites.push(path);
     }
     const named = await this.copyNamed(live, id, command, from, overwrites, powershell, scripts);
     const decision = await this.overwrite(taskId, live, [...overwrites, ...named.ask]);

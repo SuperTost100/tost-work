@@ -73,6 +73,16 @@ it("waits with the plan, takes the user's changes and starts only when they say 
   expect(contexts).toHaveLength(2);
 });
 
+it("starts with what the user changed while the start was still getting ready", async () => {
+  const { desk, contexts, settled, planned } = setup(script());
+  const id = await planned();
+  const starting = desk.start(id, PLAN);
+  desk.savePlan(id, { ...PLAN, web: false, files: true });
+  expect((await starting).status).toBe("running");
+  await settled(id);
+  expect(contexts[1]?.task.research?.plan).toMatchObject({ web: false, files: true });
+});
+
 it("starts once when the button is pressed twice", async () => {
   const { desk, contexts, settled, planned } = setup(script());
   const id = await planned();
@@ -188,6 +198,26 @@ it("writes the report from what's there after a stop, and searches no more", asy
   expect(contexts[2]?.task.research).toMatchObject({ wrapUp: true, phase: "running" });
   expect(get(id).research).toMatchObject({ phase: "ended" });
   expect(get(id).research?.wrapUp).toBeUndefined();
+});
+
+it("still searches no more when a report from what's there is tried again", async () => {
+  const offline: EngineEvent = { type: "failed", error: "Offline", hold: { why: "offline" } };
+  const { desk, contexts, state, settled, planned } = setup(script({ type: "stopped" }, offline, offline));
+  const id = await planned();
+  await desk.start(id, PLAN);
+  await settled(id);
+  await desk.act(id, "writeNow");
+  await settled(id);
+  state.now = new Date(Date.now() + 5 * 60_000);
+  desk.tick();
+  await settled(id);
+  await desk.act(id, "goOn");
+  await settled(id);
+  expect(contexts).toHaveLength(5);
+  for (const { task, followUp } of contexts.slice(2)) {
+    expect(task.research?.wrapUp).toBe(true);
+    expect(followUp).toContain("with what's there");
+  }
 });
 
 it("gives up a plan without a trace of it in the next message, and keeps what a started one found", async () => {

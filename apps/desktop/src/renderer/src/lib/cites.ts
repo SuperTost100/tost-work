@@ -22,8 +22,12 @@ export function citeButton(n: number, label: string, cites: Cites): HTMLButtonEl
   return button;
 }
 
-/** Turns the source numbers in what's drawn in `root` into buttons. The ones that are buttons already stay. */
+/** Turns the source numbers in what's drawn in `root` into buttons. The ones that are already get the source's name. */
 export function linkCites(root: HTMLElement, cites: Cites): void {
+  for (const button of root.querySelectorAll("button.cite")) {
+    const label = cites.label(Number(button.textContent));
+    if (label) button.setAttribute("aria-label", label);
+  }
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const texts: Text[] = [];
   while (walker.nextNode()) {

@@ -65,7 +65,7 @@ import {
 } from "../../../shared/modelChoice";
 import { removalText } from "../../../shared/projectText";
 import { applyEvent, resume, unreviewed } from "../../../shared/reduce";
-import { goingOn, newResearch, type ResearchAction, startedResearch } from "../../../shared/research";
+import { autoResearch, goingOn, newResearch, type ResearchAction, startedResearch } from "../../../shared/research";
 import { nextRun } from "../../../shared/schedule";
 import { SEARCH_LIMIT, searchWords, taskMatches } from "../../../shared/search";
 import type { SkillByAi, Trial, TrialInput, WritingProgress } from "../../../shared/skillAi";
@@ -1346,6 +1346,8 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         api.researchActs.push(action);
         if (action === "cancel")
           return save({ ...t, status: "stopped", research: { ...goingOn(t.research), phase: "cancelled" } });
+        if (action === "auto" || action === "notAuto")
+          return save({ ...t, research: autoResearch(t.research, action === "auto") });
         return save({ ...resume(t, now()), research: goingOn(t.research, action === "writeNow") });
       },
       use: async () => ({ percent: 22, minutes: 300, resetsAt: "2026-10-26T18:40:00.000Z" }),

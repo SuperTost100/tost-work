@@ -40,6 +40,9 @@ export function planInput(value: unknown): ResearchPlan {
   return plan;
 }
 
+/** Whether what a limit or the connection held up was only the report, which the user asked for without more searching. */
+const reportOnly = (research: Research | undefined): boolean => !!research?.hold && !!research.wrapUp;
+
 /** What the user does with a deep research (#124), and the ones that start again by themselves. */
 export class ResearchDesk {
   private uses = new Map<AgentProvider, { at: number; use: Promise<PlanUse | null> }>();
@@ -101,7 +104,9 @@ export class ResearchDesk {
       (research) => {
         // Pressed twice, or given up while the use was being read.
         if (research.phase !== "plan") throw new UserError("error.researchStarted");
-        return { ...startedResearch(research, plan, this.now().toISOString()), ...(use ? { usedAtStart: use } : {}) };
+        // The plan as it is now: the user may have changed it on the card since.
+        const started = startedResearch(research, research.plan ?? plan, this.now().toISOString());
+        return { ...started, ...(use ? { usedAtStart: use } : {}) };
       },
       change,
     );
@@ -129,16 +134,17 @@ export class ResearchDesk {
         research: autoResearch(task.research, action === "auto"),
       }));
     if (action === "otherAi") await this.toOtherAi(taskId);
-    const note = action === "writeNow" ? WRAP_UP_NOTE : action === "widen" ? WIDEN_NOTE : GO_ON_NOTE;
     const change = await runner.modelSettled(taskId);
-    return runner.runResearch(taskId, note, (research) => this.again(research, action), change);
+    const wrapUp = action === "writeNow" || reportOnly(this.deps.store.getTask(taskId)?.research);
+    const note = wrapUp ? WRAP_UP_NOTE : action === "widen" ? WIDEN_NOTE : GO_ON_NOTE;
+    return runner.runResearch(taskId, note, (research) => this.again(research, action, wrapUp), change);
   }
 
   /** The research as another run of it begins. */
-  private again(research: Research, action: ResearchAction): Research {
+  private again(research: Research, action: ResearchAction, wrapUp: boolean): Research {
     const { plan } = research;
     if (!plan || !research.startedAt) throw new UserError("error.researchNotStarted");
-    const on = goingOn({ ...research, phase: "running" }, action === "writeNow");
+    const on = goingOn({ ...research, phase: "running" }, wrapUp);
     const { retries: _retries, ...fresh } = on;
     return action === "filesOnly" ? { ...fresh, plan: { ...plan, web: false, files: true } } : fresh;
   }
@@ -162,9 +168,10 @@ export class ResearchDesk {
   tick(): void {
     for (const task of this.deps.store.listHeldResearch()) {
       if (!dueAgain(task, this.now(), this.deps.online()) || this.deps.runner.isRunning(task.id)) continue;
+      const wrapUp = reportOnly(task.research);
       try {
-        this.deps.runner.runResearch(task.id, GO_ON_NOTE, (research) => ({
-          ...goingOn(research),
+        this.deps.runner.runResearch(task.id, wrapUp ? WRAP_UP_NOTE : GO_ON_NOTE, (research) => ({
+          ...goingOn(research, wrapUp),
           retries: (research.retries ?? 0) + 1,
         }));
       } catch (err) {

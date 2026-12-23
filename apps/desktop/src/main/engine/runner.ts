@@ -839,9 +839,9 @@ export class TaskRunner {
   ): Task {
     const task = this.mayRunAgain(taskId);
     if (!task.research) throw new UserError("error.noResearch");
-    const saved = this.save({ ...task, research: change(task.research), updatedAt: this.now() });
+    this.save({ ...task, research: change(task.research), updatedAt: this.now() });
     this.launch(taskId, prompt, to);
-    return saved;
+    return this.mustGet(taskId);
   }
 
   /** Changes a deep research that isn't being worked on, such as its plan. Its place in Recent stays where it was. */

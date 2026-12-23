@@ -26,7 +26,7 @@ Se hai collegato sia ChatGPT sia Claude, puoi far finire il lavoro all'altra. Co
 - Ricorda che contano anche i lavori pianificati, le prove delle skill e le skill che fai scrivere all'AI.
 - Spegni i [lavori pianificati](jobs.md#manage) che non ti servono più.
 
-Tost Work mostra quanto hai usato solo nel piano di una [ricerca approfondita](research.md#plan). Per il resto lo trovi nel tuo account ChatGPT o Claude.
+Tost Work mostra quanto hai usato solo nella [ricerca approfondita](research.md#plan), nel piano e mentre lavora. Per il resto lo trovi nel tuo account ChatGPT o Claude.
 
 ## Altri messaggi simili {#credits}
 
