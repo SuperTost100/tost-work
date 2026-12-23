@@ -149,6 +149,39 @@ function bare(script: Script) {
 /** Codex's hook before a patch that changes `path`. */
 const update = (path: string) => step("apply_patch", { command: patch(`*** Update File: ${path}`, "@@", "-a", "+b") });
 
+it("says when commands run, whoever runs them, and where a moved file came from", async () => {
+  const { engine, run, seen } = setup(async (_input, emit) => {
+    // Codex asks the hook before each command, or the task stops.
+    await engine.gate("t1", step("Bash", { command: "ls" }, "/w", "c1"));
+    emit({ type: "tool.start", id: "c1", name: "command", input: { command: "ls" } });
+    await engine.gate("t1", step("Bash", { command: "ls" }, "/w", "s1"));
+    emit({ type: "tool.start", id: "s1", parentId: "a1", name: "command", input: { command: "ls" } });
+    emit({ type: "tool.start", id: "w1", name: "WebSearch", input: {} });
+    emit({ type: "tool.end", id: "w1" });
+    emit({ type: "tool.end", id: "s1", parentId: "a1", error: "exit 1" });
+    emit({ type: "tool.end", id: "c1" });
+    emit({
+      type: "file.change",
+      id: "f1",
+      status: "done",
+      path: "/w/old.txt",
+      movedTo: "/w/new.txt",
+      kind: "update",
+    });
+    return { text: "Done." };
+  });
+  const before = Date.now();
+  await run();
+  const commands = seen.filter((e) => e.type === "command");
+  expect(commands.map((e) => e.on)).toEqual([true, true, false, false]);
+  expect(commands.every((e) => e.at >= before && e.at <= Date.now())).toBe(true);
+  expect(seen).toContainEqual({
+    type: "file",
+    change: { path: "/w/new.txt", kind: "update", role: "made" },
+    from: "/w/old.txt",
+  });
+});
+
 describe("AgentEngine", () => {
   it("runs Codex at full in its sandbox, with the instructions, the tool server and the hook's address, and maps its events", async () => {
     const { inputs, seen, run, closed } = setup(async (_input, emit) => {

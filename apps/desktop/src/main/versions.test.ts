@@ -8,7 +8,7 @@ import { FakeEngine } from "./engine/fake";
 import { TaskRunner } from "./engine/runner";
 import { fileGuard } from "./guard";
 import { Store } from "./store/store";
-import { pastLimits, type Version, Versions, versionsIn } from "./versions";
+import { pastLimits, spaceOf, type Version, Versions, versionsIn } from "./versions";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 23, 12);
@@ -66,7 +66,7 @@ describe("versionsIn", () => {
     await writeFile(join(kept, "t1", `${NOW - DAY}-0123abcd-a.txt`), "12345");
     await writeFile(join(kept, "t1", "b.txt"), "123");
     await utimes(join(kept, "t1", "b.txt"), new Date(NOW - 5 * DAY), new Date(NOW - 5 * DAY));
-    expect((await versionsIn(kept)).map(({ taskId, at, size }) => ({ taskId, at, size }))).toEqual([
+    expect((await versionsIn(kept)).map((v) => ({ taskId: v.taskId, at: v.at, size: spaceOf([v]) }))).toEqual([
       { taskId: "t1", at: NOW - 5 * DAY, size: 3 },
       { taskId: "t1", at: NOW - DAY, size: 5 },
     ]);
@@ -87,7 +87,7 @@ describe("pastLimits", () => {
     taskId,
     path: `${days}`,
     at: NOW - days * DAY,
-    size,
+    parts: new Map([[`${taskId} ${days}`, size]]),
   });
   const none = () => false;
   const paths = (list: Version[]) => list.map((x) => x.path);
@@ -177,6 +177,7 @@ describe("the clean-up of earlier versions", () => {
     const task = await taskWith({}, [120]);
     const all = versions({
       runner: {
+        isRunning: (id) => runner.isRunning(id),
         keepsVersions: (t) => runner.keepsVersions(t),
         versionsGoing: (id, names) => {
           store.saveTask({ ...saved(task), status: "running" });

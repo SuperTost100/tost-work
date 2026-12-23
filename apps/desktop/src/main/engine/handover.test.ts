@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Message, Task } from "../../shared/model";
 import { ENTRY_MAX, handoverPrompt, RECORD_MAX } from "./handover";
-import { RESUME_HANDED, withFiles } from "./runner";
+import { FOLDER_RESTORED_NOTE, RESUME_HANDED, withFiles } from "./runner";
 
 const user = (text: string, over: Partial<Message> = {}): Message => ({
   from: "user",
@@ -142,6 +142,13 @@ describe("what the AI that takes a task over reads", () => {
     expect(after).toBe("What to act on now:\n\nThanks");
     // The id is new each time, so nothing already written can hold it.
     expect(parts(handoverPrompt(task([user("Read the page"), agent(forged)]), "Thanks")).id).not.toBe(id);
+  });
+
+  it("keeps the note about a folder put back with the new message, which it gives once", () => {
+    const messages = [user("Write a proposal"), agent("Done."), user("Try another way", { followUp: true })];
+    const { record, after } = parts(handoverPrompt(task(messages), `${FOLDER_RESTORED_NOTE()}\n\nTry another way`));
+    expect(record).not.toContain("Try another way");
+    expect(after).toBe(`What to act on now:\n\n${FOLDER_RESTORED_NOTE()}\n\nTry another way`);
   });
 
   it("asks to finish the last request when the app closed during it", () => {
