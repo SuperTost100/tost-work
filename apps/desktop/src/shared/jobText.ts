@@ -44,7 +44,8 @@ function ordinal(n: number): string {
 
 const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const daysBetween = (a: Date, b: Date) => Math.round((midnight(b).getTime() - midnight(a).getTime()) / 86_400_000);
-const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+/** A time as the whole app writes it: "14:32". */
+export const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
 /** A run time as near as it reads best: "oggi 09:00", "domani 09:00", "gio 09:00", "lun 2 nov 08:00". */
 export function whenText(lang: Language, when: Date, now: Date): string {

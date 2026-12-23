@@ -83,13 +83,19 @@ export function fewerQuestionsNote(on: boolean): string {
     : 'Note from Tost Work: the user turned off "Ask fewer questions". From this message on, ask them as rule 4 says when real choices are open.';
 }
 
-/** The instruction files a project's folder can have for AI tools, in the order they're passed on. */
 /** The built-in guides the Office part names, by folder name. */
 export const GUIDES = ["word", "excel", "powerpoint", "pdf", "email"] as const;
 
+/** The instruction files a project's folder can have for AI tools, in the order they're passed on. */
 export const FOLDER_FILES = ["CLAUDE.md", "AGENTS.md"] as const;
 /** The most of each file that's passed on: 32 KiB, Codex's own default for its project file. */
 export const FOLDER_FILE_MAX = 32 * 1024;
+
+/** The most of a chosen skill's text that comes with the instructions: 32 KiB, as for the folder's files. */
+const SKILL_TEXT_MAX = 32 * 1024;
+
+/** What the AI is told of a skill the user chose. */
+type ToldSkill = Pick<Skill, "title" | "folder"> & Partial<Pick<Skill, "steps">>;
 
 /** One of the folder's instruction files, as it's passed on. `cut` when only its first FOLDER_FILE_MAX bytes are. */
 export interface FolderFile {
@@ -152,15 +158,22 @@ function onlyPointsTo(text: string, other: string): boolean {
  * Only the folder itself is read, not the folders above or inside it, and a link is followed only to a file inside it. A file that's empty, says the same as the one
  * before it, or only imports the other one (a CLAUDE.md holding `@AGENTS.md`) is left out. Each is passed on up to
  * FOLDER_FILE_MAX bytes. A file that can't be read is left out and written to the task's log, and the task still runs.
+ * `whole` is false when the disk gave an error for one, so what's here may not be all there is. A link that leads out of
+ * the folder isn't one of those: it's never read, so nothing is missing.
  * shortcut: Claude Code also follows the imports (`@docs/style.md`) inside a CLAUDE.md; they're passed on as written,
  * not followed. Follow them if people rely on it.
  */
-export async function folderInstructions(folder: string, log: TaskLog): Promise<FolderFile[]> {
+export async function folderInstructions(
+  folder: string,
+  log: TaskLog,
+): Promise<{ files: FolderFile[]; whole: boolean }> {
   const read: FolderFile[] = [];
+  let whole = true;
   for (const name of FOLDER_FILES) {
     const path = join(folder, name);
     const start = await readStart(folder, path, FOLDER_FILE_MAX).catch((err: unknown) => {
       log.write({ type: "instructions.unreadable", path, error: err instanceof Error ? err.message : String(err) });
+      if ((err as NodeJS.ErrnoException).code) whole = false;
       return null;
     });
     if (start?.text.trim()) read.push({ name, ...start });
@@ -176,7 +189,7 @@ export async function folderInstructions(folder: string, log: TaskLog): Promise<
       type: "instructions.folder",
       files: read.map((f) => ({ name: f.name, cut: f.cut, passed: kept.includes(f) })),
     });
-  return kept;
+  return { files: kept, whole };
 }
 
 /** The folder's instruction files as the AI gets them, under the words from instructions.md. */
@@ -196,6 +209,47 @@ function folderPart(files: FolderFile[]): string {
       ].join("\n"),
     ),
   ].join("\n\n");
+}
+
+/** The user's own instructions for the project: the folder's files, then the ones written in Tost Work. */
+export const projectPart = (project: Pick<Project, "instructions"> | null, folderFiles: FolderFile[]): string =>
+  [
+    ...(folderFiles.length ? [folderPart(folderFiles)] : []),
+    ...(project?.instructions.trim() ? [`The project's instructions:\n${project.instructions.trim()}`] : []),
+  ].join("\n\n");
+
+/**
+ * What a follow-up adds when the project's own instructions changed since the conversation was told them, because a
+ * resumed conversation keeps the ones it began with. `part` is what projectPart gives now.
+ */
+export const projectNote = (part: string): string =>
+  part
+    ? `Note from Tost Work: the user changed the project's instructions. From this message on these apply, in place of the earlier ones.\n${part}`
+    : "Note from Tost Work: the user removed the project's instructions. From this message on the earlier ones no longer apply.";
+
+/**
+ * The skill the user chose, with its text, because an AI told only to read the file sometimes doesn't, the fast models
+ * above all. A skill with no text, or with more than SKILL_TEXT_MAX of it, is left for the AI to read.
+ */
+function chosenPart({ title, folder, steps = "" }: ToldSkill): string {
+  const file = join(folder, "SKILL.md");
+  const text = steps.trim();
+  const whole = text !== "" && Buffer.byteLength(text) <= SKILL_TEXT_MAX;
+  const follow = whole
+    ? `Its text is below, as it is in ${file}, and any other file it names is in the same folder. Follow it`
+    : `Read ${file} before you go on and follow it`;
+  const part = fill(PART["The skill the user chose"], { title, follow });
+  return whole ? `${part}\n\n<skill>\n${text}\n</skill>` : part;
+}
+
+/**
+ * What a follow-up adds when the skill the user chose isn't the one its conversation was told to follow, because a
+ * resumed conversation keeps the instructions it began with. Null when the user gave the choice back to the AI.
+ */
+export function chosenSkillNote(skill: ToldSkill | null): string {
+  return skill
+    ? `Note from Tost Work: from this message on, this applies, in place of any skill the user chose before.\n${chosenPart(skill)}`
+    : "Note from Tost Work: the user gave the choice of skill back to you. From this message on you don't have to follow the one they had chosen: use the skills that fit the work.";
 }
 
 /**
@@ -226,7 +280,7 @@ export function movedNote(moved: NonNullable<Task["moved"]>, project: Project, f
  * `folderFiles` are the project folder's CLAUDE.md and AGENTS.md (folderInstructions), which come after Tost Work's own
  * parts, below its rules, and before the project's instructions. `documents.off` names the guides switched off in the
  * task's project, by folder name, which the AI is told to leave out. The skill marked `chosen` is the one the user
- * chose for the task, which the AI is told to read first and follow. `fewerQuestions` is the switch in Settings; a trial
+ * chose for the task, whose text comes with it and which the AI is told to follow. `fewerQuestions` is the switch in Settings; a trial
  * asks nothing anyway, so it's left out there.
  */
 export function instructionsFor(
@@ -235,7 +289,7 @@ export function instructionsFor(
   language: "en" | "it",
   documents: { skills: string; off?: string[] } | null = null,
   user: { name: string; work: string; notes: string } = { name: "", work: "", notes: "" },
-  skills: (Pick<Skill, "title" | "description" | "folder"> & { chosen?: boolean })[] = [],
+  skills: (Pick<Skill, "description"> & ToldSkill & { chosen?: boolean })[] = [],
   job: Pick<Job, "title" | "output"> | null = null,
   platform: string = process.platform,
   saved: string[] = [],
@@ -288,8 +342,7 @@ export function instructionsFor(
       ].join("\n"),
     );
   const chosen = skills.find((s) => s.chosen);
-  if (chosen)
-    parts.push(fill(PART["The skill the user chose"], { title: chosen.title, file: join(chosen.folder, "SKILL.md") }));
+  if (chosen) parts.push(chosenPart(chosen));
   if (trial) parts.push(fill(PART["A skill's trial"], {}));
   if (job) {
     // The computer's own date, as the user reads it, not UTC's, which is a day off around midnight.
@@ -305,8 +358,8 @@ export function instructionsFor(
       }),
     );
   }
-  if (folderFiles.length) parts.push(folderPart(folderFiles));
-  if (project?.instructions.trim()) parts.push(`The project's instructions:\n${project.instructions.trim()}`);
+  const ofProject = projectPart(project, folderFiles);
+  if (ofProject) parts.push(ofProject);
   if (task.attachments.length)
     parts.push(`Files the user attached:\n${task.attachments.map((p) => `- ${p}`).join("\n")}`);
   return parts.join("\n\n");

@@ -87,6 +87,13 @@ const climbs = (path: string) => /(?:^|\/)\.\.(?:\/|$)/.test(path);
 export const wholePath = (path: string, folder: string): string =>
   path.startsWith("./") ? root(folder) + path.slice(2) : path;
 
+/** The files the user pointed to in a task's messages, each once, by their whole paths. */
+export const pointedIn = (messages: { from: string; text: string }[], folder: string): string[] => [
+  ...new Set(
+    messages.flatMap((m) => (m.from === "user" ? mentionsIn(m.text).map((path) => wholePath(path, folder)) : [])),
+  ),
+];
+
 /**
  * The message as the task keeps it and the AI reads it: a file in the task's folder by its path from there, any other
  * by its whole path. `moved` are the files that went somewhere else with this message, as the originals of a quick edit

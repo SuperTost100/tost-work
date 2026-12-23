@@ -15,13 +15,27 @@
   wait here until the release bumps the version.
 -->
 
+## 0.2.2-dev
+
+### en
+
+- **Make a skill from a task:** when a task is done, "New skill" beside it has the AI write a skill from your request, your corrections and your answers. The AI is told to leave out names, prices and dates, and the lines that come from your corrections and answers are marked. If you already have a similar skill, you can add the new rules to that one.
+- **"/" and "@" in the task box:** type "/" to choose a skill or an action, and "@" to point the AI to a file in the project's folder.
+- **Keyboard shortcuts:** they now have a card of their own, in the Help menu and in Settings, which lists them by where they work. ⌘/ on a Mac or Ctrl+/ on Windows and Linux opens and closes it. If your keyboard has "/" on Shift+7, press Shift too. Ctrl and + now makes the text bigger on Italian keyboards as well.
+
+### it
+
+- **Una skill da un'attività:** quando un'attività è finita, «Nuova skill» accanto fa scrivere all'AI una skill a partire dalla tua richiesta, dalle tue correzioni e dalle tue risposte. L'AI ha l'istruzione di lasciare fuori nomi, prezzi e date, e le righe che vengono dalle tue correzioni e dalle tue risposte sono segnate. Se hai già una skill simile, puoi aggiungere a quella le regole nuove.
+- **«/» e «@» nella casella dell'attività:** digita «/» per scegliere una skill o un'azione, e «@» per indicare all'AI un file della cartella del progetto.
+- **Scorciatoie da tastiera:** hanno ora una scheda tutta loro, nel menu Aiuto e nelle Impostazioni, che le elenca in base a dove funzionano. Si apre e si chiude con ⌘/ su Mac o Ctrl+/ su Windows e Linux. Se sulla tua tastiera «/» è Maiusc+7, premi anche Maiusc. Inoltre Ctrl e + ora ingrandisce il testo anche sulle tastiere italiane.
+
 ## 0.2.1-dev
 
 ### en
 
 - **Another AI in the same task:** the model in a started task can now be one from the other AI too. It counts from your next message: the new AI reads the conversation and the files in the folder, and the task says from where it answers.
 - **A quick edit becomes a project's task:** "Move to a project", at the top of a quick edit and in its menu, puts its files in the project's folder and carries on the conversation there. A card first shows what goes in, under which name, and what stays. Nothing already in the project is replaced.
-- **Restore the whole folder:** under a project task's files, "The whole folder" puts back everything the AI changed or deleted since your last message, and moves what it made to the Trash. The files you changed yourself stay as they are, and you can undo the restore.
+- **Restore the whole folder:** under a project task's files, "The whole folder" puts back everything the AI changed or deleted since your last message, and moves what it made to the Trash (the Recycle Bin on Windows). The files you changed yourself stay as they are, and you can undo the restore.
 - **Ask fewer questions:** a switch in the new Settings page, Tasks and files. The AI asks only what it can't decide by itself, and when the work is done it tells you what it chose and why. The cards that ask before a file is replaced or deleted stay.
 - **Space for earlier versions of files:** the same page shows how much space they take, for how long to keep them and how much space they may use, with "Free up space…" to remove them at once. The versions of a task that is working, waiting for you or still to check always stay.
 - **Smaller changes:** a skill's trial that ends without its list of decisions now asks the AI for it once more. A task on an AI you haven't signed in to says so, instead of saying that the sign-in has expired. The AI answers in the language you write in, also when your profile is in another one.

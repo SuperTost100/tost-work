@@ -155,6 +155,69 @@ describe("where the page stops when a task finishes", () => {
   });
 });
 
+describe("where a finished task opens", () => {
+  it.each([
+    ["scrolls up", (page: HTMLElement) => fireEvent.wheel(page, { deltaY: -200 })],
+    ["picks a file in the side panel", () => fireEvent.click(screen.getByRole("button", { name: "a.docx" }))],
+  ])("keeps to its end while the preview loads, until the user %s, and shows what they send", async (_what, leave) => {
+    // jsdom lays nothing out, so the page's height, and its growing, are told by hand.
+    let height = 2000;
+    const tall = vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(() => height);
+    const grown = new Set<() => void>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private told: () => void) {}
+        observe() {
+          grown.add(this.told);
+        }
+        unobserve() {}
+        disconnect() {
+          grown.delete(this.told);
+        }
+      },
+    );
+    const grow = (to: number) => {
+      height = to;
+      return act(async () => [...grown].forEach((told) => void told()));
+    };
+    try {
+      const api = createMemoryApi();
+      const folder = "/home/giulia/Proposals";
+      const project = await api.projects.create({ name: "Proposals", folder });
+      const { id } = await api.tasks.start({ brief: "Write a proposal", projectId: project.id, attachments: [] });
+      await api.tasks.answer(id, ["The client"]);
+      for (const name of ["a.docx", "b.docx"])
+        api.emit(id, { type: "file", change: { path: `${folder}/${name}`, kind: "add", role: "made" } });
+      // The window hears that the next message is being worked on, and nothing after it.
+      const listen = api.tasks.onChange;
+      api.tasks.onChange = (l) => listen((t) => t.messages.at(-1)?.from === "user" && l(t));
+      const { container } = render(<App userName="Giulia" api={api} />);
+      const [row] = await screen.findAllByRole("button", { name: /^Write a proposal/ });
+      await act(async () => void fireEvent.click(row as HTMLElement));
+      const page = container.querySelector(".mid > .scroll") as HTMLElement;
+      expect(page.scrollTop).toBe(2000);
+      // The page gets shorter as the preview loads, which moves it, and the scroll is told once it has grown again.
+      height = 2500;
+      page.scrollTop = 1971;
+      fireEvent.scroll(page);
+      await grow(3000);
+      expect(page.scrollTop).toBe(3000);
+      await act(async () => void leave(page));
+      page.scrollTop = 900;
+      fireEvent.scroll(page);
+      await grow(3400);
+      expect(page.scrollTop).toBe(900);
+      await write((await screen.findAllByRole("textbox")).at(-1) as HTMLElement, "Shorter");
+      await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Send" })));
+      expect(page.scrollTop).toBe(3400);
+    } finally {
+      vi.unstubAllGlobals();
+      tall.mockRestore();
+    }
+  });
+});
+
 describe("attaching files after the first message", () => {
   it("sends files with the answers and with a follow-up, and shows them under each", async () => {
     const api = createMemoryApi();

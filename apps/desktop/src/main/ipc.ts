@@ -11,6 +11,7 @@ import {
   type MenuItemConstructorOptions,
   type OpenDialogOptions,
   shell,
+  type WebContents,
 } from "electron";
 import {
   IPC,
@@ -35,10 +36,14 @@ import {
   mergeSettings,
   type Project,
   type Settings,
+  type SkillDraft,
+  sectionOn,
+  skillOn,
 } from "../shared/model";
 import { choiceOf, type RunsOn } from "../shared/modelChoice";
 import { removalText } from "../shared/projectText";
-import { DESCRIBE_MAX, SKILL_FILES_MAX, TRIAL_ASK_MAX, TRIAL_FILES_MAX } from "../shared/skillAi";
+import { DESCRIBE_MAX, SKILL_FILES_MAX, TRIAL_ASK_MAX, TRIAL_FILES_MAX, type WritingProgress } from "../shared/skillAi";
+import { KEEP_MAX, skillFrom } from "../shared/skillFromTask";
 import { type MenuItem, taskMenuItems } from "../shared/taskMenu";
 import type { Accounts } from "./accounts";
 import { appIpc } from "./appPage";
@@ -52,6 +57,7 @@ import {
   type Conflict,
   copyInto,
   describe,
+  filesGiven,
   readablePath,
   removeCopies,
   runsWhenOpened,
@@ -86,6 +92,11 @@ import {
   text,
 } from "./validate";
 import type { Versions } from "./versions";
+
+/** The most text one field of a skill can have, for a skill that wasn't written in the editor. */
+const SKILL_TEXT_MAX = 1_000_000;
+/** The most messages a draft's lines can come from. */
+const SOURCES_MAX = 1000;
 
 /** How much of the events log a problem report carries, so the bug form's link stays under GitHub's limit. */
 const EVENTS_IN_REPORT = 3000;
@@ -452,7 +463,8 @@ export function registerIpc(
   handle(IPC.tasksMenu, (_e, id: unknown) => {
     const task = taskOf(id);
     const log = store.getSettings().debug && debug.hasTask(task.id);
-    return popup(taskMenuItems(task, !runner.isRunning(task.id), t, log, store.listProjects()));
+    const skill = sectionOn(store.getSettings(), "skills") ? skillFrom(task) : "none";
+    return popup(taskMenuItems(task, !runner.isRunning(task.id), t, log, store.listProjects(), skill));
   });
   handle(IPC.tasksRename, (_e, id: unknown, title: unknown) =>
     runner.rename(text(id, "id", 100), text(title, "title", 200)),
@@ -636,11 +648,15 @@ export function registerIpc(
     if (!Array.isArray(ids) || ids.length === 0) throw new Error("A skill is kept in at least one project");
     return ids.map((id) => projectOf(id).id);
   };
-  const draft = (value: unknown) => {
+  /** A skill's fields within the editor's limits. `base` is the saved skill, whose own longer text may stay. */
+  const draft = (value: unknown, base?: SkillDraft | null) => {
     const d = (value ?? {}) as Record<string, unknown>;
     const title = text(d.title, "title", 200).trim();
     if (!title) throw new UserError("error.skillName");
-    return { title, description: text(d.description, "description", 1024), steps: text(d.steps, "steps", BRIEF_MAX) };
+    const long = Math.max(1024, base?.description.length ?? 0);
+    // A long skill still has room for the new lines.
+    const steps = Math.max(BRIEF_MAX, base ? base.steps.length + BRIEF_MAX : 0);
+    return { title, description: text(d.description, "description", long), steps: text(d.steps, "steps", steps) };
   };
   handle(IPC.jobsList, () => jobs.list());
   handle(IPC.jobsCreate, (_e, draft: unknown) => jobs.create(jobDraft(draft)));
@@ -660,11 +676,12 @@ export function registerIpc(
     ),
   );
   handle(IPC.skillsCreate, (_e, title: unknown, more: unknown) => {
-    const { only, files, ...rest } = (more ?? {}) as Record<string, unknown>;
+    const { only, files, task, ...rest } = (more ?? {}) as Record<string, unknown>;
     const { title: name, description, steps } = draft({ description: "", steps: "", ...rest, title });
     return skills.create(name, description, steps, {
       only: only == null ? [] : projectsOf(only),
       files: paths(files, "files", SKILL_FILES_MAX),
+      ...(task == null ? {} : { task: text(task, "task", 100) }),
     });
   });
   // What the user hasn't saved in Skills, kept while the app runs so closing the window doesn't lose it. It's the window's
@@ -683,9 +700,23 @@ export function registerIpc(
   handle(IPC.skillsKeepIn, (_e, id: unknown, projectIds: unknown) =>
     skills.keepIn(skillId(id), projectIds == null ? null : projectsOf(projectIds)),
   );
-  handle(IPC.skillsSave, (_e, id: unknown, value: unknown, note: unknown) =>
-    skills.save(skillId(id), draft(value), note == null ? "" : text(note, "note", 200)),
-  );
+  /** A skill's text as it is, which may be longer than the editor takes when the skill was made elsewhere. */
+  const asItIs = (value: unknown): SkillDraft => {
+    const d = (value ?? {}) as Record<string, unknown>;
+    const field = (name: "title" | "description" | "steps") => text(d[name], name, SKILL_TEXT_MAX);
+    return { title: field("title"), description: field("description"), steps: field("steps") };
+  };
+  handle(IPC.skillsSave, (_e, id: unknown, value: unknown, note: unknown, update: unknown) => {
+    const from = update as { task?: unknown; base?: unknown } | null | undefined;
+    const base = from == null ? null : asItIs(from.base);
+    return skills.save(
+      skillId(id),
+      // The AI's changes to a skill made elsewhere can be saved as long as they leave its longer text as it was.
+      draft(value, base),
+      note == null ? "" : text(note, "note", 200),
+      from == null || !base ? undefined : { task: text(from.task, "task", 100), base },
+    );
+  });
   handle(IPC.skillsDuplicate, (_e, id: unknown) =>
     skills.duplicate(skillId(id), (title) => t("skills.copyOf", { title }), guideInLanguage),
   );
@@ -764,20 +795,49 @@ export function registerIpc(
     skillId(id);
     return skillMenu();
   });
+  const progressTo = (sender: WebContents, id: string) => (progress: WritingProgress) => {
+    if (!sender.isDestroyed()) sender.send(IPC.skillsWriting, id, progress);
+  };
   // A skill written by the AI goes to the window that asked, field by field, and is never saved here.
   handle(IPC.skillsWrite, (e, runId: unknown, description: unknown, pick: unknown) => {
     const id = text(runId, "runId", 100);
     const words = text(description, "description", DESCRIBE_MAX).trim();
     if (!words) throw new UserError("error.describeFirst");
-    return writer.write(
+    return writer.write(id, words, pickInput({ pick }), progressTo(e.sender, id), e.sender);
+  });
+  // A skill from a finished task (#165). The AI gets a copy of what the store has: the task isn't touched, and a delete
+  // meanwhile takes nothing from the writing.
+  handle(IPC.skillsWriteFromTask, async (e, runId: unknown, taskId: unknown, keep: unknown) => {
+    const id = text(runId, "runId", 100);
+    const words = text(keep, "keep", KEEP_MAX).trim();
+    const task = store.getTask(text(taskId, "taskId", 100));
+    if (!task) throw new UserError("error.taskGoneForSkill");
+    if (skillFrom(task) !== "ready") throw new UserError("error.taskNotReady");
+    const written = await writer.fromTask(
       id,
-      words,
-      pickInput({ pick }),
-      (progress) => {
-        if (!e.sender.isDestroyed()) e.sender.send(IPC.skillsWriting, id, progress);
+      {
+        task,
+        keep: words,
+        // The ones on in the task's project: an update to a skill no such task reads would do nothing.
+        skills: async () =>
+          livePlaces(await skills.list(), new Set(store.listProjects().map((p) => p.id))).filter((s) =>
+            skillOn(s, task.projectId),
+          ),
       },
+      progressTo(e.sender, id),
       e.sender,
     );
+    return written && { ...written, files: (await filesGiven(task)).slice(0, TRIAL_FILES_MAX) };
+  });
+  handle(IPC.skillsWriteUpdate, (e, runId: unknown, input: unknown) => {
+    const id = text(runId, "runId", 100);
+    const i = (input ?? {}) as Record<string, unknown>;
+    const ids = (Array.isArray(i.ids) ? i.ids : []).slice(0, SOURCES_MAX).map((m) => text(m, "id", 20));
+    const skill = asItIs(i.skill);
+    const from = asItIs(i.draft);
+    // The task may be gone: the draft has all the AI needs.
+    const task = store.getTask(text(i.taskId, "taskId", 100)) ?? null;
+    return writer.update(id, { task, skill, draft: from, ids }, progressTo(e.sender, id), e.sender);
   });
   handle(IPC.skillsStopWriting, (_e, runId: unknown) => writer.stop(text(runId, "runId", 100)));
   // A trial of a skill's draft (#162) runs on copies in a folder of its own, and is never saved as a task.
