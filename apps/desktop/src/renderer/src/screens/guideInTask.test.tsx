@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
 import { textOf, write } from "@/testing";
@@ -80,6 +80,20 @@ describe("an answer from the app's guide", () => {
     const row = screen.getByText("Quote.docx", { selector: ".fileline .nm" }).closest(".fileline");
     expect(row?.classList.contains("spot")).toBe(true);
     expect(document.activeElement).toBe(row);
+  });
+
+  it("brings a place in the conversation to the middle, clear of the message box", async () => {
+    const moved = vi.fn();
+    Element.prototype.scrollIntoView = moved;
+    try {
+      await opened(["review"], {}, (api, id) =>
+        api.emit(id, { type: "review", review: { asked: [{ text: "A proposal" }], decided: [], checkYourself: [] } }),
+      );
+      await click("Show me where");
+      expect(moved).toHaveBeenCalledWith(expect.objectContaining({ block: "center" }));
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
   });
 
   it("offers no place for an article about another screen", async () => {

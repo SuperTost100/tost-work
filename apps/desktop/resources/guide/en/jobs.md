@@ -6,7 +6,7 @@ A job is a task that runs by itself: every Monday, every morning, on the 1st of 
 
 1. **Press New job**
 
-   It's at the top right of **Jobs**. You need at least one project, because a job works in a project's folder.
+   It's at the top right of **Jobs**. You need at least one project, because a job works in a project's folder. **Next** takes you from one step to the other.
 
 2. **What**
 

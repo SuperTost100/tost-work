@@ -736,8 +736,10 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
   };
 
   // Never over a dialog that waits for an answer. The search doesn't, so it gives way.
+  const waits = () =>
+    document.querySelector(':is([role="dialog"], [role="alertdialog"]):not(.search-dlg, .shortcuts)') !== null;
   const openShortcuts = () => {
-    if (document.querySelector(':is([role="dialog"], [role="alertdialog"]):not(.search-dlg)')) return;
+    if (waits()) return;
     setSearchOpen(false);
     setShortcutsOpen(true);
   };
@@ -755,6 +757,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     } else if (action === "new-project") setDialogOpen(true);
     else if (action === "settings") setRoute({ name: "settings" });
     else if (action === "guide") {
+      if (waits()) return;
       setSearchOpen(false);
       setRoute((r) => (r.name === "guide" ? r : { name: "guide" }));
     } else if (action === "about") setRoute({ name: "about", page: "home" });

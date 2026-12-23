@@ -8253,6 +8253,9 @@ progress.upbar::-webkit-progress-value {
   line-height: 1.5;
   text-wrap: pretty;
 }
+.gart .lede + p {
+  margin-top: 18px;
+}
 .gart h2 {
   margin: 38px 0 10px;
   font-size: 20px;

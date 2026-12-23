@@ -40,6 +40,14 @@ describe("the guide's page", () => {
     expect(document.activeElement).toBe(await title("Guide"));
   });
 
+  it("doesn't open behind a dialog that waits for an answer", async () => {
+    await openApp();
+    await press("new-project");
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    await press("guide");
+    expect(screen.queryByRole("navigation", { name: "Articles of the guide" })).toBeNull();
+  });
+
   it("is in Italian for an Italian user", async () => {
     await openGuide("beginner", "it");
     fireEvent.click(

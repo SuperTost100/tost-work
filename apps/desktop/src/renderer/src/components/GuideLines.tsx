@@ -65,7 +65,9 @@ export function FromGuide({ ids }: { ids: string[] }) {
     if (!place) return;
     ring.current();
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    place.scrollIntoView?.({ block: "nearest", behavior: still ? "auto" : "smooth" });
+    // In the conversation the message box covers the bottom of the page, where "nearest" would leave the place.
+    const block = place.closest(".side-col") ? "nearest" : "center";
+    place.scrollIntoView?.({ block, behavior: still ? "auto" : "smooth" });
     place.classList.add("spot");
     // The keyboard and a screen reader go there too. A row that is a button takes the focus as it is.
     if (place.tabIndex < 0) place.tabIndex = -1;
@@ -88,10 +90,13 @@ export function FromGuide({ ids }: { ids: string[] }) {
       <span>{t(known.every(({ id }) => id === NEWS) ? "guide.source" : "guide.read")}</span>
       {known.map(({ id, title }, i) => (
         <Fragment key={id}>
-          {i > 0 && <span>{i === known.length - 1 ? t("guide.and") : ","}</span>}
-          <button type="button" className="glink" onClick={() => openGuide?.(id)}>
-            {title}
-          </button>
+          {i > 0 && i === known.length - 1 && <span>{t("guide.and")}</span>}
+          <span>
+            <button type="button" className="glink" onClick={() => openGuide?.(id)}>
+              {title}
+            </button>
+            {i < known.length - 2 && ","}
+          </span>
         </Fragment>
       ))}
       {placed && (

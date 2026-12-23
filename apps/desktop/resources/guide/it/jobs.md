@@ -6,7 +6,7 @@ Un lavoro è un'attività che parte da sola: ogni lunedì, ogni mattina, il prim
 
 1. **Premi Nuovo lavoro**
 
-   È in alto a destra in **Lavori pianificati**. Serve almeno un progetto, perché un lavoro lavora nella cartella di un progetto.
+   È in alto a destra in **Lavori pianificati**. Serve almeno un progetto, perché un lavoro lavora nella cartella di un progetto. Da un passo all'altro vai con **Avanti**.
 
 2. **Cosa**
 

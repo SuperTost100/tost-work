@@ -62,7 +62,7 @@ export function Guide({
   const article = id ? guideArticle(lang, id, system) : null;
 
   // ----- The article: a new one starts at its title or its heading, with the focus there. Back from another section,
-  // it's as far down as it was, and the focus stays where it is.
+  // it's as far down as it was, with the focus at the title too, so the keyboard works from there.
   const page = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
@@ -71,8 +71,7 @@ export function Guide({
     if (!box || spot.visit < 0) return;
     if (scroll.current !== null) {
       box.scrollTop = scroll.current;
-      // The button that led back here may be gone, as in the message that a place leaves behind.
-      if (document.activeElement === document.body) title.current?.focus({ preventScroll: true });
+      title.current?.focus({ preventScroll: true });
       return;
     }
     const heading = spot.at ? document.getElementById(headingId(spot.at)) : null;

@@ -56,8 +56,8 @@
             "en": "Make a project from a folder"
           },
           "find": {
-            "it": "progetto cartella nuovo cliente",
-            "en": "project folder new client"
+            "it": "progetto cartella nuovo cliente eliminare togliere cancellare",
+            "en": "project folder new client delete remove"
           }
         },
         {

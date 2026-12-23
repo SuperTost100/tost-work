@@ -117,6 +117,14 @@ describe("searchGuide", () => {
   ];
   const ids = (query: string) => searchGuide(list, query).map((h) => h.id);
 
+  it("reads a question by the words that matter in it", () => {
+    expect(ids("come faccio a creare una skill")).toEqual(["skill"]);
+    expect(guideWords("how do I make a skill?")).toEqual(["make", "skil"]);
+    // Alone they're still words, so the list doesn't stay as it was while a question is being typed.
+    expect(guideWords("come")).toEqual(["come"]);
+    expect(guideWords("refuso")).toEqual(["refus"]);
+  });
+
   it("finds every word, whatever the accents and the ending, titles first", () => {
     expect(ids("ripristino")).toEqual(["restore"]);
     expect(ids("COSI")).toEqual(["skill"]);

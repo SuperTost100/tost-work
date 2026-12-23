@@ -339,16 +339,30 @@ export function guideTexts(article: GuideArticle, key: (combo: string) => string
   return [plainText(article.lede, key), ...article.blocks.flatMap(of)].filter(Boolean);
 }
 
+/** The words that only hold a question together, folded, in both languages: "come faccio a creare una skill". */
+const FILLERS = new Set(
+  `come cosa dove quando perche faccio fare fa si puo posso devo voglio vorrei il lo la gli le un uno una di del dello
+  della dei degli delle dell al allo alla ai agli alle all da dal dalla in nel nella nell con su sul sulla per che mi ho
+  ha e ed mio mia how what where when why do does can could should want to the an of in on at for with from my is are it
+  and`.split(/\s+/),
+);
+
+/** A word without its ending: "ripristinare" also finds "Ripristina" and "ripristino", and "refuso" finds "refusi". */
+const stem = (w: string): string =>
+  w.length >= 7 ? w.slice(0, Math.max(5, w.length - 3)) : w.length >= 5 ? w.slice(0, -1) : w;
+
 /**
- * The words typed, folded and each cut to its stem when it's long, so "ripristinare" also finds "Ripristina" and
- * "ripristino". A letter on its own says nothing, while a sign does: "@" finds the article about it.
+ * The words typed, folded and without their endings. The ones that only hold a question together are left out, unless
+ * there's nothing else. A letter on its own says nothing, while a sign does: "@" finds the article about it.
  */
-export const guideWords = (query: string): string[] =>
-  fold(query)
+export const guideWords = (query: string): string[] => {
+  const words = fold(query)
     .split(/\s+/)
     .flatMap((w) => w.match(/[\p{L}\p{N}]+/gu) ?? (w ? [w] : []))
-    .filter((w) => w.length > 1 || !/[\p{L}\p{N}]/u.test(w))
-    .map((w) => (w.length >= 7 ? w.slice(0, Math.max(5, w.length - 3)) : w));
+    .filter((w) => w.length > 1 || !/[\p{L}\p{N}]/u.test(w));
+  const telling = words.filter((w) => !FILLERS.has(w));
+  return (telling.length ? telling : words).map(stem);
+};
 
 export interface GuideHit {
   id: string;
