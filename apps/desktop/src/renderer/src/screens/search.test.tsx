@@ -32,7 +32,7 @@ const type = async (text: string, inDialog = true) => {
   const field = await waitFor(
     () => {
       const found = screen
-        .getAllByRole("combobox", { name: "Search tasks and projects" })
+        .getAllByRole("combobox", { name: "Search tasks, projects and the guide" })
         .find((f) => f.closest(inDialog ? ".search-dlg" : "aside.side"));
       if (!found) throw new Error(`No search field in the ${inDialog ? "dialog" : "sidebar"} yet`);
       return found;
@@ -126,7 +126,7 @@ describe("search", () => {
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Search" }));
     });
-    expect(screen.getByRole("combobox", { name: "Search tasks and projects" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Search tasks, projects and the guide" })).toBeTruthy();
   });
 
   it("opens and closes with Ctrl+K, finds projects, and says when nothing matches", async () => {

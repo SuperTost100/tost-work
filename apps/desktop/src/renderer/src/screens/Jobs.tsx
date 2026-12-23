@@ -1,5 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useContext, useEffect, useId, useRef, useState } from "react";
+import { GuideHelp } from "@/components/GuideHelp";
 import { Switch } from "@/components/Switch";
 import { TaskTag } from "@/components/TaskTag";
 import { useClaudeGate } from "@/components/Unconfined";
@@ -129,6 +130,7 @@ export function Jobs({
             <div className="jempty">
               <b>{t("jobs.empty")}</b>
               <p>{projects.length === 0 ? t("jobs.needProject") : t("jobs.emptyBody")}</p>
+              <GuideHelp on={projects.length === 0 ? "projects" : "jobs"} />
             </div>
           )}
           {/* Column names over the rows, which line up as a table does. Each cell also says what it is, for screen readers. */}

@@ -1,6 +1,7 @@
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { messageHtml, messagePlain } from "@/components/AgentMessage";
 import { type Attachments, Composer } from "@/components/Composer";
+import { GuideHelp } from "@/components/GuideHelp";
 import { TaskTag } from "@/components/TaskTag";
 import type { BoxOffers } from "@/lib/boxList";
 import { Icon } from "@/lib/Icon";
@@ -244,6 +245,7 @@ export function Project({
                 </span>
                 {/* Always in the page, so a screen reader hears the warning when it appears. */}
                 <span role="status">{folderGone && <span className="v gone">{t("project.folderMissing")}</span>}</span>
+                {folderGone && <GuideHelp on="folderGone" />}
               </span>
               {folderGone && (
                 <button type="button" className="act" onClick={onChooseFolder}>

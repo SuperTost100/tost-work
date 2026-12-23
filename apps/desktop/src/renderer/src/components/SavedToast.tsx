@@ -12,12 +12,17 @@ export const SAVED_TOAST_MS = 5000;
 export function SavedToast({
   text,
   action,
+  icon = "check",
+  stays = false,
   onOpen,
   onClose,
 }: {
   /** What was done, and the button's word. A task saved for later, and Open, when not given. */
   text?: string;
   action?: string;
+  icon?: string;
+  /** Whether it waits for the user instead of going after a few seconds. */
+  stays?: boolean;
   onOpen: () => void;
   onClose: () => void;
 }) {
@@ -50,6 +55,7 @@ export function SavedToast({
     }
   }, [onClose]);
   useEffect(() => {
+    if (stays) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // While the pointer or the focus is on it, it waits another round, so it never goes from under the user.
     const wait = () => {
@@ -57,7 +63,7 @@ export function SavedToast({
     };
     wait();
     return () => clearTimeout(timer);
-  }, [leave]);
+  }, [leave, stays]);
   useEffect(() => {
     // Before the page's own Escape, such as the one that closes the Board's side panel, so one press closes one thing.
     const onKey = (e: KeyboardEvent) => {
@@ -72,7 +78,7 @@ export function SavedToast({
   }, [leave]);
   return (
     <div className="toast saved" ref={box}>
-      <Icon name="check" />
+      <Icon name={icon} />
       <span className="grow">{text ?? t("saved.toast")}</span>
       <button type="button" className="btn" onClick={onOpen}>
         {action ?? t("saved.open")}

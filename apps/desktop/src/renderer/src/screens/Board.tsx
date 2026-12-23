@@ -13,6 +13,7 @@ import {
 import { messageHtml } from "@/components/AgentMessage";
 import { approvalTitle } from "@/components/Approval";
 import { FileLine, fileName, Thumb } from "@/components/FileLine";
+import { GuideHelp } from "@/components/GuideHelp";
 import { TaskTag } from "@/components/TaskTag";
 import { type RunOn, useClaudeGate } from "@/components/Unconfined";
 import { errorText } from "@/lib/errorText";
@@ -218,7 +219,13 @@ export function Board({
     );
 
   let body: ReactNode;
-  if (tasks.length === 0) body = <p className="board-empty t2">{t("board.emptyAll")}</p>;
+  if (tasks.length === 0)
+    body = (
+      <div className="board-empty t2">
+        <p>{t("board.emptyAll")}</p>
+        <GuideHelp on="board" />
+      </div>
+    );
   else if (view === "columns")
     body = (
       <Columns
