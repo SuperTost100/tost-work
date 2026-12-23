@@ -110,12 +110,12 @@ function setup(script: Script) {
   engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: (t) => closed.push(t) });
   const controller = new AbortController();
   const seen: EngineEvent[] = [];
-  const run = (t = task(), followUp: string | null = null) =>
+  const run = (t = task(), followUp: string | null = null, workdir = "/w") =>
     (async () => {
       for await (const e of engine.run({
         task: t,
         project: null,
-        workdir: "/w",
+        workdir,
         followUp,
         signal: controller.signal,
       })) {
@@ -407,8 +407,9 @@ describe("AgentEngine", () => {
 
   it("carries the Tost Work tools' questions, files and review into the task", async () => {
     const holder: { engine?: AgentEngine } = {};
-    // A reported file has to be there to be listed.
-    const made = join(await mkdtemp(join(tmpdir(), "tw-report-")), "a.docx");
+    // A reported file has to be there, in the task's folder, to be listed.
+    const work = await realpath(await mkdtemp(join(tmpdir(), "tw-report-")));
+    const made = join(work, "a.docx");
     await writeFile(made, "x");
     const { engine, seen, run } = setup(async () => {
       await holder.engine?.ask("t1", [{ text: "Which template?", options: ["A", "B"] }]);
@@ -417,7 +418,7 @@ describe("AgentEngine", () => {
       return { text: "" };
     });
     holder.engine = engine;
-    await run();
+    await run(task({ workdir: work }), null, work);
     expect(seen.slice(0, 3)).toMatchObject([
       { type: "question", question: { text: "Which template?" } },
       { type: "file", change: { path: made, role: "made" } },
@@ -461,6 +462,54 @@ describe("AgentEngine", () => {
     expect(errors[0]).toContain(`There is one at ${join(work, "a.txt")}.`);
     expect(errors[1]).toContain(`no file at ${join(work, "gone.docx")}`);
     expect(errors[1]).not.toContain("There is one");
+  });
+
+  it("takes a relative path from the task's folder, and refuses one that leads outside it", async () => {
+    const work = await realpath(await mkdtemp(join(tmpdir(), "tw-report-")));
+    const elsewhere = await realpath(await mkdtemp(join(tmpdir(), "tw-elsewhere-")));
+    await writeFile(join(work, "uno.txt"), "x");
+    await mkdir(join(work, "sub"));
+    await writeFile(join(work, "sub", "due.txt"), "x");
+    await writeFile(join(elsewhere, "fuori.txt"), "x");
+    await symlink(elsewhere, join(work, "link"));
+    const errors: string[] = [];
+    const { funnel } = fakeFunnel(async () => {
+      const report = (path: string) =>
+        engine.reportFile("t1", { path, kind: "add" }).catch((e: Error) => errors.push(e.message));
+      // GPT models often name the file as the task's folder sees it.
+      await report("uno.txt");
+      await report("sub/due.txt");
+      await report("../fuori.txt");
+      await report(join("link", "fuori.txt"));
+      await report(join(elsewhere, "fuori.txt"));
+      // Past the link, ".." is the folder that holds `elsewhere`, whether the path is relative or absolute.
+      await report("link/../uno.txt");
+      await report(`${work}/link/../uno.txt`);
+      // An absolute path stays as given: past a link, its ".." leads where the file system says, not where the text does.
+      await engine.approve("t1", "overwrite", ["uno.txt", `${work}/link/../uno.txt`]);
+      return { text: "" };
+    });
+    const engine = new AgentEngine(funnel, () => "en", PASSES);
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    const seen: EngineEvent[] = [];
+    for await (const e of engine.run({
+      task: task({ workdir: work }),
+      project: null,
+      workdir: work,
+      followUp: null,
+      signal: new AbortController().signal,
+    }))
+      seen.push(e);
+    expect(seen.flatMap((e) => (e.type === "file" ? [e.change.path] : []))).toEqual([
+      join(work, "uno.txt"),
+      join(work, "sub", "due.txt"),
+    ]);
+    expect(errors).toHaveLength(5);
+    for (const error of errors) expect(error).toMatch(/outside the task's folder/);
+    // The card names the file the user knows, by its full path.
+    expect(seen.find((e) => e.type === "approval")).toMatchObject({
+      approval: { action: "overwrite", paths: [join(work, "uno.txt"), `${work}/link/../uno.txt`] },
+    });
   });
 
   it("ends a stopped run as stopped, and a held file change hears that nobody allowed it", async () => {
@@ -1087,7 +1136,8 @@ describe("AgentEngine with the document tools", () => {
     await writeFile(join(work, "Proposta.docx"), "x");
     await writeFile(join(work, "Proposta.pdf"), "an older one");
     const { funnel, inputs } = fakeFunnel(async () => {
-      reply = await engine.makePdf("t1", join(work, "Proposta.docx"));
+      // A path relative to the task's folder, as GPT models often give it.
+      reply = await engine.makePdf("t1", "Proposta.docx");
       return { text: "" };
     });
     let reply = "";
@@ -1609,6 +1659,72 @@ describe("deletesFiles", () => {
     const works = engineFor(async () => ({ text: "Done." }));
     expect(await runOn(works, task({ provider: "claude" }))).toEqual({ type: "done" });
     expect(heard).toEqual([["claude", true]]);
+  });
+
+  it("says the AI isn't signed in yet, without marking it expired, when it has no sign-in to expire", async () => {
+    const heard: [string, boolean][] = [];
+    const engineFor = (signedIn: boolean | null, language: "en" | "it" = "en") => {
+      const { funnel } = fakeFunnel(async () => {
+        throw Object.assign(new Error("codex exited (1) without a result. Not logged in"), { code: "not-logged-in" });
+      });
+      const engine = new AgentEngine(funnel, () => language, {
+        ...PASSES,
+        signIn: (provider, works) => heard.push([provider, works]),
+        signedIn: async () => signedIn,
+      });
+      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+      return engine;
+    };
+    const runOn = async (engine: AgentEngine) => {
+      const events: EngineEvent[] = [];
+      const signal = new AbortController().signal;
+      for await (const e of engine.run({ task: task(), project: null, workdir: "/w", followUp: null, signal }))
+        events.push(e);
+      return events.at(-1);
+    };
+    expect(await runOn(engineFor(false))).toEqual({
+      type: "failed",
+      error:
+        "You aren't signed in to ChatGPT in Tost Work yet. Sign in under Settings > AI accounts, then send the task again.",
+      signIn: "codex",
+    });
+    expect(await runOn(engineFor(false, "it"))).toMatchObject({
+      error:
+        "Non hai ancora fatto l'accesso a ChatGPT in Tost Work. Accedi in Impostazioni > Account AI, poi invia di nuovo l'attività.",
+    });
+    expect(heard).toEqual([]);
+    // A stored login that a run refuses has expired, and a check that fails proves nothing, so both say so as before.
+    for (const signedIn of [true, null])
+      expect(await runOn(engineFor(signedIn))).toMatchObject({ error: expect.stringMatching(/has expired/) });
+    expect(heard).toEqual([
+      ["codex", false],
+      ["codex", false],
+    ]);
+  });
+
+  it("counts as stopped, not failed, when Stop comes while the CLI is asked about its login", async () => {
+    const stop = new AbortController();
+    const { funnel } = fakeFunnel(async () => {
+      throw Object.assign(new Error("Not logged in"), { code: "not-logged-in" });
+    });
+    const engine = new AgentEngine(funnel, () => "en", {
+      ...PASSES,
+      signedIn: async () => {
+        stop.abort();
+        return false;
+      },
+    });
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    const events: EngineEvent[] = [];
+    for await (const e of engine.run({
+      task: task(),
+      project: null,
+      workdir: "/w",
+      followUp: null,
+      signal: stop.signal,
+    }))
+      events.push(e);
+    expect(events.at(-1)).toEqual({ type: "stopped" });
   });
 
   it("tells a plan's usage limit from the rest, by the CLIs' own words", () => {
@@ -2801,6 +2917,21 @@ describe("a one-off answer, as a skill being written", () => {
     });
     return { answer, started };
   };
+
+  it("gives null when it's stopped while the CLI is asked about its login", async () => {
+    const stop = new AbortController();
+    const { funnel } = fakeFunnel(async () => {
+      throw Object.assign(new Error("Not logged in"), { code: "not-logged-in" });
+    });
+    const engine = new AgentEngine(funnel, () => "en", {
+      ...PASSES,
+      signedIn: async () => {
+        stop.abort();
+        return false;
+      },
+    });
+    expect(await ask(engine, { signal: stop.signal }).answer).toBeNull();
+  });
 
   it("runs with no tools, keeps no session, passes the schema, and streams the text", async () => {
     const { funnel, inputs } = fakeFunnel(async (_input, emit) => {

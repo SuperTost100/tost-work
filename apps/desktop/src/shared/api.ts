@@ -185,8 +185,16 @@ export type UpdateState =
  */
 export type UpdateFailure = "offline" | "network" | "rateLimited" | "missingFiles" | "download" | "install";
 
+/** What the main process adds to a window's arguments when its profile isn't the default one (managesLoginItem). */
+export const OTHER_PROFILE = "--tost-work-other-profile";
+
 export interface TostWorkApi {
   platform: "darwin" | "win32" | "linux";
+  /**
+   * Whether this profile manages starting at login. Only the default one does, because the login entry is one per user
+   * account, so Settings shows the switch only there.
+   */
+  loginItem: boolean;
   /** Whether Claude runs its commands without a sandbox here (Windows), so setup can warn before it's chosen. */
   claudeUnconfined: boolean;
   versions: { app: string; electron: string };

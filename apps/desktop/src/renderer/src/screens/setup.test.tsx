@@ -89,6 +89,20 @@ describe("first-run setup", () => {
     expect(screen.queryByRole("switch", { name: "Open Tost Work when you log in" })).toBeNull();
   });
 
+  it("doesn't ask about starting at login in a profile other than the default one", async () => {
+    const api = createMemoryApi({ name: "Giulia" });
+    api.loginItem = false;
+    render(<Root api={api} />);
+    await click("Next");
+    await click("Skip for now");
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText(/Advanced/));
+    });
+    await click("Next");
+    expect(await screen.findByRole("switch", { name: /Tell me when a task needs me/ })).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: "Open Tost Work when you log in" })).toBeNull();
+  });
+
   it("says how much room is left once the notes near their limit", async () => {
     render(<Root api={createMemoryApi({ name: "Giulia" })} />);
     await click("Next");

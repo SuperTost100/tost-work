@@ -1556,7 +1556,7 @@ export function Task({
                       onError={onError}
                     />
                   ) : task.signIn ? (
-                    // The AI's sign-in expired: the way to sign in again is in Settings, one click away.
+                    // The AI's sign-in expired or was never made: the way to sign in is in Settings, one click away.
                     <div className="agent row">
                       <span className="grow">{t("task.failed", { error: task.error ?? "" })}</span>
                       <button type="button" className="btn" onClick={() => onOpenSettings()}>

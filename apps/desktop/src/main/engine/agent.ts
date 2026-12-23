@@ -84,6 +84,7 @@ import { type AppLog, OVERWRITE_NOTE, withFiles } from "./runner";
 const TASK_WORDS = {
   offline: "task.offline",
   signIn: "task.signInExpired",
+  notSignedIn: "task.notSignedIn",
   limit: "task.limitReached",
   limitUntil: "task.limitUntil",
   credits: "task.needsCredits",
@@ -93,6 +94,7 @@ type FailureWords = Record<keyof typeof TASK_WORDS, MessageKey>;
 const ONCE_WORDS: FailureWords = {
   offline: "once.offline",
   signIn: "once.signInExpired",
+  notSignedIn: "once.notSignedIn",
   limit: "once.limitReached",
   limitUntil: "once.limitUntil",
   credits: "once.needsCredits",
@@ -169,6 +171,18 @@ const deleteWith = (trial: boolean) =>
   trial
     ? "request_approval with action delete: in a trial Tost Work deletes them at once, without asking anyone, so carry on with the work after it."
     : `request_approval with action delete, and Tost Work moves them to the ${trashName(process.platform)}.`;
+
+/** Whether a path has a ".." in it. */
+const climbs = (path: string) => path.split(/[\\/]/).includes("..");
+
+/**
+ * A path the agent gave, a relative one taken from the task's folder. A ".." in it stays: past a link it leads where the
+ * file system says, so tidying it away could name another file.
+ */
+const fromFolder = (workdir: string, path: string) => {
+  if (isAbsolute(path)) return path;
+  return climbs(path) ? `${workdir}${sep}${path}` : join(workdir, path);
+};
 
 /** What request_approval tells the agent: the card asks, so the agent's last words don't need to. */
 const APPROVAL_END = `${END_TURN} The card already asks for their decision, so don't write that you need their approval.`;
@@ -640,7 +654,7 @@ export interface PutAside {
 /**
  * Deletes a file or folder inside `folder`, a trial's, and returns what went, named under `resolve(folder, path)`, or
  * an empty list when nothing was there. It deletes nothing, and returns null, when the path is outside the folder, is
- * the folder itself, or goes through a link on the way, even one that leads back inside.
+ * the folder itself, has a ".." in it, or goes through a link on the way, even one that leads back inside.
  *
  * The AI's commands keep running meanwhile and can swap a folder on the way for a link to somewhere else, so the entry
  * isn't deleted where it is. What goes is listed first, from the path, and then one rename moves the entry into a new
@@ -658,6 +672,8 @@ export interface PutAside {
  * the trial's sandbox; do that if trials ever run where nothing confines their commands.
  */
 export async function removeInside(folder: string, path: string, aside: PutAside): Promise<string[] | null> {
+  // Past a link, ".." leads elsewhere than the text says, and the text is what names the entry below.
+  if (climbs(path)) return null;
   const real = await realpath(folder);
   const target = resolve(folder, path);
   // The path from the folder as given or, as on a Mac where /var is /private/var, from its real path.
@@ -764,7 +780,7 @@ async function keepAside(bin: string, from: string, aside: PutAside): Promise<vo
  */
 export async function outside(workdir: string, path: string): Promise<boolean> {
   const folder = await realTarget(workdir);
-  const target = await realTarget(resolve(workdir, path));
+  const target = await realTarget(fromFolder(workdir, path));
   return !folder || !target || !inside(folder, target);
 }
 
@@ -999,6 +1015,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   private leavesFolderOut: (provider: AgentProvider) => Promise<boolean>;
   private copies: Copies | null;
   private signIn: (provider: AgentProvider, works: boolean) => void;
+  private signedIn: (provider: AgentProvider) => Promise<boolean | null>;
   private trialAside: PutAside;
 
   constructor(
@@ -1067,6 +1084,11 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
        */
       signIn?: (provider: AgentProvider, works: boolean) => void;
       /**
+       * Whether the AI's CLI has a stored login in this profile, null when it couldn't be asked. A sign-in error with no
+       * login says the user isn't signed in yet, instead of saying the sign-in expired. Unknown when not given.
+       */
+      signedIn?: (provider: AgentProvider) => Promise<boolean | null>;
+      /**
        * Where a trial's deletion keeps an entry that came from outside the trial's folder, and the app's log that names
        * it (removeInside). A folder in the system's temporary folder, and no log, when not given.
        */
@@ -1098,6 +1120,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     this.copies = options.copies ?? null;
     this.trialAside = options.trialAside ?? { folder: join(tmpdir(), "tost-work-trial-recovered"), log: () => {} };
     this.signIn = options.signIn ?? (() => {});
+    this.signedIn = options.signedIn ?? (async () => null);
   }
 
   /** Why the task can't reach its AI, in the user's language. */
@@ -1539,7 +1562,9 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
           const message = err instanceof Error ? err.message : String(err);
           const code = (err as { code?: unknown } | null)?.code;
           log.write({ type: "run.failed", message, ...(code !== undefined ? { code } : {}) });
-          channel.push({ type: "failed", ...this.failure(err, provider, onAccount, limits, resetAt) });
+          const failed = await this.failure(err, provider, onAccount, limits, resetAt);
+          // Stop can come while the AI's CLI is asked about its login.
+          channel.push(signal.aborted ? { type: "stopped" } : { type: "failed", ...failed });
         }
       } finally {
         // A step still waiting on a card ends with the turn. Its card stays, and the decision starts the next run.
@@ -1570,17 +1595,20 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
    * `limits` are the words of each limit cli-funnel reported during the run, and `resetAt` the latest reset time any
    * of them gave.
    */
-  private failure(
+  private async failure(
     err: unknown,
     provider: AgentProvider,
     onAccount: boolean,
     limits: Set<string>,
     resetAt: string | undefined,
     words: FailureWords = TASK_WORDS,
-  ): { error: string; signIn?: AgentProvider } {
+  ): Promise<{ error: string; signIn?: AgentProvider }> {
     const message = err instanceof Error ? err.message : String(err);
     const code = (err as { code?: unknown } | null)?.code;
     if (onAccount && isSignInError(message, typeof code === "string" ? code : undefined)) {
+      // With no stored login there was nothing to expire: this profile never signed in to the AI, or signed out.
+      if ((await this.signedIn(provider)) === false)
+        return { error: translate(this.language(), words.notSignedIn, { ai: AI_NAME[provider] }), signIn: provider };
       this.signIn(provider, false);
       return { error: this.signInExpired(provider, words), signIn: provider };
     }
@@ -1658,7 +1686,10 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     } catch (err) {
       if (signal.aborted) return null;
       if (err instanceof UserError) throw err;
-      throw new Error(this.failure(err, provider, onAccount, limits, resetAt, ONCE_WORDS).error);
+      const failed = await this.failure(err, provider, onAccount, limits, resetAt, ONCE_WORDS);
+      // Stop can come while the AI's CLI is asked about its login.
+      if (signal.aborted) return null;
+      throw new Error(failed.error);
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
@@ -1700,10 +1731,12 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
 
   /**
    * The agent's own request before it replaces or deletes files. A file this task made, or one the user already let it
-   * replace in this run, needs no card: the agent hears so at once, and only the other files go on the card.
+   * replace in this run, needs no card: the agent hears so at once, and only the other files go on the card. A relative
+   * path is taken from the task's folder, so the card names the file in full.
    */
   async approve(taskId: string, action: "overwrite" | "delete", paths: string[]): Promise<string> {
     const live = this.mustLive(taskId);
+    paths = paths.map((path) => fromFolder(live.workdir, path));
     if (live.trial) {
       const away: string[] = [];
       for (const path of paths) if (await outside(live.workdir, path)) away.push(path);
@@ -1724,10 +1757,14 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   /**
    * Lists a file the agent made, changed or deleted. A file it says it made or changed that isn't there isn't listed:
    * the agent named the wrong path, as when it counted on a cd from an earlier command. It hears so, and where a file
-   * of that name is at the top of the task's folder, but the choice of path stays with it.
+   * of that name is at the top of the task's folder, but the choice of path stays with it. A relative path is taken
+   * from the task's folder, and a file outside the folder isn't listed, since the task may change only what's inside.
    */
-  async reportFile(taskId: string, change: { path: string; kind: "add" | "update" | "delete" }): Promise<void> {
+  async reportFile(taskId: string, report: { path: string; kind: "add" | "update" | "delete" }): Promise<void> {
     const live = this.mustLive(taskId);
+    const change = { ...report, path: fromFolder(live.workdir, report.path) };
+    if (await outside(live.workdir, change.path))
+      throw new Error(`${change.path} is outside the task's folder, so it isn't listed. Work only inside it.`);
     if (change.kind !== "delete" && !(await exists(change.path))) {
       const top = join(live.workdir, basename(change.path));
       const there = top !== change.path && (await exists(top));
@@ -1742,7 +1779,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   async makePdf(taskId: string, path: string): Promise<string> {
     const live = this.mustLive(taskId);
     if (!this.documents) throw new Error("This build of Tost Work can't make PDFs");
-    const source = await realpath(path);
+    const source = await realpath(fromFolder(live.workdir, path));
     if (!inside(await realpath(live.workdir), source)) throw new UserError("error.fileOutside");
     const target = await freeName(dirname(source), `${basename(source, extname(source))}.pdf`);
     await this.documents.makePdf(source, target);

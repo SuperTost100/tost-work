@@ -204,11 +204,15 @@ describe("ToolServer", () => {
     expect(tooMany.isError).toBe(true);
     const sixteen = await client.callTool({ name: "ask_user", arguments: { questions: many.slice(0, 16) } });
     expect(sixteen.isError).toBeFalsy();
+    const empty = await client.callTool({ name: "report_file", arguments: { path: "", kind: "add" } });
+    expect(empty.isError).toBe(true);
+    // A relative path reaches the engine as given, which takes it from the task's folder.
     const relative = await client.callTool({ name: "report_file", arguments: { path: "notes.txt", kind: "add" } });
-    expect(relative.isError).toBe(true);
-    // Only the round of sixteen got through.
-    expect(calls.map((c) => c.tool)).toEqual(["ask"]);
+    expect(relative.isError).toBeFalsy();
+    // Only the round of sixteen and the relative path got through.
+    expect(calls.map((c) => c.tool)).toEqual(["ask", "file"]);
     expect(calls[0]?.args).toHaveLength(16);
+    expect(calls[1]?.args).toEqual({ path: "notes.txt", kind: "add" });
     await client.close();
   });
 
