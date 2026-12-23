@@ -36,7 +36,7 @@ Serve per un testo offensivo, pericoloso o fuori luogo. La segnalazione va a Ope
 
 3. **Invia**
 
-   Con ChatGPT la segnalazione parte da Tost Work, e la conversazione viene allegata solo se spunti **Allega la conversazione dell'attività**. Può contenere dati dei tuoi clienti. Con Claude si apre la tua app di posta con un'email già scritta, e la invii tu. Con una chiave di OpenAI si apre nel browser il loro modulo.
+   Con ChatGPT la segnalazione parte da Tost Work, e la conversazione viene allegata solo se spunti **Allega la conversazione dell'attività**. Può contenere dati dei tuoi clienti. Con Claude si apre la tua app di posta con un'email già scritta, e la invii tu. Con una chiave di OpenAI si apre nel browser il loro modulo: riscrivi lì la nota e invialo.
 
 ## Un risultato sbagliato {#wrong}
 

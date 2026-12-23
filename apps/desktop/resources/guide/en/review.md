@@ -18,7 +18,7 @@ The AI can get a number, a name or the meaning of a sentence wrong, and write it
 
 4. **Ask for corrections**
 
-   Write them in the box at the bottom, all in one message if you like. Before it replaces the file the AI [asks you](approve.md), and you can [restore](restore.md) the version from before.
+   Write them in the box at the bottom, all in one message if you like. Before it replaces the file the AI usually [asks you](approve.md), and you can [restore](restore.md) the version from before.
 
 5. **Press Mark as checked**
 

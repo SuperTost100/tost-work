@@ -28,7 +28,7 @@ Serve un'AI collegata. Se durante la configurazione hai saltato quel passo, comi
 
 5. **Controlla il risultato**
 
-   Quando ha finito, l'attività diventa **da vedere**. Sotto l'anteprima del file, **Confrontalo con la tua richiesta** elenca cosa avevi chiesto, cosa l'AI ha deciso da sola e cosa conviene controllare di persona. Se qualcosa non va, scrivilo nella casella in fondo e l'AI corregge lo stesso file, dopo averti chiesto se può sostituirlo. Quando è tutto a posto, premi **Segna come controllata**.
+   Quando ha finito, l'attività diventa **da vedere**. Sotto l'anteprima del file, **Confrontalo con la tua richiesta** elenca cosa avevi chiesto, cosa l'AI ha deciso da sola e cosa conviene controllare di persona. Se qualcosa non va, scrivilo nella casella in fondo e l'AI corregge lo stesso file, dopo averti chiesto se può sostituirlo. Se il confronto non c'è, [ecco perché](review.md#cant). Quando è tutto a posto, premi **Segna come controllata**.
 
    ![Il confronto con la richiesta, sotto l'anteprima del file.](figure:review)
 

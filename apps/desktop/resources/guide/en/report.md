@@ -36,7 +36,7 @@ This is for a text that is offensive, dangerous or out of place. The report goes
 
 3. **Send it**
 
-   With ChatGPT the report goes from Tost Work, and the conversation is attached only if you tick **Attach the task's conversation**. It may contain your clients' data. With Claude your mail app opens with an email already written, and you send it. With an OpenAI key, their form opens in your browser.
+   With ChatGPT the report goes from Tost Work, and the conversation is attached only if you tick **Attach the task's conversation**. It may contain your clients' data. With Claude your mail app opens with an email already written, and you send it. With an OpenAI key, their form opens in your browser: write your note again there, and send it.
 
 ## A wrong result {#wrong}
 

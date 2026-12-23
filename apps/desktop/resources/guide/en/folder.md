@@ -4,7 +4,7 @@ A project is tied to a specific folder. If you move it, rename it or disconnect 
 
 1. **Check the disk or the cloud service**
 
-   If the folder is on an external disk, a network drive or a service such as Google Drive, connect it again. The warning goes away by itself, and there's nothing else to do.
+   If the folder is on an external disk, a network drive or a service such as Google Drive, connect it again. The warning goes away when you come back to Tost Work's window or open the project again.
 
 2. **If you moved or renamed it, choose where it is now**
 
