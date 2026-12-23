@@ -7,13 +7,14 @@ import { DEFAULT_SETTINGS } from "../shared/model";
 import { SHORTCUTS } from "../shared/shortcuts";
 import { menuTemplate, nextTextSize, textMenuTemplate } from "./appMenu";
 
-function build(isMac: boolean, settings = DEFAULT_SETTINGS, task = { task: true, running: true }) {
+function build(isMac: boolean, settings = DEFAULT_SETTINGS, task = { task: true, running: true }, isWindows = false) {
   const sent: MenuAction[] = [];
   const sizes: number[] = [];
   const shown: MenuAction[] = [];
   const menu = menuTemplate({
     t: (key) => translate("it", key),
     isMac,
+    isWindows,
     settings,
     task,
     dev: false,
@@ -168,6 +169,10 @@ describe("the Keyboard shortcuts card", () => {
       click("Aiuto", "Scorciatoie da tastiera");
       expect(shown).toEqual(["shortcuts"]);
     }
+    // Windows would write the key as the layout has it in that place: "Ctrl+ù" on an Italian keyboard.
+    const windows = build(false, DEFAULT_SETTINGS, { task: true, running: true }, true).items("Aiuto")[0];
+    expect(windows?.label).toBe("Scorciatoie da tastiera");
+    expect(windows?.accelerator).toBeUndefined();
   });
 });
 

@@ -750,6 +750,10 @@ export interface Skill {
   only?: string[];
   /** The projects it's switched off in. Missing or empty while it's on everywhere it can be. */
   off?: string[];
+  /** The task it was made from (#165), by id. The task may be gone since. */
+  madeFrom?: string;
+  /** The tasks whose corrections were added to it. */
+  updatedFrom?: string[];
 }
 
 /** Where a skill is on: the projects it belongs to, if it isn't of every project, and the ones it's switched off in. */
@@ -801,6 +805,12 @@ export interface SkillDraft {
   description: string;
   steps: string;
 }
+
+/** Whether two drafts would save the same SKILL.md. */
+export const sameDraft = (a: SkillDraft, b: SkillDraft): boolean =>
+  a.title.trim() === b.title.trim() &&
+  a.description.trim() === b.description.trim() &&
+  trimSteps(a.steps) === trimSteps(b.steps);
 
 /** Work that runs by itself on a schedule, as a new task each time, in one project. */
 export interface Job {

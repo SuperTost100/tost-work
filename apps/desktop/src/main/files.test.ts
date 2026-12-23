@@ -18,6 +18,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Task } from "../shared/model";
 import {
   copyInto,
+  filesGiven,
   freeName,
   MAX_PREVIEW_BYTES,
   readablePath,
@@ -359,5 +360,26 @@ describe("saving and copying files", () => {
     await symlink(join(root, "nowhere.docx"), join(work, "broken.docx"));
     await expect(writablePath(task, join(work, "broken.docx"))).rejects.toThrow(/broken link/);
     await expect(writablePath(task, join(root, "outside.docx"))).rejects.toThrow(/outside/);
+  });
+});
+
+describe("filesGiven", () => {
+  it("gives the files attached and pointed to with @, each once, that are still there", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "tw-given-"));
+    const [notes, prices] = [join(dir, "notes.txt"), join(dir, "prices 2027.txt")];
+    await writeFile(notes, "x");
+    await writeFile(prices, "y");
+    const user = (text: string) => ({ from: "user" as const, text, at: "" });
+    expect(
+      await filesGiven({
+        workdir: dir,
+        attachments: [join(dir, "gone.txt"), notes, dir],
+        messages: [
+          user("Use [notes.txt](<./notes.txt>) and [prices 2027.txt](<./prices 2027.txt>)"),
+          { from: "agent", text: "I read [other.txt](<./other.txt>)", at: "" },
+          user("Look at [gone.txt](<./gone.txt>) too"),
+        ],
+      }),
+    ).toEqual([notes, prices]);
   });
 });

@@ -122,4 +122,12 @@ describe("the task menu", () => {
       "Move to a project",
     );
   });
+
+  it("offers a skill from the task once it stops, after the check", () => {
+    const menu = (skill: "ready" | "busy" | "none") =>
+      labels(taskMenuItems({ status: "done", projectId: "p" }, true, t, false, [], skill));
+    expect(menu("ready").slice(3, 5)).toEqual(["Mark as checked", "Make a skill from this task"]);
+    expect(menu("busy")).toContain("Make a skill from this task (off)");
+    expect(menu("none").join()).not.toContain("skill");
+  });
 });

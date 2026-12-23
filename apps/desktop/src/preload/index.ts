@@ -251,7 +251,7 @@ const api: TostWorkApi = {
     keepUnsaved: (value) => ipcRenderer.invoke(IPC.skillsKeepUnsaved, value),
     setOn: (id, projectId, on) => ipcRenderer.invoke(IPC.skillsSetOn, id, projectId, on),
     keepIn: (id, projectIds) => ipcRenderer.invoke(IPC.skillsKeepIn, id, projectIds),
-    save: (id, draft, note) => ipcRenderer.invoke(IPC.skillsSave, id, draft, note),
+    save: (id, draft, note, update) => ipcRenderer.invoke(IPC.skillsSave, id, draft, note, update),
     duplicate: (id) => ipcRenderer.invoke(IPC.skillsDuplicate, id),
     // Only the preload can tell where a dropped file is on disk.
     import: (dropped) => ipcRenderer.invoke(IPC.skillsImport, dropped ? webUtils.getPathForFile(dropped) : undefined),
@@ -263,6 +263,8 @@ const api: TostWorkApi = {
     exportZip: (id) => ipcRenderer.invoke(IPC.skillsExport, id),
     menu: (id) => ipcRenderer.invoke(IPC.skillsMenu, id),
     write: (runId, description, pick) => ipcRenderer.invoke(IPC.skillsWrite, runId, description, pick),
+    writeFromTask: (runId, taskId, keep) => ipcRenderer.invoke(IPC.skillsWriteFromTask, runId, taskId, keep),
+    writeUpdate: (runId, input) => ipcRenderer.invoke(IPC.skillsWriteUpdate, runId, input),
     stopWriting: (runId) => ipcRenderer.invoke(IPC.skillsStopWriting, runId),
     onWriting: (listener) => {
       const handler = (_: unknown, runId: string, progress: WritingProgress) => listener(runId, progress);

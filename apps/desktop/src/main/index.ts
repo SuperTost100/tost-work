@@ -618,12 +618,18 @@ app.whenReady().then(async () => {
   });
   // Resetting the app or one project (#150). While it runs, no task or job starts (see startsHeld).
   // Skills written by the AI run on the same engine as tasks, at the app's level, and are never saved as tasks.
-  const writer = new SkillWriter(engine, language, () => store.getSettings().level, {
-    mayRun: (provider) => {
-      if (updates.updating(provider)) throw new UserError("error.cliUpdating", { cli: CLI_NAME[provider] });
+  const writer = new SkillWriter(
+    engine,
+    language,
+    () => store.getSettings().level,
+    {
+      mayRun: (provider) => {
+        if (updates.updating(provider)) throw new UserError("error.cliUpdating", { cli: CLI_NAME[provider] });
+      },
+      changed: () => inUseChanged(),
     },
-    changed: () => inUseChanged(),
-  });
+    () => engine.choices(),
+  );
   // Trials of a skill's draft run on the same engine too, on copies in a folder of their own, and are never saved as
   // tasks. The folder is in the app's data, so it belongs to this profile alone. What a crash left of earlier ones goes
   // now.
@@ -783,6 +789,7 @@ app.whenReady().then(async () => {
     const menu = menuTemplate({
       t: (key) => translate(lang, key),
       isMac,
+      isWindows: process.platform === "win32",
       settings,
       task: taskState,
       dev: !app.isPackaged,
