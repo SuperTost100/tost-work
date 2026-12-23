@@ -128,8 +128,41 @@ describe("a skill from a finished task", () => {
     await act(async () => void fireEvent.click(message as HTMLElement));
     expect(await screen.findByText('"Offer three options"')).toBeTruthy();
     expect(screen.queryByText("Who pays the insurance?")).toBeNull();
-    await click("Open the task at that point");
-    await waitFor(() => expect(document.querySelector("[data-opened]")?.textContent).toContain("Offer three options"));
+    // jsdom lays nothing out, so the page growing, as when the preview loads, is told by hand.
+    const grown = new Set<() => void>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private told: () => void) {}
+        observe() {
+          grown.add(this.told);
+        }
+        unobserve() {}
+        disconnect() {
+          grown.delete(this.told);
+        }
+      },
+    );
+    const shownIt = vi.fn();
+    Object.assign(Element.prototype, { scrollIntoView: shownIt });
+    try {
+      await click("Open the task at that point");
+      await waitFor(() =>
+        expect(document.querySelector("[data-opened]")?.textContent).toContain("Offer three options"),
+      );
+      const grow = () => act(async () => [...grown].forEach((told) => void told()));
+      shownIt.mockClear();
+      await grow();
+      expect(shownIt).toHaveBeenCalledWith({ block: "center" });
+      // Once the user scrolls, the page stays where they are.
+      fireEvent.wheel(document.querySelector(".scroll") as HTMLElement);
+      shownIt.mockClear();
+      await grow();
+      expect(shownIt).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
   });
 
   it("starts a trial with the task's files", async () => {

@@ -6,6 +6,7 @@ import { Icon } from "@/lib/Icon";
 import type { FromTask } from "@/lib/useSkillEdits";
 import { LanguageContext, useT } from "@/lib/useT";
 import type { MessageKey } from "../../../shared/i18n";
+import { hhmm } from "../../../shared/jobText";
 import type { Skill, Task } from "../../../shared/model";
 import type { WritingProgress } from "../../../shared/skillAi";
 import { KEEP_MAX, type markedLines, type SkillSource, skillFrom } from "../../../shared/skillFromTask";
@@ -155,8 +156,8 @@ export function MakeSkillDialog({
 /** "from the task {task}.", with the task's title set apart, as a link while the task is there. */
 function OfTask({ title, children }: { title: string; children: ReactNode }) {
   const [before, rest = ""] = useT()("fromTask.of").split("{task}");
-  // A long title was cut with an ellipsis, which ends the sentence by itself.
-  const after = title.endsWith("…") ? rest.replace(/^\./, "") : rest;
+  // A title that ends as a sentence does, or was cut with an ellipsis, ends this one too.
+  const after = /[.!?…]$/.test(title) ? rest.replace(/^\./, "") : rest;
   return (
     <>
       {before}
@@ -463,7 +464,7 @@ export function SourceCard({
   const at = source ? new Date(source.at) : new Date();
   const today = at.toDateString() === new Date().toDateString();
   const when = {
-    time: at.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" }),
+    time: hhmm(at),
     date: at.toLocaleDateString(lang, { day: "numeric", month: "long" }),
   };
   const kind = source?.question === undefined ? "Message" : "Answer";
