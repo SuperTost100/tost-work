@@ -208,10 +208,14 @@ Per il PDF di un file che l'utente ti ha dato, chiama \`make_pdf\` direttamente 
    \`\`\`
 
    Se una riga fallisce, non ne viene applicata nessuna: nomina solo stili, tabelle e celle che ci sono. Quando ci sono titoli \`###\`, dai a \`Heading3\` 10pt prima e 3pt dopo. Salta questo passaggio per una pagina con un'impaginazione tutta sua, come un invito o un avviso.
-5. Un indirizzo scritto in Markdown resta testo semplice, e un link in Markdown perde l'indirizzo. Per un link che si apre, lascia l'indirizzo fuori dal Markdown e aggiungilo alla fine del suo paragrafo, tutti in un solo \`batch\` quando sono più di uno:
+5. Un indirizzo scritto in Markdown resta testo semplice, e un link in Markdown perde l'indirizzo. Per un link che si apre, lascia l'indirizzo fuori dal Markdown e aggiungilo alla fine del suo paragrafo, tutti in un solo \`batch\`. Usa anche qui l'heredoc tra apici, pure per un link solo, così la shell non interpreta mai l'indirizzo:
 
    \`\`\`bash
-   officecli add "Proposta Alpi Logistica.docx" "/body/p[12]" --type hyperlink --prop url="https://example.com/listino" --prop text=" https://example.com/listino"
+   officecli batch "Proposta Alpi Logistica.docx" <<'JSON'
+   [
+     {"command":"add","parent":"/body/p[2]","type":"hyperlink","props":{"url":"https://example.com/listino","text":" https://example.com/listino"}}
+   ]
+   JSON
    \`\`\`
 
 6. Con \`set\` sull'elemento, regola ciò che il Markdown non sa esprimere, per esempio \`--prop align=center\`, \`--prop pageBreakBefore=true\` su un titolo che deve aprire una pagina, o \`--prop bold=true\` su un run di testo.
@@ -243,6 +247,7 @@ I documenti dell'utente hanno una loro formattazione, i loro stili e la loro imp
 2. \`officecli view <file> outline\` mostra i titoli: controlla che la struttura si legga bene.
 3. \`officecli view <file> text\` ti permette di rileggere il testo una volta per cercare errori.
 4. \`officecli view <file> issues\` elenca i problemi di formattazione. Ignora "missing first-line indent": è una convenzione di altre lingue.
+5. Quando il documento ha dei link, \`officecli query <file> hyperlink\` li elenca con il loro indirizzo: controlla che non ne manchi nessuno e che siano giusti.
 
 ## Cose da evitare
 

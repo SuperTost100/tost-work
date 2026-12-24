@@ -57,10 +57,14 @@ Business users expect a Word file they can open, edit and send. Make one with th
    ```
 
    If one line fails, none is applied: name only styles, tables and cells that are there. When there are `###` headings, give `Heading3` 10pt before and 3pt after. Leave this step out for a page with a layout of its own, such as an invitation or a notice.
-5. An address in Markdown stays plain text, and a Markdown link loses its address. For a link that opens, leave the address out of the Markdown and add it at the end of its paragraph, all of them in one `batch` when there are several:
+5. An address in Markdown stays plain text, and a Markdown link loses its address. For a link that opens, leave the address out of the Markdown and add it at the end of its paragraph, all of them in one `batch`. Use the quoted heredoc here too, also for a single link, so the shell never reads the address:
 
    ```bash
-   officecli add "Proposta Alpi Logistica.docx" "/body/p[12]" --type hyperlink --prop url="https://example.com/listino" --prop text=" https://example.com/listino"
+   officecli batch "Proposta Alpi Logistica.docx" <<'JSON'
+   [
+     {"command":"add","parent":"/body/p[2]","type":"hyperlink","props":{"url":"https://example.com/listino","text":" https://example.com/listino"}}
+   ]
+   JSON
    ```
 
 6. Adjust what Markdown can't express with `set` on the element, for example `--prop align=center`, `--prop pageBreakBefore=true` on a heading that should start a page, or `--prop bold=true` on a run.
@@ -92,6 +96,7 @@ The user's own documents carry their formatting, styles and layout. Keep all of 
 2. `officecli view <file> outline` shows the headings: check that the structure reads well.
 3. `officecli view <file> text` lets you reread the words once for mistakes.
 4. `officecli view <file> issues` lists formatting problems. Ignore "missing first-line indent": that's a convention for other languages.
+5. When the document has links, `officecli query <file> hyperlink` lists each with its address: check that none is missing or wrong.
 
 ## Things to avoid
 
