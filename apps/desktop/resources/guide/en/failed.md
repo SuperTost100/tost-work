@@ -31,7 +31,7 @@ When a task doesn't work it turns **failed**, and the end of the conversation sa
 
 Tost Work normally goes on even in a long task, because the AI [summarises the conversation](window.md#summary) when it needs to. It stops if even that doesn't fit, which mostly happens with one very large file. What it did so far is safe, and there are two buttons:
 
-- **Continue in a new task** opens one with your request in the box. The AI also gets the messages you wrote each other and the list of the files made so far, and the old task stays as it is. If you wrote each other a lot, it gets your first request and the latest messages, so add to the request anything from the middle that still matters. Then press **Start**.
+- **Continue in a new task** opens one with your request in the box. The AI also gets the messages you wrote each other and the list of the files made so far, and the old task stays as it is. If you wrote each other a lot, it gets your first request and the latest messages, and very long ones lose their middle part. Add to the request anything left out that still matters. Then press **Start**.
 - **Try again here** summarises the conversation again and goes on in the same task.
 
 If a file is the problem, it's best to split it, or to ask the AI to read it a part at a time.
