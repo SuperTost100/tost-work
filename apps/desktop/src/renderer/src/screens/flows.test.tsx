@@ -35,7 +35,7 @@ describe("starting and finishing a task", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /We do/ }));
     });
-    await screen.findByText("Check it against your brief");
+    await screen.findByText("Check against your request");
     expect(screen.getByText("Travel not included")).toBeTruthy();
     // The file shows in the side panel and as the preview's title, and its content is drawn.
     expect(screen.getAllByText("Proposta.docx")).toHaveLength(2);
@@ -84,7 +84,7 @@ describe("formatting in the task box", () => {
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: /We do/ }));
     });
-    await screen.findByText("Check it against your brief");
+    await screen.findByText("Check against your request");
     const mine = document.querySelector(".you") as HTMLElement;
     expect(mine.querySelector("strong")?.textContent).toBe("l'offerta");
     expect([...mine.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["usare il modello", "le date"]);
@@ -140,7 +140,7 @@ describe("where the page stops when a task finishes", () => {
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: /We do/ }));
     });
-    await screen.findByText("Check it against your brief");
+    await screen.findByText("Check against your request");
     const page = container.querySelector(".scroll") as HTMLElement;
     // That run ended on the user's answers, with no answer of its own: the page stays where it was.
     expect(page.scrollTop).toBe(0);
@@ -237,7 +237,7 @@ describe("attaching files after the first message", () => {
       fireEvent.click(screen.getByRole("button", { name: /We do/ }));
     });
     expect(answer).toHaveBeenCalledWith(expect.any(String), ["We do"], ["/Users/giulia/Documents/letter-bank.docx"]);
-    await screen.findByText("Check it against your brief");
+    await screen.findByText("Check against your request");
     expect(container.querySelector(".answered .out")?.textContent).toBe("letter-bank.docx");
 
     await write((await screen.findAllByRole("textbox")).at(-1) as HTMLElement, "Shorter");
@@ -276,7 +276,7 @@ describe("attaching files after the first message", () => {
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: /We do/ }));
     });
-    await screen.findByText("Check it against your brief");
+    await screen.findByText("Check against your request");
     expect(container.querySelector(".artifact")).not.toBeNull();
 
     holding = true;
@@ -318,7 +318,7 @@ describe("attaching files after the first message", () => {
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: /We do/ }));
     });
-    await screen.findByText("Check it against your brief");
+    await screen.findByText("Check against your request");
 
     holding = true;
     const box = () => screen.getAllByRole("textbox").at(-1) as HTMLElement;
@@ -332,7 +332,7 @@ describe("attaching files after the first message", () => {
     // Still working: the box takes the next message, and neither Send nor Enter sends it.
     const followUp = vi.spyOn(api.tasks, "followUp");
     expect(box().getAttribute("contenteditable")).toBe("true");
-    expect(box().getAttribute("aria-label")).toBe("Write your next message: you can send it when it stops");
+    expect(box().getAttribute("aria-label")).toBe("Draft your next message here; you can send it once the AI stops");
     await write(box(), "Add the travel costs too");
     expect(send().disabled).toBe(true);
     fireEvent.keyDown(box(), { key: "Enter" });
@@ -360,7 +360,7 @@ describe("attaching files after the first message", () => {
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: /We do/ }));
     });
-    await screen.findByText("Check it against your brief");
+    await screen.findByText("Check against your request");
     // Held until released, as while the files are copied.
     let release = () => {};
     const sent = vi.fn(() => new Promise<never>((_, reject) => (release = () => reject(new Error("stopped")))));
@@ -384,7 +384,7 @@ describe("attaching files after the first message", () => {
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: /We do/ }));
     });
-    await screen.findByText("Check it against your brief");
+    await screen.findByText("Check against your request");
     // As when an attached file was moved before Send.
     api.tasks.followUp = async () => {
       throw new Error("letter-bank.docx isn't there any more");
@@ -415,7 +415,7 @@ describe("what was typed in a task", () => {
       await act(async () => {
         fireEvent.click(await screen.findByRole("button", { name: /We do/ }));
       });
-      await screen.findByText("Check it against your brief");
+      await screen.findByText("Check against your request");
       if (brief === "Write a proposal") {
         await act(async () => {
           fireEvent.click(screen.getByRole("button", { name: "New task" }));
@@ -458,13 +458,13 @@ describe("failures and double clicks", () => {
     const option = await screen.findByRole("button", { name: /We do/ });
     // As when the task was stopped elsewhere and the answer arrives after the question is gone.
     api.tasks.answer = async () => {
-      throw new Error("This task isn't waiting for an answer");
+      throw new Error("This task is not waiting for an answer");
     };
     await act(async () => {
       fireEvent.click(option);
     });
-    expect(screen.getByRole("alert").textContent).toMatch(/isn't waiting for an answer/);
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.getByRole("alert").textContent).toMatch(/is not waiting for an answer/);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
@@ -501,7 +501,7 @@ describe("the answer draft", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
-    const box = (await screen.findByRole("textbox", { name: "Or answer in your own words" })) as HTMLTextAreaElement;
+    const box = (await screen.findByRole("textbox", { name: "Or write your own answer" })) as HTMLTextAreaElement;
     return { api, box };
   };
 
@@ -515,9 +515,7 @@ describe("the answer draft", () => {
     act(() =>
       api.emit("t1", { type: "question", question: { id: "q2", text: "Which template?", options: ["A", "B"] } }),
     );
-    expect((screen.getByRole("textbox", { name: "Or answer in your own words" }) as HTMLTextAreaElement).value).toBe(
-      "",
-    );
+    expect((screen.getByRole("textbox", { name: "Or write your own answer" }) as HTMLTextAreaElement).value).toBe("");
   });
 
   it("is the only way to answer an open question, which has no options", async () => {
@@ -587,7 +585,7 @@ describe("a typed answer", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
-    const box = await screen.findByRole("textbox", { name: "Or answer in your own words" });
+    const box = await screen.findByRole("textbox", { name: "Or write your own answer" });
     const realAnswer = api.tasks.answer;
     api.tasks.answer = async () => {
       throw new Error("The app didn't respond");
@@ -647,7 +645,7 @@ describe("quick edit", () => {
       fireEvent.click(open as HTMLElement);
     });
     await act(async () => api.emit(task.id, { type: "activity", kind: "skill", target: "@word" }));
-    expect(await screen.findByText("Skills it followed")).toBeTruthy();
+    expect(await screen.findByText("Skills used")).toBeTruthy();
     expect(await screen.findByText("Word documents")).toBeTruthy();
     // A skill no longer there shows by its folder name, even one named like an object property.
     await act(async () => api.emit(task.id, { type: "activity", kind: "skill", target: "constructor" }));
@@ -666,10 +664,10 @@ describe("quick edit", () => {
       });
     };
     await open(/Write a greeting/);
-    expect(await screen.findByText("What changed")).toBeTruthy();
+    expect(await screen.findByText("Changes")).toBeTruthy();
     expect(pageStatus().textContent).toBe("");
     await open(/Fix the typos/);
-    await waitFor(() => expect(pageStatus().textContent).toBe("Your original isn't touched"));
+    await waitFor(() => expect(pageStatus().textContent).toBe("Your original file is untouched"));
   });
 
   it("attaches a file, saves a copy and takes another instruction", async () => {
@@ -689,13 +687,13 @@ describe("quick edit", () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
 
-    expect(await screen.findByText(/letter-bank.docx, not in a project/)).toBeTruthy();
+    expect(await screen.findByText(/letter-bank.docx, outside any project/)).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /We do/ }));
     });
-    await screen.findByText("Check it against your brief");
+    await screen.findByText("Check against your request");
 
-    expect(pageStatus().textContent).toBe("Your original isn't touched");
+    expect(pageStatus().textContent).toBe("Your original file is untouched");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Save a copy" }));
     });
@@ -714,7 +712,7 @@ describe("quick edit", () => {
     const step = screen.getByText("Make the change");
     expect(instruction.compareDocumentPosition(step) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The old review checked the old brief, so it's gone.
-    expect(screen.queryByText("Check it against your brief")).toBeNull();
+    expect(screen.queryByText("Check against your request")).toBeNull();
   });
 });
 
@@ -767,7 +765,7 @@ describe("approvals", () => {
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: /We do/ }));
     });
-    await screen.findByText("Check it against your brief");
+    await screen.findByText("Check against your request");
 
     act(() =>
       api.emit("t1", {
@@ -775,12 +773,12 @@ describe("approvals", () => {
         approval: { id: "a1", action: "overwrite", paths: ["/tmp/Proposta.docx"] },
       }),
     );
-    expect(screen.getByText("The task wants to replace Proposta.docx")).toBeTruthy();
+    expect(screen.getByText("This task wants to replace Proposta.docx")).toBeTruthy();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Allow overwrite" }));
+      fireEvent.click(screen.getByRole("button", { name: "Replace" }));
     });
-    expect(screen.queryByRole("button", { name: "Allow overwrite" })).toBeNull();
-    expect(screen.getByText("Earlier version")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Replace" })).toBeNull();
+    expect(screen.getByText("Previous version")).toBeTruthy();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Restore" }));
@@ -790,7 +788,7 @@ describe("approvals", () => {
       fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     });
     // Undo puts the edited version back, so the row is back to offering Restore.
-    expect(screen.getByText("Earlier version")).toBeTruthy();
+    expect(screen.getByText("Previous version")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Restore" })).toBeTruthy();
   });
 });
@@ -806,7 +804,7 @@ describe("a user's file the task changed without a card", () => {
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: /We do/ }));
     });
-    await screen.findByText("Check it against your brief");
+    await screen.findByText("Check against your request");
     const copy = { path: "/tmp/Listino.xlsx", copy: "/k/1", at: "t", reason: "overwrite" as const };
     act(() => {
       api.emit("t1", { type: "kept", copy, kind: "update" });
@@ -816,14 +814,14 @@ describe("a user's file the task changed without a card", () => {
         unkept: true,
       });
     });
-    expect(screen.getByText("Earlier version")).toBeTruthy();
+    expect(screen.getByText("Previous version")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Restore" })).toBeTruthy();
-    expect(screen.getByText("No earlier version")).toBeTruthy();
+    expect(screen.getByText("No previous version")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Restore" })).toHaveLength(1);
 
     // Once the copy is removed to free space, the row says so and offers nothing to restore.
     act(() => api.emit("t1", { type: "kept", copy: { ...copy, removed: true }, kind: "update" }));
-    expect(screen.getByText("Earlier version removed")).toBeTruthy();
+    expect(screen.getByText("Previous version removed")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
   });
 });
@@ -840,7 +838,7 @@ describe("turning an overwrite down", () => {
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: /We do/ }));
     });
-    await screen.findByText("Check it against your brief");
+    await screen.findByText("Check against your request");
     act(() =>
       api.emit("t1", { type: "approval", approval: { id: "a1", action: "overwrite", paths: ["/tmp/Proposta.docx"] } }),
     );
@@ -848,8 +846,8 @@ describe("turning an overwrite down", () => {
       fireEvent.click(screen.getByRole("button", { name: "Don't save" }));
     });
     expect(decide).toHaveBeenCalledWith("t1", "discard");
-    expect(screen.queryByRole("button", { name: "Allow overwrite" })).toBeNull();
-    expect(screen.queryByText("Earlier version")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Replace" })).toBeNull();
+    expect(screen.queryByText("Previous version")).toBeNull();
   });
 
   it("offers it only for an overwrite, not for a deletion", async () => {
@@ -862,7 +860,7 @@ describe("turning an overwrite down", () => {
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: /We do/ }));
     });
-    await screen.findByText("Check it against your brief");
+    await screen.findByText("Check against your request");
     act(() => api.emit("t1", { type: "approval", approval: { id: "a1", action: "delete", paths: ["/tmp/old.docx"] } }));
     expect(await screen.findByRole("button", { name: "Move to Trash" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Don't save" })).toBeNull();
@@ -948,18 +946,18 @@ describe("what the agent is doing", () => {
     await act(async () => {
       fireEvent.click(open as HTMLElement);
     });
-    expect(screen.getByRole("button", { name: "What it's doing" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "Current activity" }).getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByText("Reading note.txt")).toBeTruthy();
     // The line above the composer only says it's at work: the log above already says what it's doing.
-    expect(pageStatus().textContent).toBe("Working on it");
+    expect(pageStatus().textContent).toBe("Working");
 
     // A guide the agent read shows in the side panel by its title.
     await act(async () => api.emit(task.id, { type: "activity", kind: "skill", target: "@word" }));
-    expect(await screen.findByText("Skills it followed")).toBeTruthy();
+    expect(await screen.findByText("Skills used")).toBeTruthy();
     expect(await screen.findByText("Word documents")).toBeTruthy();
 
     act(() => api.emit(task.id, { type: "done" }));
-    const line = screen.getByRole("button", { name: "What it did (3)" });
+    const line = screen.getByRole("button", { name: "Steps taken (3)" });
     expect(line.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByText("Reading note.txt")).toBeNull();
     fireEvent.click(line);
@@ -981,8 +979,8 @@ describe("what the agent is doing", () => {
     await act(async () => {
       fireEvent.click(open as HTMLElement);
     });
-    const done = screen.getByRole("button", { name: "What it did (1)" });
-    const live = screen.getByRole("button", { name: "What it's doing" });
+    const done = screen.getByRole("button", { name: "Steps taken (1)" });
+    const live = screen.getByRole("button", { name: "Current activity" });
     const message = screen.getByText("I found the notes from both calls.");
     // The finished batch sits above the message, folded; the live one comes after it.
     expect(done.compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1011,19 +1009,19 @@ describe("what the agent is doing", () => {
     await act(async () => {
       fireEvent.click(open as HTMLElement);
     });
-    expect(screen.getByRole("button", { name: "What it's doing" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Current activity" })).toBeTruthy();
     // The log's last line, and the announcement for screen readers.
-    const asking = screen.getAllByText("Asking you a question");
+    const asking = screen.getAllByText("Asking a question");
     expect(asking.map((el) => Boolean(el.closest(".activity")))).toEqual([true, false]);
     expect(asking[1]?.getAttribute("aria-live")).toBe("polite");
-    expect(screen.queryByText("Check it against your brief")).toBeNull();
+    expect(screen.queryByText("Check against your request")).toBeNull();
 
     act(() => {
       api.emit(task.id, { type: "withdrawn", id: "q2" });
       api.emit(task.id, { type: "done" });
     });
-    expect(screen.queryAllByText("Asking you a question")).toHaveLength(0);
-    expect(screen.getByText("Check it against your brief")).toBeTruthy();
+    expect(screen.queryAllByText("Asking a question")).toHaveLength(0);
+    expect(screen.getByText("Check against your request")).toBeTruthy();
   });
 });
 
@@ -1046,7 +1044,7 @@ describe("a question that takes several answers", () => {
 
   it("has boxes to tick, sends nothing until Send, and adds the user's own words to the ticked answers", async () => {
     const { api, task } = await open({ id: "m1", text: "Which sections?", options: SECTIONS, many: true });
-    expect(screen.getByText("You can choose more than one")).toBeTruthy();
+    expect(screen.getByText("You can select more than one")).toBeTruthy();
     expect(screen.getAllByRole("checkbox")).toHaveLength(3);
     // No numbers, which mean a click answers at once.
     expect(screen.queryByRole("button", { name: /Payment terms/ })).toBeNull();
@@ -1055,7 +1053,7 @@ describe("a question that takes several answers", () => {
     fireEvent.click(box("Calendar of the days"));
     expect((await api.tasks.get(task.id))?.question?.id).toBe("m1");
     expect(send().disabled).toBe(false);
-    await write(await screen.findByRole("textbox", { name: "Add more in your own words" }), "A page on travel costs");
+    await write(await screen.findByRole("textbox", { name: "Add a note in your own words" }), "A page on travel costs");
     await act(async () => {
       fireEvent.click(send());
     });
@@ -1099,7 +1097,7 @@ describe("a question that takes several answers", () => {
     expect((await api.tasks.get(task.id))?.question?.id).toBe("m3");
     fireEvent.click(box(SECTIONS[2] ?? ""));
     // The keys are written next to the send button, for the stylesheet to show while the keyboard is on a box.
-    expect(document.querySelector(".asking .keys")?.textContent).toBe("Spaceticks·↑↓move·Entersends");
+    expect(document.querySelector(".asking .keys")?.textContent).toBe("Spaceselects·↑↓move·Entersends");
     await act(async () => {
       fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Enter" });
     });
@@ -1125,7 +1123,7 @@ describe("a question that takes several answers", () => {
     // Back, and the boxes are still ticked.
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(box("Trainers' profiles").checked).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Forward" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.click(box("Word"));
     fireEvent.click(box("PDF"));
     await act(async () => {
@@ -1148,7 +1146,7 @@ describe("a question that takes several answers", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next question" }));
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(box("Payment terms"));
-    fireEvent.click(screen.getByRole("button", { name: "Forward" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /We do/ }));
     });
@@ -1205,15 +1203,15 @@ describe("a round of questions", () => {
     // Forward steps over answered questions only: the third is still open, so it stops there.
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect((screen.getByRole("button", { name: "Back" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Forward" }));
-    fireEvent.click(screen.getByRole("button", { name: "Forward" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByText("Question 3 of 3")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Forward" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
     // New words for the first question, then Forward: they become its answer.
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     await write(await screen.findByRole("textbox"), "Engineers and managers");
-    fireEvent.click(screen.getByRole("button", { name: "Forward" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await write(await screen.findByRole("textbox"), "Two hours");
     fireEvent.click(screen.getByRole("button", { name: "Next question" }));
     expect(screen.getByText("Question 3 of 3")).toBeTruthy();
@@ -1339,7 +1337,7 @@ describe("a round of questions", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Start task" }));
     });
-    expect(screen.getByRole("alert").textContent).toMatch(/answers together are longer/);
+    expect(screen.getByRole("alert").textContent).toMatch(/combined answers exceed/);
     expect((await api.tasks.get(task.id))?.status).toBe("needs-you");
   });
 });
@@ -1458,7 +1456,7 @@ describe("projects", () => {
     // Every section is built now; without the main process, as in a plain browser, the board has nothing to list.
     render(<App userName="Giulia" settings={settings} />);
     fireEvent.click(screen.getByRole("button", { name: "Board" }));
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/arrives in a later version/);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/coming in a future version/);
   });
 });
 
@@ -1520,7 +1518,7 @@ describe("an answer as it's written", () => {
     });
     // The note stays in what it did, folded with the rest of the turn after the end.
     fireEvent.click(await screen.findByRole("button", { name: /^Worked for|^How it got there/ }));
-    const folded = await screen.findByRole("button", { name: /What it did \(2\)/ });
+    const folded = await screen.findByRole("button", { name: /Steps taken \(2\)/ });
     await act(async () => {
       fireEvent.click(folded);
     });
@@ -1540,7 +1538,7 @@ describe("an answer as it's written", () => {
     render(<App userName="Giulia" api={api} />);
     await open("Take stock of the calls");
     expect(await screen.findByText("Here's where things stand.")).toBeTruthy();
-    expect(screen.queryByText("Check it against your brief")).toBeNull();
+    expect(screen.queryByText("Check against your request")).toBeNull();
   });
 });
 
@@ -1554,15 +1552,15 @@ describe("a running task", () => {
     });
     await screen.findByText("Who pays the insurance?");
     // While it waits for the user, the question is the status, not the working line.
-    expect(screen.queryByText("Working on it")).toBeNull();
+    expect(screen.queryByText("Working")).toBeNull();
 
     const [task] = await api.tasks.list();
     act(() => api.emit(task?.id ?? "", { type: "withdrawn", id: "q1" }));
-    expect((await screen.findByText("Working on it")).closest(".working")?.textContent).toBe("Working on it");
+    expect((await screen.findByText("Working")).closest(".working")?.textContent).toBe("Working");
     // Two signs while it works: the line above the composer and the icon in Recent. The header shows none.
     expect(screen.queryByText("working")).toBeNull();
     expect(screen.getAllByRole("img", { name: "working" })).toHaveLength(1);
-    expect(screen.queryByText("writing · 1 of 2")).toBeNull();
+    expect(screen.queryByText("working · 1 of 2")).toBeNull();
     // On hover the … covers the icon, so the row itself says the state in its tooltip.
     expect(screen.getByRole("button", { name: /Write a proposal.*working/ }).getAttribute("title")).toBe("working");
 
@@ -1585,10 +1583,10 @@ describe("the account row", () => {
     render(<App userName="Giulia" api={api} settings={settings} onSettings={(s) => saved.push(s)} />);
     fireEvent.click(screen.getByRole("button", { name: "Giulia, About you" }));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("About you");
-    fireEvent.change(screen.getByRole("textbox", { name: "What you do" }), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Your role" }), {
       target: { value: "I run AI courses for companies" },
     });
-    fireEvent.change(screen.getByRole("textbox", { name: "What else the AI should know" }), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Additional context for the AI" }), {
       target: { value: "Short documents, please." },
     });
     await act(async () => {
@@ -1606,14 +1604,14 @@ describe("the account row", () => {
     const initial = await api.settings.get();
     const { rerender } = render(<App userName="Giulia" api={api} settings={initial} />);
     fireEvent.click(screen.getByRole("button", { name: "Giulia, About you" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "What you do" }), { target: { value: "  Writer  " } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Your role" }), { target: { value: "  Writer  " } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
     });
     rerender(<App userName="Giulia" api={api} settings={await api.settings.get()} />);
-    expect((screen.getByRole("textbox", { name: "What you do" }) as HTMLInputElement).value).toBe("Writer");
+    expect((screen.getByRole("textbox", { name: "Your role" }) as HTMLInputElement).value).toBe("Writer");
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("Saved. The next tasks will use it.")).toBeTruthy();
+    expect(screen.getByText("Saved. Future tasks will use these details.")).toBeTruthy();
   });
 
   it("keeps what the user typed while the profile was saving", async () => {
@@ -1623,7 +1621,7 @@ describe("the account row", () => {
     api.settings.update = (patch) => new Promise((resolve) => (finish = () => resolve(update(patch))));
     render(<App userName="Giulia" api={api} settings={await api.settings.get()} />);
     fireEvent.click(screen.getByRole("button", { name: "Giulia, About you" }));
-    const work = screen.getByRole("textbox", { name: "What you do" }) as HTMLInputElement;
+    const work = screen.getByRole("textbox", { name: "Your role" }) as HTMLInputElement;
     await write(work, "Writer");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await write(work, "Writer and trainer");
@@ -1650,14 +1648,14 @@ describe("the task menu in Recent", () => {
     const api = await started();
     api.pickInMenu("rename");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "More for Write a proposal" }));
+      fireEvent.click(screen.getByRole("button", { name: "Options for Write a proposal" }));
     });
     const field = screen.getByRole("textbox", { name: "Rename" });
     await write(field, "Alpi proposal");
     await act(async () => {
       fireEvent.keyDown(field, { key: "Enter" });
     });
-    expect(await screen.findByRole("button", { name: "More for Alpi proposal" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Options for Alpi proposal" })).toBeTruthy();
     expect((await api.tasks.list())[0]?.title).toBe("Alpi proposal");
   });
 
@@ -1665,7 +1663,7 @@ describe("the task menu in Recent", () => {
     const api = await started();
     api.pickInMenu("rename");
     await act(async () => {
-      fireEvent.contextMenu(screen.getByRole("button", { name: "More for Write a proposal" }));
+      fireEvent.contextMenu(screen.getByRole("button", { name: "Options for Write a proposal" }));
     });
     const field = screen.getByRole("textbox", { name: "Rename" });
     await write(field, "Something else");
@@ -1687,12 +1685,12 @@ describe("the task menu in Recent", () => {
     // Cancel keeps the task and its screen.
     await answer("Cancel");
     expect(await api.tasks.list()).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "More for Write a proposal" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Options for Write a proposal" })).toBeTruthy();
     await act(async () => {
       if (row) fireEvent.contextMenu(row);
     });
     await answer("Delete");
-    await waitFor(() => expect(screen.queryByRole("button", { name: "More for Write a proposal" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Options for Write a proposal" })).toBeNull());
     expect(await api.tasks.list()).toEqual([]);
     expect(screen.queryByText("Who pays the insurance?")).toBeNull();
   });
@@ -1813,7 +1811,7 @@ describe("a notification click", () => {
     render(<App userName="Giulia" api={api} />);
     await screen.findAllByText("Second outline");
     await act(async () => api.openFromOutside("deleted"));
-    expect(await screen.findByText("That task isn't there any more.")).toBeTruthy();
+    expect(await screen.findByText("This task no longer exists.")).toBeTruthy();
     // The first lookup answers last, but the second click is the one that counts.
     const get = api.tasks.get;
     vi.spyOn(api.tasks, "get").mockImplementation(async (id) => {

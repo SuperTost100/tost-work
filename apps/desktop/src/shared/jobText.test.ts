@@ -15,7 +15,7 @@ describe("scheduleText", () => {
     );
     expect(scheduleText("en", { repeat: "monthly", time: "09:00", day: 1 })).toBe("On the 1st of every month at 09:00");
     expect(scheduleText("it", { repeat: "monthly", time: "09:00", day: 31 })).toBe(
-      "Il giorno 31 di ogni mese (o l'ultimo) alle 09:00",
+      "Il 31 di ogni mese (o l'ultimo giorno) alle 09:00",
     );
   });
 });

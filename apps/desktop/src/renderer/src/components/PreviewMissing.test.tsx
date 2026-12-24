@@ -14,7 +14,7 @@ describe("a file the preview can't find", () => {
 
   it("says it's gone once the task has stopped, without the raw error", async () => {
     render(<Preview api={api} taskId="t1" path="/w/Scaletta.docx" version="1" />);
-    expect(await screen.findByText(/isn't there any more/)).toBeTruthy();
+    expect(await screen.findByText(/cannot be found/)).toBeTruthy();
     expect(screen.queryByText(/ENOENT|remote method/)).toBeNull();
   });
 
@@ -34,7 +34,7 @@ describe("a file the preview can't find", () => {
     expect(await screen.findByText(/Alpi Logistica/)).toBeTruthy();
     reads.files.read = () => new Promise(() => {});
     rerender(<Preview api={reads} taskId="t1" path="/w/b.md" version="1" />);
-    expect(screen.getByText("Opening the file…")).toBeTruthy();
+    expect(screen.getByText("Opening file…")).toBeTruthy();
     expect(screen.queryByText(/Alpi Logistica/)).toBeNull();
   });
 
@@ -50,7 +50,7 @@ describe("a file the preview can't find", () => {
     answers[2]?.(await real("t1", "/w/a.md"));
     expect(await screen.findByText(/Alpi Logistica/)).toBeTruthy();
     await act(async () => answers[0]?.(null));
-    expect(screen.queryByText(/isn't there any more/)).toBeNull();
+    expect(screen.queryByText(/cannot be found/)).toBeNull();
     expect(screen.getByText(/Alpi Logistica/)).toBeTruthy();
   });
 });

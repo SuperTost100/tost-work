@@ -45,20 +45,20 @@ const projectPick = async (api: ReturnType<typeof createMemoryApi>, id: string) 
 describe("the project's AI for new tasks", () => {
   it("follows the rest of the app in a project without one, and says what that runs on now", async () => {
     await setup({ settings: { modelPick: { preset: "fast" } } });
-    expect(await rowText()).toEqual(["Same as the rest of the app"]);
+    expect(await rowText()).toEqual(["Follow the app"]);
     expect((await row()).textContent).toContain("Change");
     await click(row());
     const items = screen.getAllByRole("menuitemradio");
     expect(items.map((i) => i.querySelector("b")?.textContent)).toEqual([
-      "Same as the rest of the app",
+      "Follow the app",
       "Fast",
       "Balanced",
       "Thorough",
     ]);
     const app = items[0];
     expect(app?.getAttribute("aria-checked")).toBe("true");
-    expect(app?.textContent).toContain("Starts from the AI you chose last, as tasks outside a project do.");
-    expect(app?.textContent).toContain("Now: Fast · GPT-6 Luna");
+    expect(app?.textContent).toContain("Uses the AI and model you picked last, just like tasks outside a project.");
+    expect(app?.textContent).toContain("Currently: Fast · GPT-6 Luna");
     expect((await choice(/^Fast/)).getAttribute("aria-checked")).toBe("false");
     // The box under the task starts from the last pick, as before.
     expect((await button(/AI for this task/)).textContent).toContain("Fast");
@@ -161,8 +161,8 @@ describe("the project's AI for new tasks", () => {
   it("takes a model from the full list, and goes back to the rest of the app", async () => {
     const { api, project } = await setup({ settings: { level: "expert" } });
     await click(row());
-    await click(screen.getByRole("menuitem", { name: "Choose the model…" }));
-    expect(await screen.findByRole("menuitem", { name: "Back to the choices" })).toBeTruthy();
+    await click(screen.getByRole("menuitem", { name: "Choose model…" }));
+    expect(await screen.findByRole("menuitem", { name: "Back to choices" })).toBeTruthy();
     await click(choice("Claude Sonnet 5.5"));
     await click(choice("Very high"));
     await waitFor(async () =>
@@ -172,15 +172,15 @@ describe("the project's AI for new tasks", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
     expect(await rowText()).toEqual(["Claude Sonnet 5.5 · very high"]);
     await click(row());
-    await click(choice(/Same as the rest of the app/));
+    await click(choice(/Follow the app/));
     await waitFor(async () => expect(await projectPick(api, project.id)).toBeUndefined());
-    expect(await rowText()).toEqual(["Same as the rest of the app"]);
+    expect(await rowText()).toEqual(["Follow the app"]);
   });
 
   it("shows an AI that isn't on offer any more, and starts on the middle choice instead", async () => {
     // The course key's models, with no key saved: the sample lists have only ChatGPT and Claude.
     const { api } = await setup({ pick: { ai: "key", model: "gpt-6.2-sol", effort: "high" } });
-    expect(await rowText()).toEqual(["GPT-6.2 Sol · high", "Not available now: new tasks start on Balanced"]);
+    expect(await rowText()).toEqual(["GPT-6.2 Sol · high", "Unavailable right now: new tasks will use Balanced"]);
     expect((await button(/AI for this task/)).textContent).toContain("Balanced");
     await start("Prepare the 2027 price list");
     const [task] = await api.tasks.list();
@@ -194,8 +194,8 @@ describe("the project's AI for new tasks", () => {
     expect(await rowText()).toEqual(["Veloce · GPT-6 Luna · medio"]);
     expect(el.textContent).toContain("Cambia");
     await click(el);
-    const app = await choice(/Come nel resto dell'app/);
-    expect(app.textContent).toContain("Parte dall'ultima AI che hai scelto, come le attività senza progetto.");
-    expect(app.textContent).toContain("Ora: Equilibrato · GPT-6.1 Terra");
+    const app = await choice(/Usa la scelta dell'app/);
+    expect(app.textContent).toContain("Usa l'ultima AI e l'ultimo modello scelti, come le attività senza progetto.");
+    expect(app.textContent).toContain("Attuale: Equilibrato · GPT-6.1 Terra");
   });
 });

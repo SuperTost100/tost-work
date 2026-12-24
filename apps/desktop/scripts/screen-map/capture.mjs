@@ -25,6 +25,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 import { _electron } from "playwright-core";
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -99,11 +100,10 @@ contextBridge.exposeInMainWorld = (key, api) => {
 // The Italian sentence for a message key, read from the app's own strings (the `it` list comes after the English one).
 const italian = (key, vars = {}) => {
   const source = readFileSync(join(APP, "src/shared/i18n.ts"), "utf8");
-  const found = [...source.matchAll(new RegExp(`"${key.replaceAll(".", "\\.")}":\\s*("(?:[^"\\\\]|\\\\.)*")`, "g"))].at(
-    -1,
-  );
+  const text = `"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'`;
+  const found = [...source.matchAll(new RegExp(`"${key.replaceAll(".", "\\.")}":\\s*(${text})`, "g"))].at(-1);
   if (!found) throw new Error(`no Italian string for ${key}`);
-  return JSON.parse(found[1]).replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? `{${name}}`);
+  return runInNewContext(found[1]).replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? `{${name}}`);
 };
 
 // options: unconfined, installing, updates and expired, for the preload above; path, the programs the app's PATH holds (linked from this
@@ -893,7 +893,7 @@ await safe("windows", async () => {
     await shot(w.page, "windows-claude-card");
     await w.page.getByRole("alertdialog").getByRole("button", { name: "Annulla" }).click();
     await w.page.locator(".opt input").fill(`sk-ant-${"x".repeat(24)}`);
-    await w.page.getByRole("button", { name: "Usa la chiave" }).click();
+    await w.page.getByRole("button", { name: "Usa chiave" }).click();
     await w.page.getByRole("alertdialog").waitFor({ timeout: 4000 });
     await shot(w.page, "windows-course-key-card");
     await w.page.getByRole("alertdialog").getByRole("button", { name: "Annulla" }).click();

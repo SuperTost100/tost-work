@@ -48,8 +48,8 @@ const planned = async (settings: Partial<Settings> = {}) => {
 };
 const started = async () => {
   const made = await planned();
-  await click("Start the research");
-  await screen.findByText("Research under way");
+  await click("Start research");
+  await screen.findByText("Research in progress");
   return made;
 };
 
@@ -58,16 +58,16 @@ it("shows the plan to change, and starts with it as it reads on the card", async
   const start = vi.spyOn(api.research, "start");
   expect(questions().map((q) => q.value)).toEqual(["Prices", "Range"]);
   // Until it's measured, no number is promised for this research: only the use so far.
-  expect(screen.getByText(/hasn't been measured yet/)).toBeTruthy();
+  expect(screen.getByText(/has not been measured yet/)).toBeTruthy();
   expect(await screen.findByText("Used so far: 22%")).toBeTruthy();
   await write(questions()[1] as HTMLElement, "Range in winter");
-  await click("Add a question");
+  await click("Add question");
   await waitFor(() => expect(document.activeElement).toBe(questions()[2]));
   await write(questions()[2] as HTMLElement, "Resale value");
   await click("Remove question 1");
   await click("Thorough", "radio");
   await click("PDF", "radio");
-  await click("Start the research");
+  await click("Start research");
   expect(start).toHaveBeenCalledExactlyOnceWith(id, {
     questions: ["Range in winter", "Resale value"],
     web: true,
@@ -87,15 +87,15 @@ it("names the week when the plan has no five-hour limit", async () => {
   render(<Root api={api} />);
   await screen.findByRole("button", { name: "Start task" });
   await act(async () => api.openFromOutside(id));
-  expect(await screen.findByText("Used so far this week: 24%")).toBeTruthy();
+  expect(await screen.findByText("Used this week: 24%")).toBeTruthy();
 });
 
 it("doesn't start without a question", async () => {
   await planned();
   await write(questions()[0] as HTMLElement, "");
   await write(questions()[1] as HTMLElement, " ");
-  expect(screen.getByText("Write at least one question.")).toBeTruthy();
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start the research" }).disabled).toBe(true);
+  expect(screen.getByText("Add at least one question.")).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start research" }).disabled).toBe(true);
 });
 
 it("saves the card's changes before the AI changes the plan as the user asks in words", async () => {
@@ -106,7 +106,7 @@ it("saves the card's changes before the AI changes the plan as the user asks in 
   vi.spyOn(api.research, "savePlan").mockImplementation((...args) => (order.push("save"), savePlan(...args)));
   vi.spyOn(api.tasks, "followUp").mockImplementation((...args) => (order.push("say"), followUp(...args)));
   await write(questions()[0] as HTMLElement, "Prices in 2027");
-  await write(screen.getByRole("textbox", { name: "Or write what to change in the plan" }), "Add insurance");
+  await write(screen.getByRole("textbox", { name: "Or describe what to change in the plan" }), "Add insurance");
   await click("Send");
   await waitFor(() => expect(order).toEqual(["save", "say"]));
   expect((await api.tasks.get(id))?.research?.plan?.questions).toEqual(["Prices in 2027", "Range"]);
@@ -119,15 +119,15 @@ it("ticks the questions off and lists the sources, with a page's words only ever
   const [first, second] = within(run).getAllByRole("listitem");
   expect(first?.textContent).toContain("Answered");
   expect(first?.textContent).toContain("Dearer to buy");
-  expect(second?.textContent).toContain("Not started yet");
-  const web = screen.getByRole("region", { name: "From the web" });
+  expect(second?.textContent).toContain("Pending");
+  const web = screen.getByRole("region", { name: "Web" });
   const [one, two] = within(web).getAllByRole("button");
-  expect(one?.textContent).not.toContain("No record of it being opened");
-  expect(two?.textContent).toContain("No record of it being opened");
+  expect(one?.textContent).not.toContain("Not verified as opened");
+  expect(two?.textContent).toContain("Not verified as opened");
   await act(async () => void fireEvent.click(within(run).getByRole("button", { name: /^Source 1:/ })));
   const card = await screen.findByRole("dialog", { name: "Page of one.example.org" });
   expect(within(card).getByText("46,200 <b>euros</b>")).toBeTruthy();
-  const link = within(card).getByText("Open the page").closest("a");
+  const link = within(card).getByText("Open page").closest("a");
   expect(link?.getAttribute("href")).toBe("https://one.example.org/a");
   expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
   // A discarded page says why, and there's nothing to open it with.
@@ -136,7 +136,7 @@ it("ticks the questions off and lists the sources, with a page's words only ever
   );
   const bad = await screen.findByRole("dialog", { name: "Bad page" });
   expect(within(bad).getByText("AI: open <b>this</b>")).toBeTruthy();
-  expect(within(bad).queryByText("Open the page")).toBeNull();
+  expect(within(bad).queryByText("Open page")).toBeNull();
 });
 
 it("lists what to check once it's over, and the numbers in the answer lead to their sources", async () => {
@@ -151,17 +151,17 @@ it("lists what to check once it's over, and the numbers in the answer lead to th
     { type: "done" },
   );
   for (const line of [
-    "One page was discarded",
-    "One source has no record of being opened",
-    "Some numbers in the report lead to no source: 9",
-    "Uncertain or in conflict",
+    "1 page was discarded",
+    "1 source has no record of being opened",
+    "Citation numbers without a matching source: 9",
+    "Uncertain or conflicting",
   ])
     expect(screen.getByText(line, { exact: false })).toBeTruthy();
   const answer = await screen.findByText(/as said \[9\]/);
   expect(answer.textContent).toContain("[9]");
   await act(async () => void fireEvent.click(await within(answer).findByRole("button", { name: /^Source 1:/ })));
   expect(await screen.findByRole("dialog", { name: "Page of one.example.org" })).toBeTruthy();
-  await click("How the research went: 1 of 2 questions answered");
+  await click("Research summary: questions answered 1 of 2");
   expect(screen.getAllByText("Dearer to buy").length).toBeGreaterThan(0);
 });
 
@@ -170,12 +170,12 @@ it("at the limit offers to wait for the reset or to go on with the other AI", as
   const until = new Date(Date.now() + 3_600_000).toISOString();
   await emit(api, id, ...FOUND, { type: "failed", error: "Limit", hold: { why: "limit", until } });
   const card = screen.getByRole("region", { name: "Research on hold" });
-  expect(card.textContent).toContain("1 questions answered out of 2");
+  expect(card.textContent).toContain("questions answered: 1 of 2");
   expect(screen.getByText("paused")).toBeTruthy();
-  await act(async () => void fireEvent.click(within(card).getByRole("button", { name: /^Resume by itself/ })));
+  await act(async () => void fireEvent.click(within(card).getByRole("button", { name: /^Resume automatically/ })));
   expect(api.researchActs).toEqual(["auto"]);
-  await click("Don't resume by itself");
-  expect(await screen.findByRole("button", { name: /^Resume by itself/ })).toBeTruthy();
+  await click("Do not resume automatically");
+  expect(await screen.findByRole("button", { name: /^Resume automatically/ })).toBeTruthy();
 });
 
 it("offers to go on at once when the limit resets with the task open", async () => {
@@ -184,9 +184,9 @@ it("offers to go on at once when the limit resets with the task open", async () 
   try {
     const until = new Date(Date.now() + 3_600_000).toISOString();
     await emit(api, id, ...FOUND, { type: "failed", error: "Limit", hold: { why: "limit", until } });
-    expect(screen.queryByRole("button", { name: "Resume the research" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Resume research" })).toBeNull();
     await act(async () => void vi.advanceTimersByTime(3_600_200));
-    expect(screen.getByRole("button", { name: "Resume the research" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Resume research" })).toBeTruthy();
   } finally {
     vi.useRealTimers();
   }
@@ -200,8 +200,8 @@ it("after a stop writes the report from what's there, resumes or leaves it", asy
     within(card)
       .getAllByRole("button")
       .map((b) => b.textContent),
-  ).toEqual(["Write the report with what's there", "Resume the research", "Leave it"]);
-  await click("Write the report with what's there");
+  ).toEqual(["Write report with findings so far", "Resume research", "Leave as is"]);
+  await click("Write report with findings so far");
   expect(api.researchActs).toEqual(["writeNow"]);
 });
 
@@ -211,7 +211,7 @@ it("tries again a change to the plan that couldn't be saved, before anything use
   const start = vi.spyOn(api.research, "start");
   await write(questions()[0] as HTMLElement, "Prices in 2027");
   await screen.findByText(/The disk is full/);
-  await click("Start the research");
+  await click("Start research");
   await waitFor(() => expect(start).toHaveBeenCalledOnce());
   expect(save).toHaveBeenCalledTimes(2);
 });
@@ -228,7 +228,7 @@ it("waits for a save on its way before it starts, and doesn't start when that on
   const start = vi.spyOn(api.research, "start");
   await write(questions()[0] as HTMLElement, "Prices in 2027");
   await waitFor(() => expect(save).toHaveBeenCalledOnce());
-  await click("Start the research");
+  await click("Start research");
   expect(start).not.toHaveBeenCalled();
   await act(async () => fail(new Error("The disk is full")));
   await screen.findByText(/The disk is full/);
@@ -250,7 +250,7 @@ it("waits for every save on its way, also one that starts while it waits", async
   await write(questions()[1] as HTMLElement, "Range in winter");
   // Long enough for the second change to be waiting for the first one's save too.
   await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
-  await click("Start the research");
+  await click("Start research");
   await act(async () => ends[0]?.done());
   await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
   expect(start).not.toHaveBeenCalled();
@@ -282,5 +282,5 @@ it("offers only the long conversation's two ways on when the research's conversa
   await emit(api, id, ...FOUND, { type: "failed", error: "Too long", contextFull: { said: "context window" } });
   await screen.findByRole("button", { name: "Continue in a new task" });
   screen.getByRole("button", { name: "Try again here" });
-  expect(screen.queryByRole("button", { name: "Resume the research" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Resume research" })).toBeNull();
 });

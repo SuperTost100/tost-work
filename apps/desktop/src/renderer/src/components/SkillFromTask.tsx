@@ -313,7 +313,7 @@ export function FromTaskNote({
   const lang = useContext(LanguageContext);
   const { update } = from;
   const list = (items: string[]) => new Intl.ListFormat(lang, { type: "conjunction" }).format(items);
-  const quoted = (items: string[]) => list(items.map((item) => (lang === "it" ? `«${item}»` : `"${item}"`)));
+  const quoted = (items: string[]) => list(items.map((item) => `"${item}"`));
   const facts: [key: string, text: string, tone?: "yours" | "warn"][] = [];
   if (update) {
     const count = marked.count;
@@ -490,7 +490,7 @@ export function SourceCard({
                   {t(today ? `fromTask.from${kind}` : `fromTask.from${kind}On`, when)}
                 </Popover.Title>
                 {source.question === undefined ? (
-                  <p>{lang === "it" ? `«${source.text}»` : `"${source.text}"`}</p>
+                  <p>{`"${source.text}"`}</p>
                 ) : (
                   <>
                     <p>{source.question}</p>

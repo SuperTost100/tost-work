@@ -39,12 +39,12 @@ const session: EngineEvent = { type: "session", sessionId: "s1" };
 describe("the line where the conversation was summarised", () => {
   it("shows at every level, and opens onto what stayed and what was shortened", async () => {
     await started({ level: "beginner" }, summary());
-    const line = await screen.findByRole("button", { name: "Conversation summarised so the work can go on" });
-    expect(screen.queryByText("Stays as it was")).toBeNull();
+    const line = await screen.findByRole("button", { name: "Conversation summarised to continue" });
+    expect(screen.queryByText("Kept as is")).toBeNull();
     await click(line);
-    expect(screen.getByText("Your request and your messages, word for word")).toBeTruthy();
-    expect(screen.getByText("Codex keeps them next to the summary")).toBeTruthy();
-    expect(screen.getByText("What it read and in which order")).toBeTruthy();
+    expect(screen.getByText("Your request and messages, word for word")).toBeTruthy();
+    expect(screen.getByText("Codex keeps them alongside the summary")).toBeTruthy();
+    expect(screen.getByText("Which files were read and in what order")).toBeTruthy();
     // The lengths are for the Expert level.
     expect(document.querySelector(".ctx")?.textContent).not.toMatch(/token|time/);
   });
@@ -52,10 +52,10 @@ describe("the line where the conversation was summarised", () => {
   it("gives an Expert the lengths, and never compares Claude's two", async () => {
     await started({ level: "expert" }, summary(), summary({ provider: "claude", before: 180_000, after: 9_000 }));
     expect(await screen.findByText("from 372,000 to about 41,000 tokens")).toBeTruthy();
-    expect(screen.getByText("it was 180,000 tokens long")).toBeTruthy();
-    await click(screen.getByRole("button", { name: /for the second time/ }));
-    expect(screen.getByText("after 9,000, counting only the messages")).toBeTruthy();
-    expect(screen.getByText("started by itself")).toBeTruthy();
+    expect(screen.getByText("was 180,000 tokens")).toBeTruthy();
+    await click(screen.getByRole("button", { name: /\(second time\)/ }));
+    expect(screen.getByText("after 9,000 (messages only)")).toBeTruthy();
+    expect(screen.getByText("automatic")).toBeTruthy();
     expect(screen.getByText("2nd time")).toBeTruthy();
   });
 
@@ -63,7 +63,7 @@ describe("the line where the conversation was summarised", () => {
     await started({}, summary({ words: "some" }));
     await click(screen.findByRole("button", { name: /^Conversation summarised/ }));
     expect(screen.getByText("Your latest messages, word for word")).toBeTruthy();
-    expect(screen.queryByText("Your request and your messages, word for word")).toBeNull();
+    expect(screen.queryByText("Your request and messages, word for word")).toBeNull();
   });
 
   it("goes inside the folded turn once the work is done", async () => {
@@ -80,7 +80,7 @@ describe("the suggestion of a new task", () => {
     expect(screen.queryByText(/has been summarised three times/)).toBeNull();
     await emit(summary());
     await screen.findByText("This conversation has been summarised three times.");
-    await click(screen.getByRole("button", { name: "Dismiss the hint" }));
+    await click(screen.getByRole("button", { name: "Dismiss hint" }));
     await waitFor(() => expect(screen.queryByText(/has been summarised three times/)).toBeNull());
     await emit(summary());
     expect(screen.queryByText(/has been summarised/)).toBeNull();
@@ -89,7 +89,7 @@ describe("the suggestion of a new task", () => {
   it("opens the new task, which says where it comes from", async () => {
     await started({}, summary(), summary(), summary(), ...end);
     await click(screen.findByRole("button", { name: "Continue in a new task" }));
-    expect(await screen.findByText(/It carries on from “Check the contracts”/)).toBeTruthy();
+    expect(await screen.findByText(/Continues from "Check the contracts"/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
   });
 });
@@ -99,7 +99,7 @@ describe("a conversation too long to go on", () => {
 
   it("says so in the app's words, with the two ways to go on", async () => {
     const { api, id } = await started({ level: "beginner" }, summary(), full);
-    expect(await screen.findByText(/got too long even after it was summarised/)).toBeTruthy();
+    expect(await screen.findByText(/became too long even after summarising/)).toBeTruthy();
     expect(screen.queryByText(/Prompt is too long|Something went wrong/)).toBeNull();
     expect(screen.getByRole("button", { name: "Continue in a new task" })).toBeTruthy();
     const retry = vi.spyOn(api.tasks, "retryShorter");
@@ -110,7 +110,7 @@ describe("a conversation too long to go on", () => {
 
   it("doesn't say it was summarised when it never was, and shows an Expert the program's words", async () => {
     await started({ level: "expert" }, full);
-    expect(await screen.findByText(/couldn't be summarised, so the AI stopped/)).toBeTruthy();
+    expect(await screen.findByText(/could not be summarised, so the AI stopped/)).toBeTruthy();
     expect(screen.getByText("Prompt is too long")).toBeTruthy();
   });
 });
@@ -146,10 +146,10 @@ describe("the conversation's row", () => {
     const summarise = vi.spyOn(api.tasks, "summarise").mockResolvedValueOnce("nothing");
     await screen.findByText("Here it is");
     await click(row() as HTMLElement);
-    expect(await screen.findByText("It's still too short to summarise")).toBeTruthy();
+    expect(await screen.findByText("Too short to summarise yet")).toBeTruthy();
     summarise.mockRejectedValueOnce(new Error("The AI couldn't summarise the conversation"));
     await click(row() as HTMLElement);
     expect((await screen.findByRole("alert")).textContent).toContain("couldn't summarise");
-    expect(screen.queryByText("It's still too short to summarise")).toBeNull();
+    expect(screen.queryByText("Too short to summarise yet")).toBeNull();
   });
 });

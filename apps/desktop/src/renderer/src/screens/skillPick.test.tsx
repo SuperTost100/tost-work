@@ -57,7 +57,7 @@ describe("the skill a task follows", () => {
     await setup();
     await click(picker());
     const auto = await choice(/^Automatic/);
-    expect(auto.textContent).toContain("The AI reads the skills that fit the request.");
+    expect(auto.textContent).toContain("The AI picks the skills that match your request.");
     expect(auto.getAttribute("aria-checked")).toBe("true");
     const names = screen.getAllByRole("menuitemradio").map((item) => item.textContent);
     // Meeting minutes is off in Alpi, Ferraris rates belongs to the other project, and the built-in guides stay the AI's.
@@ -84,8 +84,8 @@ describe("the skill a task follows", () => {
     expect(started).toHaveBeenCalledWith(expect.objectContaining({ skill: proposals.id }));
     const skillRow = await row();
     expect(skillRow.textContent).toContain("Sales proposals");
-    expect(skillRow.textContent).not.toContain("from your next message");
-    expect(await screen.findByText("Chosen by you")).toBeTruthy();
+    expect(skillRow.textContent).not.toContain("applies from your next message");
+    expect(await screen.findByText("Selected by you")).toBeTruthy();
     await click(button("New task"));
     expect((await picker()).textContent).toContain("Automatic skill");
   });
@@ -107,19 +107,19 @@ describe("the skill a task follows", () => {
     const { api, proposals } = await setup();
     await start("Write the proposal for Ferraris Trasporti");
     const stop = vi.spyOn(api.tasks, "stop");
-    expect((await row()).textContent).toContain("Automatic: the AI picks them");
+    expect((await row()).textContent).toContain("Automatic (chosen by the AI)");
     await click(row());
-    expect(await screen.findByText("It counts from the next message you send.")).toBeTruthy();
+    expect(await screen.findByText("Applies from your next message.")).toBeTruthy();
     await click(choice("Sales proposals"));
-    await waitFor(async () => expect((await row()).textContent).toContain("from your next message"));
+    await waitFor(async () => expect((await row()).textContent).toContain("applies from your next message"));
     expect((await row()).textContent).toContain("Sales proposals");
     const [task] = await api.tasks.list();
     expect(task?.skill).toBe(proposals.id);
     expect(stop).not.toHaveBeenCalled();
     // The answer to the task's question is its next message: the run it starts follows the skill.
     await click(button(/We do/));
-    await waitFor(async () => expect((await row()).textContent).not.toContain("from your next message"));
-    expect(screen.getByText("Chosen by you")).toBeTruthy();
+    await waitFor(async () => expect((await row()).textContent).not.toContain("applies from your next message"));
+    expect(screen.getByText("Selected by you")).toBeTruthy();
     expect((await api.tasks.get(task?.id ?? ""))?.skillRun).toBe(proposals.id);
   });
 
@@ -136,7 +136,7 @@ describe("the skill a task follows", () => {
     await click(button("Skills"));
     await click(button(/^Write the proposal for Ferraris Trasporti/));
     // The run under way followed it, so the row says the change counts from the next message, and the menu ticks it.
-    await waitFor(async () => expect((await row()).textContent).toContain("Automaticfrom your next message"));
+    await waitFor(async () => expect((await row()).textContent).toContain("Automaticapplies from your next message"));
     await click(row());
     expect((await choice(/^Automatic/)).getAttribute("aria-checked")).toBe("true");
     await act(async () => {
@@ -144,8 +144,8 @@ describe("the skill a task follows", () => {
     });
     // The next message runs without it, and the task gives the choice back to the AI.
     await click(button(/We do/));
-    await waitFor(async () => expect((await row()).textContent).toContain("Automatic: the AI picks them"));
-    expect(screen.getByText("Chosen by you")).toBeTruthy();
+    await waitFor(async () => expect((await row()).textContent).toContain("Automatic (chosen by the AI)"));
+    expect(screen.getByText("Selected by you")).toBeTruthy();
     const [task] = await api.tasks.list();
     expect(task?.skill).toBeUndefined();
     expect(task?.skillsChosen).toEqual([proposals.id]);

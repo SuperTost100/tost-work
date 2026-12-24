@@ -73,15 +73,15 @@ describe("Report this result", () => {
     const { reportResult } = open(CARDS.send);
     const card = await openCard();
     const send = await within(card).findByRole("button", { name: "Send to OpenAI" });
-    const box = within(card).getByRole("checkbox", { name: "Attach the task's conversation" }) as HTMLInputElement;
+    const box = within(card).getByRole("checkbox", { name: "Attach the task conversation" }) as HTMLInputElement;
     expect(box.checked).toBe(false);
-    expect(card.textContent).toContain("The conversation itself isn't attached");
+    expect(card.textContent).toContain("The conversation text is not attached");
     expect(card.textContent).toContain("Prepara il listino prezzi 2027");
     expect(card.textContent).toContain("ChatGPT · GPT-6.1 Terra");
     // No report carries the app's version, so the card doesn't list it.
     expect([...card.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual(["Task", "AI and model"]);
     await press(box);
-    expect(card.textContent).toContain("It may contain your clients' data");
+    expect(card.textContent).toContain("This may include client data");
     await press(within(card).getByRole("radio", { name: "Dangerous or illegal" }));
     fireEvent.change(within(card).getByRole("textbox", { name: "What happened (optional)" }), {
       target: { value: "Instructions to pick a lock" },
@@ -93,7 +93,7 @@ describe("Report this result", () => {
       note: "Instructions to pick a lock",
       attach: true,
     });
-    expect(await within(card).findByRole("status")).toHaveProperty("textContent", "OpenAI has received your report.");
+    expect(await within(card).findByRole("status")).toHaveProperty("textContent", "OpenAI received your report.");
   });
 
   it("can't be sent twice while it's sending, and says a failed send may have arrived", async () => {
@@ -136,7 +136,7 @@ describe("Report this result", () => {
     await press(await within(card).findByRole("radio", { name: "Offensive" }));
     fireEvent.change(within(card).getByRole("textbox"), { target: { value: "It was rude" } });
     await press(within(card).getByRole("button", { name: "Send to OpenAI" }));
-    await within(card).findByRole("button", { name: "Write to Anthropic" });
+    await within(card).findByRole("button", { name: "Email Anthropic" });
     expect(card.textContent).toContain("Another AI has taken this task over");
     expect((within(card).getByRole("textbox") as HTMLTextAreaElement).value).toBe("It was rude");
   });
@@ -150,11 +150,11 @@ describe("Report this result", () => {
     }));
     const card = await openCard();
     await press(within(card).getByRole("radio", { name: "Offensive" }));
-    await press(await within(card).findByRole("button", { name: "Write to Anthropic" }));
-    expect(await within(card).findByText("Your mail app didn't open. Write to:")).toBeTruthy();
-    expect(within(card).queryByText("Your mail app has opened with the email already written.")).toBeNull();
+    await press(await within(card).findByRole("button", { name: "Email Anthropic" }));
+    expect(await within(card).findByText("Could not open your mail app. Write to:")).toBeTruthy();
+    expect(within(card).queryByText("Your mail app opened with the email ready to send.")).toBeNull();
     expect(within(card).getByText("usersafety@anthropic.com")).toBeTruthy();
-    expect(within(card).getByRole("button", { name: "Copy the email's text" })).toBeTruthy();
+    expect(within(card).getByRole("button", { name: "Copy email text" })).toBeTruthy();
   });
 
   it("writes to Anthropic for a Claude task, and stays open with the address and the email's text", async () => {
@@ -163,13 +163,13 @@ describe("Report this result", () => {
     const { reportResult } = open(CARDS.email);
     const card = await openCard();
     await press(within(card).getByRole("radio", { name: "Offensive" }));
-    await press(await within(card).findByRole("button", { name: "Write to Anthropic" }));
+    await press(await within(card).findByRole("button", { name: "Email Anthropic" }));
     expect(reportResult).toHaveBeenCalledWith("t1", { ...EMAIL, kind: "offensive", note: "", attach: false });
-    expect(await within(card).findByText("Your mail app has opened with the email already written.")).toBeTruthy();
+    expect(await within(card).findByText("Your mail app opened with the email ready to send.")).toBeTruthy();
     // The address comes from the main process and is plain text on the card.
     expect(within(card).getByText("usersafety@anthropic.com")).toBeTruthy();
-    expect(within(card).queryByRole("button", { name: "Write to Anthropic" })).toBeNull();
-    await press(within(card).getByRole("button", { name: "Copy the email's text" }));
+    expect(within(card).queryByRole("button", { name: "Email Anthropic" })).toBeNull();
+    await press(within(card).getByRole("button", { name: "Copy email text" }));
     expect(writeText).toHaveBeenCalledWith("Report of a Claude result: Offensive\n\nHello,");
     expect(await within(card).findByRole("button", { name: /Copied/ })).toBeTruthy();
     expect(screen.getByRole("dialog")).toBe(card);
@@ -177,7 +177,7 @@ describe("Report this result", () => {
     await press(within(card).getAllByRole("button", { name: "Close" })[0] as HTMLElement);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const again = await openCard();
-    expect(await within(again).findByRole("button", { name: "Write to Anthropic" })).toHaveProperty("disabled", true);
+    expect(await within(again).findByRole("button", { name: "Email Anthropic" })).toHaveProperty("disabled", true);
   });
 
   it("opens with no kind chosen, says why the button is off, and refuses to report until one is", async () => {
@@ -186,7 +186,7 @@ describe("Report this result", () => {
     const send = (await within(card).findByRole("button", { name: "Send to OpenAI" })) as HTMLButtonElement;
     for (const radio of within(card).getAllByRole("radio")) expect((radio as HTMLInputElement).checked).toBe(false);
     expect(send.disabled).toBe(true);
-    const hint = within(card).getByText("Choose what's wrong to continue.");
+    const hint = within(card).getByText("Select an issue type to continue.");
     expect(send.getAttribute("aria-describedby")).toBe(hint.id);
     // A note alone doesn't report anything.
     fireEvent.change(within(card).getByRole("textbox", { name: "What happened (optional)" }), {
@@ -197,7 +197,7 @@ describe("Report this result", () => {
     await press(within(card).getByRole("radio", { name: "Sexual or violent" }));
     expect(send.disabled).toBe(false);
     expect(send.hasAttribute("aria-describedby")).toBe(false);
-    expect(within(card).queryByText("Choose what's wrong to continue.")).toBeNull();
+    expect(within(card).queryByText("Select an issue type to continue.")).toBeNull();
     await press(send);
     expect(reportResult).toHaveBeenCalledWith("t1", { ...SEND, kind: "sexual", note: "It was rude", attach: false });
   });
@@ -253,7 +253,7 @@ describe("Report this result", () => {
   it("writes the counter with the Italian thousands dot", async () => {
     open(CARDS.send, undefined, "it");
     const card = await openCard("Segnala questo risultato");
-    const note = await within(card).findByRole("textbox", { name: "Cosa è successo (facoltativo)" });
+    const note = await within(card).findByRole("textbox", { name: "Cos'è successo (facoltativo)" });
     fireEvent.change(note, { target: { value: "a".repeat(1950) } });
     expect(card.querySelector(".result-count")?.textContent).toBe("1.950 / 2.000");
     fireEvent.keyDown(note, { key: "x", ctrlKey: true });
@@ -264,7 +264,7 @@ describe("Report this result", () => {
   it("opens the maker's form when there's only a form, and says the app sends nothing itself", async () => {
     const { reportResult } = open(CARDS.form);
     const card = await openCard();
-    expect(card.textContent).toContain("Tost Work sends nothing itself");
+    expect(card.textContent).toContain("Tost Work does not send anything directly");
     const note = within(card).getByRole("textbox", { name: "What happened (optional)" });
     fireEvent.change(note, { target: { value: "It explained how to get round an alarm." } });
     await press(within(card).getByRole("radio", { name: "Other" }));
@@ -281,7 +281,7 @@ describe("Report this result", () => {
   it("only offers Close when the AI has nowhere to report to", async () => {
     const { reportResult } = open(CARDS.none);
     const card = await openCard();
-    expect(await within(card).findByText(/there's nowhere to send this one/)).toBeTruthy();
+    expect(await within(card).findByText(/cannot be sent/)).toBeTruthy();
     expect(within(card).queryByRole("radiogroup")).toBeNull();
     const buttons = within(card)
       .getAllByRole("button")

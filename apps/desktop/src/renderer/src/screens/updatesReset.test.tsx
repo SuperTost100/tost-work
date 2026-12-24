@@ -56,32 +56,32 @@ describe("the Updates page", () => {
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} settings={settings} />);
     await openUpdates();
-    expect(await screen.findByText(/runs from the source code/)).toBeTruthy();
+    expect(await screen.findByText(/Running from source code/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Check now" })).toBeNull();
 
     act(() => api.setUpdate({ status: "upToDate", at: new Date().toISOString() }));
-    expect(await screen.findByText(/This is the latest version · checked/)).toBeTruthy();
+    expect(await screen.findByText(/Up to date · checked/)).toBeTruthy();
     await click("Check now");
     expect(api.updateCalls.checks).toBe(1);
 
     act(() => api.setUpdate({ status: "checking" }));
-    expect(await screen.findByText("Looking for a new version…")).toBeTruthy();
+    expect(await screen.findByText("Checking for updates…")).toBeTruthy();
 
     act(() => api.setUpdate({ status: "downloading", version: "0.0.40-dev", percent: 42 }));
     expect(await screen.findByText("Downloading 0.0.40 dev · 42%")).toBeTruthy();
-    expect((screen.getByRole("progressbar", { name: "Download" }) as HTMLProgressElement).value).toBe(42);
+    expect((screen.getByRole("progressbar", { name: "Download progress" }) as HTMLProgressElement).value).toBe(42);
 
     act(() => api.setUpdate({ status: "failed", reason: "offline" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/isn't connected to the internet/);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Tost Work is offline/);
     expect(screen.getByRole("link", { name: "Download from GitHub" }).getAttribute("href")).toMatch(/\/releases$/);
     await click("Try again");
     expect(api.updateCalls.checks).toBe(2);
 
     act(() => api.setUpdate({ status: "unavailable", reason: "store" }));
-    expect(await screen.findByText(/Microsoft Store, which keeps it up to date/)).toBeTruthy();
+    expect(await screen.findByText(/Microsoft Store, which handles updates automatically/)).toBeTruthy();
 
     act(() => api.setUpdate({ status: "ready", version: "0.0.40-dev" }));
-    expect(await screen.findByText(/installs when you restart Tost Work/)).toBeTruthy();
+    expect(await screen.findByText(/will install when you restart Tost Work/)).toBeTruthy();
     // The sidebar's notice has the same words, followed by the version; this is the page's own button.
     await click("Restart to update");
     expect(api.updateCalls.restarts).toBe(1);
@@ -102,15 +102,15 @@ describe("the notice in the sidebar", () => {
     const api = createMemoryApi();
     render(<App userName="Giulia" api={api} settings={settings} />);
     await screen.findByRole("button", { name: "Settings" });
-    expect(screen.queryByText("0.0.40 dev is ready")).toBeNull();
+    expect(screen.queryByText("0.0.40 dev ready")).toBeNull();
 
     act(() => api.setUpdate({ status: "ready", version: "0.0.40-dev" }));
-    expect(await screen.findByText("0.0.40 dev is ready")).toBeTruthy();
+    expect(await screen.findByText("0.0.40 dev ready")).toBeTruthy();
     await click("Later");
-    expect(screen.queryByText("0.0.40 dev is ready")).toBeNull();
+    expect(screen.queryByText("0.0.40 dev ready")).toBeNull();
 
     act(() => api.setUpdate({ status: "ready", version: "0.0.41-dev" }));
-    expect(await screen.findByText("0.0.41 dev is ready")).toBeTruthy();
+    expect(await screen.findByText("0.0.41 dev ready")).toBeTruthy();
     await click(/Restart to update/);
     expect(api.updateCalls.restarts).toBe(1);
   });
@@ -127,8 +127,8 @@ describe("resetting Tost Work", () => {
     await click("Reset…");
 
     const card = await screen.findByRole("alertdialog");
-    expect(within(card).getByText("The project, with its instructions and scheduled jobs")).toBeTruthy();
-    expect(within(card).getByText("The Skills folder")).toBeTruthy();
+    expect(within(card).getByText("1 project, including its instructions and scheduled jobs")).toBeTruthy();
+    expect(within(card).getByText("Your Skills folder")).toBeTruthy();
     expect(within(card).getByText(/sign-ins/)).toBeTruthy();
 
     let typed = await typeInCard("Tost", "Reset Tost Work");
@@ -171,18 +171,18 @@ describe("resetting a project", () => {
     await click(/^Alpi/);
 
     api.pickInProjectMenu("reset");
-    await click("More for Alpi");
+    await click("Options for Alpi");
     const card = await screen.findByRole("alertdialog", { name: 'Reset "Alpi"?' });
     expect(
       await within(card).findByText(
-        "The project's 2 tasks, with their conversations and history. 2 are still working or waiting for your answer, and stop first.",
+        "All 2 tasks in this project, including their conversations and history. 2 tasks are still running or waiting for your reply and will be stopped first.",
       ),
     ).toBeTruthy();
-    expect(within(card).getByText("Its scheduled jobs")).toBeTruthy();
+    expect(within(card).getByText("The project's scheduled jobs")).toBeTruthy();
 
-    let typed = await typeInCard("Corso", "Reset the project");
+    let typed = await typeInCard("Corso", "Reset project");
     expect(typed.yes.disabled).toBe(true);
-    typed = await typeInCard("alpi", "Reset the project");
+    typed = await typeInCard("alpi", "Reset project");
     await act(async () => {
       fireEvent.click(typed.yes);
     });
@@ -205,11 +205,11 @@ describe("resetting a project", () => {
     await click("Projects");
     await click(/^Alpi/);
     api.pickInProjectMenu("reset");
-    await click("More for Alpi");
+    await click("Options for Alpi");
     const card = await screen.findByRole("alertdialog", { name: 'Reset "Alpi"?' });
-    expect(await within(card).findByText(/couldn't read the tasks/)).toBeTruthy();
+    expect(await within(card).findByText(/could not read the task list/)).toBeTruthy();
     expect(within(card).queryByText(/No tasks/)).toBeNull();
-    const typed = await typeInCard("Alpi", "Reset the project");
+    const typed = await typeInCard("Alpi", "Reset project");
     expect(typed.yes.disabled).toBe(true);
     expect(api.resets).toEqual([]);
     expect(alpi.name).toBe("Alpi");
@@ -225,14 +225,14 @@ describe("resetting a project", () => {
     await click(/^Alpi/);
     expect(await screen.findAllByText("Write the quote")).not.toHaveLength(0);
     api.pickInProjectMenu("reset");
-    await click("More for Alpi");
+    await click("Options for Alpi");
     const card = await screen.findByRole("alertdialog", { name: 'Reset "Alpi"?' });
-    expect(within(card).getByText("The task's log")).toBeTruthy();
-    const typed = await typeInCard("alpi", "Reset the project");
+    expect(within(card).getByText("The task log")).toBeTruthy();
+    const typed = await typeInCard("alpi", "Reset project");
     await act(async () => {
       fireEvent.click(typed.yes);
     });
-    const done = await screen.findByRole("alertdialog", { name: "Reset finished, but some files are left" });
+    const done = await screen.findByRole("alertdialog", { name: "Reset finished, with leftover files" });
     expect(within(done).getByText("/home/giulia/.config/Tost Work/kept/t1")).toBeTruthy();
     await act(async () => {
       fireEvent.click(within(done).getByRole("button", { name: "Close" }));
@@ -254,8 +254,8 @@ describe("a reset that couldn't compact the database", () => {
     await act(async () => {
       fireEvent.click(typed.yes);
     });
-    const done = await screen.findByRole("alertdialog", { name: "Reset finished" });
-    expect(within(done).getByText(/couldn't compact its database/)).toBeTruthy();
+    const done = await screen.findByRole("alertdialog", { name: "Reset complete" });
+    expect(within(done).getByText(/could not compact its database/)).toBeTruthy();
     await act(async () => {
       fireEvent.click(within(done).getByRole("button", { name: "Close" }));
     });
@@ -272,13 +272,13 @@ describe("a reset that couldn't compact the database", () => {
     await click(/^Alpi/);
     expect(await screen.findAllByText("Write the quote")).not.toHaveLength(0);
     api.pickInProjectMenu("reset");
-    await click("More for Alpi");
-    const typed = await typeInCard("alpi", "Reset the project");
+    await click("Options for Alpi");
+    const typed = await typeInCard("alpi", "Reset project");
     await act(async () => {
       fireEvent.click(typed.yes);
     });
-    const done = await screen.findByRole("alertdialog", { name: "Reset finished" });
-    expect(within(done).getByText(/couldn't compact its database/)).toBeTruthy();
+    const done = await screen.findByRole("alertdialog", { name: "Reset complete" });
+    expect(within(done).getByText(/could not compact its database/)).toBeTruthy();
     await act(async () => {
       fireEvent.click(within(done).getByRole("button", { name: "Close" }));
     });
@@ -297,13 +297,13 @@ describe("the app's reset card", () => {
     const card = await screen.findByRole("alertdialog");
     expect(
       await within(card).findByText(
-        'The copies quick edits work on, including results you didn\'t keep with "Save a copy"',
+        'Temporary copies from quick edits, including results not saved with "Save a copy"',
       ),
     ).toBeTruthy();
     expect(within(card).getByText("Files pasted into messages, such as screenshots")).toBeTruthy();
-    expect(within(card).getByText("The app log and the task's log")).toBeTruthy();
-    expect(within(card).getByText('Copies of quick edit results you saved elsewhere with "Save a copy"')).toBeTruthy();
-    expect(within(card).getByText("The app's events log, which has no text or file names of yours")).toBeTruthy();
+    expect(within(card).getByText("The app log and the task log")).toBeTruthy();
+    expect(within(card).getByText('Quick edit results you saved elsewhere with "Save a copy"')).toBeTruthy();
+    expect(within(card).getByText("The app event log (contains no task text or file names)")).toBeTruthy();
   });
 
   it("names the tasks' logs in the plural when there are several", async () => {
@@ -314,7 +314,7 @@ describe("the app's reset card", () => {
     await openUpdates();
     await click("Reset…");
     const card = await screen.findByRole("alertdialog");
-    expect(await within(card).findByText("The app log and the tasks' logs")).toBeTruthy();
+    expect(await within(card).findByText("The app log and all task logs")).toBeTruthy();
   });
 });
 
@@ -327,11 +327,11 @@ describe("the project's reset card", () => {
     await click("Projects");
     await click(/^Alpi/);
     api.pickInProjectMenu("reset");
-    await click("More for Alpi");
+    await click("Options for Alpi");
     const card = await screen.findByRole("alertdialog", { name: 'Reset "Alpi"?' });
-    expect(await within(card).findByText(/^The project's task, with its conversation and history/)).toBeTruthy();
-    expect(within(card).getByText("The task's log")).toBeTruthy();
-    expect(within(card).queryByText("The tasks' logs")).toBeNull();
-    expect(within(card).getByText("The AI the project's new tasks start on")).toBeTruthy();
+    expect(await within(card).findByText(/^The project's task, including its conversation and history/)).toBeTruthy();
+    expect(within(card).getByText("The task log")).toBeTruthy();
+    expect(within(card).queryByText("All task logs in this project")).toBeNull();
+    expect(within(card).getByText("The AI chosen for new tasks in this project")).toBeTruthy();
   });
 });

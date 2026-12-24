@@ -29,7 +29,7 @@ describe("the message after saving for later", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
     expect(onOpen).toHaveBeenCalledOnce();
     fireEvent.keyDown(document.body, { key: "Escape" });
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
@@ -43,7 +43,7 @@ describe("the message after saving for later", () => {
     try {
       const onClose = vi.fn();
       render(<SavedToast onOpen={() => {}} onClose={onClose} />);
-      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
       fireEvent.keyDown(document.body, { key: "Escape" });
       expect(animate).toHaveBeenCalledOnce();
       expect(onClose).not.toHaveBeenCalled();
@@ -68,7 +68,7 @@ describe("the message after saving for later", () => {
           <SavedToast onOpen={() => {}} onClose={onClose} />
         </StrictMode>,
       );
-      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
       await act(async () => finish());
       expect(onClose).toHaveBeenCalledOnce();
     } finally {
@@ -85,7 +85,7 @@ describe("the message after saving for later", () => {
     try {
       const onClose = vi.fn();
       const { rerender } = render(<SavedToast key="a" onOpen={() => {}} onClose={onClose} />);
-      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
       rerender(<SavedToast key="b" onOpen={() => {}} onClose={onClose} />);
       await act(async () => finish());
       expect(onClose).not.toHaveBeenCalled();

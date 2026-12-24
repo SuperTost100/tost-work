@@ -29,7 +29,7 @@ const written = async (over: Partial<Parameters<typeof writeGuide>[2]> = {}) => 
 describe("the guide's list for the AI", () => {
   it("names each article that's there by its title and its file, in the user's language, and What's new", async () => {
     const { guide, index } = await written({ language: "it" });
-    expect(index).toContain(`- Rimettere un file com'era: ${join(articles, "it", "restore.md")} (`);
+    expect(index).toContain(`- Ripristinare un file o una cartella: ${join(articles, "it", "restore.md")} (`);
     expect(index).not.toContain("Provare una skill");
     // A group whose articles are all missing leaves no empty heading.
     expect(index).not.toContain("## Privacy e sicurezza");
@@ -60,7 +60,7 @@ describe("the guide's list for the AI", () => {
         writeGuide(articles, folder, about),
         writeGuide(articles, folder, { ...about, language: "it" }),
       ]);
-      expect(await readFile(join(folder, "guide.md"), "utf8")).toContain("Rimettere un file com'era");
+      expect(await readFile(join(folder, "guide.md"), "utf8")).toContain("Ripristinare un file o una cartella");
       expect(await readFile(join(folder, "news.md"), "utf8")).toContain("# Novità");
     }
   });

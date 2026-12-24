@@ -23,7 +23,7 @@ const click = async (name: string | RegExp, role: "button" | "switch" | "radio" 
 };
 
 // The result step lists its choice again in the step list, so the field is read on its own.
-const folderField = (dialog: HTMLElement) => within(within(dialog).getByRole("group", { name: "Where the files go" }));
+const folderField = (dialog: HTMLElement) => within(within(dialog).getByRole("group", { name: "Output folder" }));
 
 /** Presses a button in the confirmation card. */
 const answer = async (name: string) => {
@@ -42,8 +42,8 @@ describe("jobs", () => {
   it("asks for a project before the first job", async () => {
     render(<App userName="Giulia" api={createMemoryApi()} settings={settings} />);
     await click("Jobs");
-    expect(await screen.findByText("No jobs yet.")).toBeTruthy();
-    expect(screen.getAllByText(/Make a project first/).length).toBeGreaterThan(0);
+    expect(await screen.findByText("No jobs yet")).toBeTruthy();
+    expect(screen.getAllByText(/Create a project first/).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "New job" }).hasAttribute("disabled")).toBe(true);
   });
 
@@ -63,12 +63,12 @@ describe("jobs", () => {
     await click("Next");
     // Every week on Monday is the start; Thursday is added.
     await click("Thu", "checkbox");
-    fireEvent.change(within(dialog).getByLabelText("At"), { target: { value: "08:00" } });
+    fireEvent.change(within(dialog).getByLabelText("Time"), { target: { value: "08:00" } });
     expect(within(dialog).getByText("Every Monday and Thursday at 08:00, in Newsletter: This week.")).toBeTruthy();
     await click("Next");
     // The project folder is the start.
     expect(folderField(dialog).getByText("Project folder")).toBeTruthy();
-    expect(within(dialog).queryByRole("button", { name: "Use the project folder" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Use project folder" })).toBeNull();
     const pick = vi.fn(async (_start?: string) => "/home/giulia/Newsletter/Drafts/Weekly");
     api.projects.pickFolder = pick;
     await click("Change…");
@@ -90,13 +90,13 @@ describe("jobs", () => {
       on: true,
     });
     expect(await screen.findByText("Every Monday and Thursday at 08:00")).toBeTruthy();
-    expect(screen.getByText("Never ran")).toBeTruthy();
+    expect(screen.getByText("Never run")).toBeTruthy();
 
     await click("Skip once");
     expect((await api.jobs.list())[0]?.skip).not.toBeNull();
-    expect(await screen.findByRole("button", { name: "Don't skip" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Cancel skip" })).toBeTruthy();
 
-    await click("On: This week", "switch");
+    await click("Active: This week", "switch");
     expect((await api.jobs.list())[0]?.on).toBe(false);
     expect(screen.getByRole("region", { name: "Off" })).toBeTruthy();
   });
@@ -116,7 +116,7 @@ describe("jobs", () => {
     // A folder that only starts with the project's name is not inside it.
     api.projects.pickFolder = async () => "/home/giulia/Clients-old/Reports";
     await click("Change…");
-    expect((await screen.findByRole("alert")).textContent).toBe("That folder isn't inside the project.");
+    expect((await screen.findByRole("alert")).textContent).toBe("Selected folder must be inside the project.");
     expect(within(dialog).queryByText("Clients-old/Reports")).toBeNull();
     expect(folderField(dialog).getByText("Project folder")).toBeTruthy();
 
@@ -125,9 +125,9 @@ describe("jobs", () => {
     await click("Change…");
     expect(within(dialog).queryByRole("alert")).toBeNull();
     expect(within(dialog).getAllByText("Reports/2026")).toHaveLength(2);
-    await click("Use the project folder");
+    await click("Use project folder");
     expect(folderField(dialog).getByText("Project folder")).toBeTruthy();
-    expect(within(dialog).queryByRole("button", { name: "Use the project folder" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Use project folder" })).toBeNull();
 
     await click("Next");
     await click("Save job");
@@ -179,10 +179,10 @@ describe("jobs", () => {
     fireEvent.change(within(dialog).getByLabelText("What to do each time"), {
       target: { value: "List late answers." },
     });
-    await click(/^Try it/);
+    await click(/^Test/);
     await click("Save and run once");
-    expect(await screen.findByText(/It's running/)).toBeTruthy();
-    await click("Open it");
+    expect(await screen.findByText(/Running now/)).toBeTruthy();
+    await click("Open task");
     // The run is a task like any other, titled after the job.
     expect(await screen.findByRole("button", { name: "Stop" })).toBeTruthy();
 
@@ -191,7 +191,7 @@ describe("jobs", () => {
     await click("Delete job");
     const card = await screen.findByRole("alertdialog");
     expect(within(card).getByText("Delete this job?")).toBeTruthy();
-    expect(within(card).getByText("The tasks it already ran stay.")).toBeTruthy();
+    expect(within(card).getByText("Tasks it already ran will be kept.")).toBeTruthy();
     // Escape closes only the card: the builder stays open behind it.
     await act(async () => {
       fireEvent.keyDown(document.activeElement ?? card, { key: "Escape" });
@@ -224,9 +224,9 @@ describe("jobs", () => {
     const api = createMemoryApi(settings);
     render(<Root api={api} />);
     await click("Jobs");
-    expect(await screen.findByText("No jobs yet.")).toBeTruthy();
+    expect(await screen.findByText("No jobs yet")).toBeTruthy();
     await act(async () => api.changeSettings({ sections: { jobs: false } }));
-    expect(screen.queryByText("No jobs yet.")).toBeNull();
+    expect(screen.queryByText("No jobs yet")).toBeNull();
     expect(screen.queryByRole("button", { name: "Jobs" })).toBeNull();
   });
 });

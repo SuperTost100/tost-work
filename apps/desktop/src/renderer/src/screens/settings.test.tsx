@@ -84,14 +84,14 @@ describe("settings", () => {
     await click("Settings");
     await click("Tasks and files");
     const page = screen.getByRole("region", { name: "Tasks and files" });
-    expect(await within(page).findByText("0.2 GB of 5 GB · 2 versions of 2 tasks")).toBeTruthy();
+    expect(await within(page).findByText("0.2 GB of 5 GB · 2 versions from 2 tasks")).toBeTruthy();
     await click("1 GB", "radio");
     await click("1 year", "radio");
     expect(await api.settings.get()).toMatchObject({ versionsGb: 1, versionsDays: 365 });
-    await click("None", "radio");
-    await click("Always", "radio");
+    await click("No limit", "radio");
+    await click("Forever", "radio");
     expect(await api.settings.get()).toMatchObject({ versionsGb: null, versionsDays: null });
-    expect(within(page).getByText("0.2 GB · 2 versions of 2 tasks")).toBeTruthy();
+    expect(within(page).getByText("0.2 GB · 2 versions from 2 tasks")).toBeTruthy();
 
     // A double click counts once, so the card removes what it lists.
     const counts = vi.spyOn(api.files, "versions");
@@ -101,13 +101,13 @@ describe("settings", () => {
       fireEvent.click(freeUp);
     });
     expect(counts).toHaveBeenCalledTimes(1);
-    const card = await screen.findByRole("alertdialog", { name: "Remove the earlier versions?" });
-    expect(within(card).getByText(/^This frees 0\.1 GB\./)).toBeTruthy();
-    expect(within(card).getByText("1 earlier version of 1 task that isn't open any more")).toBeTruthy();
-    expect(within(card).getByText("1 version of 1 task still open, 0.1 GB")).toBeTruthy();
+    const card = await screen.findByRole("alertdialog", { name: "Remove previous file versions?" });
+    expect(within(card).getByText(/^Frees 0\.1 GB\./)).toBeTruthy();
+    expect(within(card).getByText("1 previous version from 1 closed task")).toBeTruthy();
+    expect(within(card).getByText("1 version from 1 open task, 0.1 GB")).toBeTruthy();
     await click("Remove");
     expect(await within(page).findByText("0.1 GB freed.")).toBeTruthy();
-    expect(within(page).getByText("0.1 GB · 1 version of 1 task still open")).toBeTruthy();
+    expect(within(page).getByText("0.1 GB · 1 version from 1 open task")).toBeTruthy();
     expect(within(page).getByRole("button", { name: "Free up space…" })).toHaveProperty("disabled", true);
     expect((await api.tasks.get("t1"))?.kept?.[0]?.removed).toBe(true);
     expect((await api.tasks.get("t2"))?.kept?.[0]?.removed).toBeUndefined();
@@ -117,14 +117,16 @@ describe("settings", () => {
     const cases = [
       {
         language: "en" as const,
-        sends: /A task sends your request and the files it reads to the AI you connect, OpenAI or Anthropic\./,
+        sends:
+          /During a task, your messages and the files the AI reads are sent to your connected provider \(OpenAI or Anthropic\)\./,
         link: "Privacy notice",
         close: "Close",
         accounts: "AI accounts",
       },
       {
         language: "it" as const,
-        sends: /Un'attività invia la tua richiesta e i file che legge all'AI che colleghi, OpenAI o Anthropic\./,
+        sends:
+          /Durante un'attività, i tuoi messaggi e i file letti dall'AI vengono inviati al fornitore collegato \(OpenAI o Anthropic\)\./,
         link: "Informativa privacy",
         close: "Chiudi",
         accounts: "Account AI",
@@ -187,13 +189,13 @@ describe("settings", () => {
       await click(c.accounts);
       await click(c.signIn);
       const field = (await screen.findByRole("textbox", {
-        name: c.language === "en" ? "The code from the sign-in page" : "Il codice della pagina di accesso",
+        name: c.language === "en" ? "Sign-in code" : "Codice di accesso",
       })) as HTMLInputElement;
       expect(field.placeholder).not.toContain("http");
       expect(field.placeholder).not.toContain("Paste code");
       hints.push(field.placeholder);
       const link = screen.getByRole("link", {
-        name: c.language === "en" ? "Open the sign-in page" : "Apri la pagina di accesso",
+        name: c.language === "en" ? "Open sign-in page" : "Apri pagina di accesso",
       }) as HTMLAnchorElement;
       expect(link.href).toBe(url);
       unmount();
@@ -233,7 +235,7 @@ describe("settings", () => {
     expect((await api.settings.get()).defaultAi).toBe("key");
     expect((screen.getByRole("radio", { name: "Course key" }) as HTMLInputElement).checked).toBe(true);
 
-    await click("Remove the course key");
+    await click("Remove course key");
     expect(await api.key.info()).toBeNull();
     expect((await api.settings.get()).defaultAi).toBeNull();
     expect(screen.getByLabelText("API key")).toBeTruthy();
@@ -274,7 +276,7 @@ describe("settings", () => {
     await click("Settings");
     await click("Notifications and startup");
     await act(async () => {
-      fireEvent.click(within(screen.getByRole("radiogroup", { name: "Didn't work" })).getByText("Quiet"));
+      fireEvent.click(within(screen.getByRole("radiogroup", { name: "Failed" })).getByText("Silent"));
     });
     await act(async () => {
       fireEvent.click(within(screen.getByRole("radiogroup", { name: "Finished" })).getByText("Normal"));
@@ -282,22 +284,21 @@ describe("settings", () => {
     expect((await api.settings.get()).notify).toEqual({ needsYou: "normal", failed: "quiet", done: "normal" });
 
     await click("Notifications", "switch");
-    expect(screen.queryByRole("radiogroup", { name: "Didn't work" })).toBeNull();
-    expect(screen.queryByRole("radiogroup", { name: "At login, show" })).toBeNull();
-    await click("Open Tost Work when you log in", "switch");
+    expect(screen.queryByRole("radiogroup", { name: "Failed" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "At login, open" })).toBeNull();
+    await click("Open Tost Work at login", "switch");
     // Starting at login offers what to show, the icon alone by default.
-    const opens = screen.getByRole("radiogroup", { name: "At login, show" });
+    const opens = screen.getByRole("radiogroup", { name: "At login, open" });
     // The memory API is on Linux, where the icon is in the notification area, not a menu bar.
     expect(
-      (within(opens).getByRole("radio", { name: "Only the icon in the notification area" }) as HTMLInputElement)
-        .checked,
+      (within(opens).getByRole("radio", { name: "Notification area icon only" }) as HTMLInputElement).checked,
     ).toBe(true);
     await act(async () => {
-      fireEvent.click(within(opens).getByText("The window too"));
+      fireEvent.click(within(opens).getByText("Main window"));
     });
     expect((await api.settings.get()).loginOpens).toBe("window");
     // The memory API is on Linux, which has a notification area rather than a menu bar.
-    await click("Stay in the notification area when you close the window", "switch");
+    await click("Stay in the notification area when closing the window", "switch");
     expect(await api.settings.get()).toMatchObject({ notifications: false, openAtLogin: true, stayInMenuBar: false });
   });
 
@@ -308,9 +309,9 @@ describe("settings", () => {
     render(<Root api={api} />);
     await click("Settings");
     await click("Notifications and startup");
-    expect(await screen.findByRole("switch", { name: "Stay in the notification area when you close the window" }));
-    expect(screen.queryByRole("switch", { name: "Open Tost Work when you log in" })).toBeNull();
-    expect(screen.queryByRole("radiogroup", { name: "At login, show" })).toBeNull();
+    expect(await screen.findByRole("switch", { name: "Stay in the notification area when closing the window" }));
+    expect(screen.queryByRole("switch", { name: "Open Tost Work at login" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "At login, open" })).toBeNull();
   });
 });
 
@@ -341,7 +342,7 @@ describe("an AI whose sign-in expired", () => {
     await click("Open Settings");
     // Settings opens on the AI accounts, where Claude's row says why it asks to sign in.
     expect(await screen.findByRole("heading", { name: "AI accounts" })).toBeTruthy();
-    expect(await screen.findByText("Your sign-in has expired. Sign in again to use it in tasks.")).toBeTruthy();
+    expect(await screen.findByText("Your sign-in has expired. Sign in again to keep running tasks.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign in to Claude" })).toBeTruthy();
   });
 
@@ -359,7 +360,7 @@ describe("an AI whose sign-in expired", () => {
     await act(async () => {
       api.openFromOutside(task.id);
     });
-    await screen.findByText("Something went wrong: model not found");
+    await screen.findByText("Error: model not found");
     expect(screen.queryByRole("button", { name: "Open Settings" })).toBeNull();
   });
 });
@@ -382,11 +383,11 @@ describe("the Update button of each AI", () => {
     );
     render(<Root api={api} />);
     await openAccounts();
-    expect(await screen.findByText("Runs through Codex 0.164.0")).toBeTruthy();
-    expect(screen.getByText("Runs through Claude Code 2.1.321")).toBeTruthy();
+    expect(await screen.findByText("Runs via Codex 0.164.0")).toBeTruthy();
+    expect(screen.getByText("Runs via Claude Code 2.1.321")).toBeTruthy();
 
     await click("Update Claude Code");
-    expect(await screen.findByText("Updating Claude Code. It takes about a minute.")).toBeTruthy();
+    expect(await screen.findByText("Updating Claude Code. This takes about a minute.")).toBeTruthy();
     const busy = screen.getByRole("button", { name: "Update Claude Code" });
     expect(busy).toHaveProperty("disabled", true);
     expect(busy.getAttribute("aria-busy")).toBe("true");
@@ -394,7 +395,7 @@ describe("the Update button of each AI", () => {
     expect(await screen.findByText("Claude Code updated from 2.1.321 to 2.1.325")).toBeTruthy();
     expect(api.cliUpdates).toEqual(["claude"]);
     // Codex wasn't touched.
-    expect(screen.getByText("Runs through Codex 0.164.0")).toBeTruthy();
+    expect(screen.getByText("Runs via Codex 0.164.0")).toBeTruthy();
   });
 
   it("says when the program was already the latest version", async () => {
@@ -402,7 +403,7 @@ describe("the Update button of each AI", () => {
     render(<Root api={api} />);
     await openAccounts();
     await click("Update Codex");
-    expect(await screen.findByText("Runs through Codex 0.164.0 · Already the latest version")).toBeTruthy();
+    expect(await screen.findByText("Runs via Codex 0.164.0 · Up to date")).toBeTruthy();
   });
 
   it("doesn't call a version the latest when the version before the update is unknown", async () => {
@@ -411,10 +412,8 @@ describe("the Update button of each AI", () => {
     render(<Root api={api} />);
     await openAccounts();
     await click("Update Claude Code");
-    expect(
-      await screen.findByText("Claude Code has finished updating · Runs through Claude Code 2.1.325"),
-    ).toBeTruthy();
-    expect(screen.queryByText(/Already the latest version/)).toBeNull();
+    expect(await screen.findByText("Claude Code updated · Runs via Claude Code 2.1.325")).toBeTruthy();
+    expect(screen.queryByText(/Up to date/)).toBeNull();
   });
 
   it("says why an update didn't work and what to do, with the command, and tries again", async () => {
@@ -431,12 +430,12 @@ describe("the Update button of each AI", () => {
     await click("Update Claude Code");
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe(
-      "The update didn't work: there's no internet connection. Claude Code stays on 2.1.321. Connect and try again, or update it from Terminal:claude update",
+      "Update failed: no internet connection. Claude Code remains on 2.1.321. Connect to the internet and try again, or update from Terminal:claude update",
     );
     expect(within(alert).getByText("claude update").tagName).toBe("CODE");
 
     api.updateWith(async () => ({ ok: true, from: "2.1.321", to: "2.1.325" }));
-    await click("Try updating Claude Code again");
+    await click("Retry updating Claude Code");
     expect(await screen.findByText("Claude Code updated from 2.1.321 to 2.1.325")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -447,16 +446,14 @@ describe("the Update button of each AI", () => {
     render(<Root api={api} />);
     await openAccounts();
     expect(
-      await screen.findByText(
-        "Runs through Claude Code 2.1.310 · A task is using it: you can update it when the task ends.",
-      ),
+      await screen.findByText("Runs via Claude Code 2.1.310 · In use by a running task; update once it finishes."),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Update Claude Code" })).toHaveProperty("disabled", true);
     expect(screen.getByRole("button", { name: "Update Codex" })).toHaveProperty("disabled", false);
 
     await act(async () => api.setInUse([]));
     expect(screen.getByRole("button", { name: "Update Claude Code" })).toHaveProperty("disabled", false);
-    expect(screen.getByText("Runs through Claude Code 2.1.310")).toBeTruthy();
+    expect(screen.getByText("Runs via Claude Code 2.1.310")).toBeTruthy();
   });
 
   it("speaks Italian", async () => {
@@ -467,7 +464,7 @@ describe("the Update button of each AI", () => {
     await click("Account AI");
     expect(await screen.findByText("Tramite Claude Code 2.1.325")).toBeTruthy();
     await click("Aggiorna Claude Code");
-    expect(await screen.findByText("Tramite Claude Code 2.1.325 · È già l'ultima versione")).toBeTruthy();
+    expect(await screen.findByText("Tramite Claude Code 2.1.325 · Già aggiornato")).toBeTruthy();
   });
 });
 

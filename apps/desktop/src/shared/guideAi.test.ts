@@ -41,8 +41,8 @@ describe("the articles an answer came from", () => {
   });
 
   it("have a title in each language, and none when this version doesn't know them", () => {
-    expect(guideTitle("restore", "it")).toBe("Rimettere un file com'era");
-    expect(guideTitle("restore", "en")).toBe("Put a file back as it was");
+    expect(guideTitle("restore", "it")).toBe("Ripristinare un file o una cartella");
+    expect(guideTitle("restore", "en")).toBe("Restore a file or folder");
     expect(guideTitle("gone", "en")).toBeUndefined();
   });
 });

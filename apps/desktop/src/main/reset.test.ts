@@ -318,7 +318,7 @@ describe("Reset.app", () => {
     });
     const first = reset.app();
     expect(reset.busy).toBe(true);
-    await expect(reset.project("alpi")).rejects.toThrow("A reset is under way");
+    await expect(reset.project("alpi")).rejects.toThrow("A reset is already in progress");
     release();
     await first;
     expect(reset.busy).toBe(false);
@@ -422,7 +422,7 @@ describe("Reset.project", () => {
 
   it("says so for a project that isn't there", async () => {
     const s = setup();
-    await expect(s.reset.project("gone")).rejects.toThrow("That project doesn't exist");
+    await expect(s.reset.project("gone")).rejects.toThrow("That project does not exist");
     expect(s.calls).toEqual([]);
   });
 });
@@ -544,7 +544,7 @@ describe("Reset while a task is starting", () => {
     });
     const resetting = reset.app();
     setTimeout(copied, 30);
-    await expect(starting).rejects.toThrow("A reset is under way");
+    await expect(starting).rejects.toThrow("A reset is already in progress");
     await resetting;
     expect(s.store.listAllTasks()).toEqual([]);
     expect(existsSync(join(s.folders.quick, "q2"))).toBe(false);
@@ -567,7 +567,7 @@ describe("Reset while a task is starting", () => {
     );
     const resetting = reset.project("alpi");
     setTimeout(read, 30);
-    await expect(starting).rejects.toThrow("A reset is under way");
+    await expect(starting).rejects.toThrow("A reset is already in progress");
     await resetting;
     expect(s.store.listProjectTasks("brera").map((t) => t.id)).toEqual(["b1"]);
     // Once the reset is over, starts go ahead again.
@@ -588,7 +588,7 @@ describe("Reset while a task is starting", () => {
         async () => runner.defaults(),
         () => runner.create({ projectId: null, brief: "x", workdir: join(s.folders.quick, "q3") }),
       ),
-    ).rejects.toThrow("A reset is under way");
+    ).rejects.toThrow("A reset is already in progress");
     await resetting;
   });
 });

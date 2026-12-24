@@ -41,7 +41,7 @@ const setup = async () => {
   const project = await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
   const task = await api.tasks.start({ projectId: project.id, brief: "Write a proposal", attachments: [] });
   render(<App userName="Giulia" api={api} settings={settings} />);
-  await screen.findByRole("button", { name: "More for Write a proposal" });
+  await screen.findByRole("button", { name: "Options for Write a proposal" });
   act(() => api.emit(task.id, { type: "stopped" }));
   return { api, project, task };
 };
@@ -128,7 +128,7 @@ describe("renaming a quick edit in its header", () => {
     const api = createMemoryApi();
     const task = await api.tasks.start({ projectId: null, brief: "Sort the invoices", attachments });
     render(<App userName="Giulia" api={api} settings={settings} />);
-    await screen.findByRole("button", { name: "More for Sort the invoices" });
+    await screen.findByRole("button", { name: "Options for Sort the invoices" });
     act(() => api.emit(task.id, { type: "stopped" }));
     await act(async () => {
       fireEvent.click(within(sidebar()).getByRole("button", { name: /^Sort the invoices/ }));
@@ -139,7 +139,7 @@ describe("renaming a quick edit in its header", () => {
   it("renames the title that its breadcrumb shows", async () => {
     const { api, task } = await quick([]);
     const title = await screen.findByRole("heading", { level: 1, name: "Sort the invoices" });
-    expect(header().textContent).toContain(", not in a project");
+    expect(header().textContent).toContain(", outside any project");
     await doubleClick(title);
     const field = within(header()).getByRole("textbox", { name: "Rename" });
     fireEvent.change(field, { target: { value: "March invoices" } });
@@ -150,7 +150,7 @@ describe("renaming a quick edit in its header", () => {
 
   it("leaves an attachment's file name in the breadcrumb alone", async () => {
     await quick(["/home/giulia/Documents/invoices.pdf"]);
-    await within(header()).findByText(/invoices\.pdf, not in a project/);
+    await within(header()).findByText(/invoices\.pdf, outside any project/);
     expect(within(header()).queryByRole("heading", { level: 1 })).toBeNull();
   });
 
@@ -174,7 +174,7 @@ describe("renaming a quick edit in its header", () => {
     await press(field, "Enter");
     expect(await titleOf(api, task.id)).toBe("March invoices");
     await waitFor(() =>
-      expect(document.activeElement).toBe(within(header()).getByText(/invoices\.pdf, not in a project/)),
+      expect(document.activeElement).toBe(within(header()).getByText(/invoices\.pdf, outside any project/)),
     );
   });
 });
@@ -191,7 +191,7 @@ describe("renaming a task in Recent", () => {
     expect(document.activeElement).toBe(field);
     fireEvent.change(field, { target: { value: "Alpi proposal" } });
     await press(field, "Enter");
-    expect(await within(sidebar()).findByRole("button", { name: "More for Alpi proposal" })).toBeTruthy();
+    expect(await within(sidebar()).findByRole("button", { name: "Options for Alpi proposal" })).toBeTruthy();
     expect(await titleOf(api, task.id)).toBe("Alpi proposal");
     await waitFor(() =>
       expect(document.activeElement).toBe(within(sidebar()).getByRole("button", { name: /^Alpi proposal/ })),
@@ -212,7 +212,7 @@ describe("renaming a task in Recent", () => {
   it("puts the focus back on the row after Rename in its menu", async () => {
     const { api, task } = await setup();
     api.pickInMenu("rename");
-    await click("More for Write a proposal");
+    await click("Options for Write a proposal");
     const field = await within(sidebar()).findByRole("textbox", { name: "Rename" });
     fireEvent.change(field, { target: { value: "Alpi proposal" } });
     await press(field, "Enter");

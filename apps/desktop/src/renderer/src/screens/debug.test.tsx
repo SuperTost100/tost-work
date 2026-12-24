@@ -21,23 +21,23 @@ describe("debug mode in Settings", () => {
     const api = createMemoryApi({ name: "Giulia", setupDone: true, level: "advanced" });
     render(<Root api={api} />);
     await click("Settings");
-    expect(screen.queryByRole("switch", { name: "Show technical details and debug" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Show technical details and debug logs" })).toBeNull();
 
     await click(/Expert/, "radio");
-    await click("Show technical details and debug", "switch");
+    await click("Show technical details and debug logs", "switch");
     expect((await api.settings.get()).debug).toBe(true);
     expect(
       screen.getByText(
-        "While it's on, every task keeps a full log on this computer, which is never sent anywhere and holds the text of your files and requests.",
+        "When on, each task saves a full log on this computer. It is never sent anywhere and includes the text of your requests and files.",
       ),
     ).toBeTruthy();
-    await click("Open the app log");
+    await click("Open app log");
     expect(api.debugCalls.appLog).toBe(1);
     await click("Export logs");
     expect(api.debugCalls.exported).toBe(1);
 
     await click(/Intermediate/, "radio");
-    expect(screen.queryByRole("switch", { name: "Show technical details and debug" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Show technical details and debug logs" })).toBeNull();
     expect((await api.settings.get()).debug).toBe(true);
   });
 });
@@ -135,7 +135,7 @@ describe("debug mode on a task", () => {
     await act(async () => {
       fireEvent.click(open as HTMLElement);
     });
-    await click(/Handing off: Search the web/);
+    await click(/Delegating: Search the web/);
     const sub = screen.getByText("Biella sources").closest(".dbg-sub");
     expect(sub).not.toBeNull();
     expect(within(sub as HTMLElement).getByText("Found 12 sources.")).toBeTruthy();
@@ -163,9 +163,9 @@ describe("debug mode on a task", () => {
   it("offers to open and copy the log from the task's menu", async () => {
     const { api, task } = await taskWithLog(true);
     api.pickInMenu("log-copy");
-    await click("More for Sum up the call notes");
+    await click("Options for Sum up the call notes");
     api.pickInMenu("log-open");
-    await click("More for Sum up the call notes");
+    await click("Options for Sum up the call notes");
     expect(api.debugCalls).toMatchObject({ copied: [task.id], revealed: [task.id] });
   });
 });

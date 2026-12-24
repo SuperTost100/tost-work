@@ -107,7 +107,7 @@ export class Accounts {
             await this.openUrl(event.url).catch((err: unknown) =>
               emit({
                 type: "error",
-                message: `The browser didn't open: ${err instanceof Error ? err.message : String(err)}`,
+                message: `Could not open the browser: ${err instanceof Error ? err.message : String(err)}`,
               }),
             );
         } else if (event.type === "code-prompt") {

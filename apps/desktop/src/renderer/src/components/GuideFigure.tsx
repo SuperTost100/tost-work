@@ -18,23 +18,22 @@ const SAMPLE: Record<Language, { brief: string; notes: string; file: string; ski
     notes: "appunti-chiamata-ferraris.docx",
     file: "proposta-ferraris.docx",
     skill:
-      "Dopo ogni chiamata con un cliente ho gli appunti e devo scrivere una proposta dal nostro modello, con i prezzi senza IVA.",
+      "Dopo ogni chiamata con un cliente uso i miei appunti per preparare una proposta dal nostro modello, con i prezzi IVA esclusa.",
     review: {
       asked: [{ text: "Una proposta dagli appunti della chiamata" }],
-      decided: [{ text: "L'offerta vale 30 giorni", detail: "Gli appunti non lo dicono" }],
-      checkYourself: [{ text: "La partita IVA del cliente", detail: "Copiata da appunti scritti a mano" }],
+      decided: [{ text: "Offerta valida 30 giorni", detail: "Non indicato negli appunti" }],
+      checkYourself: [{ text: "Partita IVA del cliente", detail: "Copiata da appunti scritti a mano" }],
     },
   },
   en: {
-    brief: "Write a proposal for Ferraris Trasporti from the notes of the call",
+    brief: "Write a proposal for Ferraris Trasporti from the call notes",
     notes: "call-notes-ferraris.docx",
     file: "ferraris-proposal.docx",
-    skill:
-      "After every call with a client I have my notes and I need to write a proposal from our template, with prices without VAT.",
+    skill: "After every client call I use my notes to draft a proposal from our template, with prices excluding VAT.",
     review: {
-      asked: [{ text: "A proposal from the notes of the call" }],
-      decided: [{ text: "The offer is valid for 30 days", detail: "The notes don't say" }],
-      checkYourself: [{ text: "The client's VAT number", detail: "Copied from handwritten notes" }],
+      asked: [{ text: "A proposal based on the call notes" }],
+      decided: [{ text: "Offer valid for 30 days", detail: "Not stated in the notes" }],
+      checkYourself: [{ text: "Client's VAT number", detail: "Copied from handwritten notes" }],
     },
   },
 };

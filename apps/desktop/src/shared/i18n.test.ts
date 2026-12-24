@@ -34,7 +34,7 @@ describe("i18n", () => {
     it("follows the system the window runs on, and stays Cestino in Italian", () => {
       vi.stubGlobal("tostWork", { platform: "win32" });
       expect(translate("en", "approval.trash")).toBe("Move to Recycle Bin");
-      expect(translate("en", "skills.removeDetail")).toBe("Its folder goes to the Recycle Bin.");
+      expect(translate("en", "skills.removeDetail")).toBe("Its folder moves to the Recycle Bin.");
       expect(translate("it", "approval.trash")).toBe("Sposta nel Cestino");
       vi.stubGlobal("tostWork", { platform: "darwin" });
       expect(translate("en", "approval.trash")).toBe("Move to Trash");

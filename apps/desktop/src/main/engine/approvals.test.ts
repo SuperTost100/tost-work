@@ -124,7 +124,7 @@ describe("overwrite approvals", () => {
     void runner.start(task.id);
     await waitFor(() => status()?.approval != null);
     const first = runner.decide(task.id, "allow");
-    await expect(runner.decide(task.id, "allow")).rejects.toThrow(/already being carried out/);
+    await expect(runner.decide(task.id, "allow")).rejects.toThrow(/already being applied/);
     await first;
     runner.stop(task.id);
   });

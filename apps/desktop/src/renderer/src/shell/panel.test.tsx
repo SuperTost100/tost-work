@@ -73,6 +73,6 @@ describe("the menu-bar panel", () => {
 
   it("says all is quiet when nothing works or waits", async () => {
     render(<Panel api={createMemoryApi()} />);
-    expect(await screen.findByText("All quiet: nothing is working or waiting for you.")).toBeTruthy();
+    expect(await screen.findByText("Nothing is running or waiting for you.")).toBeTruthy();
   });
 });

@@ -78,13 +78,13 @@ describe("menuTemplate", () => {
     click("File", "Nuova attività");
     click("File", "Nuovo progetto…");
     click("File", "Modifica veloce di un file…");
-    click("Attività", "Interrompi");
+    click("Attività", "Ferma");
     click("Attività", "Rinomina");
     click("Attività", "Mostra nella cartella");
     click("Attività", "Invia");
     click("Vista", "Testo più grande");
-    click("Vista", "Testo normale");
-    click("Vista", "Comprimi la barra laterale");
+    click("Vista", "Dimensione predefinita");
+    click("Vista", "Comprimi barra laterale");
     expect(sent).toEqual([
       "new-task",
       "new-project",
@@ -101,21 +101,21 @@ describe("menuTemplate", () => {
   });
 
   it("offers the sidebar in View without a shortcut, so Cmd+B stays with the Skills editor", () => {
-    expect(build(true).item("Vista", "Comprimi la barra laterale")?.accelerator).toBeUndefined();
+    expect(build(true).item("Vista", "Comprimi barra laterale")?.accelerator).toBeUndefined();
     const hidden = build(true, { ...DEFAULT_SETTINGS, sidebarHidden: true });
-    expect(hidden.item("Vista", "Espandi la barra laterale")?.accelerator).toBeUndefined();
-    expect(hidden.item("Vista", "Comprimi la barra laterale")).toBeUndefined();
+    expect(hidden.item("Vista", "Espandi barra laterale")?.accelerator).toBeUndefined();
+    expect(hidden.item("Vista", "Comprimi barra laterale")).toBeUndefined();
   });
 
   it("turns the Task items off without an open task, and Stop off when it isn't working", () => {
     const none = build(true, DEFAULT_SETTINGS, { task: false, running: false });
-    expect(none.item("Attività", "Interrompi")?.enabled).toBe(false);
+    expect(none.item("Attività", "Ferma")?.enabled).toBe(false);
     expect(none.item("Attività", "Rinomina")?.enabled).toBe(false);
     expect(none.item("Attività", "Mostra nella cartella")?.enabled).toBe(false);
     // Send stays on: it sends what's in the box, on Home too.
     expect(none.item("Attività", "Invia")?.enabled).not.toBe(false);
     const done = build(true, DEFAULT_SETTINGS, { task: true, running: false });
-    expect(done.item("Attività", "Interrompi")?.enabled).toBe(false);
+    expect(done.item("Attività", "Ferma")?.enabled).toBe(false);
     expect(done.item("Attività", "Rinomina")?.enabled).toBe(true);
   });
 

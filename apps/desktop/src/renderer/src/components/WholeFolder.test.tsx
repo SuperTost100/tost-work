@@ -83,16 +83,16 @@ describe("the card for the whole folder", () => {
   it("lists what comes back, what goes and what stays, and restores only once confirmed", async () => {
     const restoreFolder = vi.fn(async () => task());
     show({ folderPlan: async () => plan, restoreFolder });
-    await press(/The whole folder/);
-    const card = within(screen.getByRole("alertdialog", { name: "Restore the folder as it was at 15:02?" }));
+    await press(/Whole folder/);
+    const card = within(screen.getByRole("alertdialog", { name: "Restore folder as it was at 15:02?" }));
     expect(card.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       "offer.docx · changed by the AI",
       "2026/prices.xlsx · deleted by the AI",
-      "offer.pdf · made by the AI",
-      "notes.docx · you changed it at 15:20, after the AI",
+      "offer.pdf · created by the AI",
+      "notes.docx · edited by you at 15:20, after the AI",
     ]);
     expect(restoreFolder).not.toHaveBeenCalled();
-    await press("Restore the folder");
+    await press("Restore folder");
     expect(restoreFolder).toHaveBeenCalledWith("t1");
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
@@ -116,20 +116,20 @@ describe("the card for the whole folder", () => {
   it("can't be pressed while another task works in the folder, and says so", () => {
     show({}, {}, vi.fn(), true);
     expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.getByText("You can restore it when the other task working in this folder stops")).toBeTruthy();
+    expect(screen.getByText("Available once the other task using this folder stops")).toBeTruthy();
   });
 
   it("offers nothing to confirm when there's nothing to restore", async () => {
     show({ folderPlan: async () => ({ ...plan, back: [], trash: [] }) });
-    await press(/The whole folder/);
-    expect(screen.queryByRole("button", { name: "Restore the folder" })).toBeNull();
-    expect(screen.getByText(/There's nothing to restore/)).toBeTruthy();
+    await press(/Whole folder/);
+    expect(screen.queryByRole("button", { name: "Restore folder" })).toBeNull();
+    expect(screen.getByText(/Nothing to restore/)).toBeTruthy();
   });
 
   it("stays open with the reason when the restore couldn't start", async () => {
     show({ folderPlan: async () => plan, restoreFolder: () => Promise.reject(new Error("Nothing was changed")) });
-    await press(/The whole folder/);
-    await press("Restore the folder");
+    await press(/Whole folder/);
+    await press("Restore folder");
     expect(screen.getByRole("alert").textContent).toBe("Nothing was changed");
   });
 
@@ -150,15 +150,15 @@ describe("the card for the whole folder", () => {
       },
       undoFolder,
     });
-    await press(/The whole folder/);
-    await press("Restore the folder");
+    await press(/Whole folder/);
+    await press("Restore folder");
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "2026/prices.xlsx · it's open in another app",
+      "2026/prices.xlsx · open in another app",
       "offer.docx",
       "offer.pdf",
     ]);
     await press("Close");
-    await press(/Only partly restored/);
+    await press(/Partially restored/);
     await press("Undo");
     expect(undoFolder).toHaveBeenCalledWith("t1");
   });
@@ -172,7 +172,7 @@ describe("the card for the whole folder", () => {
     );
     await press(/Restored as it was at 15:02/);
     expect(onError.mock.calls[0]?.[0].message).toBe(
-      "Undone, except for these files, which stayed as they are: offer.docx",
+      "Restore undone, except for these files which remained unchanged: offer.docx",
     );
   });
 });
@@ -181,11 +181,11 @@ describe("after a restore", () => {
   it("says so in the conversation, with what stayed", () => {
     const { container } = render(<FolderNote task={task()} to={at} />);
     expect(container.textContent).toBe(
-      "You restored the folder as it was at 15:02. This answer's changes to the files are undone.",
+      "Folder restored to its state at 15:02. File changes from that reply have been undone.",
     );
     cleanup();
     const partly = render(<FolderNote task={task()} to={at} left={["/work/a.docx", "/work/b.docx"]} />);
-    expect(partly.container.textContent).toMatch(/only part .* stayed as they were: a\.docx, b\.docx\./);
+    expect(partly.container.textContent).toMatch(/partially restored .* left as they were: a\.docx, b\.docx\./);
   });
 
   it("knows what became of each file, also one in a folder that went to the Trash", () => {

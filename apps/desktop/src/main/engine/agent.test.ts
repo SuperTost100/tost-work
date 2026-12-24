@@ -850,10 +850,10 @@ describe("AgentEngine", () => {
 
     // Replaced with an OpenAI key, Claude can't use it; removed, nothing can.
     key = { key: "sk-proj-other", vendor: "openai" };
-    await expect(drain(keyTask)).rejects.toThrow(/course key/);
+    await expect(drain(keyTask)).rejects.toThrow(/course API key/);
     key = null;
-    await expect(drain(keyTask)).rejects.toThrow(/course key/);
-    await expect(engine.defaults()).rejects.toThrow(/course key/);
+    await expect(drain(keyTask)).rejects.toThrow(/course API key/);
+    await expect(engine.defaults()).rejects.toThrow(/course API key/);
     expect(inputs).toHaveLength(2);
   });
 
@@ -1983,7 +1983,7 @@ describe("AgentEngine with the document tools", () => {
       followUp: null,
       signal,
     }));
-    expect(error).toMatch(/outside the task's folder/);
+    expect(error).toMatch(/outside the task folder/);
   });
 });
 
@@ -2103,7 +2103,7 @@ describe("deletesFiles", () => {
     });
     expect(await runOn(failing, task({ provider: "claude", auth: "account" }))).toEqual({
       type: "failed",
-      error: "Your sign-in to Claude has expired. Sign in again in Settings, then send the task again.",
+      error: "Your Claude sign-in has expired. Sign in again in Settings, then send the task again.",
       signIn: "claude",
     });
     expect(heard).toEqual([["claude", false]]);
@@ -2154,13 +2154,11 @@ describe("deletesFiles", () => {
     };
     expect(await runOn(engineFor(false))).toEqual({
       type: "failed",
-      error:
-        "You aren't signed in to ChatGPT in Tost Work yet. Sign in under Settings > AI accounts, then send the task again.",
+      error: "You are not signed in to ChatGPT yet. Sign in under Settings > AI accounts, then send the task again.",
       signIn: "codex",
     });
     expect(await runOn(engineFor(false, "it"))).toMatchObject({
-      error:
-        "Non hai ancora fatto l'accesso a ChatGPT in Tost Work. Accedi in Impostazioni > Account AI, poi invia di nuovo l'attività.",
+      error: "Non hai ancora effettuato l'accesso a ChatGPT. Accedi da Impostazioni > Account AI, poi invia di nuovo.",
     });
     expect(heard).toEqual([]);
     // A stored login that a run refuses has expired, and a check that fails proves nothing, so both say so as before.
@@ -2287,7 +2285,7 @@ describe("deletesFiles", () => {
     expect(claudeFailed).toMatchObject({ type: "failed" });
     expect((claudeFailed as { error: string }).error).toMatch(
       sameDay
-        ? `Il tuo piano Claude ha raggiunto il limite di utilizzo, che si azzera alle ${hhmm(soon)}. Poi invia di nuovo l'attività.`
+        ? `Il tuo piano Claude ha raggiunto il limite di utilizzo, che si azzera alle ${hhmm(soon)}. Riprova dopo quell'orario.`
         : /^Il tuo piano Claude ha raggiunto il limite di utilizzo, che si azzera [a-zì]+ \d+ [a-z]+ alle /,
     );
 
@@ -2344,12 +2342,12 @@ describe("deletesFiles", () => {
     expect(await runOn(engineFor(script), task({ provider: "claude" }))).toEqual({
       type: "failed",
       error:
-        "This model needs usage credits on your Claude plan. Choose another model for the task, or add usage credits to your Claude account, then send the task again.",
+        "This model requires usage credits on your Claude plan. Choose another model or add credits to your Claude account, then send the task again.",
     });
     expect(await runOn(engineFor(script, "it"), task({ provider: "claude" }))).toEqual({
       type: "failed",
       error:
-        "Questo modello richiede crediti di utilizzo sul tuo piano Claude. Scegli un altro modello per l'attività, o aggiungi crediti di utilizzo al tuo account Claude, poi invia di nuovo l'attività.",
+        "Questo modello richiede crediti di utilizzo sul tuo piano Claude. Scegli un altro modello oppure aggiungi crediti al tuo account Claude, poi invia di nuovo.",
     });
   });
 
@@ -2802,7 +2800,7 @@ describe("Codex's hook", () => {
       for await (const _ of engine.run({ task: task(), project: null, workdir: "/w", followUp: null, signal }));
     };
     // Without a check, and with one that fails, Codex never starts.
-    await expect(runWith(new AgentEngine(funnel, () => "en"))).rejects.toThrow(/ChatGPT tasks can't start/);
+    await expect(runWith(new AgentEngine(funnel, () => "en"))).rejects.toThrow(/ChatGPT tasks cannot start/);
     const failing = new AgentEngine(funnel, () => "it", {
       codexHook: async () => {
         throw new UserError("error.codexHookOff", { detail: "Codex says the hook is untrusted" });
@@ -2984,7 +2982,7 @@ describe("Codex's hook", () => {
       expect(aborted, name).toBe(true);
       expect(seen.at(-1), name).toEqual({
         type: "failed",
-        error: expect.stringMatching(/ChatGPT ha fatto un passaggio senza il controllo di Tost Work/),
+        error: expect.stringMatching(/ChatGPT ha eseguito un passaggio senza il controllo di sicurezza di Tost Work/),
       });
       // The steps before it went through as usual.
       expect(
@@ -3464,7 +3462,7 @@ describe("a one-off answer, as a skill being written", () => {
     const offline = new AgentEngine(funnel, () => "en", { ...PASSES, online: () => false });
     const { answer, started } = ask(offline);
     await expect(answer).rejects.toThrow(
-      "Tost Work can't reach ChatGPT. Check your internet connection, then try again.",
+      "Tost Work cannot reach ChatGPT. Check your internet connection, then try again.",
     );
     // The window still learns which AI it was, to name it.
     expect(started).toEqual(["codex"]);

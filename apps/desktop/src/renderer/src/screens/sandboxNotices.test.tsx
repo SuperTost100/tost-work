@@ -21,11 +21,11 @@ const connectStep = async (api: ReturnType<typeof createMemoryApi>) => {
   await click("Skip for now");
   await click("Next");
   await click("Next");
-  await screen.findByText("Connect an AI.");
+  await screen.findByText("Connect an AI");
 };
 
-const NOTE = /On Windows, Claude isn't limited to the task's folder yet/;
-const TITLE = "Claude on Windows isn't limited to the task's folder";
+const NOTE = /On Windows, Claude is not yet restricted to the task folder/;
+const TITLE = "Claude on Windows is not restricted to the task folder";
 
 describe("Claude on Windows runs without a sandbox", () => {
   const windows = (claude = { installed: false, loggedIn: false }) => {
@@ -48,7 +48,7 @@ describe("Claude on Windows runs without a sandbox", () => {
     const { api } = windows();
     await connectStep(api);
     const rows = document.querySelectorAll(".opt");
-    expect([...rows].map((row) => row.textContent?.includes("isn't limited to the task's folder"))).toEqual([
+    expect([...rows].map((row) => row.textContent?.includes("is not yet restricted to the task folder"))).toEqual([
       false,
       true,
       false,
@@ -202,7 +202,7 @@ describe("a run on Claude on Windows before the user has said yes", () => {
   };
   const startFromHome = async (brief: string) => {
     // The task box's editor mounts after the rest of the page, so wait for the box itself.
-    await write(await screen.findByRole("textbox", { name: "What should get done?" }), brief);
+    await write(await screen.findByRole("textbox", { name: "Describe what you need" }), brief);
     await click("Start task");
   };
 
@@ -214,7 +214,7 @@ describe("a run on Claude on Windows before the user has said yes", () => {
     const card = await screen.findByRole("alertdialog");
     expect(within(card).getByText(TITLE)).toBeTruthy();
     // The card's words are the ones setup shows.
-    expect(within(card).getByText(/When Claude edits files itself/)).toBeTruthy();
+    expect(within(card).getByText(/When Claude edits files directly/)).toBeTruthy();
     await click("Cancel");
     expect(start).not.toHaveBeenCalled();
     expect(textOf(screen.getAllByRole("textbox")[0] as HTMLElement)).toBe("Prepare the 2027 price list");
@@ -273,7 +273,7 @@ describe("a run on Claude on Windows before the user has said yes", () => {
     await screen.findByRole("alertdialog");
     await click("Continue");
     expect(answer).toHaveBeenCalledTimes(1);
-    await screen.findByText("Check it against your brief");
+    await screen.findByText("Check against your request");
     await write((await screen.findAllByRole("textbox")).at(-1) as HTMLElement, "Shorter");
     await click("Send");
     expect(followUp).toHaveBeenCalledTimes(1);
@@ -295,7 +295,7 @@ describe("a run on Claude on Windows before the user has said yes", () => {
     fireEvent.change(within(builder).getByLabelText("What to do each time"), {
       target: { value: "List late answers." },
     });
-    await click(/^Try it/);
+    await click(/^Test/);
     await click("Save and run once");
     const card = await screen.findByRole("alertdialog");
     expect(within(card).getByText(TITLE)).toBeTruthy();
@@ -314,11 +314,11 @@ describe("a run on Claude on Windows before the user has said yes", () => {
     api.sandbox.check = async () => ready;
     const resume = vi.spyOn(api.tasks, "resume");
     await openTask(api, task.id);
-    await click("Check and try again");
+    await click("Check and retry");
     await screen.findByRole("alertdialog");
     await click("Cancel");
     expect(resume).not.toHaveBeenCalled();
-    await click("Check and try again");
+    await click("Check and retry");
     await click("Continue");
     expect(resume).toHaveBeenCalledWith(task.id);
   });
@@ -330,8 +330,8 @@ describe("the Linux sandbox notice in setup", () => {
     const check = vi.spyOn(api.sandbox, "check");
     await connectStep(api);
     expect(check).toHaveBeenCalledWith();
-    expect(screen.queryByText("The AIs' sandbox isn't ready")).toBeNull();
-    expect(screen.queryByText("The sandbox is ready")).toBeNull();
+    expect(screen.queryByText("AI sandbox is not ready")).toBeNull();
+    expect(screen.queryByText("Sandbox is ready")).toBeNull();
   });
 
   it("says what's missing, gives the commands for the distribution, and rechecks", async () => {
@@ -339,21 +339,21 @@ describe("the Linux sandbox notice in setup", () => {
     const results = [missing({ missing: ["bwrap", "socat", "userns"], appArmorRestrictsUserns: true }), ready];
     api.sandbox.check = vi.fn(async () => results.shift() ?? ready);
     await connectStep(api);
-    expect(await screen.findByText("The AIs' sandbox isn't ready")).toBeTruthy();
+    expect(await screen.findByText("AI sandbox is not ready")).toBeTruthy();
     expect(screen.getByText(/run these commands in a terminal/)).toBeTruthy();
     expect(screen.getByText("bubblewrap: missing")).toBeTruthy();
     expect(screen.getByText("socat: missing")).toBeTruthy();
     expect(screen.getByText("AppArmor: blocks bwrap")).toBeTruthy();
-    expect(screen.getByText("1. Install the packages (Claude Code also needs socat)")).toBeTruthy();
+    expect(screen.getByText("1. Install required packages (Claude Code also needs socat)")).toBeTruthy();
     expect(screen.getByText("sudo apt install bubblewrap socat")).toBeTruthy();
-    expect(screen.getByText("2. AppArmor on Ubuntu 24.04: let bubblewrap create user namespaces")).toBeTruthy();
+    expect(screen.getByText("2. AppArmor on Ubuntu 24.04: allow bubblewrap to create user namespaces")).toBeTruthy();
     expect(screen.getByText(/sudo systemctl reload apparmor/)).toBeTruthy();
     // The AIs can still be connected.
-    expect(screen.getByText("You can connect an AI now: tasks will start once the sandbox is ready.")).toBeTruthy();
+    expect(screen.getByText("You can connect an AI now; tasks will run once the sandbox is ready.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign in to ChatGPT" })).toBeTruthy();
 
     await click("Check again");
-    expect(await screen.findByText("The sandbox is ready")).toBeTruthy();
+    expect(await screen.findByText("Sandbox is ready")).toBeTruthy();
     expect(screen.queryByText("sudo apt install bubblewrap socat")).toBeNull();
   });
 
@@ -361,14 +361,14 @@ describe("the Linux sandbox notice in setup", () => {
     const api = createMemoryApi({ name: "Giulia" });
     api.sandbox.check = vi.fn(async () => missing({ missing: ["socat"], distro: null }));
     await connectStep(api);
-    await screen.findByText("The AIs' sandbox isn't ready");
+    await screen.findByText("AI sandbox is not ready");
     expect(screen.queryByText("Still not ready.")).toBeNull();
     await click("Check again");
     expect(await screen.findByText("Still not ready.")).toBeTruthy();
     // No package manager known: the packages are named, with no command, and the intro asks for none.
     expect(screen.queryByText(/run these commands/)).toBeNull();
-    expect(screen.getByText(/so it has to be done on the system, as described below/)).toBeTruthy();
-    expect(screen.getByText("Install socat with your system's package manager")).toBeTruthy();
+    expect(screen.getByText(/configure it on your system as described below/)).toBeTruthy();
+    expect(screen.getByText("Install socat using your system's package manager")).toBeTruthy();
     expect(document.querySelector(".sbx-cmd")).toBeNull();
   });
 
@@ -436,8 +436,8 @@ describe("the sandbox notice in a failed task", () => {
     const [api, id] = await failedTask(missing({ missing: ["socat"] }));
     await api.tasks.get(id);
     await openTask(api, id);
-    expect(await screen.findByText("The task didn't start: the sandbox isn't ready")).toBeTruthy();
-    expect(screen.getByText(/On this computer, socat isn't installed\./)).toBeTruthy();
+    expect(await screen.findByText("Task did not start: sandbox is not ready")).toBeTruthy();
+    expect(screen.getByText(/On this computer, socat is not installed\./)).toBeTruthy();
     expect(screen.getByText("sudo apt install socat")).toBeTruthy();
     // A single step has no number.
     expect(screen.queryByText(/^1\. /)).toBeNull();
@@ -452,17 +452,17 @@ describe("the sandbox notice in a failed task", () => {
     api.sandbox.check = check;
     const resume = vi.spyOn(api.tasks, "resume");
     await openTask(api, id);
-    await click("Check and try again");
+    await click("Check and retry");
     // Still missing socat: the notice shows what's left and the task is not run.
     expect(await screen.findByText("Still not ready.")).toBeTruthy();
     expect(screen.getByText("sudo apt install socat")).toBeTruthy();
     expect(resume).not.toHaveBeenCalled();
     expect(check).toHaveBeenLastCalledWith("codex");
 
-    await click("Check and try again");
+    await click("Check and retry");
     expect(resume).toHaveBeenCalledWith(id);
     expect((await api.tasks.get(id))?.status).toBe("running");
-    expect(screen.queryByText("The task didn't start: the sandbox isn't ready")).toBeNull();
+    expect(screen.queryByText("Task did not start: sandbox is not ready")).toBeNull();
   });
 
   it("shows the same notice in a task of a project", async () => {
@@ -479,9 +479,9 @@ describe("the sandbox notice in a failed task", () => {
       sandboxNotReady: missing({ missing: ["userns"], detail: "bwrap: No permissions to create new namespace" }),
     });
     await openTask(api, task.id);
-    expect(await screen.findByText("The task didn't start: the sandbox isn't ready")).toBeTruthy();
+    expect(await screen.findByText("Task did not start: sandbox is not ready")).toBeTruthy();
     expect(
-      screen.getByText(/doesn't let bubblewrap create user namespaces, and AppArmor isn't the cause/),
+      screen.getByText(/does not allow bubblewrap to create user namespaces and AppArmor is not the cause/),
     ).toBeTruthy();
     expect(screen.getByText("bwrap: No permissions to create new namespace")).toBeTruthy();
   });
@@ -499,10 +499,10 @@ describe("the sandbox notice in a failed task", () => {
     api.sandbox.check = async () => ready;
     const resume = vi.spyOn(api.tasks, "resume");
     await openTask(api, task.id);
-    expect(await screen.findByText("The task didn't start: the sandbox isn't ready")).toBeTruthy();
+    expect(await screen.findByText("Task did not start: sandbox is not ready")).toBeTruthy();
     expect(screen.getByText("sudo apt install bubblewrap")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
-    await click("Check and try again");
+    await click("Check and retry");
     expect(resume).toHaveBeenCalledWith(task.id);
   });
 
@@ -511,7 +511,7 @@ describe("the sandbox notice in a failed task", () => {
     const task = await api.tasks.start({ projectId: null, brief: "Prepare the 2027 price list", attachments: [] });
     api.emit(task.id, { type: "failed", error: "Tost Work can't reach ChatGPT." });
     await openTask(api, task.id);
-    expect(await screen.findByText("Something went wrong: Tost Work can't reach ChatGPT.")).toBeTruthy();
-    expect(screen.queryByText("Check and try again")).toBeNull();
+    expect(await screen.findByText("Error: Tost Work can't reach ChatGPT.")).toBeTruthy();
+    expect(screen.queryByText("Check and retry")).toBeNull();
   });
 });
