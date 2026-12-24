@@ -25,8 +25,8 @@ export interface Limits {
   ms: number;
 }
 
-/** One entry: its path inside the folder, and for a file its modification time and size. */
-export type Entry = [name: string, mtimeMs?: number, size?: number];
+/** One entry: its path inside the folder, and for a file its modification time, its size and its change time. */
+export type Entry = [name: string, mtimeMs?: number, size?: number, ctimeMs?: number];
 
 /**
  * For a listing, first the folder's real path and how many entries follow, then the entries, some at a time. More
@@ -207,7 +207,7 @@ async function list(folder: string, max: number): Promise<void> {
   if (found.length > max) return;
   for await (const entries of inBatches(found, async ({ name, file }): Promise<Entry> => {
     const now = file ? await stat(join(real, name)).catch(() => null) : null;
-    return now?.isFile() ? [name, now.mtimeMs, now.size] : [name];
+    return now?.isFile() ? [name, now.mtimeMs, now.size, now.ctimeMs] : [name];
   }))
     send({ entries });
 }

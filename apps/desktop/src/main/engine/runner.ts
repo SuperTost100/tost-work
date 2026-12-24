@@ -417,7 +417,7 @@ export class TaskRunner {
       }
       const byAnother = (path: string, since: number) =>
         byRival(watch.work, this.rivals(taskId, watch.work), path, since);
-      const byOwnCommand = (path: string) => byCommand(watch.work, this.rivals(taskId, watch.work), path);
+      const byOwnCommand = () => byCommand(watch.work, this.rivals(taskId, watch.work));
       const events = copied
         ? this.engine.run({
             task,

@@ -145,6 +145,8 @@ export interface Listed {
   path: string;
   /** The file's modification time and size; null for a folder, or a file that couldn't be read. */
   stamp: FileStamp | null;
+  /** When the disk last saw the file change (its ctime), which no program can set, in milliseconds. Files only. */
+  changedAt?: number;
 }
 
 export const sameStamp = (a: FileStamp | undefined, b: FileStamp | undefined) =>
@@ -218,10 +220,10 @@ function answerOf(helper: ChildProcess, folder: string): Promise<Map<string, Lis
         left = answer.total;
         if (left > LISTING_MAX) return resolve(null);
       } else
-        for (const [name, mtimeMs, size] of answer.entries) {
+        for (const [name, mtimeMs, size, changedAt] of answer.entries) {
           left--;
           const stamp = mtimeMs === undefined || size === undefined ? null : { mtimeMs, size };
-          entries.set(pathKey(join(real, name)), { path: join(folder, name), stamp });
+          entries.set(pathKey(join(real, name)), { path: join(folder, name), stamp, changedAt });
         }
       if (left === 0) resolve(entries);
     };

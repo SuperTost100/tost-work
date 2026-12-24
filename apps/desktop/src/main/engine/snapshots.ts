@@ -200,13 +200,13 @@ export async function byRival(work: Work, rivals: Work[], path: string, since: n
 
 /**
  * Whether a file no run has named is the work of one of this run's commands: it last changed while one ran, and while
- * none of `rivals` ran one. A file the user saved at another moment isn't.
+ * none of `rivals` ran one. A file the user saved at another moment isn't. The answer is for the runs as they are now,
+ * so ask again for a later look.
  */
-export async function byCommand(work: Work, rivals: Work[], path: string): Promise<boolean> {
-  const key = pathKey(path);
-  if ([work, ...rivals].some((w) => [...w.named.keys()].some((named) => pathKey(named) === key))) return false;
-  const now = await lstat(path).catch(() => null);
-  return !!now && inWindow(work, now.ctimeMs) && !rivals.some((r) => inWindow(r, now.ctimeMs));
+export function byCommand(work: Work, rivals: Work[]): (path: string, changedAt: number) => boolean {
+  const named = new Set([work, ...rivals].flatMap((w) => [...w.named.keys()].map(pathKey)));
+  return (path, changedAt) =>
+    !named.has(pathKey(path)) && inWindow(work, changedAt) && !rivals.some((r) => inWindow(r, changedAt));
 }
 
 /**

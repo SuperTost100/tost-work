@@ -1651,12 +1651,16 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     // listed, and the files the task owns go on the task, only when they changed. A run that ended early also lists
     // what its commands made, since the AI never got to say.
     const wrapUp = async (finished: boolean) => {
+      // The CLI has ended, and a command that Stop cut short may never say it did. What changes from here isn't its work.
+      for (const _ of commands) channel.push({ type: "command", on: false, at: Date.now() });
+      commands.clear();
       await this.serial(live, () => this.settleAll(live));
       const after = live.before && (await listFolder(live.workdir, live.log, live.signal));
       await this.unseen(live, after);
-      if (!finished && ranCommand) await this.unnamed(live, after);
       await research?.checkAtEnd();
       record(await this.ownAtEnd(live, after));
+      // Last, because it can take seconds: a file the user saves meanwhile must not be recorded as the task's own.
+      if (!finished && ranCommand) await this.unnamed(live, after);
     };
     // What each call that's still open reads of the guide. Only a read that worked can be named under the answer.
     const opening = new Map<string, ActivityLine[]>();
@@ -2508,8 +2512,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
    * Lists the new files this run's commands made when it ended early, by Stop or a failure: the AI, which names such
    * files at the end, never got there. Only the ones the user would look for, the last changed first. They're listed
    * and nothing more: changing one later asks first, and restoring the folder decides by itself whose each file is.
-   * After Stop the folder is read here, and all of it has to end within STOPPED_LISTING_MS. A deep research's notes
-   * aren't the user's files.
+   * After Stop the folder is read here, for at most STOPPED_LISTING_MS. A deep research's notes aren't the user's files.
    */
   private async unnamed(live: Live, after: Map<string, Listed> | null): Promise<void> {
     const { before, workdir, byCommand } = live;
@@ -2518,19 +2521,16 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const signal = stopped ? AbortSignal.timeout(STOPPED_LISTING_MS) : live.signal;
     const now = stopped ? await listFolder(workdir, live.log, signal) : after;
     if (!now) return;
+    const byOne = byCommand();
     const news = [...now]
-      .flatMap(([key, { path, stamp }]) => (stamp && !before.has(key) ? [{ path, at: stamp.mtimeMs }] : []))
+      .flatMap(([key, { path, stamp, changedAt }]) =>
+        stamp && changedAt !== undefined && !before.has(key) && byOne(path, changedAt)
+          ? [{ path, at: stamp.mtimeMs }]
+          : [],
+      )
       .filter(({ path }) => relative(workdir, path).split(sep).every(namedByUser))
       .sort((a, b) => b.at - a.at);
-    const pick = async () => {
-      const found: string[] = [];
-      for (const { path } of news) {
-        if (found.length >= UNNAMED_MAX || signal.aborted) break;
-        if (await byCommand(path)) found.push(path);
-      }
-      return found;
-    };
-    for (const path of (await untilStop(pick(), signal)) ?? [])
+    for (const { path } of news.slice(0, UNNAMED_MAX))
       live.channel.push({ type: "file", change: { path, kind: "add", role: "made" }, found: true });
   }
 

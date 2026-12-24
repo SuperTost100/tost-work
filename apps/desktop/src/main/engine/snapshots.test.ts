@@ -1187,22 +1187,17 @@ describe("whose", () => {
     expect(split([changed("x", at + 5_000)], none, mine, [run([[at + 8_000, null]])], key).ours).toEqual(["x"]);
   });
 
-  it("takes a file nobody named for a command's work only when it changed while just that run's commands ran", async () => {
-    const path = join(await mkdtemp(join(tmpdir(), "tw-by-command-")), "table.csv");
-    await writeFile(path, "a;b");
-    const { ctimeMs } = await stat(path);
-    const during = run([[ctimeMs - 10_000, ctimeMs]]);
-    const earlier = run([[ctimeMs - 60_000, ctimeMs - 30_000]]);
-    expect(await byCommand(during, [earlier], path)).toBe(true);
+  it("takes a file nobody named for a command's work only when it changed while just that run's commands ran", () => {
+    const during = run([[at - 10_000, at]]);
+    const earlier = run([[at - 60_000, at - 30_000]]);
+    expect(byCommand(during, [earlier])("x", at)).toBe(true);
     // Still running when the app looks.
-    expect(await byCommand(run([[ctimeMs, null]]), [], path)).toBe(true);
+    expect(byCommand(run([[at, null]]), [])("x", at)).toBe(true);
     // A file the user saved while no command ran, one another task could have made, and ones already listed.
-    expect(await byCommand(earlier, [], path)).toBe(false);
-    expect(await byCommand(during, [run([[ctimeMs, null]])], path)).toBe(false);
-    expect(await byCommand(run([[ctimeMs, null]], [[path, ctimeMs]]), [], path)).toBe(false);
-    expect(await byCommand(during, [run([], [[path, ctimeMs]])], path)).toBe(false);
-    await rm(dirname(path), { recursive: true });
-    expect(await byCommand(during, [], path)).toBe(false);
+    expect(byCommand(earlier, [])("x", at)).toBe(false);
+    expect(byCommand(during, [run([[at, null]])])("x", at)).toBe(false);
+    expect(byCommand(run([[at, null]], [["X", at]]), [])("x", at)).toBe(false);
+    expect(byCommand(during, [run([], [["x", at]])])("x", at)).toBe(false);
   });
 
   it("doesn't blame a command for a file that went before it ran", () => {
