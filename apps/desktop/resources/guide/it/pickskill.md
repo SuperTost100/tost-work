@@ -1,46 +1,46 @@
 # Scegliere la skill per un'attività
 
-Di solito non devi scegliere niente: l'AI guarda la riga **Quando usarla** di ogni skill e segue quelle adatte alla richiesta. Scegline una tu quando due skill si somigliano, o quando ne vuoi una precisa.
+Di solito non devi scegliere nulla: l'AI legge il campo **Quando usarla** di ogni skill attiva e applica quelle adatte alla tua richiesta. Indicane una tu quando due skill si sovrappongono o quando vuoi essere sicuro che ne usi una in particolare.
 
-## In un'attività nuova {#new}
+## In una nuova attività {#new}
 
-1. **Premi Skill automatica**
+1. **Clicca su Skill automatica**
 
-   È sotto la casella, accanto al progetto. Compare quando hai almeno una skill tua.
+   Si trova sotto la casella di testo, accanto al selettore del progetto, e compare appena hai almeno una skill personalizzata.
 
-2. **Scegli la skill**
+2. **Seleziona la skill**
 
-   L'elenco ha le tue skill accese in quel progetto. Quelle incluse in Tost Work, come quella per i documenti Word, non ci sono: le usa l'AI quando servono.
+   L'elenco mostra le tue skill attive in quel progetto. Le skill incluse in Tost Work, come quella per i documenti Word, non compaiono perché l'AI le usa in automatico quando servono.
 
-La scelta vale per quell'attività sola, e la successiva riparte da **Skill automatica**. Puoi scegliere anche digitando `/` nella casella.
+La scelta vale solo per quell'attività, e la successiva riparte da **Skill automatica**. Puoi selezionare una skill anche digitando `/` nella casella.
 
 [Apri Nuova attività](app:home)
 
-## In un'attività già iniziata {#started}
+## In un'attività già aperta {#started}
 
-Nel pannello a destra, sotto **Impostazioni dell'attività**, premi **Cambia** nella riga **Skill**. Vale dal prossimo messaggio che invii. In una modifica veloce quella riga non c'è, e usi `/`.
+Nel pannello a destra, sotto **Impostazioni dell'attività**, clicca su **Cambia** nella riga **Skill**. La nuova scelta vale dal prossimo messaggio che invii. In Modifica veloce quella riga non c'è, quindi usa `/`.
 
-## Vedere quale ha seguito {#followed}
+## Vedere quali skill ha usato {#followed}
 
-Sotto **Skill seguite**, nello stesso pannello, ci sono le skill che l'AI ha letto. Se l'hai indicata tu c'è scritto **Scelta da te**. Anche quando ne scegli una, l'AI può leggerne altre che servono al lavoro.
+Sotto **Skill usate**, nello stesso pannello, vedi tutte le skill che l'AI ha letto. Se ne hai indicata una tu, compare l'etichetta **Scelta da te**. Anche quando scegli una skill precisa, l'AI può leggerne altre utili per completare il lavoro.
 
-## Accenderle e spegnerle in un progetto {#project}
+## Attivarle e disattivarle in un progetto {#project}
 
-Nella pagina del progetto premi **Gestisci** nella riga **Skill**. Ogni skill ha un interruttore, e le attività di quel progetto leggono solo quelle accese. Le modifiche valgono dal prossimo messaggio, anche nelle attività già iniziate.
+Nella pagina del progetto clicca su **Gestisci** nella riga **Skill**. Ogni skill ha un interruttore, e le attività del progetto leggono solo quelle attive. Le modifiche valgono dal prossimo messaggio, anche nelle attività già avviate.
 
-{intermediate} Con **Nuova skill solo per questo progetto** ne crei una che esiste solo lì.
+{intermediate} Clicca su **Nuova skill solo per questo progetto** per creare una skill disponibile solo lì.
 
-{advanced} Puoi spegnere anche le skill incluse in Tost Work.
+{advanced} Qui puoi disattivare anche le skill incluse in Tost Work.
 
-## Se non segue quella giusta {#cant}
+## Se l'AI non segue la skill giusta {#cant}
 
-- **La riga Quando usarla è vaga.** Riscrivila con le parole che usi nelle richieste.
-- **La skill è spenta nel progetto.** Accendila da **Gestisci**.
-- **La skill non è nell'elenco.** Può essere spenta lì, oppure tenuta solo in altri progetti.
-- **L'AI l'ha letta ma non l'ha seguita in un punto.** Diglielo nella casella, e se succede spesso scrivi quel punto in modo più chiaro in **Cosa fare**.
+- **Il campo Quando usarla è troppo vago.** Riscrivilo usando le parole che digiti di solito nelle richieste.
+- **La skill è disattivata nel progetto.** Attivala da **Gestisci**.
+- **La skill manca dall'elenco.** Potrebbe essere disattivata in questo progetto oppure limitata ad altri progetti.
+- **L'AI ha letto la skill ma ha saltato una regola.** Correggila nella casella di testo e, se succede spesso, rendi quella regola più esplicita in **Istruzioni**.
 
 ## Continua con {#next}
 
 - [Creare una skill](skill.md)
 - [Provare una skill](trial.md)
-- [Indicare file e skill mentre scrivi](typing.md)
+- [Richiamare file e skill con @ e /](typing.md)

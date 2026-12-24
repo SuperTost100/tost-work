@@ -1,76 +1,76 @@
-# Make a skill
+# Create a skill
 
-A skill is how you do a kind of work you do often, written once. Every task follows it when the work matches, so you don't have to explain it each time.
+A skill saves the rules for work you do often so you only write them once. Whenever a new task matches, the AI follows that skill automatically without you explaining the process again.
 
 [Open Skills](app:skills)
 
-## Have the AI write it {#ai}
+## Generate it with the AI {#ai}
 
-1. **Press New skill**
+1. **Click New skill**
 
-   It's at the top right of the **Skills** section. If you have no skills of your own yet, the box of step 2 is already on the page.
+   You will find it at the top right of **Skills**. If you do not have any custom skills yet, the form from step 2 is already open on the page.
 
-2. **Describe the work**
+2. **Describe the workflow**
 
-   Under **Have the AI write it**, write what the skill should know how to do, as you'd say it to a colleague: what you receive, what should come out and the rules you always follow. Under the box there are three examples to start from.
+   Under **Generate with AI**, explain what the skill should do as you would to a colleague: what files or inputs you start from, what the output should look like, and the rules you always follow. Below the box there are three examples you can start from.
 
    ![The box where you describe the skill.](figure:make)
 
-3. **Press Write the skill**
+3. **Click Generate skill**
 
-   Or `mod enter`. The AI writes the name, **When to use it** and **What to do**.
+   Or press `mod enter`. The AI writes the skill name, **When to use it**, and **Instructions**.
 
-4. **Check the draft**
+4. **Review the draft**
 
-   Above the text the AI lists what you hadn't said and it decided by itself: read those first, and change what isn't right. **Rewrite** has it write the skill again.
+   Above the fields, the AI lists anything it had to assume because you did not specify it. Check those points first and edit whatever needs adjustment, or click **Regenerate** to have it try again.
 
-5. **Press Save**
+5. **Click Save**
 
-   Until then the skill is a draft, which stays there until you quit Tost Work.
+   Until you save, the skill stays as a draft until you quit Tost Work.
 
-> **Tip:** **When to use it** is the line that matters most, because it's how the AI tells whether the skill fits a task. Write it in the words you'd use in the request, for example "when I ask for a proposal or a quote for a client".
+> **Tip:** **When to use it** is the most important field, because the AI reads it to decide whether the skill applies to a task. Write it using the words you normally type in your requests, such as "when I ask for a proposal or quote for a client".
 
-## Make it from a finished task {#task}
+## Create it from a finished task {#task}
 
-If you've just corrected a job until it came out right, the skill can start from there. The AI reads a copy of the conversation, so the task doesn't change.
+If you just guided the AI through a job until the result was right, you can turn that task into a skill. The AI reads a copy of the conversation, so the original task does not change.
 
-1. **Press Make in the row New skill**
+1. **Click Create in the New skill row**
 
-   It's in the task's panel on the right, after the skills it followed. The same thing is in the task's menu, as **Make a skill from this task**.
+   It sits in the right-hand panel of the task, below the skills used. You can also open the task menu and choose **Create a skill from this task**.
 
-2. **Write what it should keep**
+2. **Say what to keep**
 
-   For example "the three price options and the check at the end". You can also leave it empty. Then press **Write the skill**.
+   For example, "the three price options and the final check", or leave the box blank to let the AI decide. Then click **Generate skill**.
 
-3. **Check the draft**
+3. **Review the draft**
 
-   The marked lines come from your corrections and your answers, and a click on the mark shows the message. The AI is told to leave out what belonged to that one job, such as names, prices and dates. Above the text you see what it took out and which words you'd better check.
+   Highlighted lines come from your corrections and answers during the task, and clicking a mark shows the original message. The AI is instructed to leave out details specific to that one job, such as client names, prices, and dates. Above the fields you can see what it removed and which details are worth checking.
 
-4. **Press Save**
+4. **Click Save**
 
-   If you already have a similar skill, you can first choose **Keep it as a new skill** or add the new rules to that one.
+   If you already have a similar skill, you can choose **Keep as a new skill** or add the new rules to the existing one.
 
-## Or write it yourself {#hand}
+## Write it yourself {#hand}
 
-Choose **Write it yourself** and fill in the three fields. In **What to do**, put the steps, one per line, as you'd explain them to a new colleague. `/` at the start of a line turns it into a heading or a list. Under **Skill attachments**, add the files the skill should always have with it, such as a Word template.
+Choose **Write it yourself** and fill in the three fields. Under **Instructions**, write the steps one per line as you would explain them to a new colleague. Typing `/` at the start of a line turns it into a heading or a list. Under **Attached files**, add any files the skill should always have available, such as a Word template.
 
-## Try it before you use it {#try}
+## Test it before using it {#try}
 
-**Try it** has the AI work with the skill as it is on screen, even before you save it. It works on copies of the files you give it, so yours don't change, and the trial isn't listed among your tasks. The details are in [Try a skill](trial.md).
+**Test** lets the AI run the skill as it currently looks on screen, even before you save. It works on copies of the files you give it, so your originals are never touched, and tests do not appear in your task list. See [Test a skill](trial.md) for the full steps.
 
-## Where it's on {#where}
+## Where it is active {#where}
 
-A new skill is available in every project, and in a task you don't have to do anything: with **Automatic skill** the AI reads the skills that fit the request. To choose one yourself, read [Choose the skill for a task](pickskill.md).
+A new skill is active in every project by default. With **Automatic skill**, the AI picks the skills that match your request on its own. To pick a skill manually, see [Choose a skill for a task](pickskill.md).
 
-{intermediate} You can keep a skill in some projects only, with **Choose the projects…** in the column on the right.
+{intermediate} To limit a skill to specific projects, click **Choose projects…** in the right-hand column.
 
-## When it can't be done {#cant}
+## When it cannot be done {#cant}
 
-- **You already have a new skill in progress.** You write one at a time: save the draft or delete it.
-- **The row New skill is missing from the task or can't be pressed.** It needs at least one answer from the AI, and the task has to be stopped. If you've already made a skill from it, the row opens that one.
+- **You already have a new skill draft open.** Tost Work holds one new draft at a time, so save or delete it before starting another.
+- **The New skill row is missing or disabled in a task.** The task needs at least one reply from the AI and must not be running. If you already created a skill from that task, the row opens it instead.
 
 ## Read next {#next}
 
-- [Try a skill](trial.md)
-- [Choose the skill for a task](pickskill.md)
-- [Import a skill](import.md)
+- [Test a skill](trial.md)
+- [Choose a skill for a task](pickskill.md)
+- [Import and export a skill](import.md)

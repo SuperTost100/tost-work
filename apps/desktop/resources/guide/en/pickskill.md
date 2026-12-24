@@ -1,46 +1,46 @@
-# Choose the skill for a task
+# Choose a skill for a task
 
-Usually you don't have to choose anything: the AI looks at the line **When to use it** of each skill and follows the ones that fit the request. Choose one yourself when two skills are alike, or when you want a specific one.
+Most of the time you do not need to select a skill: the AI reads the **When to use it** line of every active skill and applies the ones that match your request. Pick one yourself when two skills overlap or when you want to make sure a specific one is used.
 
 ## In a new task {#new}
 
-1. **Press Automatic skill**
+1. **Click Automatic skill**
 
-   It's under the box, beside the project. It shows once you have at least one skill of your own.
+   It sits below the message box, next to the project picker, and appears once you have at least one custom skill.
 
-2. **Choose the skill**
+2. **Pick the skill**
 
-   The list has your skills that are on in that project. The ones that come with Tost Work, such as the one for Word documents, aren't there: the AI uses them when they're needed.
+   The list shows your custom skills that are active in that project. Built-in skills, such as the one for Word documents, do not appear here because the AI uses them whenever needed.
 
-The choice is for that task only, and the next one starts from **Automatic skill** again. You can also choose by typing `/` in the box.
+The selection applies only to that task, and the next task starts on **Automatic skill** again. You can also pick a skill by typing `/` in the message box.
 
 [Open New task](app:home)
 
-## In a task that has started {#started}
+## In a task that is already open {#started}
 
-In the panel on the right, under **Task settings**, press **Change** in the row **Skill**. It counts from the next message you send. A quick edit doesn't have that row, so use `/` there.
+In the right-hand panel, under **Task settings**, click **Change** in the **Skill** row. The new choice takes effect from your next message. Quick edit does not have that row, so use `/` there instead.
 
-## See which one it followed {#followed}
+## Check which skills were used {#followed}
 
-**Skills it followed**, in the same panel, lists the skills the AI read. If you picked it, it says **Chosen by you**. Even when you choose one, the AI can read others the work needs.
+Under **Skills used** in the same panel, you can see every skill the AI read. If you chose it yourself, it is marked **Selected by you**. Even when you pick one skill, the AI can still read other skills needed for the job.
 
-## Turn them on and off in a project {#project}
+## Turn skills on and off in a project {#project}
 
-On the project's page, press **Manage** in the row **Skills**. Each skill has a switch, and that project's tasks read only the ones that are on. Changes count from the next message, in tasks that have already started too.
+On the project page, click **Manage** in the **Skills** row. Each skill has a switch, and tasks in that project only read the ones that are on. Changes take effect from the next message, including in tasks that have already started.
 
-{intermediate} **New skill for this project only** makes one that exists only there.
+{intermediate} Click **New skill for this project only** to create a skill that lives only in that project.
 
-{advanced} You can also turn off the skills that come with Tost Work.
+{advanced} You can also turn off built-in skills here.
 
-## If it doesn't follow the right one {#cant}
+## If the AI does not follow the right skill {#cant}
 
-- **The line When to use it is vague.** Rewrite it in the words you use in your requests.
-- **The skill is off in the project.** Turn it on from **Manage**.
-- **The skill isn't in the list.** It may be off there, or kept in other projects only.
-- **The AI read it but missed a point.** Say so in the box, and if it happens often write that point more clearly under **What to do**.
+- **The When to use it line is too vague.** Rewrite it using the exact words you type in your requests.
+- **The skill is turned off in this project.** Turn it on from **Manage**.
+- **The skill is missing from the list.** It may be turned off in this project or limited to other projects.
+- **The AI read the skill but missed a rule.** Correct it in the message box, and if it happens repeatedly, make that rule clearer under **Instructions**.
 
 ## Read next {#next}
 
-- [Make a skill](skill.md)
-- [Try a skill](trial.md)
-- [Point to files and skills as you type](typing.md)
+- [Create a skill](skill.md)
+- [Test a skill](trial.md)
+- [Reference files and skills with @ and /](typing.md)

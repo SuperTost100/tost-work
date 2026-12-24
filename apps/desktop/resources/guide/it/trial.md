@@ -1,53 +1,53 @@
 # Provare una skill
 
-Una prova ti fa vedere come lavora una skill prima di usarla davvero, anche mentre la stai ancora scrivendo. L'AI lavora su copie dei tuoi file, e la prova non compare tra le attività.
+Una prova ti permette di vedere come lavora una skill prima di usarla su lavori veri, anche mentre la stai ancora modificando. L'AI lavora su copie dei tuoi file e le prove non compaiono mai nell'elenco attività.
 
 [Apri Skill](app:skills)
 
-1. **Apri la skill e premi Prova**
+1. **Apri la skill e clicca su Prova**
 
-   Il pulsante è in alto, accanto a **Salva**. La prova si apre nella colonna a destra e usa il testo che hai sullo schermo, anche se non l'hai salvato.
+   Il pulsante è in alto, accanto a **Salva**. Il pannello della prova si apre sulla destra e usa il testo che hai ora sullo schermo, anche se non hai ancora salvato.
 
-2. **Dalle i file, se servono**
+2. **Aggiungi file di esempio se servono**
 
-   Con **Scegli i file…** ne aggiungi fino a 10. Se la bozza viene da un'attività, ci sono già i file che le avevi dato, fino a 10. Controlla l'elenco, e aggiungi quelli creati dall'attività se servono.
+   Clicca su **Scegli file…** per aggiungere fino a 10 file. Se la bozza nasce da un'attività, fino a 10 file di quell'attività sono già allegati. Controlla l'elenco e aggiungi eventuali file creati dall'attività se la skill ne ha bisogno.
 
-3. **Scrivi cosa chiedere**
+3. **Scrivi una richiesta realistica**
 
-   In **Cosa chiedere** c'è già una richiesta generica. Cambiala con quella che scriveresti in un'attività vera, così vedi se la skill regge.
+   In **Richiesta di prova** trovi già una frase generica. Sostituiscila con una richiesta simile a quella che scriveresti in un'attività vera, così capisci subito se la skill funziona bene.
 
-4. **Premi Avvia la prova**
+4. **Clicca su Avvia prova**
 
-   Mentre lavora vedi cosa sta facendo, e con **Interrompi** la fermi.
+   Mentre l'AI lavora puoi seguire cosa sta facendo, oppure cliccare su **Ferma** per interromperla.
 
-5. **Leggi il risultato**
+5. **Controlla il risultato**
 
-   Trovi cosa ha risposto, **Cosa ha deciso da sola** e i **File creati nella prova**. Un clic su un file lo apre, e con **Salva una copia…** tieni quelli che ti servono.
+   Vedrai la risposta, **Scelte dell'AI** e **File creati**. Clicca su un file per aprirlo oppure usa **Salva una copia…** per conservare quelli che ti servono.
 
-6. **Cambia la skill e riprova**
+6. **Migliora la skill ed esegui di nuovo**
 
-   Le cose che ha deciso da sola sono spesso quelle che nella skill mancano. Aggiungile in **Cosa fare** e premi **Prova di nuovo**.
+   Le voci sotto **Scelte dell'AI** mostrano spesso regole che mancano nella skill. Aggiungile in **Istruzioni** e clicca su **Esegui di nuovo**.
 
 ## In cosa è diversa da un'attività {#differences}
 
-- Non ti fa domande: quello che non sa lo decide, e poi te lo dice.
-- Cambia ed elimina i file senza chiedere, perché sono copie.
-- Segue solo la skill che provi. Non legge le altre, né le istruzioni di un progetto.
-- Il risultato resta finché non riprovi, apri un'altra skill o esci dalla sezione **Skill**.
-- Consuma il tuo abbonamento come un'attività. Usa la scelta **Equilibrato** dell'AI predefinita.
+- L'AI non fa domande: decide in autonomia ciò che non è specificato e te lo elenca alla fine.
+- Modifica ed elimina file senza chiedere conferma, perché lavora su copie.
+- Segue solo la skill che stai provando, ignorando le altre skill e le istruzioni dei progetti.
+- I risultati restano visibili finché non esegui un'altra prova, apri un'altra skill o esci da **Skill**.
+- Consuma il tuo abbonamento esattamente come un'attività, usando **Equilibrato** con l'AI predefinita.
 
 {advanced} Sotto la richiesta puoi passare da **Equilibrato** a **Veloce** o **Approfondito**.
 
-{expert} Lì puoi scegliere anche un modello preciso, di qualunque AI collegata.
+{expert} Puoi scegliere anche un modello preciso tra tutti gli account AI collegati.
 
-## Quando non si può {#cant}
+## Quando non è possibile {#cant}
 
-- {windows} **La prova con Claude non è disponibile**, perché su questo sistema Claude non è limitato alla cartella della prova. In **Account AI** scegli ChatGPT come AI predefinita.
-- **L'AI sta ancora scrivendo la skill.** Aspetta che finisca.
-- **È una skill inclusa in Tost Work.** Premi **Duplica per modificarla**, e prova la copia.
+- {windows} **La prova con Claude non è disponibile**, perché su Windows Claude non può essere limitato alla sola cartella della prova. Apri **Account AI** e imposta ChatGPT come AI predefinita.
+- **L'AI sta ancora generando la skill.** Aspetta che finisca.
+- **È una skill inclusa in Tost Work.** Clicca su **Duplica per modificare** e prova la copia.
 
 ## Continua con {#next}
 
 - [Creare una skill](skill.md)
 - [Scegliere la skill per un'attività](pickskill.md)
-- [Importare una skill](import.md)
+- [Importare ed esportare una skill](import.md)

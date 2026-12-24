@@ -1,53 +1,53 @@
-# Try a skill
+# Test a skill
 
-A trial shows you how a skill works before you use it for real, even while you're still writing it. The AI works on copies of your files, and the trial isn't listed among your tasks.
+Testing lets you see how a skill performs before you rely on it in real work, even while you are still editing the draft. The AI works on copies of your files, and tests never appear in your task list.
 
 [Open Skills](app:skills)
 
-1. **Open the skill and press Try it**
+1. **Open the skill and click Test**
 
-   The button is at the top, beside **Save**. The trial opens in the column on the right and uses the text on your screen, even if you haven't saved it.
+   The button sits at the top, next to **Save**. The test panel opens on the right and runs the text currently on screen, even if you have not saved yet.
 
-2. **Give it files, if it needs any**
+2. **Add sample files if needed**
 
-   **Choose files…** adds up to 10. If the draft comes from a task, up to 10 of the files you gave that task are already there. Check the list, and add the ones the task made if they're needed.
+   Click **Choose files…** to add up to 10 files. If the draft was generated from a task, up to 10 files from that task are already attached. Check the list and add any files that the task created if the skill needs them.
 
-3. **Write what to ask**
+3. **Write a realistic request**
 
-   **What to ask** already has a generic request. Change it to the one you'd write in a real task, so you see whether the skill holds up.
+   **Test request** starts with a generic prompt. Replace it with the kind of request you would type in a real task so you can see whether the skill holds up.
 
-4. **Press Start the trial**
+4. **Click Run test**
 
-   While it works you see what it's doing, and **Stop** halts it.
+   You can watch what the AI is doing while it runs, or click **Stop** to halt it.
 
-5. **Read the result**
+5. **Review the result**
 
-   You find what it answered, **What it decided by itself** and the **Files made in the trial**. A click on a file opens it, and **Save a copy…** keeps the ones you need.
+   You will see the reply, **Decided by the AI**, and **Files created**. Click any created file to open it, or click **Save a copy…** to keep the ones you want.
 
-6. **Change the skill and try again**
+6. **Refine the skill and run again**
 
-   What it decided by itself is often what the skill is missing. Add it under **What to do** and press **Try again**.
+   The items under **Decided by the AI** often reveal rules that are missing from your skill. Add them under **Instructions** and click **Run again**.
 
-## How it differs from a task {#differences}
+## How a test differs from a task {#differences}
 
-- It asks you nothing: what it doesn't know it decides, and then tells you.
-- It changes and deletes files without asking, because they're copies.
-- It follows only the skill you're trying. It doesn't read the others, or a project's instructions.
-- The result stays until you try again, open another skill or leave the **Skills** section.
-- It uses your subscription as a task does. It runs on the **Balanced** choice of the default AI.
+- The AI asks no questions: it decides anything left unspecified and lists those choices afterwards.
+- It edits and deletes files without asking for approval because it works on copies.
+- It follows only the skill you are testing and ignores other skills and project instructions.
+- Results stay visible until you run another test, open another skill, or leave **Skills**.
+- It uses your AI subscription just like a task, running on **Balanced** with your default AI.
 
-{advanced} Under the request you can change **Balanced** to **Fast** or **Thorough**.
+{advanced} Below the request you can switch from **Balanced** to **Fast** or **Thorough**.
 
-{expert} There you can also choose a specific model, of any AI you've connected.
+{expert} You can also pick a specific model from any AI account you have connected.
 
-## When it can't be done {#cant}
+## When it cannot be done {#cant}
 
-- {windows} **A trial with Claude isn't available**, because on this system Claude isn't limited to the trial's folder. Under **AI accounts**, choose ChatGPT as the default AI.
-- **The AI is still writing the skill.** Wait for it to finish.
-- **It's a skill that comes with Tost Work.** Press **Duplicate to edit**, and try the copy.
+- {windows} **Testing with Claude is not available**, because on Windows Claude cannot be restricted to the test folder. Go to **AI accounts** and set ChatGPT as your default AI.
+- **The AI is still generating the skill.** Wait for it to finish.
+- **It is a built-in skill.** Click **Duplicate to edit** and test the copy.
 
 ## Read next {#next}
 
-- [Make a skill](skill.md)
-- [Choose the skill for a task](pickskill.md)
-- [Import a skill](import.md)
+- [Create a skill](skill.md)
+- [Choose a skill for a task](pickskill.md)
+- [Import and export a skill](import.md)
