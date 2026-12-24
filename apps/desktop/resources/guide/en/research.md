@@ -44,7 +44,7 @@ Inline numbers in the report link to their sources. Click any number in the prev
 - **Citation numbers without a matching source** lists numbers cited in the report that point to no source in this research or to a discarded one.
 - **Discarded** lists pages that contained instructions aimed at the AI (such as telling it to visit another address). The AI ignores them; click an item to see what it contained.
 
-> **Tip:** even with citations, the AI can misread a source. Whenever a decision depends on a number or deadline, open the original page and verify it.
+> **Tip:** Even with citations, the AI can misread a source. Whenever a decision depends on a number or deadline, open the original page and verify it.
 
 ## If research stops early {#stops}
 

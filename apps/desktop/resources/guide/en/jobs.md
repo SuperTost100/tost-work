@@ -24,7 +24,7 @@ A job runs a task automatically on a schedule, such as every Monday morning or o
 
    Click **Save and run once** to test the job right now without changing its schedule. The test run appears in **Recent tasks** like any other task. Finish with **Save job**.
 
-> **Tip:** scheduled jobs only start while Tost Work is running. Turn on automatic startup under **Notifications and startup** in Settings so jobs run reliably.
+> **Tip:** Scheduled jobs only start while Tost Work is running. Turn on automatic startup under **Notifications and startup** in Settings so jobs run reliably.
 
 ## Edit, skip, or pause a job {#manage}
 

@@ -24,7 +24,7 @@ An AI can get a figure, name, or meaning wrong and state it with complete confid
 
    The **to check** status clears. If you need to revisit it later, choose **Mark to check** from the task menu.
 
-> **Tip:** always check numbers, dates, names, and VAT numbers against the source documents. Those mistakes are the easiest to overlook.
+> **Tip:** Always check numbers, dates, names, and VAT numbers against the source documents. Those mistakes are the easiest to overlook.
 
 ## When the checklist does not appear {#cant}
 

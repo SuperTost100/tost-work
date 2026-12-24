@@ -6027,6 +6027,11 @@ fieldset.fld {
   -webkit-mask-image: none;
   padding: 0;
 }
+/* A Word page is scaled to the box, so a page about as tall as the box would bring the scrollbar in, shrink to make
+   room for it, lose it and grow back, without end. The scrollbar's space is always kept. */
+.page.pv:has(> .pv-docx) {
+  scrollbar-gutter: stable;
+}
 .pv-note {
   padding: 20px 24px;
   color: var(--t3);
@@ -6071,14 +6076,13 @@ fieldset.fld {
 .pv-docx {
   padding: 16px;
   background: var(--panel);
-  /* Content wider than the box, such as a fixed-width table, scrolls into view. Without this it would be cut off. */
   overflow: auto;
   contain: paint;
 }
+/* A page keeps its real width, and fitPages in Preview.tsx scales it to the box. */
 .pv-docx section.docx {
   margin: 0 auto 16px;
   box-shadow: var(--page-shadow);
-  max-width: 100%;
   /* Word's page is white unless the document sets a color, which docx-preview writes inline and so wins. */
   background-color: #fff;
   color: #000;

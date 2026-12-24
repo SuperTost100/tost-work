@@ -43,7 +43,7 @@ describe("settings", () => {
     const api = createMemoryApi();
     render(<Root api={api} />);
     await click("Settings");
-    await click("Language and appearance");
+    await click("Language and display");
     await click("Large", "radio");
     await click("Dark", "radio");
     expect(await api.settings.get()).toMatchObject({ textSize: "large", theme: "dark" });

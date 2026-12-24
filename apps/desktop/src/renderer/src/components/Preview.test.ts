@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { utils, write } from "xlsx";
-import { confineDocx, load } from "./Preview";
+import { confineDocx, fitPages, load } from "./Preview";
 
 describe("preview loading", () => {
   it("keeps empty cells so values stay in their columns", async () => {
@@ -169,6 +169,29 @@ describe("preview loading", () => {
     expect(site?.getAttribute("target")).toBe("_blank");
     expect(site?.getAttribute("rel")).toBe("noopener noreferrer");
     for (const a of others) expect(a.getAttributeNames(), a.textContent ?? "").toEqual([]);
+  });
+
+  it("scales each Word page that is wider than the box down to it, and leaves a narrower one alone", () => {
+    const box = document.createElement("div");
+    box.style.padding = "16px";
+    box.innerHTML = '<section class="docx"></section><section class="docx"></section><section class="docx"></section>';
+    document.body.append(box);
+    const width = (el: Element | undefined, name: string, value: number) =>
+      el && Object.defineProperty(el, name, { value, configurable: true });
+    const pages = Array.from(box.querySelectorAll("section"));
+    const zooms = () => pages.map((page) => page.style.zoom);
+    for (const [i, value] of [800, 1000, 300].entries()) width(pages[i], "offsetWidth", value);
+    width(box, "clientWidth", 432);
+    fitPages(box);
+    expect(zooms()).toEqual(["0.5", "0.4", ""]);
+    // A box with no width yet changes nothing, and a wide one gives the pages their size back.
+    width(box, "clientWidth", 0);
+    fitPages(box);
+    expect(zooms()).toEqual(["0.5", "0.4", ""]);
+    width(box, "clientWidth", 1032);
+    fitPages(box);
+    expect(zooms()).toEqual(["", "", ""]);
+    box.remove();
   });
 
   it("scopes a Word document's styles to its preview and keeps its links and names to itself", () => {
