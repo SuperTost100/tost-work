@@ -20,7 +20,7 @@ A project links Tost Work to a folder on your computer for a client, a course, o
 
    The project now appears in the project selector below the **New task** box.
 
-> **Tip:** pick a folder dedicated to one area of work rather than your entire Documents folder. The AI can read everything inside the project folder, and a focused folder helps it find the right files faster.
+> **Tip:** Pick a folder dedicated to one area of work rather than your entire Documents folder. The AI can read everything inside the project folder, and a focused folder helps it find the right files faster.
 
 ## The project page {#page}
 

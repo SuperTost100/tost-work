@@ -32,7 +32,7 @@ You need a connected AI first. If you skipped that step during setup, start with
 
    ![The checklist under the file preview.](figure:review)
 
-> **Tip:** mention the file format, length, and tone up front. Those are the details the AI otherwise decides on its own and lists under **Decided by the AI**.
+> **Tip:** Mention the file format, length, and tone up front. Those are the details the AI otherwise decides on its own and lists under **Decided by the AI**.
 
 ## What next {#after}
 

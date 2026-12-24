@@ -7,7 +7,7 @@ describe("removalText", () => {
     expect(removalText("it", "Corsi AI", { tasks: 3, jobs: 1 })).toEqual({
       message: 'Rimuovere "Corsi AI" da Tost Work?',
       detail:
-        "Insieme al progetto rimuoverai dall'app: 3 attività e 1 lavoro pianificato. La cartella e tutti i suoi file restano sul tuo computer.",
+        "Rimuoverai dall'app anche 3 attività e 1 lavoro pianificato. La cartella e tutti i suoi file restano sul tuo computer.",
     });
     expect(removalText("en", "AI courses", { tasks: 1, jobs: 2 }).detail).toBe(
       "Will be removed from the app: 1 task and 2 scheduled jobs. The folder and all its files stay on your computer.",

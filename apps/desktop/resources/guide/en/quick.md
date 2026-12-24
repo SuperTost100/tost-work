@@ -22,7 +22,7 @@ Use Quick edit when you only need to fix one file, such as proofreading a letter
 
    Choose a destination folder and click **Save here**. If a file with the same name already exists, Tost Work asks whether to keep both or replace it; a replaced file moves to the Trash (the Recycle Bin on Windows).
 
-> **Tip:** your result lives in a temporary folder until you click **Save a copy**. Save it before moving on if you want to keep it.
+> **Tip:** Your result lives in a temporary folder until you click **Save a copy**. Save it before moving on if you want to keep it.
 
 ## Turn a quick edit into a project task {#move}
 

@@ -42,7 +42,7 @@ This reverts every change the AI made to files after your last message, includin
 
 Both options roll back one step only: a single file to before its last replacement, or the folder to before your last message.
 
-> **Tip:** when the AI asks to replace a file, choosing **Save as new file** keeps both versions. Tost Work backups do not cover every edge case listed below, so keep regular backups of files you cannot afford to lose.
+> **Tip:** When the AI asks to replace a file, choosing **Save as new file** keeps both versions. Tost Work backups do not cover every edge case listed below, so keep regular backups of files you cannot afford to lose.
 
 ## When restore is not available {#cant}
 
