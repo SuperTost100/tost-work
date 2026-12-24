@@ -172,6 +172,9 @@ describe("skills", () => {
     });
     render(<Root api={api} />);
     await click("Skills");
+    // Until it's back, nothing on the page can start another new skill over it.
+    expect(screen.queryByRole("button", { name: /^New skill/ })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
     expect(((await screen.findByLabelText("Skill name")) as HTMLInputElement).value).toBe("Reminders");
   });
 

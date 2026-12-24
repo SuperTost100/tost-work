@@ -27,7 +27,8 @@ const USE_WAIT = 4_000;
 
 /** The use to show: the five hours' window, or the week's on a plan that has no other. */
 export function shownUse({ primary, secondary }: RateLimits): PlanUse | null {
-  const window = primary ?? secondary;
+  // The second is the week's, also when its length isn't given.
+  const window = primary ?? (secondary && { ...secondary, windowMinutes: secondary.windowMinutes ?? 7 * 24 * 60 });
   return window ? { percent: window.usedPercent, resetsAt: window.resetsAt, minutes: window.windowMinutes } : null;
 }
 

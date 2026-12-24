@@ -193,7 +193,10 @@ function startedOn({ handover, ...task }: Task, sessionId: string): Task {
   const auth = task.auth === "key" ? { auth: "key" as const } : {};
   if (!handover || task.sessionId || aiOf(handover) === aiOf(task)) return { ...task, sessionId };
   const takeovers = [...(task.takeovers ?? []), { provider, ...auth, msg: task.messages.length }];
-  return { ...task, sessionId, takeovers };
+  if (!task.research) return { ...task, sessionId, takeovers };
+  // What a research had used at its start was the first AI's plan.
+  const { usedAtStart: _other, ...research } = task.research;
+  return { ...task, sessionId, takeovers, research };
 }
 
 /**

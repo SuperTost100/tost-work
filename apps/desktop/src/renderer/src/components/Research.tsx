@@ -21,6 +21,7 @@ import { hhmm, sentText, whenText } from "../../../shared/jobText";
 import { type AgentProvider, AI_NAME, type Project, type Task } from "../../../shared/model";
 import {
   answeredCount,
+  comparable,
   DEPTHS,
   type Finding,
   goodSources,
@@ -582,7 +583,7 @@ export function ResearchRunView({ api, task, reading }: { api: TostWorkApi; task
       <div className="dr-head">
         <b>{t(title)}</b>
         <span className="tag">{read === 1 ? t("research.read.one") : t("research.read", { n: String(read) })}</span>
-        {live && use && usedAtStart && use.percent >= usedAtStart.percent && (
+        {live && use && usedAtStart && comparable(use, usedAtStart) && (
           <span className="use">
             {t(ofWeek(use) ? "research.use.runningWeek" : "research.use.running", {
               hours: String(Math.round((use.minutes ?? 300) / 60)),

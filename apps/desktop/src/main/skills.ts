@@ -228,8 +228,8 @@ export class SkillFolder {
   private async importNow(source: string): Promise<Skill> {
     await mkdir(this.root, { recursive: true });
     const staging = join(this.root, `.import-${randomUUID()}`);
-    const alone = basename(source) === "SKILL.md";
     try {
+      const alone = basename(source) === "SKILL.md" && (await lstat(source).catch(() => null))?.isDirectory() !== true;
       if (/\.zip$/i.test(source)) await unzipSkill(source, staging);
       else {
         const info = await lstat(alone ? source : join(source, "SKILL.md")).catch(() => null);

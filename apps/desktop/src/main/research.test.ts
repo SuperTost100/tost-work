@@ -266,6 +266,8 @@ it("shows the five hours' window, or the week's on a plan without one", () => {
   const secondary = { usedPercent: 24, windowMinutes: 10_080, resetsAt: until(6000) };
   expect(shownUse({ provider: "claude", primary, secondary })).toMatchObject({ percent: 22, minutes: 300 });
   expect(shownUse({ provider: "claude", secondary })).toMatchObject({ percent: 24, minutes: 10_080 });
+  // Codex can leave the length out.
+  expect(shownUse({ provider: "codex", secondary: { usedPercent: 24 } })).toMatchObject({ minutes: 10_080 });
   expect(shownUse({ provider: "claude" })).toBeNull();
 });
 

@@ -823,472 +823,480 @@ export function Skills({
       {skills?.length === 0 && !fresh ? (
         <div className="scroll">{invite}</div>
       ) : (
-        <div className={trialOpen && open ? "skills trying" : "skills"}>
-          <nav className="slist" aria-label={t("nav.skills")}>
-            {newRow}
-            {everywhere.map(row)}
-            {ownGroups.map((g) => (
-              <section key={g.project.id} aria-label={t("skills.onlyIn", { name: g.project.name })}>
-                <h4 className="sgroup">{t("skills.onlyIn", { name: g.project.name })}</h4>
-                {g.skills.map(row)}
-              </section>
-            ))}
-            {inSome.length > 0 && (
-              <section aria-label={t("skills.onlyInSome")}>
-                <h4 className="sgroup">{t("skills.onlyInSome")}</h4>
-                {inSome.map(row)}
-              </section>
-            )}
-            {guides.length > 0 && (
-              <>
-                <h4 className="sgroup">{t("skills.builtIn")}</h4>
-                {guides.map(row)}
-              </>
-            )}
-            <div className="sep" />
-            <button type="button" className="sitem action" onClick={() => importSkill()}>
-              <Icon name="upload-2" />
-              {t("skills.import")}
-            </button>
-          </nav>
-          {open && draft ? (
-            <div className={open.builtIn ? "editor" : "editor own"}>
-              <div className="row">
-                <input
-                  // A new field for each skill, so Rename from the menu can focus it as it appears.
-                  key={open.id}
-                  ref={focusName}
-                  className={arrived && arrived.title === undefined ? "title-input grow pending" : "title-input grow"}
-                  aria-label={t("skills.name")}
-                  value={arrived?.title ?? draft.title}
-                  title={arrived?.title ?? draft.title}
-                  maxLength={200}
-                  readOnly={open.builtIn || here !== null}
-                  onChange={(e) => setDraft({ title: e.target.value })}
-                />
-                {open.builtIn ? (
-                  <button type="button" className="btn dark" disabled={duplicating} onClick={() => duplicate(open)}>
-                    <Icon name="copy-2" />
-                    {t("skills.duplicate")}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn"
-                    aria-pressed={trialOpen}
-                    disabled={here !== null}
-                    onClick={toggleTrial}
-                  >
-                    <Icon name="play" />
-                    {t("trial.try")}
-                  </button>
-                )}
-                {!open.builtIn && (
-                  <button
-                    type="button"
-                    className="btn dark"
-                    disabled={!dirty || edits.saving !== null || !draft.title.trim() || here !== null}
-                    onClick={save}
-                  >
-                    {t("skills.save")}
-                  </button>
-                )}
-              </div>
-              <p className="t3" style={{ marginTop: 4 }}>
-                {open.builtIn
-                  ? t("skills.builtInNote")
-                  : [
-                      isNew && t("skills.draft"),
-                      version > 0 && t("skills.version", { n: String(version) }),
-                      usedText(used(open)),
-                      where(open).line,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-              </p>
-              {isNew && edits.already && (
-                <p className="already" role="status">
-                  {t("skills.already")}
-                </p>
+        // Until what a closed window left is back, a new skill started here would take its place.
+        ready && (
+          <div className={trialOpen && open ? "skills trying" : "skills"}>
+            <nav className="slist" aria-label={t("nav.skills")}>
+              {newRow}
+              {everywhere.map(row)}
+              {ownGroups.map((g) => (
+                <section key={g.project.id} aria-label={t("skills.onlyIn", { name: g.project.name })}>
+                  <h4 className="sgroup">{t("skills.onlyIn", { name: g.project.name })}</h4>
+                  {g.skills.map(row)}
+                </section>
+              ))}
+              {inSome.length > 0 && (
+                <section aria-label={t("skills.onlyInSome")}>
+                  <h4 className="sgroup">{t("skills.onlyInSome")}</h4>
+                  {inSome.map(row)}
+                </section>
               )}
-              {choosing && (
-                <div className="seg way" role="radiogroup" aria-label={t("make.way")}>
-                  {(["ai", "hand"] as const).map((way) => (
-                    <label key={way}>
-                      <input
-                        type="radio"
-                        className="sr"
-                        name="skill-way"
-                        checked={edit.way === way}
-                        onChange={() => edits.change(open, () => ({ way }))}
-                      />
-                      <span className={edit.way === way ? "on" : undefined}>
-                        {t(way === "ai" ? "make.byAi" : "make.byHand")}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              )}
-              {boxed && open && from && (
-                <TaskBox
-                  from={from}
-                  project={projects.find((p) => p.id === from.projectId)?.name ?? null}
-                  writing={here}
-                  held={elsewhere !== null}
-                  error={edit?.error ?? null}
-                  onKeep={(keep) => edits.change(open, (e) => ({ from: e.from && { ...e.from, keep } }))}
-                  onWrite={() => edits.write(open, undefined)}
-                  onStop={edits.stop}
-                />
-              )}
-              {boxed && edit && !from && (
-                <MakeBox
-                  text={edit.describe}
-                  onText={(describe) => edits.change(open, () => ({ describe, error: null }))}
-                  writing={here}
-                  onWrite={() => edits.write(open, pickOf())}
-                  onStop={edits.stop}
-                  error={edit.error}
-                  picker={picker}
-                  hint={
-                    elsewhere
-                      ? t("make.elsewhere", { title: edits.of(elsewhere).draft.title })
-                      : t(typed ? "make.hintReplace" : "make.hint")
-                  }
-                  held={elsewhere !== null}
-                />
-              )}
-              {similar && edit && (
-                <SimilarSkill
-                  name={similar.title}
-                  writing={updating ? here : null}
-                  held={elsewhere !== null}
-                  error={edit.error}
-                  onUpdate={() => updateSimilar(similar.id)}
-                  onKeepNew={() =>
-                    edits.change(open, (e) => ({ error: null, from: e.from && { ...e.from, similar: null } }))
-                  }
-                  onStop={edits.stop}
-                />
-              )}
-              {noted && edit?.note && from && (
-                <FromTaskNote
-                  ai={edit.note.ai}
-                  from={from}
-                  decided={edit.note.decided}
-                  // The Markdown view has no marks to click.
-                  marked={markedLines(view === "markdown" ? [] : keysOf(draft.steps), edit.marks, from.sources)}
-                  stillIn={from.stillIn.filter(
-                    (words) =>
-                      holds(`${draft.title}\n${draft.description}\n${draft.steps}`, words) &&
-                      // Words an updated skill had already aren't that job's.
-                      !(from.update && holds(Object.values(from.update.base).join("\n"), words)),
-                  )}
-                  version={version}
-                  latest={versions[0]?.n ?? version}
-                  busy={here !== null || edits.saving === open.id}
-                  onOpenTask={openTaskOf && (() => openTaskOf())}
-                  onRewrite={() => edits.change(open, () => ({ redo: true, error: null }))}
-                  onDiscard={from.update ? discardUpdate : discardDraft}
-                />
-              )}
-              {noted && edit?.note && !from && (
-                <DraftNote
-                  ai={edit.note.ai}
-                  decided={edit.note.decided}
-                  onRewrite={() => edits.change(open, () => ({ redo: true }))}
-                  onDiscard={discardDraft}
-                />
-              )}
-              {fields && (
+              {guides.length > 0 && (
                 <>
-                  <label className="doc-h" htmlFor="skill-when">
-                    {t("skills.when")}
-                  </label>
-                  {arrived && arrived.description === undefined ? (
-                    <Skeleton of="when" />
+                  <h4 className="sgroup">{t("skills.builtIn")}</h4>
+                  {guides.map(row)}
+                </>
+              )}
+              <div className="sep" />
+              <button type="button" className="sitem action" onClick={() => importSkill()}>
+                <Icon name="upload-2" />
+                {t("skills.import")}
+              </button>
+            </nav>
+            {open && draft ? (
+              <div className={open.builtIn ? "editor" : "editor own"}>
+                <div className="row">
+                  <input
+                    // A new field for each skill, so Rename from the menu can focus it as it appears.
+                    key={open.id}
+                    ref={focusName}
+                    className={arrived && arrived.title === undefined ? "title-input grow pending" : "title-input grow"}
+                    aria-label={t("skills.name")}
+                    value={arrived?.title ?? draft.title}
+                    title={arrived?.title ?? draft.title}
+                    maxLength={200}
+                    readOnly={open.builtIn || here !== null}
+                    onChange={(e) => setDraft({ title: e.target.value })}
+                  />
+                  {open.builtIn ? (
+                    <button type="button" className="btn dark" disabled={duplicating} onClick={() => duplicate(open)}>
+                      <Icon name="copy-2" />
+                      {t("skills.duplicate")}
+                    </button>
                   ) : (
-                    <textarea
-                      id="skill-when"
-                      className="editable area"
-                      rows={2}
-                      maxLength={1024}
-                      readOnly={open.builtIn || here !== null}
-                      placeholder={t("skills.whenHint")}
-                      value={arrived?.description ?? draft.description}
-                      onChange={(e) => setDraft({ description: e.target.value })}
-                    />
+                    <button
+                      type="button"
+                      className="btn"
+                      aria-pressed={trialOpen}
+                      disabled={here !== null}
+                      onClick={toggleTrial}
+                    >
+                      <Icon name="play" />
+                      {t("trial.try")}
+                    </button>
                   )}
-                  <div className="doc-h steps-h">
-                    <span aria-hidden="true">{t("skills.steps")}</span>
-                    {switchable && (
-                      <div className="seg" role="radiogroup" aria-label={t("skills.view")}>
-                        {SKILL_VIEWS.map((v) => (
-                          <label key={v}>
-                            <input
-                              type="radio"
-                              className="sr"
-                              name="skill-view"
-                              checked={view === v}
-                              onChange={() => pickView(v)}
-                            />
-                            <span className={view === v ? "on" : undefined}>
-                              {t(v === "formatted" ? "skills.formatted" : "skills.markdown")}
-                            </span>
-                          </label>
-                        ))}
-                      </div>
-                    )}
+                  {!open.builtIn && (
+                    <button
+                      type="button"
+                      className="btn dark"
+                      disabled={!dirty || edits.saving !== null || !draft.title.trim() || here !== null}
+                      onClick={save}
+                    >
+                      {t("skills.save")}
+                    </button>
+                  )}
+                </div>
+                <p className="t3" style={{ marginTop: 4 }}>
+                  {open.builtIn
+                    ? t("skills.builtInNote")
+                    : [
+                        isNew && t("skills.draft"),
+                        version > 0 && t("skills.version", { n: String(version) }),
+                        usedText(used(open)),
+                        where(open).line,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                </p>
+                {isNew && edits.already && (
+                  <p className="already" role="status">
+                    {t("skills.already")}
+                  </p>
+                )}
+                {choosing && (
+                  <div className="seg way" role="radiogroup" aria-label={t("make.way")}>
+                    {(["ai", "hand"] as const).map((way) => (
+                      <label key={way}>
+                        <input
+                          type="radio"
+                          className="sr"
+                          name="skill-way"
+                          checked={edit.way === way}
+                          onChange={() => edits.change(open, () => ({ way }))}
+                        />
+                        <span className={edit.way === way ? "on" : undefined}>
+                          {t(way === "ai" ? "make.byAi" : "make.byHand")}
+                        </span>
+                      </label>
+                    ))}
                   </div>
-                  {arrived && arrived.steps === undefined ? (
-                    <Skeleton of="steps" />
-                  ) : view === "markdown" ? (
-                    <textarea
-                      id="skill-steps"
-                      className="md-plain"
-                      aria-label={t("skills.stepsMarkdown")}
-                      spellCheck={false}
-                      translate="no"
-                      readOnly={open.builtIn || here !== null}
-                      placeholder={t("skills.stepsHint")}
-                      value={arrived?.steps ?? draft.steps}
-                      onChange={(e) => setSteps(e.target.value)}
-                    />
-                  ) : (
-                    <>
-                      {rawLines > 0 && (
-                        <p className="md-note">
-                          <Icon name="information" className="md-note-icon" />
-                          <span>
-                            {switchable
-                              ? rawLines === 1
-                                ? t("skills.rawOne")
-                                : t("skills.raw", { n: String(rawLines) })
-                              : rawLines === 1
-                                ? t("skills.rawOneBeginner")
-                                : t("skills.rawBeginner", { n: String(rawLines) })}
-                            {switchable && (
-                              <>
-                                {" "}
-                                <button type="button" className="md-note-open" onClick={() => pickView("markdown")}>
-                                  {t("skills.rawOpen")}
-                                </button>
-                              </>
-                            )}
-                          </span>
-                        </p>
+                )}
+                {boxed && open && from && (
+                  <TaskBox
+                    from={from}
+                    project={projects.find((p) => p.id === from.projectId)?.name ?? null}
+                    writing={here}
+                    held={elsewhere !== null}
+                    error={edit?.error ?? null}
+                    onKeep={(keep) => edits.change(open, (e) => ({ from: e.from && { ...e.from, keep } }))}
+                    onWrite={() => edits.write(open, undefined)}
+                    onStop={edits.stop}
+                  />
+                )}
+                {boxed && edit && !from && (
+                  <MakeBox
+                    text={edit.describe}
+                    onText={(describe) => edits.change(open, () => ({ describe, error: null }))}
+                    writing={here}
+                    onWrite={() => edits.write(open, pickOf())}
+                    onStop={edits.stop}
+                    error={edit.error}
+                    picker={picker}
+                    hint={
+                      elsewhere
+                        ? t("make.elsewhere", { title: edits.of(elsewhere).draft.title })
+                        : t(typed ? "make.hintReplace" : "make.hint")
+                    }
+                    held={elsewhere !== null}
+                  />
+                )}
+                {similar && edit && (
+                  <SimilarSkill
+                    name={similar.title}
+                    writing={updating ? here : null}
+                    held={elsewhere !== null}
+                    error={edit.error}
+                    onUpdate={() => updateSimilar(similar.id)}
+                    onKeepNew={() =>
+                      edits.change(open, (e) => ({ error: null, from: e.from && { ...e.from, similar: null } }))
+                    }
+                    onStop={edits.stop}
+                  />
+                )}
+                {noted && edit?.note && from && (
+                  <FromTaskNote
+                    ai={edit.note.ai}
+                    from={from}
+                    decided={edit.note.decided}
+                    // The Markdown view has no marks to click.
+                    marked={markedLines(view === "markdown" ? [] : keysOf(draft.steps), edit.marks, from.sources)}
+                    stillIn={from.stillIn.filter(
+                      (words) =>
+                        holds(`${draft.title}\n${draft.description}\n${draft.steps}`, words) &&
+                        // Words an updated skill had already aren't that job's.
+                        !(from.update && holds(Object.values(from.update.base).join("\n"), words)),
+                    )}
+                    version={version}
+                    latest={versions[0]?.n ?? version}
+                    busy={here !== null || edits.saving === open.id}
+                    onOpenTask={openTaskOf && (() => openTaskOf())}
+                    onRewrite={() => edits.change(open, () => ({ redo: true, error: null }))}
+                    onDiscard={from.update ? discardUpdate : discardDraft}
+                  />
+                )}
+                {noted && edit?.note && !from && (
+                  <DraftNote
+                    ai={edit.note.ai}
+                    decided={edit.note.decided}
+                    onRewrite={() => edits.change(open, () => ({ redo: true }))}
+                    onDiscard={discardDraft}
+                  />
+                )}
+                {fields && (
+                  <>
+                    <label className="doc-h" htmlFor="skill-when">
+                      {t("skills.when")}
+                    </label>
+                    {arrived && arrived.description === undefined ? (
+                      <Skeleton of="when" />
+                    ) : (
+                      <textarea
+                        id="skill-when"
+                        className="editable area"
+                        rows={2}
+                        maxLength={1024}
+                        readOnly={open.builtIn || here !== null}
+                        placeholder={t("skills.whenHint")}
+                        value={arrived?.description ?? draft.description}
+                        onChange={(e) => setDraft({ description: e.target.value })}
+                      />
+                    )}
+                    <div className="doc-h steps-h">
+                      <span aria-hidden="true">{t("skills.steps")}</span>
+                      {switchable && (
+                        <div className="seg" role="radiogroup" aria-label={t("skills.view")}>
+                          {SKILL_VIEWS.map((v) => (
+                            <label key={v}>
+                              <input
+                                type="radio"
+                                className="sr"
+                                name="skill-view"
+                                checked={view === v}
+                                onChange={() => pickView(v)}
+                              />
+                              <span className={view === v ? "on" : undefined}>
+                                {t(v === "formatted" ? "skills.formatted" : "skills.markdown")}
+                              </span>
+                            </label>
+                          ))}
+                        </div>
                       )}
-                      {/* A new editor per skill, so undo never reaches into another skill's text. Switching to the
-                      Markdown and back starts it again from the draft, which it doesn't change until it's edited. */}
-                      <MarkdownEditor
-                        key={`${open.id}-${edit?.filled ?? 0}`}
+                    </div>
+                    {arrived && arrived.steps === undefined ? (
+                      <Skeleton of="steps" />
+                    ) : view === "markdown" ? (
+                      <textarea
                         id="skill-steps"
-                        label={t("skills.steps")}
+                        className="md-plain"
+                        aria-label={t("skills.stepsMarkdown")}
+                        spellCheck={false}
+                        translate="no"
                         readOnly={open.builtIn || here !== null}
                         placeholder={t("skills.stepsHint")}
                         value={arrived?.steps ?? draft.steps}
-                        onChange={setSteps}
-                        marks={arrived ? undefined : edit?.marks}
-                        markLabel={t("fromTask.source")}
-                        onMark={(id, mark) => {
-                          const found = from?.sources.find((s) => s.id === id);
-                          if (found) setSource((now) => (now?.mark === mark ? null : { source: found, mark }));
-                        }}
-                        onRawLines={(lines) => setRaw({ id: open.id, lines })}
-                        keepRaw
+                        onChange={(e) => setSteps(e.target.value)}
                       />
-                    </>
-                  )}
-                  {!open.builtIn && (
-                    <>
-                      <div className="doc-h">{t("skills.files")}</div>
-                      <div className="outs" style={{ marginTop: 0, flexWrap: "wrap" }}>
-                        {open.files.map((name) => (
-                          <span className="out" key={name}>
-                            <Icon name="file" />
-                            {/* A new skill's files are still where they were picked. */}
-                            {isNew ? fileName(name) : name}
-                            {isNew && (
-                              <button
-                                type="button"
-                                aria-label={t("skills.removeFile", { name: fileName(name) })}
-                                title={t("skills.removeFile", { name: fileName(name) })}
-                                disabled={edits.saving === open.id}
-                                onClick={() => edits.setFresh({ files: open.files.filter((f) => f !== name) })}
-                              >
-                                <Icon name="close" />
-                              </button>
-                            )}
-                          </span>
-                        ))}
-                        {!(isNew && open.files.length >= SKILL_FILES_MAX) && (
-                          <button type="button" className="tbtn" disabled={edits.saving === open.id} onClick={addFiles}>
-                            <Icon name="add" />
-                            {t("skills.addFile")}
-                          </button>
+                    ) : (
+                      <>
+                        {rawLines > 0 && (
+                          <p className="md-note">
+                            <Icon name="information" className="md-note-icon" />
+                            <span>
+                              {switchable
+                                ? rawLines === 1
+                                  ? t("skills.rawOne")
+                                  : t("skills.raw", { n: String(rawLines) })
+                                : rawLines === 1
+                                  ? t("skills.rawOneBeginner")
+                                  : t("skills.rawBeginner", { n: String(rawLines) })}
+                              {switchable && (
+                                <>
+                                  {" "}
+                                  <button type="button" className="md-note-open" onClick={() => pickView("markdown")}>
+                                    {t("skills.rawOpen")}
+                                  </button>
+                                </>
+                              )}
+                            </span>
+                          </p>
                         )}
-                      </div>
-                    </>
-                  )}
-                </>
-              )}
-            </div>
-          ) : (
-            <div className="editor">{mine.length === 0 ? invite : <p className="t3">{t("skills.pickOne")}</p>}</div>
-          )}
-          {trialOpen && open && draft ? (
-            <aside className="smeta trial" aria-label={t("trial.title")}>
-              <SkillTrial
-                api={api}
-                trial={trial}
-                files={trialFiles}
-                taskFiles={from?.files}
-                onFiles={setTrialFiles}
-                ask={trialAskNow}
-                onAsk={setTrialAsk}
-                picker={
-                  atLeast(settings.level, "advanced") && (
-                    <ModelPicker
-                      api={api}
-                      pick={trialPick}
-                      level={settings.level}
-                      full={settings.level === "expert"}
-                      ariaLabel={t("trial.ai")}
-                      onChange={setTrialPick}
-                    />
-                  )
-                }
-                stale={
-                  trialRan !== null && !(sameDraft(trialRan.draft, draft) && sameFiles(trialRan.files, open.files))
-                }
-                ranOn={trialRan?.on ?? ""}
-                error={trialError}
-                starting={trialStarting || here !== null}
-                onStart={startTrial}
-                onStop={() => trialId.current && void api.trials.stop(trialId.current)}
-                onClose={closeTrial}
-              />
-            </aside>
-          ) : (
-            <aside className="smeta">
-              <h3>{t("skills.whereOn")}</h3>
-              <p>{open ? where(open).body : t("skills.whereOnBody")}</p>
-              {open && !open.builtIn && (canPickProjects || open.only) && (
-                <div className="where-acts">
-                  <Menu.Root>
-                    <Menu.Trigger className="btn" disabled={edits.saving === open.id}>
-                      {t("skills.pickProjects")}
-                    </Menu.Trigger>
-                    <Menu.Portal>
-                      <Menu.Positioner sideOffset={6} align="start">
-                        {/* It stays open, so several projects can be ticked in one go. */}
-                        <Menu.Popup className="menu pick-menu">
-                          <Menu.CheckboxItem
-                            className="menu-item"
-                            checked={!open.only}
-                            // Unticked by ticking a project: on nowhere isn't a choice here.
-                            disabled={!open.only}
-                            onCheckedChange={() => keepIn(open, null)}
-                          >
-                            <Tick />
-                            <span className="name">{t("skills.allProjects")}</span>
-                          </Menu.CheckboxItem>
-                          {/* Below Intermediate a skill kept in some projects can only go back to every one. */}
-                          {canPickProjects && <div className="menu-sep" />}
-                          {(canPickProjects ? projects : []).map((p) => {
-                            const on = open.only?.includes(p.id) ?? false;
-                            const rest = (open.only ?? []).filter((id) => id !== p.id);
-                            return (
-                              <Menu.CheckboxItem
-                                key={p.id}
-                                className="menu-item"
-                                checked={on}
-                                // The last one stays: "Every project" is the way back.
-                                disabled={on && rest.length === 0}
-                                onCheckedChange={() => keepIn(open, on ? rest : [...rest, p.id])}
-                              >
-                                <Tick />
-                                <span className="name">{p.name}</span>
-                              </Menu.CheckboxItem>
-                            );
-                          })}
-                        </Menu.Popup>
-                      </Menu.Positioner>
-                    </Menu.Portal>
-                  </Menu.Root>
-                </div>
-              )}
-              {open && !open.builtIn && versions.length > 0 && (
-                <>
-                  <h3>{t("skills.versions")}</h3>
-                  <div className="vers">
-                    {versions.map((v) => (
-                      <div key={v.n} className={v.n === version ? "current" : undefined}>
-                        <span className="grow truncate">
-                          v{v.n}
-                          {v.restoredFrom
-                            ? ` · ${t("skills.restoredFrom", { n: String(v.restoredFrom) })}`
-                            : v.note
-                              ? ` · ${v.note}`
-                              : ""}
-                        </span>
-                        {v.n === version ? (
-                          <span className="now">
-                            <Icon name="check" />
-                            {t("skills.current")}
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="tbtn"
-                            aria-label={`${t("skills.restore")} v${v.n}`}
-                            title={date(v.at)}
-                            onClick={() => restore(v.n)}
-                          >
-                            {t("skills.restore")}
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                        {/* A new editor per skill, so undo never reaches into another skill's text. Switching to the
+                      Markdown and back starts it again from the draft, which it doesn't change until it's edited. */}
+                        <MarkdownEditor
+                          key={`${open.id}-${edit?.filled ?? 0}`}
+                          id="skill-steps"
+                          label={t("skills.steps")}
+                          readOnly={open.builtIn || here !== null}
+                          placeholder={t("skills.stepsHint")}
+                          value={arrived?.steps ?? draft.steps}
+                          onChange={setSteps}
+                          marks={arrived ? undefined : edit?.marks}
+                          markLabel={t("fromTask.source")}
+                          onMark={(id, mark) => {
+                            const found = from?.sources.find((s) => s.id === id);
+                            if (found) setSource((now) => (now?.mark === mark ? null : { source: found, mark }));
+                          }}
+                          onRawLines={(lines) => setRaw({ id: open.id, lines })}
+                          keepRaw
+                        />
+                      </>
+                    )}
+                    {!open.builtIn && (
+                      <>
+                        <div className="doc-h">{t("skills.files")}</div>
+                        <div className="outs" style={{ marginTop: 0, flexWrap: "wrap" }}>
+                          {open.files.map((name) => (
+                            <span className="out" key={name}>
+                              <Icon name="file" />
+                              {/* A new skill's files are still where they were picked. */}
+                              {isNew ? fileName(name) : name}
+                              {isNew && (
+                                <button
+                                  type="button"
+                                  aria-label={t("skills.removeFile", { name: fileName(name) })}
+                                  title={t("skills.removeFile", { name: fileName(name) })}
+                                  disabled={edits.saving === open.id}
+                                  onClick={() => edits.setFresh({ files: open.files.filter((f) => f !== name) })}
+                                >
+                                  <Icon name="close" />
+                                </button>
+                              )}
+                            </span>
+                          ))}
+                          {!(isNew && open.files.length >= SKILL_FILES_MAX) && (
+                            <button
+                              type="button"
+                              className="tbtn"
+                              disabled={edits.saving === open.id}
+                              onClick={addFiles}
+                            >
+                              <Icon name="add" />
+                              {t("skills.addFile")}
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="editor">{mine.length === 0 ? invite : <p className="t3">{t("skills.pickOne")}</p>}</div>
+            )}
+            {trialOpen && open && draft ? (
+              <aside className="smeta trial" aria-label={t("trial.title")}>
+                <SkillTrial
+                  api={api}
+                  trial={trial}
+                  files={trialFiles}
+                  taskFiles={from?.files}
+                  onFiles={setTrialFiles}
+                  ask={trialAskNow}
+                  onAsk={setTrialAsk}
+                  picker={
+                    atLeast(settings.level, "advanced") && (
+                      <ModelPicker
+                        api={api}
+                        pick={trialPick}
+                        level={settings.level}
+                        full={settings.level === "expert"}
+                        ariaLabel={t("trial.ai")}
+                        onChange={setTrialPick}
+                      />
+                    )
+                  }
+                  stale={
+                    trialRan !== null && !(sameDraft(trialRan.draft, draft) && sameFiles(trialRan.files, open.files))
+                  }
+                  ranOn={trialRan?.on ?? ""}
+                  error={trialError}
+                  starting={trialStarting || here !== null}
+                  onStart={startTrial}
+                  onStop={() => trialId.current && void api.trials.stop(trialId.current)}
+                  onClose={closeTrial}
+                />
+              </aside>
+            ) : (
+              <aside className="smeta">
+                <h3>{t("skills.whereOn")}</h3>
+                <p>{open ? where(open).body : t("skills.whereOnBody")}</p>
+                {open && !open.builtIn && (canPickProjects || open.only) && (
+                  <div className="where-acts">
+                    <Menu.Root>
+                      <Menu.Trigger className="btn" disabled={edits.saving === open.id}>
+                        {t("skills.pickProjects")}
+                      </Menu.Trigger>
+                      <Menu.Portal>
+                        <Menu.Positioner sideOffset={6} align="start">
+                          {/* It stays open, so several projects can be ticked in one go. */}
+                          <Menu.Popup className="menu pick-menu">
+                            <Menu.CheckboxItem
+                              className="menu-item"
+                              checked={!open.only}
+                              // Unticked by ticking a project: on nowhere isn't a choice here.
+                              disabled={!open.only}
+                              onCheckedChange={() => keepIn(open, null)}
+                            >
+                              <Tick />
+                              <span className="name">{t("skills.allProjects")}</span>
+                            </Menu.CheckboxItem>
+                            {/* Below Intermediate a skill kept in some projects can only go back to every one. */}
+                            {canPickProjects && <div className="menu-sep" />}
+                            {(canPickProjects ? projects : []).map((p) => {
+                              const on = open.only?.includes(p.id) ?? false;
+                              const rest = (open.only ?? []).filter((id) => id !== p.id);
+                              return (
+                                <Menu.CheckboxItem
+                                  key={p.id}
+                                  className="menu-item"
+                                  checked={on}
+                                  // The last one stays: "Every project" is the way back.
+                                  disabled={on && rest.length === 0}
+                                  onCheckedChange={() => keepIn(open, on ? rest : [...rest, p.id])}
+                                >
+                                  <Tick />
+                                  <span className="name">{p.name}</span>
+                                </Menu.CheckboxItem>
+                              );
+                            })}
+                          </Menu.Popup>
+                        </Menu.Positioner>
+                      </Menu.Portal>
+                    </Menu.Root>
                   </div>
-                </>
-              )}
-              {isNew && (
-                <>
-                  <h3>{t("skills.draft")}</h3>
-                  <p>{t("skills.draftBody")}</p>
-                  <button
-                    type="button"
-                    className="btn"
-                    style={{ marginTop: 10 }}
-                    disabled={edits.saving !== null}
-                    onClick={deleteNew}
-                  >
-                    {t("skills.newDeleteButton")}
-                  </button>
-                </>
-              )}
-              {open && !open.builtIn && !isNew && (
-                <>
-                  <h3>{t("skills.folder")}</h3>
-                  <p className="truncate" title={open.folder}>
-                    {open.id}
-                  </p>
-                  {/* Rename and Delete are in the skill's … menu, as for a task. */}
-                  <button
-                    type="button"
-                    className="btn"
-                    style={{ marginTop: 10 }}
-                    onClick={() => void run(() => api.skills.reveal(open.id))}
-                  >
-                    <Icon name="folder-open" />
-                    {t("preview.reveal")}
-                  </button>
-                </>
-              )}
-            </aside>
-          )}
-        </div>
+                )}
+                {open && !open.builtIn && versions.length > 0 && (
+                  <>
+                    <h3>{t("skills.versions")}</h3>
+                    <div className="vers">
+                      {versions.map((v) => (
+                        <div key={v.n} className={v.n === version ? "current" : undefined}>
+                          <span className="grow truncate">
+                            v{v.n}
+                            {v.restoredFrom
+                              ? ` · ${t("skills.restoredFrom", { n: String(v.restoredFrom) })}`
+                              : v.note
+                                ? ` · ${v.note}`
+                                : ""}
+                          </span>
+                          {v.n === version ? (
+                            <span className="now">
+                              <Icon name="check" />
+                              {t("skills.current")}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="tbtn"
+                              aria-label={`${t("skills.restore")} v${v.n}`}
+                              title={date(v.at)}
+                              onClick={() => restore(v.n)}
+                            >
+                              {t("skills.restore")}
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {isNew && (
+                  <>
+                    <h3>{t("skills.draft")}</h3>
+                    <p>{t("skills.draftBody")}</p>
+                    <button
+                      type="button"
+                      className="btn"
+                      style={{ marginTop: 10 }}
+                      disabled={edits.saving !== null}
+                      onClick={deleteNew}
+                    >
+                      {t("skills.newDeleteButton")}
+                    </button>
+                  </>
+                )}
+                {open && !open.builtIn && !isNew && (
+                  <>
+                    <h3>{t("skills.folder")}</h3>
+                    <p className="truncate" title={open.folder}>
+                      {open.id}
+                    </p>
+                    {/* Rename and Delete are in the skill's … menu, as for a task. */}
+                    <button
+                      type="button"
+                      className="btn"
+                      style={{ marginTop: 10 }}
+                      onClick={() => void run(() => api.skills.reveal(open.id))}
+                    >
+                      <Icon name="folder-open" />
+                      {t("preview.reveal")}
+                    </button>
+                  </>
+                )}
+              </aside>
+            )}
+          </div>
+        )
       )}
       <SourceCard
         shown={source}

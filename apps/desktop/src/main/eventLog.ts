@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { Task } from "../shared/model";
 
@@ -61,7 +61,10 @@ export class EventLog {
 
   /** Rewrites the file without the lines too old, then without the oldest while it's past the size limit. */
   private async trim(): Promise<void> {
-    const text = await readFile(this.file, "utf8").catch(() => "");
+    const text = await readFile(this.file, "utf8").catch((err: NodeJS.ErrnoException) => {
+      if (err.code === "ENOENT") return "";
+      throw err;
+    });
     this.bytes = Buffer.byteLength(text);
     if (!text) return;
     const since = new Date(this.now().getTime() - KEEP_DAYS * 86_400_000).toISOString().slice(0, 19).replace("T", " ");
@@ -69,7 +72,15 @@ export class EventLog {
     while (kept.length && Buffer.byteLength(kept.join("\n")) > MAX_BYTES)
       kept = kept.slice(Math.ceil(kept.length / 10));
     const out = kept.length ? `${kept.join("\n")}\n` : "";
-    await writeFile(this.file, out, { mode: 0o600 });
+    // A new file then a rename, so a full disk leaves the lines that stay whole.
+    const temp = `${this.file}.tmp`;
+    try {
+      await writeFile(temp, out, { mode: 0o600 });
+      await rename(temp, this.file);
+    } catch (err) {
+      await rm(temp, { force: true }).catch(() => {});
+      throw err;
+    }
     this.bytes = Buffer.byteLength(out);
   }
 
