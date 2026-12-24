@@ -36,6 +36,14 @@ In the panel on the right you find, from the top:
 - in a project's task, the **Task settings**: the model, the skill and the folder it saves to (a [quick edit](switch.md#cant) doesn't have them),
 - **Report this result**, for [what the AI shouldn't have written](report.md#result).
 
+## When the conversation is summarised {#summary}
+
+The AI keeps only so much of a conversation in mind. When a long task goes past that, the AI writes a summary of what came before and goes on from there. Where it happened you see the line **Conversation summarised so the work can go on**: press it to see what stayed as it was and what was shortened. Your files don't change.
+
+Every summary loses some detail. If the AI forgot something you had said, say it again in your next message. After the third summary Tost Work suggests, only once, **Continue in a new task**.
+
+{expert} Under **Task settings** the **Conversation** row says how full it is and how many times it was summarised. While the AI isn't working, **Summarise** shortens it right away.
+
 ## Sections you don't see {#levels}
 
 Your level decides which sections show. From **Beginner** you have projects, skills and quick edits, and from **Intermediate** up also **Jobs** and **Board**. Under **Level and sections** you change your level, or turn on a single section and your level stays as it is. When you change level, the sections go back to the ones the new level has.

@@ -150,6 +150,10 @@ const api: TostWorkApi = {
     answer: (id, answers, attachments) => ipcRenderer.invoke(IPC.tasksAnswer, id, answers, attachments),
     stop: (id) => ipcRenderer.invoke(IPC.tasksStop, id),
     resume: (id) => ipcRenderer.invoke(IPC.tasksResume, id),
+    summarise: (id) => ipcRenderer.invoke(IPC.tasksSummarise, id),
+    retryShorter: (id) => ipcRenderer.invoke(IPC.tasksRetryShorter, id),
+    continueInNew: (id) => ipcRenderer.invoke(IPC.tasksContinueInNew, id),
+    closeSummaryHint: (id) => ipcRenderer.invoke(IPC.tasksCloseSummaryHint, id),
     decide: (id, decision) => ipcRenderer.invoke(IPC.tasksDecide, id, decision),
     followUp: (id, text, attachments, research) =>
       ipcRenderer.invoke(IPC.tasksFollowUp, id, text, attachments, research),

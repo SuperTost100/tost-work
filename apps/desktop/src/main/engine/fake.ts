@@ -3,13 +3,15 @@ import { copyFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { type Funnel, FunnelError } from "cli-funnel";
 import type { Language } from "../../shared/i18n";
-import type { ActivityKind, Decision, EngineEvent, Level, Review } from "../../shared/model";
+import type { ActivityKind, Decision, EngineEvent, Level, Review, Task } from "../../shared/model";
 import { DEFAULT_PICK, limitChoices, type ModelPick, pickOn, SAMPLE_CHOICES } from "../../shared/modelChoice";
 import { FROM_TASK_SCHEMA, UPDATE_SCHEMA } from "../../shared/skillFromTask";
+import type { SummaryOutcome } from "../../shared/summaries";
 import type { TaskLog } from "../debugLog";
 import { freeName } from "../files";
 import type { ReportFunnel } from "../reportResult";
 import type { AnswersOnce, Engine, OnceAnswer, OnceRequest, RunContext } from "./engine";
+import { fakeFull, fakeLength, fakeSummary } from "./fakeLength";
 import { fakeResearch } from "./fakeResearch";
 
 /** A scripted run, for building the interface before the real engine is wired. */
@@ -334,8 +336,10 @@ export class FakeEngine implements Engine, AnswersOnce {
         reply: (id) => this.reply(id, signal),
         samples: this.samples,
       });
+    const asked = followUp ?? task.brief;
     for (let i = 0; i < steps.length; i++) {
       if (signal.aborted) return yield { type: "stopped" };
+      yield* fakeLength(task, asked, i);
       if (s.question && s.question.beforeStep === i) {
         const id = `${task.id}-q`;
         const answer = this.reply(id, signal);
@@ -401,6 +405,8 @@ export class FakeEngine implements Engine, AnswersOnce {
       }
     }
     if (signal.aborted) return yield { type: "stopped" };
+    const full = fakeFull(task, asked);
+    if (full) return yield full;
     if (s.review) yield { type: "review", review: s.review };
     log.write({ type: "reasoning.delta", text: "Everything is in the folder, so I can tell the user where it is." });
     // The answer comes word by word, as a real agent writes it.
@@ -441,6 +447,10 @@ export class FakeEngine implements Engine, AnswersOnce {
     }
     if (prompt.includes("[fail]")) throw new Error("The fake engine fails when the text asks it to.");
     return { text: json, structured: JSON.parse(json), provider, model, effort };
+  }
+
+  summarise(task: Task, signal: AbortSignal, tell: (event: EngineEvent) => void): Promise<SummaryOutcome> {
+    return fakeSummary(task, signal, tell, sleep(this.stepMs * 2, signal));
   }
 
   answer(_taskId: string, questionId: string, answer: string): boolean {

@@ -2,6 +2,7 @@ import { askedAboutApp, guideRead } from "./guideAi";
 import { type EngineEvent, MAX_ACTIVITY, MAX_LINE_IDS, type Task } from "./model";
 import { aiOf } from "./modelChoice";
 import { applyResearch, endedResearch, heldResearch } from "./research";
+import { laterThan, summarisedSince, withContext, withSummary } from "./summaries";
 
 /** Applies one engine event to a task. Pure, so the main process and the tests share it. */
 export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
@@ -34,6 +35,14 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
     }
     case "projectTold":
       return { ...next, projectTold: event.hash };
+    case "context":
+      return withContext(next, event);
+    case "summary":
+      return withSummary(next, event.summary, at);
+    case "wordsTold": {
+      const { wordsDue: _told, ...rest } = next;
+      return rest;
+    }
     case "chosen":
       return { ...next, skillsChosen: [...new Set([...(task.skillsChosen ?? []), event.skill])] };
     case "skillOff": {
@@ -53,9 +62,14 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
       const log = task.activity ?? [];
       const last = log.at(-1);
       const msg = task.messages.length;
-      // The same thing again, such as three edits to one file, stays one line, unless a message came in between. The
-      // line keeps each call's id, so the debug view shows all of them.
-      if (last?.kind === event.kind && last.target === event.target && last.msg === msg) {
+      // The same thing again, such as three edits to one file, stays one line, unless a message or a summary came in
+      // between. The line keeps each call's id, so the debug view shows all of them.
+      if (
+        last?.kind === event.kind &&
+        last.target === event.target &&
+        last.msg === msg &&
+        !summarisedSince(task, last.at)
+      ) {
         const ids = last.ids ?? [];
         if (!event.id || ids.includes(event.id) || ids.length >= MAX_LINE_IDS) return task;
         return { ...next, activity: [...log.slice(0, -1), { ...last, ids: [...ids, event.id] }] };
@@ -63,7 +77,7 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
       const line = {
         kind: event.kind,
         ...(event.target ? { target: event.target } : {}),
-        at,
+        at: laterThan(at, task.summaries?.at(-1)?.at),
         msg,
         ...(event.id ? { ids: [event.id] } : {}),
       };
@@ -158,6 +172,7 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
         ...(event.sandboxNotReady ? { sandboxNotReady: event.sandboxNotReady } : {}),
         ...(event.signIn ? { signIn: event.signIn } : {}),
         ...(event.updateCli ? { updateCli: event.updateCli } : {}),
+        ...(event.contextFull ? { contextFull: event.contextFull } : {}),
         ...(event.hold && task.research ? { research: heldResearch(task.research, event.hold, at) } : {}),
       };
     }
@@ -193,10 +208,12 @@ function startedOn({ handover, ...task }: Task, sessionId: string): Task {
   const auth = task.auth === "key" ? { auth: "key" as const } : {};
   if (!handover || task.sessionId || aiOf(handover) === aiOf(task)) return { ...task, sessionId };
   const takeovers = [...(task.takeovers ?? []), { provider, ...auth, msg: task.messages.length }];
-  if (!task.research) return { ...task, sessionId, takeovers };
+  // How full the other AI's conversation was, and what that one had to be told again, end with it.
+  const { context: _full, wordsDue: _due, ...rest } = task;
+  if (!rest.research) return { ...rest, sessionId, takeovers };
   // What a research had used at its start was the first AI's plan.
-  const { usedAtStart: _other, ...research } = task.research;
-  return { ...task, sessionId, takeovers, research };
+  const { usedAtStart: _other, ...research } = rest.research;
+  return { ...rest, sessionId, takeovers, research };
 }
 
 /**

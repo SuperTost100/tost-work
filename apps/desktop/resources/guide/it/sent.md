@@ -10,7 +10,7 @@ Tost Work non ha un account suo e non raccoglie dati su di te: attività, proget
 - Il nome e la riga **Quando usarla** delle skill accese, e il testo di quelle che l'AI segue.
 - Le ricerche che l'AI fa sul web.
 
-Vale lo stesso quando provi una skill o la fai scrivere all'AI. Se [cambi AI a metà](switch.md), anche la seconda azienda riceve la conversazione.
+Vale lo stesso quando provi una skill o la fai scrivere all'AI. Se [cambi AI a metà](switch.md), anche la seconda azienda riceve la conversazione. Un'attività che [continua da un'altra](failed.md#long) manda anche i messaggi di quella e l'elenco dei suoi file.
 
 ## Cosa resta sul tuo computer {#stays}
 

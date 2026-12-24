@@ -276,3 +276,11 @@ it("gives up the plan, and the box is an ordinary one again", async () => {
   expect(screen.queryByText("Research stopped")).toBeNull();
   expect((await api.tasks.get(id))?.research?.phase).toBe("cancelled");
 });
+
+it("offers only the long conversation's two ways on when the research's conversation got too long", async () => {
+  const { api, id } = await started();
+  await emit(api, id, ...FOUND, { type: "failed", error: "Too long", contextFull: { said: "context window" } });
+  await screen.findByRole("button", { name: "Continue in a new task" });
+  screen.getByRole("button", { name: "Try again here" });
+  expect(screen.queryByRole("button", { name: "Resume the research" })).toBeNull();
+});

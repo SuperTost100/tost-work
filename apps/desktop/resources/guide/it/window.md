@@ -36,6 +36,14 @@ Nel pannello a destra trovi, dall'alto:
 - nelle attività di un progetto, le **Impostazioni dell'attività**: il modello, la skill e la cartella in cui salva (una [modifica veloce](switch.md#cant) non le ha),
 - **Segnala questo risultato**, per [quello che l'AI non avrebbe dovuto scrivere](report.md#result).
 
+## Quando la conversazione viene riassunta {#summary}
+
+L'AI tiene a mente solo una certa quantità di conversazione. Quando un'attività lunga la supera, l'AI scrive un riassunto di quello che è venuto prima e continua da lì. Nel punto in cui è successo compare la riga **Conversazione riassunta per poter continuare**: premila per vedere cosa è rimasto com'era e cosa è stato accorciato. I tuoi file non cambiano.
+
+Ogni riassunto perde qualche dettaglio. Se l'AI ha dimenticato qualcosa che avevi detto, ripetiglielo nel prossimo messaggio. Dopo il terzo riassunto Tost Work ti propone, una volta sola, **Continua in una nuova attività**.
+
+{expert} Nelle **Impostazioni dell'attività** la riga **Conversazione** dice quanto è piena e quante volte è stata riassunta. Quando l'AI non sta lavorando, **Riassumi** la accorcia subito.
+
 ## Sezioni che non vedi {#levels}
 
 Il tuo livello decide quali sezioni compaiono. Da **Principiante** hai progetti, skill e modifiche veloci, e da **Intermedio** in su anche **Lavori pianificati** e **Bacheca**. In **Livello e sezioni** cambi livello, oppure accendi una sola sezione e il livello resta com'è. Quando cambi livello, le sezioni tornano a quelle previste per il nuovo.

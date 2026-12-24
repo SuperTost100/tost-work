@@ -47,6 +47,7 @@ import {
 } from "../../shared/modelChoice";
 import type { ResearchHold } from "../../shared/research";
 import { type SandboxReadiness, sandboxFor } from "../../shared/sandbox";
+import type { SummaryOutcome } from "../../shared/summaries";
 import { CLAUDE_FOLDER_MIN_VERSION, checkClaudeFolder } from "../claudeFolder";
 import { HOOK_TOKEN_ENV, HOOK_URL_ENV } from "../codexHook";
 import type { TaskLog } from "../debugLog";
@@ -76,7 +77,7 @@ import {
   writtenPaths,
 } from "./commands";
 import type { AnswersOnce, Engine, OnceAnswer, OnceRequest, RunContext } from "./engine";
-import { handoverPrompt } from "./handover";
+import { continuedPrompt, handoverPrompt, ownWords } from "./handover";
 import {
   chosenSkillNote,
   fewerQuestionsNote,
@@ -93,6 +94,7 @@ import { CLAUDE_HELPER_TOOLS, CLAUDE_WEB_TOOLS, PLAN_FIRST, ResearchRun, writesI
 import { researchPart } from "./researchText";
 import { type AppLog, OVERWRITE_NOTE, withFiles } from "./runner";
 import { startAgain } from "./startAgain";
+import { ConversationLength, contextFull, summarise } from "./summarise";
 
 /**
  * What ask_user and request_approval tell the agent. They return at once: Codex hands a tool that runs longer than
@@ -234,10 +236,16 @@ const SCRIPTS_MAX = 20;
 /**
  * What a run asks the AI. A task with no conversation yet was stopped, or failed, before its AI read anything, so the
  * user's earlier messages go along with the next one. On their own, the words "go on" would reach an AI that doesn't
- * know the task. An AI that takes the task over from another one gets that one's conversation as a record.
+ * know the task. An AI that takes the task over from another one gets that one's conversation as a record, and so does
+ * one that starts a task carrying on from another.
  */
 function promptOf(task: Task, followUp: string | null): string {
   if (task.handover && !task.sessionId) return handoverPrompt(task, followUp);
+  const asked = askedOf(task, followUp);
+  return task.continues && !task.sessionId ? continuedPrompt(task.continues, asked) : asked;
+}
+
+function askedOf(task: Task, followUp: string | null): string {
   // Files sent without a message come with a note that says so, in place of an empty prompt.
   const brief = task.brief || withFiles("", task.attachments);
   if (followUp === null) return brief;
@@ -1546,8 +1554,10 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const { moved } = task;
     const movedNow =
       project && moved && !moved.told && task.sessionId ? [movedNote(moved, project, workdir, system)] : [];
+    const words = resumed && task.wordsDue ? ownWords(task, followUp) : null;
     const prompt = [
       ...movedNow,
+      ...(words ? [words] : []),
       promptOf(task, followUp),
       ...(off.length ? [skillsOffNote(off)] : []),
       // A move's note has the whole instructions, the skill's included, and the note above says when it's switched off.
@@ -1614,6 +1624,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
           }),
     };
     const stream = startAgain(() => this.funnel.stream(request), signal);
+    const length = new ConversationLength(task);
 
     // What the agent wrote since its last tool call. Words followed by a tool call were a note between steps, such as
     // "the table is nearly done", not the answer: they go into the activity, and only the last words are the answer.
@@ -1656,8 +1667,11 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
             channel.push({ type: "command", on: true, at: Date.now() });
           } else if (event.type === "tool.end" && commands.delete(event.id))
             channel.push({ type: "command", on: false, at: Date.now() });
+          for (const heard of length.heard(event)) channel.push(heard);
           if (event.type === "session") {
             channel.push({ type: "session", sessionId: event.sessionId });
+            // A summary before the conversation goes on may have taken the words in: then the next message repeats them.
+            if (words && !length.summarised) channel.push({ type: "wordsTold" });
             // Once the conversation is there to have been told.
             if (chosen) channel.push({ type: "chosen", skill: chosen.id });
             if (fewerQuestions !== !!task.fewerQuestions) channel.push({ type: "fewerQuestions", on: fewerQuestions });
@@ -1729,7 +1743,11 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
           const message = err instanceof Error ? err.message : String(err);
           const code = (err as { code?: unknown } | null)?.code;
           log.write({ type: "run.failed", message, ...(code !== undefined ? { code } : {}) });
-          const failed = await this.failure(err, provider, onAccount, limits, resetAt);
+          const full = contextFull(err);
+          const summarised = length.summarised || !!task.summaries;
+          const failed = full
+            ? { error: translate(this.language(), summarised ? "task.full" : "task.fullFirst"), contextFull: full }
+            : await this.failure(err, provider, onAccount, limits, resetAt);
           // Stop can come while the AI's CLI is asked about its login.
           channel.push(signal.aborted ? { type: "stopped" } : { type: "failed", ...failed });
         }
@@ -1754,6 +1772,35 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       if (!drained) abort.abort();
       await pump;
     }
+  }
+
+  /** Has the AI summarise the task's conversation now (summarise.ts). Throws the reason in the user's words. */
+  async summarise(task: Task, signal: AbortSignal, tell: (event: EngineEvent) => void): Promise<SummaryOutcome> {
+    const provider = task.provider ?? "codex";
+    if (!this.online()) throw new Error(this.offline(provider, ONCE_WORDS));
+    const onAccount = task.auth !== "key";
+    const key = onAccount ? null : this.courseKey();
+    if (!onAccount && (!key || KEY_PROVIDER[key.vendor] !== provider)) throw new UserError("error.taskKeyGone");
+    const ignore = await this.leavesFolderOut(provider);
+    // The same checks as a task's run, though this one can't run a command or write a file.
+    if (provider === "codex") await this.codexHook(task.workdir);
+    else if (!ignore) await this.claudeFolder(task.workdir);
+    const effort = await this.effortNow(provider, task);
+    // Stop can come during the checks, and cli-funnel starts the CLI even when it's given a signal already aborted.
+    if (signal.aborted) return "stopped";
+    return summarise(task, signal, tell, {
+      funnel: this.funnel,
+      provider,
+      effort,
+      ...(key ? { apiKey: key.key } : {}),
+      ignore,
+      log: this.taskLog(task.id, [key?.key]),
+      known: async (err, limits, resetAt) => {
+        const { error } = await this.failure(err, provider, onAccount, limits, resetAt, ONCE_WORDS);
+        // Any other failure keeps the CLI's own words there, in English.
+        return error === (err instanceof Error ? err.message : String(err)) ? null : error;
+      },
+    });
   }
 
   /**

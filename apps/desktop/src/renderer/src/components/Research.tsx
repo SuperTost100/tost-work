@@ -661,7 +661,9 @@ export function researchCard(task: Task): "stopped" | "limit" | "offline" | "fai
   if (!research || status === "running") return null;
   if (research.phase === "running") {
     if (status === "failed")
-      return task.signIn || task.updateCli || task.sandboxNotReady ? null : (research.hold?.why ?? "failed");
+      return task.signIn || task.updateCli || task.sandboxNotReady || task.contextFull
+        ? null
+        : (research.hold?.why ?? "failed");
     return status === "stopped" && !task.interrupted ? "stopped" : null;
   }
   const over = research.phase === "ended" && status === "done" && !goodSources(research).length;

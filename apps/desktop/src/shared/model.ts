@@ -4,6 +4,7 @@ import type { Choice, ModelPick, RunsOn } from "./modelChoice";
 import type { Research, ResearchChange, ResearchHold } from "./research";
 import type { SandboxReadiness } from "./sandbox";
 import type { JobSchedule } from "./schedule";
+import type { ContextSize, Summary } from "./summaries";
 
 export interface Project {
   id: string;
@@ -462,6 +463,29 @@ export interface Task {
   suggestion?: Suggestion;
   /** A deep research (#124): its plan, what it found and its sources. Missing on every other task. */
   research?: Research;
+  /** Where the AI's program shortened the conversation to a summary (#168), the latest last. Missing when it never did. */
+  summaries?: Summary[];
+  /** How full the conversation is. Missing until the AI's program has said, and on tasks from before. */
+  context?: ContextSize;
+  /** The AI is summarising the conversation because the user asked. Only while it does: its status stays as it was. */
+  summarising?: boolean;
+  /**
+   * The user's messages went into a summary of Claude's, and the next message has to repeat them. Missing when it
+   * doesn't.
+   */
+  wordsDue?: boolean;
+  /**
+   * Set when the last run stopped because the conversation is too long and couldn't be shortened: what the AI's program
+   * said, for the Expert level. `error` has the plain sentence. A new run clears it.
+   */
+  contextFull?: { said: string };
+  /** The user closed the suggestion to go on in a new task, or did as it says. */
+  summaryHintClosed?: boolean;
+  /**
+   * The task this one carries on from, whose conversation got too long: its id and title, a record of what was said
+   * there and the files it had made, which the first prompt carries (handover.ts).
+   */
+  continues?: { task: string; title: string; record: string; made: string[] };
   /** Set on a run of a job. */
   jobId?: string;
   /** The agent's conversation, so a follow-up continues it. Set by the real engine. */
@@ -567,6 +591,12 @@ export type EngineEvent =
   | { type: "withdrawn"; id: string }
   | { type: "approval"; approval: Approval }
   | { type: "review"; review: Review }
+  /** The conversation's length after an answer of the model's, in tokens, and what the model can hold when it's known. */
+  | { type: "context"; used: number; window?: number; model: string }
+  /** The AI's program shortened the conversation to a summary. One that failed, and changed nothing, isn't reported. */
+  | { type: "summary"; summary: Omit<Summary, "at" | "msg" | "window"> }
+  /** The conversation was given the user's messages again, after a summary. */
+  | { type: "wordsTold" }
   /** Something the AI said or did in a deep research (#124). */
   | { type: "research"; change: ResearchChange }
   | { type: "done" }
@@ -576,6 +606,7 @@ export type EngineEvent =
       sandboxNotReady?: SandboxReadiness;
       signIn?: AgentProvider;
       updateCli?: AgentProvider;
+      contextFull?: { said: string };
       /** The run can go on later: when the plan's limit resets, or once the connection is back. */
       hold?: Pick<ResearchHold, "why" | "until">;
     }

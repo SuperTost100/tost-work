@@ -56,9 +56,11 @@ import type { EventLog } from "./eventLog";
 import { buildInfo, logsZip, logsZipName, within } from "./exportLogs";
 import {
   type Conflict,
+  carryFiles,
   copyInto,
   describe,
   filesGiven,
+  inside,
   readablePath,
   removeCopies,
   runsWhenOpened,
@@ -275,7 +277,12 @@ export function registerIpc(
   const workFiles = async (projectId: string | null, workdir: string, given: string[]) => {
     if (projectId) return given;
     await mkdir(workdir, { recursive: true });
-    return copyInto(given, workdir);
+    // A task that carries on from another quick edit has its copies in the folder already.
+    const copies = await copyInto(
+      given.filter((path) => !inside(workdir, path)),
+      workdir,
+    );
+    return given.map((path) => (inside(workdir, path) ? path : (copies.shift() as string)));
   };
   // Where each file given went, for the chips that name it: a quick edit's is a copy in its folder.
   const wentTo = (given: string[], files: string[]) =>
@@ -368,6 +375,12 @@ export function registerIpc(
     const taskId = text(id, "id", 100);
     return runner.resume(taskId, await runner.modelSettled(taskId));
   });
+  handle(IPC.tasksSummarise, (_e, id: unknown) => runner.summarise(text(id, "id", 100)));
+  handle(IPC.tasksRetryShorter, (_e, id: unknown) => runner.retryShorter(text(id, "id", 100)));
+  handle(IPC.tasksContinueInNew, (_e, id: unknown) =>
+    runner.continueInNew(text(id, "id", 100), (task) => carryFiles(task, join(folders().quick, randomUUID()))),
+  );
+  handle(IPC.tasksCloseSummaryHint, (_e, id: unknown) => runner.closeSummaryHint(text(id, "id", 100)));
   handle(IPC.tasksDecide, (_e, id: unknown, decision: unknown) => {
     if (!DECISIONS.includes(decision as Decision)) throw new Error(`decision must be one of ${DECISIONS.join(", ")}`);
     return runner.decide(text(id, "id", 100), decision as Decision);

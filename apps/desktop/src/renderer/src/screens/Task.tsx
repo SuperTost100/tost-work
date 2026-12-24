@@ -33,6 +33,14 @@ import {
 import { ResultReportDialog, ResultReportRow } from "@/components/ResultReportDialog";
 import { TaskSandboxNotice } from "@/components/SandboxNotice";
 import { choosable, SkillPicker } from "@/components/SkillPicker";
+import {
+  ContextFull,
+  ContinuesFrom,
+  ConversationRow,
+  Summarising,
+  SummaryHint,
+  withSummaries,
+} from "@/components/Summaries";
 import { TaskTag } from "@/components/TaskTag";
 import { FolderNote, folderFate, WholeFolder } from "@/components/WholeFolder";
 import { type BoxOffers, projectFolder, type SkillOffers } from "@/lib/boxList";
@@ -77,6 +85,7 @@ import {
 import type { ModelPick } from "../../../shared/modelChoice";
 import { mayResearch, planOpen, researchOpen } from "../../../shared/research";
 import { skillFrom } from "../../../shared/skillFromTask";
+import type { SummaryOutcome } from "../../../shared/summaries";
 import {
   AgentMessage,
   CopyButton,
@@ -230,6 +239,7 @@ function WhatChanged({
   onRestore,
   skillTitles,
   makeSkillRow,
+  conversation,
   sources,
 }: {
   api: TostWorkApi;
@@ -242,6 +252,8 @@ function WhatChanged({
   /** Titles of the skills the task read, by name. */
   skillTitles: Map<string, string>;
   makeSkillRow?: React.ReactNode;
+  /** Expert's row on how full the conversation is. */
+  conversation?: React.ReactNode;
   /** The sources of its deep research (#124). */
   sources?: React.ReactNode;
 }) {
@@ -294,6 +306,7 @@ function WhatChanged({
         {group(t("quick.new"), added)}
         {sources}
         <SkillsFollowed task={task} titles={skillTitles} makeRow={makeSkillRow} />
+        {conversation}
       </div>
       <div className="foot2">
         <span className="t3 note" role="status" title={saved?.folder}>
@@ -1221,6 +1234,10 @@ export function Task({
   onCloseSuggestion,
   onOpenProject,
   onOpenSettings,
+  onSummarise,
+  onRetryShorter,
+  onNewTask,
+  onCloseSummaryHint,
   onError,
   renaming = false,
   onRenamed,
@@ -1274,6 +1291,13 @@ export function Task({
    * for a task its program is too old for.
    */
   onOpenSettings: (ai?: AgentProvider) => void;
+  /** Has the AI summarise the conversation (#168). Resolves with how it ended, or null when it failed. */
+  onSummarise: () => Promise<SummaryOutcome | null>;
+  /** Summarises a conversation that got too long once more, and goes on. */
+  onRetryShorter: () => void;
+  /** Opens the task that carries on from this one, for the user to start. */
+  onNewTask: () => void;
+  onCloseSummaryHint: () => void;
   /** Shows a failed action, such as a file that was moved before Open, in the app's alert. */
   onError: (err: unknown) => void;
   /** The menu bar's Rename, for a task Recent doesn't show: its title in the header becomes the field. */
@@ -1471,7 +1495,7 @@ export function Task({
     if (!ended || !el) return;
     // The card is what to read then, and it's at the end.
     if (stopCard) return follow();
-    const last = [...el.querySelectorAll<HTMLElement>(".col > :is(.msg, .answered:not(.activity))")].at(-1);
+    const last = [...el.querySelectorAll<HTMLElement>(".col > :is(.msg, .answered:not(.activity, .ctx))")].at(-1);
     // A run that ended without an answer has the user's own message or answers last.
     if (!last || last.matches(".mine, .answered")) return;
     const top = last.getBoundingClientRect().top;
@@ -1598,13 +1622,20 @@ export function Task({
       {t("review.mark")}
     </button>
   );
+  // What came before message `i`: the activity, and where the conversation was summarised.
+  const doneBefore = (i: number) =>
+    withSummaries({ task, level }, before[i] ?? [], i, i, (lines, _last, key) =>
+      lines.length > 0 ? (
+        <ActivityLog key={key} activity={lines} live={false} debug={log} thinking={thinkingAfter(lines)} />
+      ) : null,
+    );
+  const summarisedBefore = (i: number) => task.summaries?.some((s) => s.msg === i) ?? false;
   const note = (i: number, withActivity = true) => {
     const m = task.messages[i];
     if (!m) return null;
-    const done = withActivity ? (before[i] ?? []) : [];
     return (
       <Fragment key={i}>
-        {done.length > 0 && <ActivityLog activity={done} live={false} debug={log} thinking={thinkingAfter(done)} />}
+        {withActivity && doneBefore(i)}
         {m.answers ? (
           <AnswerLine answers={m.answers} files={m.attachments} at={m.at} opened={i === openAt} />
         ) : m.from === "user" ? (
@@ -1653,7 +1684,10 @@ export function Task({
   // latest turn.
   const turn = ({ start, to, latest }: Turn) => {
     const last = turnAnswer(task.messages, start, to);
-    const folded = last > 0 && !(latest && live) && (last > start + 1 || (before[last]?.length ?? 0) > 0 || latest);
+    const folded =
+      last > 0 &&
+      !(latest && live) &&
+      (last > start + 1 || (before[last]?.length ?? 0) > 0 || summarisedBefore(last) || latest);
     // An AI can also take over halfway, when the message that brought it is an answer to the other one's question.
     if (!folded)
       return [
@@ -1670,14 +1704,7 @@ export function Task({
       >
         {latest && stepsBlock}
         {range(start + 1, last)}
-        {(before[last]?.length ?? 0) > 0 && (
-          <ActivityLog
-            activity={before[last] ?? []}
-            live={false}
-            debug={log}
-            thinking={thinkingAfter(before[last] ?? [])}
-          />
-        )}
+        {doneBefore(last)}
       </WorkedLine>,
       // One that took over halfway comes after the question it didn't ask, and before its own answer.
       ...tookOver(start + 2, to),
@@ -1685,6 +1712,7 @@ export function Task({
     ];
   };
 
+  const conversation = level === "expert" && <ConversationRow task={task} onSummarise={onSummarise} />;
   const attached = quick ? task.attachments[0] : undefined;
   const heading =
     renaming || retitling ? (
@@ -1760,7 +1788,7 @@ export function Task({
         )}
         {/* While it runs, the line above the composer and Recent already say so: a third sign would be noise. */}
         {task.status !== "running" && <TaskTag task={task} />}
-        {live && (
+        {(live || task.summarising) && (
           <button type="button" className="tbtn" title={withShortcut(t("task.stop"), ".")} onClick={onStop}>
             <Icon name="stop" />
             {t("task.stop")}
@@ -1826,16 +1854,18 @@ export function Task({
                 {older.length > 0 && (
                   <ActivityLog key="older" activity={older} live={false} debug={log} thinking={thinkingAfter(older)} />
                 )}
-                {(tail.length > 0 || waiting) && (
-                  <ActivityLog
-                    key="tail"
-                    activity={tail}
-                    live={live}
-                    folded={researching}
-                    waiting={waiting}
-                    debug={log}
-                    thinking={thinkingAfter(tail)}
-                  />
+                {withSummaries({ task, level }, tail, end, end, (lines, last, key) =>
+                  lines.length > 0 || (last && waiting) ? (
+                    <ActivityLog
+                      key={key}
+                      activity={lines}
+                      live={live && last}
+                      folded={researching}
+                      waiting={last ? waiting : undefined}
+                      debug={log}
+                      thinking={thinkingAfter(lines)}
+                    />
+                  ) : null,
                 )}
                 {draft && <TypedMessage key={`draft-${end}`} text={draft} onShown={followDraft} />}
                 {planDraft && <ResearchPlanCard api={api} task={task} project={project} draft={planDraft} />}
@@ -1912,6 +1942,8 @@ export function Task({
                       onReady={onResume}
                       onError={onError}
                     />
+                  ) : task.contextFull ? (
+                    <ContextFull task={task} level={level} onNewTask={onNewTask} onRetry={onRetryShorter} />
                   ) : task.signIn ? (
                     // The AI's sign-in expired or was never made: the way to sign in is in Settings, one click away.
                     <div className="agent row">
@@ -1949,6 +1981,7 @@ export function Task({
                 {task.research && !live && (
                   <ResearchChecks research={task.research} follows={!!checked?.checkYourself.length} />
                 )}
+                <SummaryHint task={task} onNewTask={onNewTask} onClose={onCloseSummaryHint} />
                 {suggestion && onCloseSuggestion && (
                   <SuggestionLine suggestion={suggestion} onClose={onCloseSuggestion} />
                 )}
@@ -1957,6 +1990,7 @@ export function Task({
               <div className="foot">
                 <div className="col">
                   {task.status === "running" && <Working />}
+                  {task.summarising && <Summarising />}
                   {/* Always there, so a screen reader hears when a question or approval starts waiting, log open or
                     not. */}
                   <span className="sr-only" aria-live="polite">
@@ -2032,7 +2066,7 @@ export function Task({
                               : null
                         }
                         sendLabel={t("composer.send")}
-                        sendOff={live}
+                        sendOff={live || task.summarising}
                         minHeight={44}
                         attach={attach(messageFiles, setMessageFiles)}
                       />
@@ -2054,6 +2088,7 @@ export function Task({
                 onError={onError}
                 skillTitles={skillTitles}
                 makeSkillRow={makeSkillRow}
+                conversation={conversation}
                 sources={task.research && <ResearchSources research={task.research} />}
               />
             ) : (
@@ -2093,6 +2128,7 @@ export function Task({
                       pending={skillNow(task, skills) !== (task.skillRun ?? null)}
                     />
                   )}
+                  {conversation}
                   <div className="setrow">
                     <Icon name="folder" />
                     <span className="grow">
@@ -2193,6 +2229,7 @@ function DraftEditor({
     <div className="scroll">
       <div className="col draft-col">
         <p className="t2 draft-note">{t("task.notStarted")}</p>
+        <ContinuesFrom task={task} />
         <Composer
           value={brief}
           onChange={setBrief}

@@ -4,7 +4,7 @@ Quando un'attività non riesce diventa **non riuscita**, e in fondo alla convers
 
 1. **Leggi il motivo**
 
-   È dopo le parole **Qualcosa è andato storto**. I casi più comuni sono qui sotto.
+   Di solito è dopo le parole **Qualcosa è andato storto**. I casi più comuni sono qui sotto.
 
 2. **Sistema quello che manca**
 
@@ -21,10 +21,20 @@ Quando un'attività non riesce diventa **non riuscita**, e in fondo alla convers
 - **Il piano ha raggiunto il limite di utilizzo.** Leggi [Quando l'abbonamento raggiunge il limite](limits.md).
 - **La cartella non c'è più, o non risponde.** Leggi [La cartella di un progetto non si trova più](folder.md).
 - **Il programma dell'AI è troppo vecchio.** Premi **Apri Account AI**, poi **Aggiorna**.
+- **La conversazione è diventata troppo lunga.** Leggi [più sotto](failed.md#long) come andare avanti.
 - **La chiave del corso non c'è più.** Incollala di nuovo in **Account AI**.
 - {linux} **La sandbox non è pronta.** Esegui nel terminale i comandi che vedi nell'attività, poi premi **Controlla e riprova**.
 
 [Apri Account AI](app:settings-accounts)
+
+## Se la conversazione è troppo lunga {#long}
+
+Di solito Tost Work va avanti anche in un'attività lunga, perché l'AI [riassume la conversazione](window.md#summary) quando serve. Si ferma se nemmeno così ci sta, e succede soprattutto con un solo file molto grande. Quello che ha fatto finora è salvo, e trovi due pulsanti:
+
+- **Continua in una nuova attività** ne apre una con la tua richiesta nella casella. L'AI riceve anche i messaggi che vi siete scritti e l'elenco dei file fatti finora, e l'attività vecchia resta com'è. Se vi siete scritti molto, riceve la tua prima richiesta e i messaggi più recenti, e quelli molto lunghi perdono la parte centrale. Se tra quello che manca c'è qualcosa che conta ancora, aggiungilo alla richiesta. Poi premi **Avvia**.
+- **Riprova qui** riassume di nuovo la conversazione e continua nella stessa attività.
+
+Se il problema è un file, conviene dividerlo, oppure chiedere all'AI di leggerne una parte alla volta.
 
 ## Se è interrotta {#stopped}
 

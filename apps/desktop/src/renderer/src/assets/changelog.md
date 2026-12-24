@@ -20,10 +20,18 @@
 ### en
 
 - **Deep research:** type "/" in the task box and choose it to have the AI search the web from several angles, read many pages and write a report in Word or PDF. First it shows you a plan with its questions, where it looks and how deep it goes, and it starts only when you press the button. Each number in the report leads to its source, and what's uncertain is listed under it. If your plan reaches its limit halfway, what was found stays, and the research can resume by itself or carry on with the other AI.
+- **Long tasks go on:** when a conversation gets longer than the AI can keep in mind, the AI summarises it and carries on. A line in the conversation shows where that happened, and opens onto what stayed as it was and what was shortened.
+- **Continue in a new task:** when a conversation is too long even for a summary, you now see why and what to do. One button opens a new task with your request, the files made so far and a record of the conversation, and another tries again in the same task. Tost Work also suggests the new task once, after the third summary.
+- **How full the conversation is:** at the Expert level, the task's settings show how full the conversation is, and "Summarise" shortens it whenever the AI isn't working.
+- **Smaller changes:** new Word documents have more space between paragraphs and a coloured first row in their tables, and web addresses in them open when you click them. A SKILL.md you drop on Skills comes in on its own, without the files next to it. To bring those too, drop the whole folder.
 
 ### it
 
 - **Ricerca approfondita:** digita «/» nella casella dell'attività e sceglila, e l'AI cerca sul web da più punti di vista, legge molte pagine e scrive un report in Word o in PDF. Prima ti mostra un piano con le domande, dove cerca e quanto a fondo va, e parte solo quando premi il pulsante. Ogni numero nel report porta alla sua fonte, e sotto trovi quello che è rimasto incerto. Se il tuo abbonamento raggiunge il limite a metà, quello che ha trovato resta, e la ricerca può riprendere da sola o continuare con l'altra AI.
+- **Le attività lunghe vanno avanti:** quando una conversazione supera quello che l'AI riesce a tenere a mente, l'AI la riassume e continua. Una riga nella conversazione mostra dove è successo, e si apre su cosa è rimasto com'era e cosa è stato accorciato.
+- **Continua in una nuova attività:** quando una conversazione è troppo lunga anche per essere riassunta, ora vedi perché e cosa puoi fare. Un pulsante apre una nuova attività con la tua richiesta, i file fatti finora e quello che vi siete detti, e un altro riprova nella stessa attività. Tost Work ti propone la nuova attività anche dopo il terzo riassunto, una volta sola.
+- **Quanto è piena la conversazione:** al livello Esperto, le impostazioni dell'attività dicono quanto è piena la conversazione, e «Riassumi» la accorcia quando l'AI non sta lavorando.
+- **Cambiamenti più piccoli:** i nuovi documenti Word hanno più spazio tra i paragrafi e la prima riga delle tabelle colorata, e gli indirizzi web si aprono con un clic. Un file SKILL.md trascinato su Skill entra da solo, senza i file che ha accanto. Per portare anche quelli, trascina tutta la cartella.
 
 ## 0.2.3-dev
 
