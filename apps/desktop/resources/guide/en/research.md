@@ -54,7 +54,7 @@ Inline numbers in the report link to their sources. Click any number in the prev
 
 ## Limits {#limits}
 
-- **Read-only on the web.** The AI never fills in forms, signs in, or submits data, so it cannot view pages behind a login.
+- **Read-only on the web.** The AI never fills in forms or signs in, so it cannot view pages behind a login (only the search terms it looks up are sent to the search engine).
 - **Your files stay untouched.** While researching, the AI only reads your files and saves its output to new files.
 - **One research run per task.** After the report is done, you can ask follow-up questions in the box. To research a new topic, open a new task.
 

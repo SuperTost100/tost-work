@@ -4,7 +4,7 @@ Prima che l'AI sostituisca un file esistente, Tost Work ne conserva una copia di
 
 ## Un solo file {#one}
 
-Vale per i file che esistevano già prima che l'AI li sostituisse, compresi quelli creati in un passaggio precedente della stessa attività. Un file appena creato non ha una versione precedente: per annullarlo usa il ripristino dell'intera cartella qui sotto.
+Vale per i file che esistevano già prima che l'AI li sostituisse, compresi quelli creati in un passaggio precedente della stessa attività. Un file appena creato non ha una versione precedente: in un progetto puoi annullarlo con il ripristino dell'intera cartella qui sotto (in Modifica veloce non c'è e non serve, perché i nuovi file restano in una cartella temporanea finché non ne salvi una copia).
 
 1. **Apri l'attività che ha modificato il file**
 

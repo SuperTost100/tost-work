@@ -22,7 +22,7 @@ Click **Save a copy** to export the result to any folder on your computer. See [
 
 ## In a scheduled job {#job}
 
-Files are saved in the project folder, or in the subfolder chosen during the **Result** step, with the date added to the file name. See [Schedule a recurring job](jobs.md) for details.
+Files are saved in the project folder, or in the subfolder chosen during the **Result** step. By default the date is added to the file name, unless **What to do each time** asks for different names or to update the same file. See [Schedule a recurring job](jobs.md) for details.
 
 ## Which file formats the AI creates {#kinds}
 
