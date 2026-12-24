@@ -1,49 +1,49 @@
 # What is sent to the AI
 
-Tost Work has no account of its own and collects no data about you: tasks, projects and settings stay on your computer. To work, though, the AI has to read your requests and your files, and these go to OpenAI if you use ChatGPT, or to Anthropic if you use Claude.
+Tost Work has no account of its own and collects no data about you: your tasks, projects, and settings stay on your computer. To do its work, however, the AI must read your requests and files, which are sent to OpenAI when you use ChatGPT or to Anthropic when you use Claude.
 
-## What goes out with a task {#what}
+## What leaves your computer during a task {#what}
 
-- Your request, the messages after it and your answers to the AI's questions.
-- The files you attach and the ones the AI reads in the project's folder. The whole folder isn't sent, but the AI decides which files to open, so assume it can read all of them.
-- The project's instructions, and what you wrote in **About you**, which goes along with every task.
-- The name and the line **When to use it** of the skills that are on, and the text of the ones the AI follows.
-- The searches the AI makes on the web.
+- Your request, follow-up messages, and answers to the AI's questions.
+- The files you attach and any files the AI reads inside the project folder. The whole folder is not uploaded automatically, but the AI decides which files to open, so assume it can read anything in that folder.
+- The project instructions and whatever you wrote in **About you**, which is included with every task.
+- The name and **When to use it** line of every active skill, plus the full instructions of any skill the AI follows (whether you chose it or the AI did).
+- Any web searches the AI runs.
 
-The same goes for trying a skill or having the AI write one. If you [change AI halfway](switch.md), the second company receives the conversation too. A task that [carries on from another one](failed.md#long) also sends that one's messages and the list of its files.
+The same applies when you test a skill or ask the AI to generate one. If you [switch AI during a task](switch.md), the second provider also receives the conversation. A task that [continues from another task](failed.md#long) sends that earlier conversation and its list of created files as well.
 
 ## What stays on your computer {#stays}
 
-- Your settings, projects, tasks with their history, and jobs.
-- The [earlier versions of files](restore.md).
-- The course key, encrypted.
-- The projects' files, which stay in their folders.
+- Your settings, projects, tasks with their history, and scheduled jobs.
+- The [previous versions of your files](restore.md).
+- Your course key, stored encrypted.
+- Your project files, which remain in their original folders.
 
-Tost Work connects to GitHub by itself to look for new versions, except when updates come from the Microsoft Store or apt.
+Tost Work connects to GitHub on its own to check for updates, except when installed through the Microsoft Store or apt.
 
-## What OpenAI and Anthropic do with it {#use}
+## How OpenAI and Anthropic handle your data {#use}
 
-They handle it under their own privacy policies and your account's settings, which also decide whether conversations may be used to train their models. You change those settings in your ChatGPT or Claude account, not in Tost Work. Codex and Claude Code, the programs that run the AI, may also send data on how you use them, as they do outside Tost Work.
+OpenAI and Anthropic process your data under their own privacy policies and your account settings, including whether your conversations may be used to train their models. Those preferences live in your ChatGPT or Claude account, not in Tost Work. Codex and Claude Code, the underlying tools that run the AI, may also send usage telemetry just as they do outside Tost Work.
 
-## If you work with clients' data {#clients}
+## If you work with client data {#clients}
 
-1. **Check your account**
+1. **Check your account settings**
 
-   Read its terms and its data settings, above all the one about training. If you use the course key the account isn't yours, so ask whoever gave it to you.
+   Review the provider's terms and data controls, especially model training. If you use a course key, the account is not yours, so check with the person who provided it.
 
-2. **Make sure you may use it**
+2. **Confirm you are allowed to share the files**
 
-   You need the right to give those files to the AI. If you work for a company, ask which rules it has.
+   Make sure you have permission to send those documents to the AI. If you work for a company, follow its internal policy.
 
-3. **Put only what's needed in the folder**
+3. **Keep the project folder minimal**
 
-   For the most delicate work, make a separate project with a copy of the files, without the names and data the AI shouldn't see.
+   For sensitive work, create a separate project with copies of only the files needed, with private names or numbers removed.
 
-## When you're the one sending something {#you}
+## When you send a report yourself {#you}
 
-Reports go out only if you send them. What they contain is in [Report a problem](report.md).
+Reports are only sent when you choose to submit them. See [Report a problem](report.md) for what they include.
 
-The full text is in the **Privacy notice**, which you open from **AI accounts** or from **About**, in Settings.
+For full details, open **Privacy notice** from **AI accounts** or **About** in Settings.
 
 [Open AI accounts](app:settings-accounts)
 
@@ -51,4 +51,4 @@ The full text is in the **Privacy notice**, which you open from **AI accounts** 
 
 - [What the AI can touch on your computer](touch.md)
 - [Report a problem](report.md)
-- [Connect ChatGPT, Claude or your course key](connect.md)
+- [Connect ChatGPT, Claude, or a course key](connect.md)

@@ -1,43 +1,43 @@
-# Give a project its instructions
+# Set instructions for a project
 
-Instructions are what the AI should know every time it works in a project: who the client is, which language to write in, which rules to follow. It reads them at the start of every task, so you don't repeat them in each request.
+Project instructions tell the AI what always applies inside a project: who the client is, which language and tone to use, and which rules to follow. The AI reads them at the start of every task so you do not have to repeat them.
 
 1. **Open the project**
 
-   It's in **Projects**.
+   Select it in **Projects**.
 
    [Open Projects](app:projects)
 
-2. **Press Edit in the row Instructions**
+2. **Click Edit in the Instructions row**
 
-   It's the first row in the column on the right.
+   It is the first row in the right-hand column.
 
-3. **Write the rules**
+3. **Write your rules**
 
-   Short sentences work best, one per line. For example: "The client is Alpi Logistica. Write in English and keep a formal tone. Prices are always without VAT. Name the document you take a figure from."
+   Keep them short, one per line. For example: "The client is Alpi Logistica. Write in English with a formal tone. Always quote prices excluding VAT. Name the source document for every figure."
 
-4. **Press Save**
+4. **Click Save**
 
-   They apply to the tasks you start from then on. In one that has already started, the AI gets them with your next message.
+   The instructions apply to every new task in the project. In an already started task, the AI receives the updated instructions with your next message.
 
-## What to put in and what to leave out {#what}
+## What to include and what to leave out {#what}
 
-Put in what holds for the whole project: the client, the language and the tone, how to name files, what to always check. What you need only once goes in the request. Don't write passwords or codes there, because the instructions are [sent to the AI](sent.md) with every task.
+Include rules that apply to the whole project: client details, language, tone, file naming conventions, and recurring checks. Put one-off details in the task request instead. Never put passwords or access codes here, because instructions are [sent to the AI](sent.md) with every task.
 
-## Instructions, skills or About you {#which}
+## Instructions, skills, or About you {#which}
 
-- Instructions apply to one project, for any work.
-- A [skill](skill.md) explains how to do a kind of work, such as a quote, and applies in every project.
-- In **About you** you write what always holds, about you and how you work. It opens from your name, at the bottom of the sidebar.
+- Project instructions apply to every task in one specific project.
+- A [skill](skill.md) defines how to do a recurring type of work (such as a quote) across all projects.
+- **About you** holds details that always apply to you and your work; click your name at the bottom of the sidebar to open it.
 
-{advanced} If the project's folder has a CLAUDE.md or AGENTS.md file, the AI reads that too, up to 32 KB per file.
+{advanced} If the project folder contains a CLAUDE.md or AGENTS.md file, the AI reads it as well (up to 32 KB per file).
 
-## What they can't do {#limits}
+## Limits {#limits}
 
-Instructions don't remove the confirmations before [a file is replaced or deleted](approve.md), and they don't make the AI work outside the project's folder. The AI can also miss one: if it does, say so in the box and ask it to correct the work.
+Instructions cannot bypass confirmations before [replacing or deleting files](approve.md), and they cannot grant access outside the project folder. The AI can also overlook a rule; if that happens, point it out in a follow-up message.
 
 ## Read next {#next}
 
-- [Make a skill](skill.md)
-- [Fast, Balanced or Thorough](models.md)
-- [Make a project from a folder](project.md)
+- [Create a skill](skill.md)
+- [Fast, Balanced, or Thorough](models.md)
+- [Create a project from a folder](project.md)

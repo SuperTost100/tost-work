@@ -1,55 +1,55 @@
-# Un'attività non è riuscita
+# Quando un'attività non riesce
 
-Quando un'attività non riesce diventa **non riuscita**, e in fondo alla conversazione c'è scritto perché. I file creati fino a quel momento restano, e quasi sempre puoi continuare dallo stesso punto.
+Quando un problema blocca un'attività, il suo stato diventa **errore** e il motivo compare in fondo alla conversazione. I file già creati restano intatti e quasi sempre puoi ripartire dallo stesso punto.
 
-1. **Leggi il motivo**
+1. **Leggi il messaggio di errore**
 
-   Di solito è dopo le parole **Qualcosa è andato storto**. I casi più comuni sono qui sotto.
+   Il motivo compare di solito in fondo alla conversazione dopo **Errore** (alcuni casi, come una conversazione troppo lunga o la sandbox non pronta, mostrano un titolo proprio). I casi più frequenti sono elencati qui sotto.
 
-2. **Sistema quello che manca**
+2. **Sistema ciò che manca**
 
-   Se accanto al messaggio c'è **Apri Impostazioni** o **Apri Account AI**, premilo: porta al posto giusto.
+   Se accanto al messaggio trovi **Apri Impostazioni** o **Apri Account AI**, cliccaci sopra per andare subito alla schermata giusta.
 
-3. **Scrivi un messaggio per riprovare**
+3. **Invia un messaggio per riprovare**
 
-   Nella casella in fondo scrivi per esempio «riprova» e invia. L'AI ha ancora la conversazione, quindi non devi rifare la richiesta.
+   Scrivi per esempio "riprova" nella casella in fondo e invia. L'AI conserva la conversazione, quindi non devi ricominciare da capo.
 
-## I motivi più comuni {#reasons}
+## Le cause più comuni {#reasons}
 
 - **Tost Work non riesce a raggiungere l'AI.** Controlla la connessione a internet.
-- **L'accesso è scaduto, o non l'hai ancora fatto.** Premi **Apri Impostazioni**, poi **Accedi** nella riga di quell'AI.
-- **Il piano ha raggiunto il limite di utilizzo.** Leggi [Quando l'abbonamento raggiunge il limite](limits.md).
-- **La cartella non c'è più, o non risponde.** Leggi [La cartella di un progetto non si trova più](folder.md).
-- **Il programma dell'AI è troppo vecchio.** Premi **Apri Account AI**, poi **Aggiorna**.
-- **La conversazione è diventata troppo lunga.** Leggi [più sotto](failed.md#long) come andare avanti.
-- **La chiave del corso non c'è più.** Incollala di nuovo in **Account AI**.
-- {linux} **La sandbox non è pronta.** Esegui nel terminale i comandi che vedi nell'attività, poi premi **Controlla e riprova**.
+- **L'accesso è scaduto o non hai ancora effettuato l'accesso.** Clicca su **Apri Impostazioni**, poi su **Accedi** nella riga di quell'AI.
+- **L'abbonamento ha raggiunto il limite di utilizzo.** Vedi [Quando l'abbonamento raggiunge il limite](limits.md).
+- **La cartella del progetto manca o non risponde.** Vedi [Quando manca la cartella di un progetto](folder.md).
+- **Il programma dell'AI non è aggiornato.** Clicca su **Apri Account AI**, poi su **Aggiorna**.
+- **La conversazione è diventata troppo lunga.** Vedi [qui sotto](failed.md#long) come continuare.
+- **Manca la chiave del corso.** Incollala di nuovo in **Account AI**.
+- {linux} **La sandbox non è pronta.** Esegui in un terminale i comandi mostrati nell'attività, poi clicca su **Controlla e riprova**.
 
 [Apri Account AI](app:settings-accounts)
 
 ## Se la conversazione è troppo lunga {#long}
 
-Di solito Tost Work va avanti anche in un'attività lunga, perché l'AI [riassume la conversazione](window.md#summary) quando serve. Si ferma se nemmeno così ci sta, e succede soprattutto con un solo file molto grande. Quello che ha fatto finora è salvo, e trovi due pulsanti:
+Tost Work gestisce anche le attività lunghe facendo [riassumere la conversazione](window.md#summary) all'AI quando serve. Si ferma solo se nemmeno il riassunto entra nello spazio disponibile, cosa che succede soprattutto con un singolo file molto grande. Il lavoro svolto finora resta salvo e hai due scelte:
 
-- **Continua in una nuova attività** ne apre una con la tua richiesta nella casella. L'AI riceve anche i messaggi che vi siete scritti e l'elenco dei file fatti finora, e l'attività vecchia resta com'è. Se vi siete scritti molto, riceve la tua prima richiesta e i messaggi più recenti, e quelli molto lunghi perdono la parte centrale. Se tra quello che manca c'è qualcosa che conta ancora, aggiungilo alla richiesta. Poi premi **Avvia**.
-- **Riprova qui** riassume di nuovo la conversazione e continua nella stessa attività.
+- **Continua in una nuova attività** apre una nuova attività con la tua richiesta già nella casella. L'AI riceve i messaggi precedenti e l'elenco dei file creati finora, mentre la vecchia attività resta intatta. Se la conversazione era molto lunga riceve la prima richiesta e i messaggi più recenti, e i messaggi molto lunghi perdono la parte centrale: aggiungi alla richiesta eventuali dettagli importanti rimasti fuori. Poi clicca su **Avvia**.
+- **Riprova qui** riassume nuovamente la conversazione e continua nella stessa attività.
 
-Se il problema è un file, conviene dividerlo, oppure chiedere all'AI di leggerne una parte alla volta.
+Se il problema dipende da un file molto grande, dividilo in parti più piccole oppure chiedi all'AI di leggerlo una sezione alla volta.
 
-## Se è interrotta {#stopped}
+## Se l'attività è fermata {#stopped}
 
-Un'attività **interrotta** non ha avuto un errore. Se l'hai fermata tu, scrivi un messaggio per farla continuare. Se si è fermata perché hai chiuso Tost Work, premi **Riprendi**.
+Un'attività con stato **fermata** non ha subito un errore. Se l'hai fermata tu, invia un messaggio per farla ripartire. Se si è fermata perché hai chiuso Tost Work, clicca su **Riprendi**.
 
-## Se è finita ma il risultato non va {#wrong}
+## Se è finita ma il risultato non va bene {#wrong}
 
-Non è un errore dell'app. Scrivi cosa non va nella casella, oppure [rimetti i file com'erano](restore.md) e chiedi in un altro modo. Con una richiesta più precisa, o con **Approfondito**, il risultato può cambiare.
+Non si tratta di un errore dell'app. Indica all'AI cosa correggere nella casella di testo, oppure [ripristina i file](restore.md) e formula la richiesta in modo diverso. Una richiesta più precisa o l'opzione **Approfondito** spesso migliorano il risultato.
 
-## Se continua a non riuscire {#still}
+## Se il problema continua {#still}
 
-Chiudi e riapri Tost Work, poi riprova. Se il messaggio è sempre lo stesso, [segnalalo](report.md).
+Chiudi completamente l'app con **Esci da Tost Work**, riaprila e riprova. Se compare sempre lo stesso errore, [segnalalo](report.md).
 
 ## Continua con {#next}
 
 - [Quando l'abbonamento raggiunge il limite](limits.md)
-- [La cartella di un progetto non si trova più](folder.md)
+- [Quando manca la cartella di un progetto](folder.md)
 - [Segnalare un problema](report.md)

@@ -1,47 +1,47 @@
-# Importare una skill
+# Importare ed esportare una skill
 
-Una skill è una cartella con un file che si chiama SKILL.md. Puoi quindi usare quella di un collega, quella che ti dà un docente o una che avevi già fatto per Claude Code o Codex.
+Ogni skill è una cartella con un file chiamato SKILL.md. Per questo puoi importare la skill di un collega, quella di un docente oppure una che avevi già preparato per Claude Code o Codex.
 
 [Apri Skill](app:skills)
 
-1. **Premi Importa una skill**
+1. **Clicca su Importa skill**
 
-   È in fondo all'elenco delle skill, a sinistra.
+   Lo trovi in fondo all'elenco delle skill, a sinistra.
 
-2. **Scegli da dove**
+2. **Scegli l'origine**
 
-   **Da una cartella con SKILL.md…** se è una cartella, **Da un file .zip…** se te l'hanno mandata compressa. Puoi anche trascinarla sulla pagina.
+   Seleziona **Da una cartella con SKILL.md…** per una cartella oppure **Da un file .zip…** per un archivio compresso. Puoi anche trascinarli direttamente sulla pagina.
 
-3. **Leggila**
+3. **Leggila prima di usarla**
 
-   La skill si apre appena importata, ed è già accesa in tutti i progetti. Leggi **Quando usarla** e **Cosa fare** prima di usarla: sono istruzioni che l'AI segue, quindi importa solo skill di persone di cui ti fidi.
+   La skill si apre appena viene importata ed è subito attiva in tutti i progetti. Leggi bene **Quando usarla** e **Istruzioni** prima di usarla: sono istruzioni che l'AI eseguirà, quindi importa solo skill provenienti da persone di cui ti fidi.
 
 4. **Provala**
 
-   Con **Prova** vedi come lavora su copie dei tuoi file, come spiega [Provare una skill](trial.md).
+   Clicca su **Prova** per verificarla su copie dei tuoi file, come spiegato in [Provare una skill](trial.md).
 
-## Passare una tua skill a un collega {#share}
+## Condividere una tua skill {#share}
 
 1. **Apri il menu della skill**
 
-   È il pulsante con i tre puntini accanto al suo nome, nell'elenco.
+   Clicca sul pulsante con i tre puntini accanto al nome della skill nell'elenco.
 
-2. **Scegli Esporta come .zip…**
+2. **Seleziona Esporta come .zip…**
 
-   Il file contiene il testo e gli allegati. Prima controlla che non ci siano nomi o prezzi dei tuoi clienti.
+   L'archivio include il testo e tutti i file allegati. Prima di inviarlo, controlla che non contenga nomi di clienti, prezzi o altri dati riservati.
 
-Il collega importa quel file come hai fatto tu.
+Il collega potrà importare quel file .zip seguendo gli stessi passaggi visti sopra.
 
-## Dove stanno le tue skill {#folder}
+## Dove sono salvate le tue skill {#folder}
 
-Sono in Documenti, nella cartella Tost Work, dentro Skills, una cartella per ognuna. Con **Mostra nella cartella**, nella colonna a destra, ci arrivi subito, per esempio per farne un backup.
+Le skill si trovano in Documenti, nella cartella Tost Work, dentro Skills, con una cartella per ciascuna. Clicca su **Mostra nella cartella** nella colonna a destra per aprirle subito, per esempio se vuoi farne una copia di backup.
 
-## Quando non si riesce {#cant}
+## Quando non funziona {#cant}
 
-- **Manca il file SKILL.md.** La cartella o lo .zip che hai scelto non è una skill. Se contiene più skill, scegli la cartella di una sola.
-- **È troppo grande.** Una skill può avere fino a 500 file e 50 MB.
-- **Mancano dei file.** I file nascosti e i collegamenti ad altri file non vengono importati. Se trascini solo il file SKILL.md, restano fuori anche gli altri file della sua cartella: se alla skill servono, trascina la cartella intera.
-- **Ne hai già una con lo stesso nome.** Restano tutte e due, e quella nuova va in una cartella con un numero.
+- **Manca il file SKILL.md.** La cartella o il file .zip scelto non è una skill valida. Se contiene più skill, seleziona la cartella di una sola.
+- **La skill è troppo grande.** Una skill può contenere al massimo 500 file e 50 MB.
+- **Mancano dei file dopo l'importazione.** I file nascosti e i collegamenti ad altri file non vengono importati. Se trascini solo il file SKILL.md restano fuori anche gli altri file della cartella, quindi trascina la cartella intera quando la skill ne ha bisogno.
+- **Esiste già una skill con lo stesso nome.** Vengono mantenute entrambe e quella nuova viene salvata in una cartella numerata.
 
 ## Continua con {#next}
 

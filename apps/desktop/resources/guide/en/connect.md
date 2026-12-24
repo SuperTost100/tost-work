@@ -1,60 +1,60 @@
-# Connect ChatGPT, Claude or your course key
+# Connect ChatGPT, Claude, or a course key
 
-Tost Work has no AI of its own. It uses the ChatGPT or Claude subscription you already have, or the key a course trainer gives you. One is enough, and you connect it during setup or later in Settings, under **AI accounts**.
+Tost Work has no built-in AI. It runs on your existing ChatGPT or Claude subscription, or on an API key provided by a course trainer. One account is enough, and you can connect it during setup or later under **AI accounts** in Settings.
 
 [Open AI accounts](app:settings-accounts)
 
 ## With a subscription {#plan}
 
-ChatGPT needs a Plus or Pro plan, and Claude needs a Pro or Max plan.
+ChatGPT requires a Plus or Pro plan, and Claude requires a Pro or Max plan.
 
-1. **Install the AI's program, if it's missing**
+1. **Install the AI tool if needed**
 
-   Tost Work uses ChatGPT through Codex, OpenAI's program, and Claude through Claude Code, Anthropic's program. If the row has **Install Codex** or **Install Claude Code**, press it and wait: it takes a minute or two.
+   Tost Work runs ChatGPT through Codex (OpenAI's tool) and Claude through Claude Code (Anthropic's tool). If you see **Install Codex** or **Install Claude Code**, click it and wait one or two minutes.
 
-   {windows} Before you install or connect Claude a notice appears, because on Windows Claude isn't limited to the task's folder. Read [what changes from one system to another](touch.md#systems), then press **Continue** or **Cancel**.
+   {windows} Before installing or connecting Claude, a notice explains that Claude on Windows is not restricted to the task folder. Read [what differs by operating system](touch.md#systems), then click **Continue** or **Cancel**.
 
-2. **Press Sign in**
+2. **Click Sign in**
 
-   OpenAI's or Anthropic's page opens in your browser. If it doesn't, press **Open the sign-in page**.
+   Your browser opens the OpenAI or Anthropic sign-in page. If it does not open automatically, click **Open sign-in page**.
 
 3. **Finish in the browser**
 
-   If the page gives you a code, paste it in the field that appears in Tost Work and press **Send code**. When it's done, the row says **Connected**.
+   If the page gives you a code, paste it into Tost Work and click **Submit code**. Once sign-in succeeds, the row shows **Connected**.
 
-You sign in inside Tost Work even if you already use Codex or Claude Code on your own.
+You must sign in inside Tost Work even if you already use Codex or Claude Code outside the app.
 
-## With the course key {#key}
+## With a course API key {#key}
 
 1. **Paste the key**
 
-   The field is in the row **API key from your course**. An OpenAI or Anthropic key starts with sk-.
+   Find the **Course API key** row and paste your OpenAI or Anthropic key (it starts with sk-).
 
-2. **Press Use key**
+2. **Click Use key**
 
-   The row shows whose key it is and its last four characters. Tost Work keeps it encrypted on this computer.
+   The row confirms the provider and the last four characters of the key. Tost Work stores it encrypted on your computer.
 
-   {linux} If the computer has no secure storage for keys, Tost Work keeps it only while it's open, and then you have to paste it again.
+   {linux} If your system has no secure key storage, Tost Work keeps the key only while the app stays open, so you will need to paste it again next time.
 
-3. **Check that the program is there**
+3. **Check that the AI tool is installed**
 
-   An OpenAI key needs Codex, and an Anthropic key needs Claude Code. If that AI's row still has the button to install it, press it. You don't need to sign in with a subscription.
+   An OpenAI key requires Codex, and an Anthropic key requires Claude Code. If the install button still appears in the ChatGPT or Claude subscription row, click it. You do not need to sign in with a subscription.
 
-What you do with the key is billed to the account the key belongs to. When the course is over, **Remove** takes it away.
+Usage with a course key is billed to the account that owns the key. When the course ends, click **Remove** to delete it from Tost Work.
 
 ## If you connect more than one {#default}
 
-**Fast**, **Balanced** and **Thorough** use the **Default AI**, which you choose at the bottom of the same page. At first it's the last one you connected. If you picked a specific model for a task, the next ones keep that model until you go back to the three choices. A project can have [its own AI](models.md#project), which its new tasks use instead. To use another AI in a single task or in a project, read [Fast, Balanced or Thorough](models.md).
+**Fast**, **Balanced**, and **Thorough** use the **Default AI** selected at the bottom of the page, which starts as the last account you connected. If you select a specific model for a task, new tasks keep using that model until you switch back to the three choices. A project can also set [its own AI](models.md#project), which overrides the default for new tasks in that project. For details, see [Fast, Balanced, or Thorough](models.md).
 
-## When it doesn't work {#cant}
+## When something goes wrong {#cant}
 
-- **The program doesn't install.** The row says why, for example that there's no internet or no space on the disk, and shows a command to install it from Terminal. Afterwards, press **Check again**.
-- **The sign-in has expired.** The row says so and shows **Sign in** again.
-- **The key isn't accepted.** Check that you copied all of it. Tost Work only looks at its shape: if it has expired or been cancelled, you find out at the first task.
-- **You want to remove an account.** Press **Sign out** in its row. The tasks you've already done stay.
+- **Installation fails.** The row explains why (for example, no internet connection or not enough free disk space) and shows a Terminal command to install it manually. Once done, click **Check again**.
+- **Your sign-in expired.** The row tells you and displays **Sign in** again.
+- **The key is rejected.** Make sure you copied the whole key. Tost Work only validates the format; an expired or revoked key is detected when you run your first task.
+- **You want to disconnect an account.** Click **Sign out** in its row. Your existing tasks remain untouched.
 
 ## Read next {#next}
 
 - [Your first task](first.md)
-- [Fast, Balanced or Thorough](models.md)
+- [Fast, Balanced, or Thorough](models.md)
 - [What is sent to the AI](sent.md)

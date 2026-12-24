@@ -1,53 +1,53 @@
 # Creare un progetto da una cartella
 
-Un progetto è una cartella del tuo computer in cui l'AI lavora: per un cliente, un corso o un tipo di lavoro. Le attività del progetto leggono i file che ci sono e salvano lì quelli nuovi.
+Un progetto collega Tost Work a una cartella del tuo computer, ad esempio per un cliente, un corso o un ambito di lavoro. Le attività di quel progetto leggono i file presenti nella cartella e salvano lì quelli nuovi.
 
-1. **Premi Nuovo progetto**
+1. **Clicca su Nuovo progetto**
 
-   È in alto a destra in **Progetti**. Da qualsiasi punto dell'app puoi premere `shift mod N`.
+   Lo trovi in alto a destra in **Progetti**, oppure premi `shift mod N` da qualsiasi punto dell'app.
 
    [Apri Progetti](app:projects)
 
 2. **Scegli la cartella**
 
-   Premi **Scegli la cartella** e indica una cartella che usi già, per esempio quella di Alpi Logistica. Tost Work non la copia e non la sposta: l'AI lavora proprio su quei file.
+   Clicca su **Scegli cartella** e seleziona una cartella già esistente (per esempio quella di Alpi Logistica). Tost Work non la copia né la sposta: l'AI lavora direttamente su quei file.
 
-3. **Dagli un nome**
+3. **Dai un nome al progetto**
 
-   Tost Work propone il nome della cartella, e puoi cambiarlo. In **A cosa serve? (facoltativo)** puoi scrivere una riga che ti aiuti a riconoscerlo. È per te, e l'AI non la legge: quello che deve sapere lei va nelle [istruzioni del progetto](instructions.md).
+   Tost Work propone il nome della cartella, ma puoi cambiarlo. In **A cosa serve questo progetto? (facoltativo)** puoi scrivere una breve nota per te. L'AI non legge questa descrizione: le regole che deve seguire vanno nelle [istruzioni del progetto](instructions.md).
 
-4. **Premi Crea il progetto**
+4. **Clicca su Crea progetto**
 
-   Da ora il progetto è tra quelli che scegli sotto la casella di **Nuova attività**.
+   Da questo momento il progetto compare nel selettore sotto la casella di **Nuova attività**.
 
-> **Consiglio:** scegli la cartella di un solo lavoro, non tutta la cartella Documenti. L'AI può leggere tutto quello che c'è dentro, e con meno file trova prima quelli giusti.
+> **Consiglio:** scegli la cartella di un singolo ambito di lavoro invece dell'intera cartella Documenti. L'AI può leggere tutto ciò che contiene e una cartella mirata le permette di trovare prima i file giusti.
 
 ## La pagina del progetto {#page}
 
-Premi il progetto per aprirla. Da lì avvii un'attività e rivedi quelle già fatte, e nella colonna a destra ci sono:
+Clicca su un progetto per aprire la sua pagina. Da lì puoi avviare nuove attività e consultare quelle precedenti. La colonna a destra raccoglie:
 
-- **Istruzioni**, quello che l'AI legge all'inizio di ogni attività,
-- **Skill**, per [accendere e spegnere le skill](pickskill.md#project) in questo progetto,
-- **AI per le nuove attività**, per [dargli un'AI sua](models.md#project),
-- **Lavori pianificati**, se usi quella sezione,
-- **Cartella**, con il suo percorso.
+- **Istruzioni**, lette dall'AI all'inizio di ogni attività del progetto,
+- **Skill**, per [attivare o disattivare le skill](pickskill.md#project) in questo progetto,
+- **AI per le nuove attività**, per [scegliere un'AI dedicata](models.md#project) al progetto,
+- **Lavori pianificati**, se quella sezione è attiva,
+- **Cartella**, con il percorso collegato.
 
-## Rinominarlo o toglierlo {#remove}
+## Rinominare, azzerare o rimuovere un progetto {#remove}
 
-Il pulsante con i tre puntini, in alto a destra nella pagina, apre il menu del progetto.
+Clicca sul pulsante con i tre puntini in alto a destra nella pagina del progetto per aprire il menu:
 
-- **Rinomina** cambia il nome in Tost Work, e la cartella tiene il suo.
-- **Azzera il progetto…** cancella le attività del progetto e lascia il resto. Non si può annullare.
-- **Rimuovi da Tost Work…** toglie dall'app il progetto, le sue attività e i suoi lavori pianificati. La cartella e i file restano dove sono.
+- **Rinomina** cambia il nome in Tost Work senza modificare il nome della cartella sul computer.
+- **Azzera progetto…** elimina le attività del progetto da Tost Work lasciando intatti il progetto, le sue istruzioni, i lavori pianificati e i tuoi file. Non si può annullare.
+- **Rimuovi da Tost Work…** rimuove dall'app il progetto, le sue attività e i suoi lavori pianificati. La cartella e tutti i suoi file restano sul tuo computer.
 
 ## Cosa conviene sapere {#limits}
 
-- **Un progetto resta legato alla sua cartella.** Puoi sceglierne un'altra solo se quella di prima [non si trova più](folder.md). Per lavorare in una cartella diversa crea un altro progetto.
-- **Una cartella molto grande** funziona, ma oltre 2 GB Tost Work [non può rimetterla tutta com'era](restore.md#cant).
-- **Una cartella su un servizio cloud o in rete** va bene, ma l'attività può metterci di più a partire.
+- **Un progetto resta legato alla sua cartella.** Puoi sceglierne un'altra solo se quella originale [non si trova più](folder.md). Per lavorare in una cartella diversa crea un altro progetto.
+- **Le cartelle grandi funzionano, con un limite.** Oltre i 2 GB Tost Work [non può fare la copia dell'intera cartella](restore.md#cant) prima di ogni messaggio, ma puoi comunque ripristinare i singoli file sostituiti.
+- **Cartelle su cloud o in rete** funzionano normalmente, ma l'avvio delle attività può richiedere più tempo.
 
 ## Continua con {#next}
 
-- [Dare a un progetto le sue istruzioni](instructions.md)
-- [Dove finiscono i file che l'AI crea](where.md)
+- [Impostare le istruzioni di un progetto](instructions.md)
+- [Dove vengono salvati i file dell'AI](where.md)
 - [Cosa può toccare l'AI sul computer](touch.md)

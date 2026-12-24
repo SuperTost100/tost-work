@@ -1,49 +1,49 @@
 # Report a problem
 
-There are two different reports. If the app doesn't work, write to whoever makes the app. If the AI wrote something it shouldn't have, write to whoever makes the AI.
+There are two separate ways to report an issue. If the app itself misbehaves, report it to Tost Work. If the AI produces harmful or inappropriate content, report it to the AI provider.
 
-## A problem with the app {#app}
+## A problem with Tost Work {#app}
 
 1. **Open Report a problem**
 
-   It's in **Settings**, at the bottom of the list on the left, and in the **Help** menu.
+   You will find it at the bottom of the left-hand list in **Settings**, and in the **Help** menu.
 
-2. **Press Open GitHub**
+2. **Click Open GitHub**
 
-   A form opens in your browser, already filled in with the app's version and your system. You need a GitHub account, which is free.
+   Your browser opens a bug report form prefilled with your app version and operating system. Submitting requires a free GitHub account.
 
-3. **Write what happened**
+3. **Describe what happened**
 
-   Say what you were doing, what you expected and what happened instead. A screenshot helps. Then send the form.
+   Explain what you were doing, what you expected, and what happened instead. Adding a screenshot helps. Then submit the form.
 
-The report is public, so leave out your clients' names, files and data. The form can also carry the events log, which says what happened and when, without your tasks' text or file names.
+Reports are public, so never include client names, files, or private data. The form can also include the event log, which records what happened and when without your task text or file names.
 
-{expert} If **Show technical details and debug** is on, **Export logs** also prepares the detailed logs. They hold the text of your files and requests: check them before you attach them.
+{expert} When **Show technical details and debug logs** is turned on, **Export logs** also gathers detailed logs. Those contain the text of your files and requests, so review them carefully before attaching them.
 
-For an idea or a suggestion use **Send feedback**, which is in **About**. That's public on GitHub too.
+To share an idea or suggestion, use **Send feedback** under **About**. That is also public on GitHub.
 
 ## Something the AI wrote {#result}
 
-This is for a text that is offensive, dangerous or out of place. The report goes to OpenAI or Anthropic, who can correct the model, and nothing reaches Tost Work.
+Use this for content that is offensive, dangerous, or inappropriate. The report goes directly to OpenAI or Anthropic so they can improve their model, and nothing is sent to Tost Work.
 
-1. **Press Report this result**
+1. **Click Report this result**
 
-   It's under the task's panel on the right.
+   You will find it at the bottom of the task's right-hand panel.
 
-2. **Choose what's wrong**
+2. **Choose what is wrong**
 
-   You can add a note.
+   You can add a short note explaining the issue.
 
-3. **Send it**
+3. **Send the report**
 
-   With ChatGPT the report goes from Tost Work, and the conversation is attached only if you tick **Attach the task's conversation**. It may contain your clients' data. With Claude your mail app opens with an email already written, and you send it. With an OpenAI key, their form opens in your browser: write your note again there, and send it.
+   With ChatGPT, Tost Work sends the report directly, and the conversation is attached only if you check **Attach the task conversation** (be aware it may contain client data). With Claude, your mail app opens with a prefilled email for you to send. With an OpenAI API key, OpenAI's form opens in your browser, where you need to re-enter your note and submit it.
 
-## A wrong result {#wrong}
+## A wrong or poor result {#wrong}
 
-A wrong number or a document that came out badly isn't something to report. Tell the AI what to correct, as [Check what the AI did](review.md) explains, or [put the files back as they were](restore.md).
+A calculation mistake or a badly formatted document is not a bug to report. Tell the AI what to fix, as explained in [Check what the AI did](review.md), or [restore your files](restore.md).
 
 ## Read next {#next}
 
-- [A task didn't work](failed.md)
+- [When a task fails](failed.md)
 - [Check what the AI did](review.md)
 - [What is sent to the AI](sent.md)

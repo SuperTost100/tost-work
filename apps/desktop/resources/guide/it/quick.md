@@ -1,54 +1,54 @@
-# Cambiare un solo file con una modifica veloce
+# Modificare un singolo file con Modifica veloce
 
-Una modifica veloce serve quando hai un file solo da sistemare, come una lettera piena di refusi, e non vale la pena di creare un progetto. L'AI lavora su una copia, quindi l'originale resta com'è, a meno che tu non scelga di sostituirlo quando salvi.
+Usa Modifica veloce quando devi sistemare un solo file, ad esempio correggere i refusi di una lettera, senza creare un progetto. L'AI lavora su una copia temporanea, quindi l'originale rimane intatto a meno che tu non scelga di sostituirlo al salvataggio.
 
 1. **Scegli il file**
 
-   Premi `mod O`, oppure nel menu **File** scegli **Modifica veloce di un file…**. Puoi anche aprire **Nuova attività**, scegliere **Nessun progetto** sotto la casella e allegare il file con **+**.
+   Premi `mod O`, oppure scegli **Modifica veloce di un file…** dal menu **File**. In alternativa apri **Nuova attività**, scegli **Nessun progetto** sotto la casella e allega il file con **+**.
 
-   {windows}{linux} La barra dei menu compare quando premi Alt.
+   {windows}{linux} Premi Alt per mostrare la barra dei menu.
 
    [Apri Nuova attività](app:home)
 
-2. **Scrivi cosa cambiare e avvia**
+2. **Descrivi la modifica e avvia**
 
-   Per esempio «correggi i refusi e lascia il resto com'è». Se l'AI ti chiede di sostituire il file, si riferisce alla copia su cui lavora.
+   Scrivi cosa vuoi cambiare (per esempio "correggi i refusi lasciando il resto invariato"). Se l'AI chiede conferma per sostituire il file, si riferisce alla copia temporanea su cui lavora.
 
-3. **Guarda cosa è cambiato**
+3. **Controlla il risultato**
 
-   Nel pannello a destra, **Cosa è cambiato** elenca i file **Modificati** e quelli **Nuovi**, e al centro c'è l'anteprima. Se non va ancora bene, chiedi un'altra modifica nella casella in fondo.
+   Nel pannello a destra, **Modifiche** elenca i file **Modificati** e **Nuovi**, mentre al centro vedi l'anteprima. Se servono altri ritocchi, chiedili nella casella in basso.
 
-4. **Premi Salva una copia**
+4. **Clicca su Salva una copia**
 
-   Scegli la cartella e premi **Salva qui**. Se lì c'è già un file con lo stesso nome, Tost Work ti chiede se vuoi tenerli tutti e due o sostituirlo. Quello sostituito va nel Cestino.
+   Scegli la cartella di destinazione e clicca su **Salva qui**. Se esiste già un file con lo stesso nome, Tost Work ti chiede se tenerli entrambi o sostituirlo; il file sostituito viene spostato nel Cestino.
 
-> **Consiglio:** il risultato resta in una cartella temporanea finché non premi **Salva una copia**. Se ti serve, salvalo prima di passare ad altro.
+> **Consiglio:** il risultato resta in una cartella temporanea finché non clicchi su **Salva una copia**. Salvalo prima di passare ad altro se vuoi conservarlo.
 
-## Se diventa un lavoro più grande {#move}
+## Spostare una modifica veloce in un progetto {#move}
 
-Con **Sposta in un progetto**, in alto, la modifica veloce diventa un'attività del progetto che scegli.
+Clicca su **Sposta in un progetto** in alto se una modifica veloce diventa un lavoro più ampio.
 
 1. **Scegli il progetto**
 
-   Puoi anche crearne uno nuovo da lì.
+   Puoi selezionare un progetto esistente o crearne uno nuovo dallo stesso menu.
 
-2. **Leggi cosa si sposta**
+2. **Verifica cosa viene spostato**
 
-   Una scheda elenca i file che vanno nella cartella del progetto e quelli che restano dove sono. Il tuo originale non si muove. Se nel progetto c'è già un file con lo stesso nome, quello nuovo ne prende un altro.
+   Un riepilogo mostra quali file entreranno nella cartella del progetto e quali resteranno dov'erano. Il tuo file originale non viene spostato. Se nel progetto c'è già un file con lo stesso nome, quello spostato viene rinominato in automatico.
 
-3. **Premi Sposta**
+3. **Clicca su Sposta**
 
-   La conversazione continua lì. Dal messaggio dopo l'AI lavora nella cartella del progetto, con le sue istruzioni e le sue skill.
+   La conversazione prosegue nel progetto e dal messaggio successivo l'AI lavora nella sua cartella con le sue istruzioni e le sue skill.
 
-## Cosa non fa {#limits}
+## Limiti {#limits}
 
-- **Non cambia AI a metà.** Il modello si sceglie prima di avviare. Per cambiarlo dopo, sposta la modifica in un progetto.
-- **Non ha il ripristino di tutta la cartella.** Puoi rimettere com'era un singolo file, e l'AI ha lavorato solo su una copia del tuo originale.
-- **Nessun progetto non è tra le scelte.** La sezione **Modifica veloce** è spenta: si accende in Impostazioni, sotto **Livello e sezioni**.
-- **Sposta in un progetto non si può premere.** Aspetta che l'attività si fermi.
+- **Non puoi cambiare AI a metà.** Il modello si sceglie prima dell'avvio; per cambiarlo in seguito, sposta prima la modifica in un progetto.
+- **Nessun ripristino dell'intera cartella.** Puoi ripristinare singoli file sostituiti, e l'AI ha lavorato solo su una copia del tuo originale (se hai scelto di sostituire l'originale con **Salva una copia**, la versione precedente è nel Cestino).
+- **Nessun progetto non compare tra le scelte.** La sezione **Modifica veloce** è disattivata: riattivala in **Livello e sezioni** nelle Impostazioni.
+- **Sposta in un progetto non è cliccabile.** Attendi che l'attività si fermi.
 
 ## Continua con {#next}
 
 - [Creare un progetto da una cartella](project.md)
-- [Rimettere un file com'era](restore.md)
+- [Ripristinare un file o una cartella](restore.md)
 - [Quando l'AI chiede di sostituire o eliminare un file](approve.md)

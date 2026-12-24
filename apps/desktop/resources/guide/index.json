@@ -3,7 +3,7 @@
     {
       "id": "start",
       "name": {
-        "it": "Cominciare",
+        "it": "Per iniziare",
         "en": "Getting started"
       },
       "articles": [
@@ -22,33 +22,33 @@
           "id": "connect",
           "title": {
             "it": "Collegare ChatGPT, Claude o la chiave del corso",
-            "en": "Connect ChatGPT, Claude or your course key"
+            "en": "Connect ChatGPT, Claude, or a course key"
           },
           "find": {
             "it": "account accesso accedere abbonamento chiave api login",
-            "en": "account sign in login subscription api key"
+            "en": "account sign in login subscription api key course"
           }
         },
         {
           "id": "window",
           "title": {
-            "it": "Cosa c'è nella finestra",
-            "en": "What's in the window"
+            "it": "Come è fatta la finestra",
+            "en": "The Tost Work window"
           },
           "find": {
-            "it": "barra laterale sezioni schermata pannello conversazione riassunta riassunto",
-            "en": "sidebar sections screen panel layout conversation summarised summary"
+            "it": "cosa c'è nella finestra barra laterale sezioni schermata pannello conversazione riassunta riassunto",
+            "en": "what's in the window sidebar sections screen panel layout conversation summarised summary"
           }
         },
         {
           "id": "research",
           "title": {
-            "it": "Far fare una ricerca approfondita",
-            "en": "Have the AI do deep research"
+            "it": "Avviare una ricerca approfondita",
+            "en": "Run deep research"
           },
           "find": {
-            "it": "ricerca approfondita cercare web internet fonti report confronto piano",
-            "en": "deep research search web internet sources report compare plan"
+            "it": "far fare ricerca approfondita cercare web internet fonti report confronto piano",
+            "en": "have the ai do deep research run search web internet sources report compare plan"
           }
         }
       ]
@@ -64,55 +64,55 @@
           "id": "project",
           "title": {
             "it": "Creare un progetto da una cartella",
-            "en": "Make a project from a folder"
+            "en": "Create a project from a folder"
           },
           "find": {
-            "it": "progetto cartella nuovo cliente eliminare togliere cancellare",
-            "en": "project folder new client delete remove"
+            "it": "progetto cartella nuovo cliente eliminare togliere rimuovere cancellare",
+            "en": "make create project folder new client delete remove"
           }
         },
         {
           "id": "where",
           "title": {
-            "it": "Dove finiscono i file che l'AI crea",
-            "en": "Where the files the AI makes go"
+            "it": "Dove vengono salvati i file dell'AI",
+            "en": "Where the AI saves files"
           },
           "find": {
-            "it": "salvare salvati trovare cartella aprire mostra",
-            "en": "save saved find folder open show"
+            "it": "dove finiscono i file che l'ai crea salvare salvati trovare cartella aprire mostra",
+            "en": "where the files the ai makes go save saved find folder open show"
           }
         },
         {
           "id": "typing",
           "title": {
-            "it": "Indicare file e skill mentre scrivi",
-            "en": "Point to files and skills as you type"
+            "it": "Richiamare file e skill con @ e /",
+            "en": "Reference files and skills with @ and /"
           },
           "find": {
-            "it": "chiocciola barra @ / indicare file skill elenco scorciatoia",
-            "en": "at sign slash @ / point mention file skill list shortcut"
+            "it": "indicare mentre scrivi chiocciola barra @ / richiamare file skill elenco scorciatoia",
+            "en": "point to files and skills as you type reference at sign slash @ / mention file skill list shortcut"
           }
         },
         {
           "id": "quick",
           "title": {
-            "it": "Cambiare un solo file con una modifica veloce",
-            "en": "Change one file with a quick edit"
+            "it": "Modificare un singolo file con Modifica veloce",
+            "en": "Edit a single file with Quick edit"
           },
           "find": {
-            "it": "modifica veloce correggere refusi copia originale",
-            "en": "quick edit fix typos copy original"
+            "it": "cambiare un solo file modifica veloce correggere refusi copia originale",
+            "en": "change one file edit single quick edit fix typos copy original"
           }
         },
         {
           "id": "instructions",
           "title": {
-            "it": "Dare a un progetto le sue istruzioni",
-            "en": "Give a project its instructions"
+            "it": "Impostare le istruzioni di un progetto",
+            "en": "Set instructions for a project"
           },
           "find": {
-            "it": "istruzioni progetto regole tono lingua",
-            "en": "instructions project rules tone language"
+            "it": "dare istruzioni progetto regole tono lingua",
+            "en": "give set instructions project rules tone language"
           }
         }
       ]
@@ -120,7 +120,7 @@
     {
       "id": "check",
       "name": {
-        "it": "Controllare e rimettere a posto",
+        "it": "Controllare e ripristinare",
         "en": "Checking and restoring"
       },
       "articles": [
@@ -131,19 +131,19 @@
             "en": "Check what the AI did"
           },
           "find": {
-            "it": "controllare verificare confronto richiesta deciso da solo errori",
+            "it": "controllare verificare confronto richiesta deciso da solo scelte errori",
             "en": "check verify review brief decided mistakes"
           }
         },
         {
           "id": "restore",
           "title": {
-            "it": "Rimettere un file com'era",
-            "en": "Put a file back as it was"
+            "it": "Ripristinare un file o una cartella",
+            "en": "Restore a file or folder"
           },
           "find": {
-            "it": "ripristinare ripristina ripristino annullare annulla tornare indietro versione precedente recuperare sbagliato rovinato sovrascritto sostituito cartella cestino",
-            "en": "restore undo revert go back earlier previous version recover wrong overwritten replaced folder trash bin"
+            "it": "rimettere un file com'era rimettere a posto ripristinare ripristina ripristino annullare annulla tornare indietro versione precedente recuperare sbagliato rovinato sovrascritto sostituito cartella cestino",
+            "en": "put a file back as it was restore undo revert go back earlier previous version recover wrong overwritten replaced folder trash bin"
           }
         },
         {
@@ -160,12 +160,12 @@
         {
           "id": "board",
           "title": {
-            "it": "Vedere tutte le attività nella Bacheca",
-            "en": "See every task on the Board"
+            "it": "Seguire tutte le attività nella Bacheca",
+            "en": "Track all tasks on the Board"
           },
           "find": {
-            "it": "bacheca elenco colonne stato bozze",
-            "en": "board list columns status drafts"
+            "it": "vedere tutte le attività bacheca elenco colonne stato bozze",
+            "en": "see every task track board list columns status drafts"
           },
           "section": "board"
         }
@@ -182,18 +182,18 @@
           "id": "skill",
           "title": {
             "it": "Creare una skill",
-            "en": "Make a skill"
+            "en": "Create a skill"
           },
           "find": {
-            "it": "skill creare nuova scrivere regole istruzioni modello ripetere sempre uguale insegnare",
-            "en": "skill make create new write rules instructions template repeat same teach"
+            "it": "skill creare nuova scrivere generare regole istruzioni modello ripetere sempre uguale insegnare",
+            "en": "skill make create new write generate rules instructions template repeat same teach"
           }
         },
         {
           "id": "trial",
           "title": {
             "it": "Provare una skill",
-            "en": "Try a skill"
+            "en": "Test a skill"
           },
           "find": {
             "it": "prova provare test skill copie",
@@ -204,22 +204,22 @@
           "id": "pickskill",
           "title": {
             "it": "Scegliere la skill per un'attività",
-            "en": "Choose the skill for a task"
+            "en": "Choose a skill for a task"
           },
           "find": {
-            "it": "scegliere skill automatica attività",
+            "it": "scegliere skill automatica attività attiva disattiva accendere spegnere",
             "en": "choose pick skill automatic task"
           }
         },
         {
           "id": "import",
           "title": {
-            "it": "Importare una skill",
-            "en": "Import a skill"
+            "it": "Importare ed esportare una skill",
+            "en": "Import and export a skill"
           },
           "find": {
-            "it": "importare zip cartella skill.md condividere",
-            "en": "import zip folder skill.md share"
+            "it": "importare esportare zip cartella skill.md condividere",
+            "en": "import export zip folder skill.md share"
           }
         }
       ]
@@ -234,12 +234,12 @@
         {
           "id": "jobs",
           "title": {
-            "it": "Far partire un lavoro da solo",
-            "en": "Have a job start by itself"
+            "it": "Pianificare un lavoro automatico",
+            "en": "Schedule a recurring job"
           },
           "find": {
-            "it": "lavoro pianificato pianificare orario ogni giorno settimana mese automatico ripetere programmare",
-            "en": "job schedule scheduled time every day week month automatic repeat recurring"
+            "it": "far partire un lavoro da solo lavoro pianificato pianificare orario ogni giorno settimana mese automatico ripetere programmare",
+            "en": "have a job start by itself job schedule scheduled time every day week month automatic repeat recurring"
           },
           "section": "jobs"
         },
@@ -247,11 +247,11 @@
           "id": "missed",
           "title": {
             "it": "Se il computer è spento all'ora di un lavoro",
-            "en": "If the computer is off at a job's time"
+            "en": "If the computer is off when a job is due"
           },
           "find": {
-            "it": "spento saltato riaccensione orario",
-            "en": "off skipped missed back on time"
+            "it": "spento saltato saltando riaccensione orario",
+            "en": "off skipped skipping missed back on time due"
           },
           "section": "jobs"
         }
@@ -268,11 +268,11 @@
           "id": "models",
           "title": {
             "it": "Veloce, Equilibrato o Approfondito",
-            "en": "Fast, Balanced or Thorough"
+            "en": "Fast, Balanced, or Thorough"
           },
           "find": {
-            "it": "modello ai veloce equilibrato approfondito ragionamento",
-            "en": "model ai fast balanced thorough reasoning"
+            "it": "modello ai veloce equilibrato approfondito ragionamento profili",
+            "en": "model ai fast balanced thorough reasoning presets"
           }
         },
         {
@@ -290,11 +290,11 @@
           "id": "switch",
           "title": {
             "it": "Cambiare AI a metà di un'attività",
-            "en": "Change AI in the middle of a task"
+            "en": "Switch AI during a task"
           },
           "find": {
             "it": "cambiare modello chatgpt claude attività",
-            "en": "change switch model chatgpt claude task"
+            "en": "change ai in the middle of a task switch model chatgpt claude task"
           }
         }
       ]
@@ -324,8 +324,8 @@
             "en": "What the AI can touch on your computer"
           },
           "find": {
-            "it": "sicurezza cartella permessi file eliminare fuori",
-            "en": "safety security folder permissions files delete outside"
+            "it": "sicurezza cartella permessi file eliminare fuori sandbox",
+            "en": "safety security folder permissions files delete outside sandbox"
           }
         }
       ]
@@ -340,23 +340,23 @@
         {
           "id": "failed",
           "title": {
-            "it": "Un'attività non è riuscita",
-            "en": "A task didn't work"
+            "it": "Quando un'attività non riesce",
+            "en": "When a task fails"
           },
           "find": {
-            "it": "errore non riuscita fallita internet connessione accesso scaduto conversazione troppo lunga",
-            "en": "error failed didn't work internet connection sign-in expired conversation too long"
+            "it": "un'attività non è riuscita errore non riuscita fallita fermata interrotta internet connessione accesso scaduto conversazione troppo lunga",
+            "en": "a task didn't work error failed stopped internet connection sign-in expired conversation too long"
           }
         },
         {
           "id": "folder",
           "title": {
-            "it": "La cartella di un progetto non si trova più",
-            "en": "A project's folder is missing"
+            "it": "Quando manca la cartella di un progetto",
+            "en": "When a project folder is missing"
           },
           "find": {
-            "it": "cartella non trovata spostata rinominata disco",
-            "en": "folder missing not found moved renamed disk drive"
+            "it": "la cartella di un progetto non si trova più cartella non trovata spostata rinominata disco",
+            "en": "a project's folder is missing folder missing not found moved renamed disk drive"
           }
         },
         {

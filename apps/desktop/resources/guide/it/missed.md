@@ -1,46 +1,46 @@
 # Se il computer è spento all'ora di un lavoro
 
-Un lavoro pianificato parte solo se il computer è acceso e Tost Work è aperto, anche senza finestra. Se a quell'ora il computer era spento o in sospensione, o Tost Work era chiuso, decidi tu cosa succede dopo.
+Un lavoro pianificato parte solo se il computer è acceso e Tost Work è aperto (anche con la finestra chiusa). Se il computer era spento o in sospensione, oppure Tost Work era chiuso, si applica la regola scelta per le esecuzioni mancate.
 
-## Le due possibilità {#choice}
+## Le due opzioni {#choice}
 
-- **Esegui alla riaccensione**: il lavoro parte appena il computer e Tost Work sono di nuovo attivi. Se nel frattempo ha saltato più volte, parte una volta sola.
-- **Aspetta la volta dopo**: quella volta non parte. In **Ultima esecuzione** c'è scritto **saltato, computer spento**. Se non sono passati più di cinque minuti, il lavoro parte lo stesso.
+- **Esegui alla riaccensione**: avvia il lavoro appena il computer e Tost Work tornano attivi. Se sono saltate più esecuzioni, il lavoro parte una sola volta.
+- **Aspetta la volta successiva**: salta quell'esecuzione e in **Ultima esecuzione** mostra **saltato (computer spento)**. Se non sono passati più di cinque minuti dall'orario previsto, il lavoro parte comunque.
 
-Quando crei un lavoro è scelta **Esegui alla riaccensione**. Per cambiarla:
+Per i nuovi lavori l'opzione predefinita è **Esegui alla riaccensione**. Per cambiarla:
 
 1. **Apri il lavoro**
 
-   Premilo in **Lavori pianificati**.
+   Cliccalo in **Lavori pianificati**.
 
    [Apri Lavori pianificati](app:jobs)
 
-2. **Vai al passo Quando**
+2. **Vai al passaggio Quando**
 
-   Scegli in **Se il computer è spento**.
+   Scegli l'opzione sotto **Se il computer è spento**.
 
-3. **Premi Salva**
+3. **Clicca su Salva**
 
-   Vale dalla prossima volta.
+   La modifica vale dalla prossima esecuzione prevista.
 
-## Farlo partire in orario {#ontime}
+## Assicurarti che i lavori partano in orario {#ontime}
 
-- Scegli un'ora in cui di solito il computer è acceso.
-- In **Notifiche e avvio** accendi **Apri Tost Work quando accedi al computer**.
-- {mac} Lascia accesa **Resta nella barra dei menu quando chiudi la finestra**.
-- {windows}{linux} Lascia accesa **Resta nell'area di notifica quando chiudi la finestra**.
+- Scegli orari in cui il computer è solitamente acceso.
+- In **Notifiche e avvio**, attiva **Apri Tost Work all'accesso**.
+- {mac} Mantieni attiva **Resta nella barra dei menu alla chiusura della finestra**.
+- {windows}{linux} Mantieni attiva **Resta nell'area di notifica alla chiusura della finestra**.
 
 [Apri Notifiche e avvio](app:settings-notify)
 
-## Se è stato saltato per un altro motivo {#other}
+## Altri motivi per cui un'esecuzione è saltata {#other}
 
-- **saltato, aspettava te**: l'esecuzione precedente era ancora in corso o aspettava una tua risposta. Aprila: se ti chiede qualcosa rispondi, e se sta lavorando lasciala finire. Il lavoro riparte dalla volta dopo.
-- **non partito**: non è riuscito a iniziare, per esempio perché nessuna AI è collegata. Passa il puntatore sopra per leggere il motivo.
-- **Salta** e una data, sotto **Prossima esecuzione**: hai premuto **Salta una volta**, e quell'esecuzione resta fuori.
+- **saltato (esecuzione precedente in attesa)**: l'esecuzione precedente era ancora in corso o aspettava una tua risposta. Aprila per rispondere o lasciarla finire; il lavoro riprenderà all'orario successivo.
+- **avvio non riuscito**: il lavoro non è riuscito a partire (ad esempio perché non c'è nessuna AI collegata). Passa il puntatore sullo stato per leggere il motivo.
+- **Salta** seguito da una data sotto **Prossima esecuzione**: hai cliccato su **Salta una volta** per quell'esecuzione.
 
-Per recuperarlo subito apri il lavoro, vai al passo **Prova** e premi **Salva ed esegui ora**.
+Per recuperare subito un'esecuzione mancata, apri il lavoro, vai al passaggio **Prova** e clicca su **Salva ed esegui ora**.
 
 ## Continua con {#next}
 
-- [Far partire un lavoro da solo](jobs.md)
-- [Un'attività non è riuscita](failed.md)
+- [Pianificare un lavoro automatico](jobs.md)
+- [Quando un'attività non riesce](failed.md)
