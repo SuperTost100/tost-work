@@ -174,7 +174,8 @@ const en = {
   "credits.sub": "Tost Work is built with open-source software. Below are the components included and their licences.",
   "credits.assets": "Fonts and icons",
   "credits.packages": "Libraries",
-  "credits.packages.d": "The main libraries Tost Work uses. Each depends on additional packages with their own licences.",
+  "credits.packages.d":
+    "The main libraries Tost Work uses. Each depends on additional packages with their own licences.",
   "credits.texts": "Licence texts",
   "credits.texts.d":
     "Full licences for every library, font, and icon set in the app, plus where to find those for Electron, Chromium, and OfficeCLI. Opens as a text file.",
@@ -208,7 +209,7 @@ const en = {
   "settings.notify.done": "Finished",
   "settings.notify.off": "Off",
   "settings.notify.quiet": "Silent",
-  "settings.notify.normal": "Standard",
+  "settings.notify.normal": "Normal",
   "settings.notify.quiet.d": "Silent notifications appear without sound.",
   "versions.title": "Previous file versions",
   "versions.space": "Space used",
@@ -238,7 +239,8 @@ const en = {
   "versions.note":
     'These are the backups used by "Restore" in a task. Tost Work cleans up at startup and once a day, and never removes versions from a task that is working, waiting for you, or waiting to be checked.',
   "versions.card.title": "Remove previous file versions?",
-  "versions.card.lede": 'Frees {size}. You will no longer be able to use "Restore" in the tasks these versions belong to.',
+  "versions.card.lede":
+    'Frees {size}. You will no longer be able to use "Restore" in the tasks these versions belong to.',
   "versions.card.goes": "Will be removed",
   "versions.card.stays": "Will stay",
   "versions.card.one": "1 previous version",
@@ -440,7 +442,6 @@ const en = {
   "project.aiBack": "Back to choices",
   "project.aiGone": "Unavailable right now: new tasks will use {choice}",
   "project.chooseFolder": "Choose folder",
-  "project.open": "Open",
   "project.edit": "Edit",
   "dialog.newProject": "New project",
   "dialog.name": "Name",
@@ -563,7 +564,6 @@ const en = {
   "jobs.delete": "Delete job",
   "jobs.deleteConfirm": "Delete this job?",
   "jobs.deleteDetail": "Tasks it already ran will be kept.",
-  "jobs.runNow": "Run now",
   "jobs.missingFields": "Enter a name and describe what the job should do.",
   "jobs.noDays": "Select at least one day.",
   "task.made": "Created by this task",
@@ -629,7 +629,6 @@ const en = {
   "summary.auto": "Conversation summarised to continue",
   "summary.manual": "Conversation summarised at your request",
   "summary.nth": "Conversation summarised ({nth} time)",
-  "summary.fromTo": "from {before} to {after} tokens",
   "summary.fromAbout": "from {before} to about {after} tokens",
   "summary.from": "was {before} tokens",
   "summary.why":
@@ -655,7 +654,6 @@ const en = {
   "summary.notes.sub": "If the AI needs a detail again, it reopens the file",
   "summary.forgot": "If the AI seems to have missed an earlier detail, repeat it in your next message.",
   "summary.before": "before {n} tokens",
-  "summary.after": "after {n}",
   "summary.afterAbout": "after about {n}",
   "summary.afterMessages": "after {n} (messages only)",
   "summary.byItself": "automatic",
@@ -758,7 +756,8 @@ const en = {
   "updates.failed.rateLimited": "GitHub has received too many update checks from your network. Try again in an hour.",
   "updates.failed.missingFiles": "The new version is not ready to download yet. Try again later or get it from GitHub.",
   "updates.failed.download": "Could not download the update. Check your internet connection and try again.",
-  "updates.failed.install": "Could not install the update. Download the new version from GitHub and install it manually.",
+  "updates.failed.install":
+    "Could not install the update. Download the new version from GitHub and install it manually.",
   "updates.unavailable.store": "Installed from the Microsoft Store, which handles updates automatically.",
   "updates.unavailable.notPackaged": "Running from source code, so automatic updates are disabled.",
   "updates.unavailable.notAppImage": "Only the AppImage updates automatically. Download new versions from GitHub.",
@@ -912,8 +911,7 @@ const en = {
   "folder.file.trash": "In the {trash}",
   "folder.file.deleted": "Deleted by the AI",
   "folder.note": "Folder restored to its state {when}. File changes from that reply have been undone.",
-  "folder.notePartly":
-    "Folder partially restored to its state {when}. These files were left as they were: {files}.",
+  "folder.notePartly": "Folder partially restored to its state {when}. These files were left as they were: {files}.",
   "folder.card.title": "Restore folder to {when}?",
   "folder.card.lede":
     "Reverts the AI's file changes from after your last message. The conversation stays, and you can undo this restore afterwards.",
@@ -975,7 +973,8 @@ const en = {
   "setup.ai.title": "Connect an AI",
   "setup.ai.sub": "You can change this later.",
   "setup.ai.lede": "Tost Work connects to an AI account you already have. Choose how to connect.",
-  "setup.ai.sends": "Running a task sends your request and the files it reads to your connected provider (OpenAI or Anthropic).",
+  "setup.ai.sends":
+    "Running a task sends your request and the files it reads to your connected provider (OpenAI or Anthropic).",
   "ai.chatgpt": "ChatGPT subscription",
   "ai.chatgpt.short": "ChatGPT",
   "ai.chatgpt.d": "Plus or Pro. Runs through Codex and opens the sign-in page in your browser.",
@@ -992,7 +991,6 @@ const en = {
   "ai.key.untilClosed": "{key} (kept only until Tost Work closes because this computer has no secure key storage)",
   "ai.key.removeLabel": "Remove course key",
   "ai.key.invalid": "Not a valid OpenAI or Anthropic API key. Keys start with sk-.",
-  "ai.later": "Coming in a future version",
   "ai.signIn": "Sign in",
   "ai.signInTo": "Sign in to {name}",
   "ai.signOutOf": "Sign out of {name}",
@@ -1108,7 +1106,8 @@ const en = {
   "fromTask.marked.one.answers": "The highlighted line comes from your answer: click the mark to view the question.",
   "fromTask.marked.many.messages":
     "The {n} highlighted lines come from your feedback: click a mark to view the message.",
-  "fromTask.marked.many.answers": "The {n} highlighted lines come from your answers: click a mark to view the question.",
+  "fromTask.marked.many.answers":
+    "The {n} highlighted lines come from your answers: click a mark to view the question.",
   "fromTask.marked.many.both":
     "The {n} highlighted lines come from your feedback and answers: click a mark to view the source.",
   "fromTask.noMarks":
@@ -1127,7 +1126,6 @@ const en = {
     "It covers the same kind of work. You can add the new rules to it instead of keeping two nearly identical skills.",
   "fromTask.update": 'Update "{name}"',
   "fromTask.keepNew": "Keep as a new skill",
-  "fromTask.updateFailed": "Could not update the skill. {reason}",
   "fromTask.nothingNew": '"{name}" already covers these rules, so nothing needs to be added.',
   "fromTask.pending":
     "This skill already has proposed changes from another task. Save or discard them before trying again.",
@@ -1194,7 +1192,8 @@ const en = {
   "trial.title": "Test skill",
   "trial.close": "Close test",
   "trial.lead": "The AI runs using the skill currently on screen, even if you have not saved it yet.",
-  "trial.noQuestions": "During a test the AI does not ask questions: it makes its own choices and lists them afterwards.",
+  "trial.noQuestions":
+    "During a test the AI does not ask questions: it makes its own choices and lists them afterwards.",
   "trial.files": "Sample files (optional)",
   "trial.pick": "Choose files…",
   "trial.addFile": "Add file",
@@ -1275,8 +1274,7 @@ const en = {
   "move.button": "Move to project",
   "move.later": "Available once the task stops",
   "move.ask": "Move this task to {project}?",
-  "move.lede":
-    "This task becomes part of the project and will use its folder, instructions, and skills from now on.",
+  "move.lede": "This task becomes part of the project and will use its folder, instructions, and skills from now on.",
   "move.goes": "Will move into the project folder",
   "move.edited": "{file} (edited by the AI)",
   "move.editedAs": '{file} (edited by the AI), saved as "{name}" because a file with that name already exists',
@@ -1454,7 +1452,7 @@ const en = {
   "research.files.sub": "Reads them without modifying anything",
   "research.depth": "Depth",
   "research.depth.quick": "Quick",
-  "research.depth.normal": "Standard",
+  "research.depth.normal": "Normal",
   "research.depth.thorough": "Thorough",
   "research.depth.max": "Up to {n} sources.",
   "research.use.range": "Typically uses {low} to {high}% of your {ai} plan's {hours}-hour limit.",
@@ -1463,7 +1461,7 @@ const en = {
   "research.use.key": "Uses credit from your course API key and can consume a large amount.",
   "research.use.now": "Used so far: {n}%",
   "research.use.nowWeek": "Used this week: {n}%",
-  "research.use.this": "Estimated for this research: {low}–{high}%",
+  "research.use.this": "Estimated for this research: {low} to {high}%",
   "research.use.resets": "Resets {when}",
   "research.use.running": "{hours}-hour limit: {n}% (started at {before}%)",
   "research.use.runningWeek": "Weekly limit: {n}% (started at {before}%)",
@@ -1549,9 +1547,9 @@ const en = {
   "research.limit.other": "Continue now with {ai}",
   "research.limit.otherSub": "{ai} picks up from the collected sources without re-reading them.",
   "research.offline.title": "No internet connection",
-  "research.offline.text": "Research has been paused since {time}. It will resume automatically once you are back online.",
-  "research.offline.wait":
-    "Research has been paused since {time}. After several retries, it is now waiting for you.",
+  "research.offline.text":
+    "Research has been paused since {time}. It will resume automatically once you are back online.",
+  "research.offline.wait": "Research has been paused since {time}. After several retries, it is now waiting for you.",
   "research.retry": "Retry now",
   "research.giveUp": "Stop",
   "research.nothing.title": "No sources found",
@@ -1617,8 +1615,7 @@ const en = {
     'Claude cannot work in this folder yet because it contains Claude Code settings that would alter Tost Work\'s safety checks. Found in:\n\n{files}\n\nClaude Code {min} or newer ignores those settings during Tost Work tasks, and you have {version}. Click "Update" in Settings > AI accounts, or move or delete those files, then send the task again.',
   "error.claudeFolderSettingsNoVersion":
     'Claude cannot work in this folder yet because it contains Claude Code settings that would alter Tost Work\'s safety checks. Found in:\n\n{files}\n\nClaude Code {min} or newer ignores those settings during Tost Work tasks, and the installed version is older or could not be read. Click "Update" in Settings > AI accounts, or move or delete those files, then send the task again.',
-  "error.cliUpdating":
-    "{cli} is updating. Send the task again once the update finishes in Settings > AI accounts.",
+  "error.cliUpdating": "{cli} is updating. Send the task again once the update finishes in Settings > AI accounts.",
   "sandbox.missing.bwrap": "bubblewrap is not installed",
   "sandbox.missing.socat": "socat is not installed",
   "sandbox.missing.userns": "the system does not allow bubblewrap to create user namespaces",
@@ -1780,7 +1777,8 @@ const it: Record<MessageKey, string> = {
     "Apre il modulo di segnalazione su GitHub con questi dati già compilati. Descrivi cos'è successo e, se puoi, come riprodurre il problema.",
   "report.version": "Versione",
   "report.system": "Sistema",
-  "report.public": "Serve un account GitHub gratuito. La segnalazione è pubblica, quindi non inserire dati dei clienti.",
+  "report.public":
+    "Serve un account GitHub gratuito. La segnalazione è pubblica, quindi non inserire dati dei clienti.",
   "report.events":
     "Il modulo include anche il registro eventi di questa versione (cosa è successo e quando), senza i testi delle attività né i nomi dei file.",
   "report.logsTitle": "I log dettagliati sono attivi",
@@ -1836,10 +1834,12 @@ const it: Record<MessageKey, string> = {
   "credits.title": "Crediti e licenze",
   "legal.terms": "Termini d'uso",
   "legal.privacy": "Informativa privacy",
-  "credits.sub": "Tost Work è costruito con software open source. Qui trovi i componenti inclusi e le rispettive licenze.",
+  "credits.sub":
+    "Tost Work è costruito con software open source. Qui trovi i componenti inclusi e le rispettive licenze.",
   "credits.assets": "Font e icone",
   "credits.packages": "Librerie",
-  "credits.packages.d": "Le librerie principali usate da Tost Work. Ognuna dipende da altri pacchetti con le proprie licenze.",
+  "credits.packages.d":
+    "Le librerie principali usate da Tost Work. Ognuna dipende da altri pacchetti con le proprie licenze.",
   "credits.texts": "Testi delle licenze",
   "credits.texts.d":
     "La licenza completa di ogni libreria, font e set di icone inclusi nell'app, più dove trovare quelle di Electron, Chromium e OfficeCLI. Si apre come file di testo.",
@@ -1872,9 +1872,9 @@ const it: Record<MessageKey, string> = {
   "settings.notify.needsYou": "Tocca a te",
   "settings.notify.failed": "Errore",
   "settings.notify.done": "Finita",
-  "settings.notify.off": "Disattivate",
-  "settings.notify.quiet": "Silenziose",
-  "settings.notify.normal": "Standard",
+  "settings.notify.off": "Nessuna",
+  "settings.notify.quiet": "Silenziosa",
+  "settings.notify.normal": "Normale",
   "settings.notify.quiet.d": "Le notifiche silenziose compaiono senza suono.",
   "versions.title": "Versioni precedenti dei file",
   "versions.space": "Spazio occupato",
@@ -2106,7 +2106,6 @@ const it: Record<MessageKey, string> = {
   "project.aiBack": "Torna alle scelte",
   "project.aiGone": "Non disponibile ora: le nuove attività useranno {choice}",
   "project.chooseFolder": "Scegli cartella",
-  "project.open": "Apri",
   "project.edit": "Modifica",
   "dialog.newProject": "Nuovo progetto",
   "dialog.name": "Nome",
@@ -2167,7 +2166,8 @@ const it: Record<MessageKey, string> = {
   "projectSkills.new": "Nuova skill solo per questo progetto",
   "projectSkills.use": "{title}: usa in questo progetto",
   "projectSkills.none": "Non hai ancora skill personalizzate. Puoi crearne una nella sezione Skill.",
-  "projectSkills.later": "Le modifiche valgono dal prossimo messaggio, sia nelle attività nuove sia in quelle già avviate.",
+  "projectSkills.later":
+    "Le modifiche valgono dal prossimo messaggio, sia nelle attività nuove sia in quelle già avviate.",
   "projectSkills.done": "Fine",
   "jobs.empty": "Nessun lavoro pianificato",
   "jobs.emptyBody":
@@ -2229,7 +2229,6 @@ const it: Record<MessageKey, string> = {
   "jobs.delete": "Elimina lavoro",
   "jobs.deleteConfirm": "Eliminare questo lavoro pianificato?",
   "jobs.deleteDetail": "Le attività già eseguite verranno conservate.",
-  "jobs.runNow": "Esegui ora",
   "jobs.missingFields": "Inserisci un nome e descrivi cosa deve fare il lavoro.",
   "jobs.noDays": "Seleziona almeno un giorno.",
   "task.made": "Creati da questa attività",
@@ -2295,7 +2294,6 @@ const it: Record<MessageKey, string> = {
   "summary.auto": "Conversazione riassunta per continuare",
   "summary.manual": "Conversazione riassunta su tua richiesta",
   "summary.nth": "Conversazione riassunta ({nth} volta)",
-  "summary.fromTo": "da {before} a {after} token",
   "summary.fromAbout": "da {before} a circa {after} token",
   "summary.from": "era di {before} token",
   "summary.why":
@@ -2321,7 +2319,6 @@ const it: Record<MessageKey, string> = {
   "summary.notes.sub": "Se all'AI serve di nuovo un dettaglio, riapre il file",
   "summary.forgot": "Se l'AI sembra aver perso un dettaglio che avevi indicato, ripetilo nel prossimo messaggio.",
   "summary.before": "prima {n} token",
-  "summary.after": "dopo {n}",
   "summary.afterAbout": "dopo circa {n}",
   "summary.afterMessages": "dopo {n} (solo messaggi)",
   "summary.byItself": "automatico",
@@ -2348,15 +2345,17 @@ const it: Record<MessageKey, string> = {
   "summary.doing": "Riassunto della conversazione in corso",
   "summary.nothing": "Ancora troppo breve per essere riassunta",
   "summary.continues":
-    'Continua da "{title}": l\'AI riceve anche una sintesi di quella conversazione e l\'elenco dei suoi file.',
+    "Continua da \"{title}\": l'AI riceve anche una sintesi di quella conversazione e l'elenco dei suoi file.",
   "task.full": "La conversazione è diventata troppo lunga anche dopo il riassunto, quindi l'AI si è fermata.",
-  "task.fullFirst": "La conversazione è diventata troppo lunga e non è stato possibile riassumerla, quindi l'AI si è fermata.",
+  "task.fullFirst":
+    "La conversazione è diventata troppo lunga e non è stato possibile riassumerla, quindi l'AI si è fermata.",
   "task.fullWhy":
     "Il lavoro svolto finora è al sicuro. Succede di solito quando un singolo file è abbastanza grande da riempire da solo la memoria dell'AI.",
   "error.cantSummarise": "Al momento questa conversazione non può essere riassunta.",
   "error.summaryFull":
     "La conversazione è troppo lunga per essere riassunta. Puoi continuare in una nuova attività, che eredita la richiesta, i file creati finora e una sintesi di questa conversazione.",
-  "error.summaryFailed": "L'AI non è riuscita a riassumere la conversazione, che resta invariata. Riprova tra un momento.",
+  "error.summaryFailed":
+    "L'AI non è riuscita a riassumere la conversazione, che resta invariata. Riprova tra un momento.",
   "suggestion.how": "Come funziona",
   "suggestion.close": "Non suggerire più",
   "suggestion.closeName": "Non suggerire più {section}",
@@ -2421,14 +2420,16 @@ const it: Record<MessageKey, string> = {
   "updates.progress": "Avanzamento download",
   "updates.failed.offline": "Tost Work non è connesso a internet. Controlla la connessione e riprova.",
   "updates.failed.network": "Impossibile raggiungere GitHub per controllare gli aggiornamenti. Riprova più tardi.",
-  "updates.failed.rateLimited": "GitHub ha ricevuto troppe richieste di aggiornamento dalla tua rete. Riprova tra un'ora.",
+  "updates.failed.rateLimited":
+    "GitHub ha ricevuto troppe richieste di aggiornamento dalla tua rete. Riprova tra un'ora.",
   "updates.failed.missingFiles":
     "La nuova versione non è ancora pronta per il download. Riprova più tardi o scaricala da GitHub.",
   "updates.failed.download": "Impossibile scaricare l'aggiornamento. Controlla la connessione e riprova.",
   "updates.failed.install":
     "Impossibile installare l'aggiornamento. Scarica la nuova versione da GitHub e installala manualmente.",
   "updates.unavailable.store": "Installata dal Microsoft Store, che gestisce gli aggiornamenti in automatico.",
-  "updates.unavailable.notPackaged": "Avviata dal codice sorgente, quindi gli aggiornamenti automatici sono disattivati.",
+  "updates.unavailable.notPackaged":
+    "Avviata dal codice sorgente, quindi gli aggiornamenti automatici sono disattivati.",
   "updates.unavailable.notAppImage": "Solo l'AppImage si aggiorna in automatico. Scarica le nuove versioni da GitHub.",
   "updates.unavailable.apt":
     "Installata dal repository apt di Tost Work, quindi le nuove versioni arrivano con gli aggiornamenti di sistema.",
@@ -2442,7 +2443,8 @@ const it: Record<MessageKey, string> = {
   "reset.project.d": "Apri la pagina del progetto e usa il menu ⋯. Verranno rimosse solo le attività di quel progetto.",
   "reset.project.button": "Vai a Progetti",
   "reset.app.ask": "Azzerare Tost Work?",
-  "reset.app.lede": "Riporta l'app allo stato di prima installazione e riavvia la configurazione. Non si può annullare.",
+  "reset.app.lede":
+    "Riporta l'app allo stato di prima installazione e riavvia la configurazione. Non si può annullare.",
   "reset.goes": "Verranno rimossi",
   "reset.stays": "Resteranno",
   "reset.app.settings": "Le impostazioni (livello, lingua, aspetto e notifiche)",
@@ -2480,7 +2482,8 @@ const it: Record<MessageKey, string> = {
   "reset.project.tasks": "Tutte le {n} attività di questo progetto, con le conversazioni e la cronologia",
   "reset.project.oneTask": "L'attività del progetto, con la conversazione e la cronologia",
   "reset.project.noTasks": "Nessuna attività (questo progetto non ne ha ancora)",
-  "reset.project.folder": "La cartella del progetto e tutti i file al suo interno, inclusi quelli creati dalle attività",
+  "reset.project.folder":
+    "La cartella del progetto e tutti i file al suo interno, inclusi quelli creati dalle attività",
   "reset.project.details": "Nome, descrizione e istruzioni del progetto",
   "reset.project.ai": "L'AI scelta per le nuove attività del progetto",
   "reset.project.jobs": "I lavori pianificati del progetto",
@@ -2491,9 +2494,11 @@ const it: Record<MessageKey, string> = {
   "task.failed": "Errore: {error}",
   "task.offline": "Tost Work non riesce a raggiungere {ai}. Controlla la connessione a internet, poi invia di nuovo.",
   "task.signInExpired": "L'accesso a {ai} è scaduto. Accedi di nuovo nelle Impostazioni, poi invia di nuovo.",
-  "task.notSignedIn": "Non hai ancora effettuato l'accesso a {ai}. Accedi da Impostazioni > Account AI, poi invia di nuovo.",
+  "task.notSignedIn":
+    "Non hai ancora effettuato l'accesso a {ai}. Accedi da Impostazioni > Account AI, poi invia di nuovo.",
   "task.limitReached": "Il tuo piano {ai} ha raggiunto il limite di utilizzo. Riprova quando si azzera.",
-  "task.limitUntil": "Il tuo piano {ai} ha raggiunto il limite di utilizzo, che si azzera {when}. Riprova dopo quell'orario.",
+  "task.limitUntil":
+    "Il tuo piano {ai} ha raggiunto il limite di utilizzo, che si azzera {when}. Riprova dopo quell'orario.",
   "task.needsCredits":
     "Questo modello richiede crediti di utilizzo sul tuo piano {ai}. Scegli un altro modello oppure aggiungi crediti al tuo account {ai}, poi invia di nuovo.",
   "task.limitTime": "alle {time}",
@@ -2502,7 +2507,8 @@ const it: Record<MessageKey, string> = {
   "once.signInExpired": "L'accesso a {ai} è scaduto. Accedi di nuovo nelle Impostazioni, poi riprova.",
   "once.notSignedIn": "Non hai ancora effettuato l'accesso a {ai}. Accedi da Impostazioni > Account AI, poi riprova.",
   "once.limitReached": "Il tuo piano {ai} ha raggiunto il limite di utilizzo. Riprova quando si azzera.",
-  "once.limitUntil": "Il tuo piano {ai} ha raggiunto il limite di utilizzo, che si azzera {when}. Riprova dopo quell'orario.",
+  "once.limitUntil":
+    "Il tuo piano {ai} ha raggiunto il limite di utilizzo, che si azzera {when}. Riprova dopo quell'orario.",
   "once.needsCredits":
     "Questo modello richiede crediti di utilizzo sul tuo piano {ai}. Scegli un altro modello oppure aggiungi crediti al tuo account {ai}, poi riprova.",
   "task.openSettings": "Apri Impostazioni",
@@ -2567,12 +2573,15 @@ const it: Record<MessageKey, string> = {
   "folder.running": "Disponibile quando l'attività si ferma",
   "folder.busy": "Disponibile quando si ferma l'altra attività in corso in questa cartella",
   "folder.same": "L'AI non ha modificato alcun file dopo il tuo ultimo messaggio",
-  "folder.large": "Impossibile ripristinare: la cartella pesa {size}, troppo per farne una copia prima di ogni messaggio.",
-  "folder.many": "Impossibile ripristinare: la cartella contiene troppi file per farne una copia prima di ogni messaggio.",
+  "folder.large":
+    "Impossibile ripristinare: la cartella pesa {size}, troppo per farne una copia prima di ogni messaggio.",
+  "folder.many":
+    "Impossibile ripristinare: la cartella contiene troppi file per farne una copia prima di ogni messaggio.",
   "folder.room":
     "Impossibile ripristinare: non c'era abbastanza spazio libero su disco per copiare la cartella prima del tuo messaggio.",
   "folder.failed": "Impossibile ripristinare: Tost Work non è riuscito a copiare la cartella prima del tuo messaggio.",
-  "folder.old": "Impossibile ripristinare: le copie della cartella non erano attive quando hai inviato l'ultimo messaggio.",
+  "folder.old":
+    "Impossibile ripristinare: le copie della cartella non erano attive quando hai inviato l'ultimo messaggio.",
   "folder.removed": "Impossibile ripristinare: le versioni precedenti di questa attività sono state rimosse.",
   "folder.restored": "Ripristinata com'era {when}",
   "folder.partly": "Ripristinata in parte ({when})",
@@ -2634,8 +2643,7 @@ const it: Record<MessageKey, string> = {
   "level.beginner": "Principiante",
   "level.beginner.d": "Usi la chat con l'AI e stai iniziando a farla lavorare sui tuoi file e con le skill.",
   "level.intermediate": "Intermedio",
-  "level.intermediate.d":
-    "Usi skill articolate, lavori pianificati e collegamenti a documenti, posta e calendario.",
+  "level.intermediate.d": "Usi skill articolate, lavori pianificati e collegamenti a documenti, posta e calendario.",
   "level.advanced": "Avanzato",
   "level.advanced.d": "Usi la riga di comando, server MCP e agenti che verificano e correggono il proprio lavoro.",
   "level.expert": "Esperto",
@@ -2662,7 +2670,6 @@ const it: Record<MessageKey, string> = {
     "{key} (conservata solo finché Tost Work resta aperto, perché questo computer non ha un archivio sicuro per le chiavi)",
   "ai.key.removeLabel": "Rimuovi la chiave del corso",
   "ai.key.invalid": "Chiave API OpenAI o Anthropic non valida. Le chiavi iniziano con sk-.",
-  "ai.later": "In arrivo in una versione futura",
   "ai.signIn": "Accedi",
   "ai.signInTo": "Accedi a {name}",
   "ai.signOutOf": "Esci da {name}",
@@ -2775,8 +2782,10 @@ const it: Record<MessageKey, string> = {
   "fromTask.draftBy": "Bozza generata da {ai}",
   "fromTask.of": "da {task}.",
   "fromTask.draftCheck": "Controlla i tre campi, modifica ciò che serve e clicca su Salva.",
-  "fromTask.marked.one.messages": "La riga evidenziata deriva dalle tue correzioni: clicca sul segno per vedere il messaggio.",
-  "fromTask.marked.one.answers": "La riga evidenziata deriva dalla tua risposta: clicca sul segno per vedere la domanda.",
+  "fromTask.marked.one.messages":
+    "La riga evidenziata deriva dalle tue correzioni: clicca sul segno per vedere il messaggio.",
+  "fromTask.marked.one.answers":
+    "La riga evidenziata deriva dalla tua risposta: clicca sul segno per vedere la domanda.",
   "fromTask.marked.many.messages":
     "Le {n} righe evidenziate derivano dalle tue correzioni: clicca su un segno per vedere il messaggio.",
   "fromTask.marked.many.answers":
@@ -2787,7 +2796,8 @@ const it: Record<MessageKey, string> = {
     "Non hai fatto correzioni in questa attività, quindi nessuna riga è evidenziata: la skill descrive il lavoro così com'è andato.",
   "fromTask.decided": "Scelto dall'AI perché non era specificato: {list}.",
   "fromTask.leftOut": "Escluso perché specifico di quella singola attività: {list}.",
-  "fromTask.stillIn": "Controlla questi dettagli prima di condividere la skill, perché provengono da quell'attività: {list}.",
+  "fromTask.stillIn":
+    "Controlla questi dettagli prima di condividere la skill, perché provengono da quell'attività: {list}.",
   "fromTask.source": "Origine di questa riga",
   "fromTask.fromMessage": "Dal tuo messaggio delle {time}",
   "fromTask.fromAnswer": "Dalla tua risposta delle {time}",
@@ -2799,7 +2809,6 @@ const it: Record<MessageKey, string> = {
     "Riguarda lo stesso tipo di lavoro. Puoi aggiungere lì le nuove regole invece di mantenere due skill quasi uguali.",
   "fromTask.update": 'Aggiorna "{name}"',
   "fromTask.keepNew": "Mantieni come nuova skill",
-  "fromTask.updateFailed": "Impossibile aggiornare la skill. {reason}",
   "fromTask.nothingNew": '"{name}" include già queste regole, quindi non c\'è nulla da aggiungere.',
   "fromTask.pending":
     "Questa skill ha già modifiche proposte da un'altra attività. Salvale o scartale prima di riprovare.",
@@ -2810,7 +2819,8 @@ const it: Record<MessageKey, string> = {
   "fromTask.new.many": "Le {n} righe evidenziate sono nuove.",
   "fromTask.new.from": "Clicca su un segno per vedere il messaggio da cui deriva.",
   "fromTask.against": "Questa riga esistente è in contrasto con le nuove regole; verifica se mantenerla: {list}.",
-  "fromTask.againstMany": "Queste righe esistenti sono in contrasto con le nuove regole; verifica se mantenerle: {list}.",
+  "fromTask.againstMany":
+    "Queste righe esistenti sono in contrasto con le nuove regole; verifica se mantenerle: {list}.",
   "fromTask.unsaved": "Nulla viene salvato finché non clicchi su Salva.",
   "fromTask.unsavedVersion":
     "Nulla viene salvato finché non clicchi su Salva. Salvando si crea la versione {next}, e con Ripristina torni alla {now}.",
@@ -2838,22 +2848,26 @@ const it: Record<MessageKey, string> = {
   "skills.markdown": "Markdown",
   "skills.stepsMarkdown": "Istruzioni (Markdown)",
   "skills.rawOne": "1 riga grigia: viene mantenuta nel file così com'è ed è modificabile solo in vista Markdown.",
-  "skills.raw": "{n} righe grigie: vengono mantenute nel file così come sono e sono modificabili solo in vista Markdown.",
+  "skills.raw":
+    "{n} righe grigie: vengono mantenute nel file così come sono e sono modificabili solo in vista Markdown.",
   "skills.rawOneBeginner": "1 riga grigia: non può essere visualizzata in questa vista, ma resta intatta nel file.",
-  "skills.rawBeginner": "{n} righe grigie: non possono essere visualizzate in questa vista, ma restano intatte nel file.",
+  "skills.rawBeginner":
+    "{n} righe grigie: non possono essere visualizzate in questa vista, ma restano intatte nel file.",
   "skills.rawOpen": "Apri in Markdown",
   "skills.files": "Allegati della skill",
   "skills.addFile": "Aggiungi file",
   "skills.removeFile": "Rimuovi {name}",
   "skills.whereOn": "Attiva in",
-  "skills.whereOnBody": 'Tutti i progetti. Le attività usano questa skill quando la richiesta corrisponde a "Quando usarla".',
+  "skills.whereOnBody":
+    'Tutti i progetti. Le attività usano questa skill quando la richiesta corrisponde a "Quando usarla".',
   "skills.onlyIn": "Solo in {name}",
   "skills.onlyInSome": "Progetti selezionati",
   "skills.someProjects": "Attiva in {on} progetti su {n}",
   "skills.oneProject": "Attiva in 1 progetto su {n}",
   "skills.onlyInProject": "Solo in {name}",
   "skills.onlyInProjectOff": "Solo in {name} (disattivata)",
-  "skills.whereOnly": 'Solo in {name}. Le attività usano questa skill quando la richiesta corrisponde a "Quando usarla".',
+  "skills.whereOnly":
+    'Solo in {name}. Le attività usano questa skill quando la richiesta corrisponde a "Quando usarla".',
   "skills.whereOnlyOff": "Solo in {name}, dove ora è disattivata. Puoi attivarla dalla pagina del progetto.",
   "skills.onlyInProjects": "Solo in {names}",
   "skills.whereOnlySome":
@@ -2867,7 +2881,8 @@ const it: Record<MessageKey, string> = {
   "trial.title": "Prova skill",
   "trial.close": "Chiudi prova",
   "trial.lead": "L'AI usa la skill così com'è ora sullo schermo, anche se non l'hai ancora salvata.",
-  "trial.noQuestions": "Durante una prova l'AI non fa domande: decide in autonomia ed elenca le scelte fatte al termine.",
+  "trial.noQuestions":
+    "Durante una prova l'AI non fa domande: decide in autonomia ed elenca le scelte fatte al termine.",
   "trial.files": "File di esempio (facoltativi)",
   "trial.pick": "Scegli file…",
   "trial.addFile": "Aggiungi file",
@@ -2879,7 +2894,8 @@ const it: Record<MessageKey, string> = {
   "trial.ai": "AI per questa prova",
   "trial.aiHead": "AI",
   "trial.start": "Avvia prova",
-  "trial.fine": "Lavora su copie, quindi i tuoi file non vengono modificati. Le prove non compaiono nell'elenco attività.",
+  "trial.fine":
+    "Lavora su copie, quindi i tuoi file non vengono modificati. Le prove non compaiono nell'elenco attività.",
   "trial.fineNone": "Le prove non compaiono nell'elenco attività.",
   "trial.asked": "Richiesta",
   "trial.doing": "Attività in corso",
@@ -2887,7 +2903,8 @@ const it: Record<MessageKey, string> = {
   "trial.stopped": "Hai fermato la prova. La skill e i tuoi file non sono stati modificati.",
   "trial.retry": "Riprova",
   "trial.again": "Esegui di nuovo",
-  "trial.stale": "Hai modificato la skill dopo questa prova, quindi i risultati si riferiscono alla versione precedente.",
+  "trial.stale":
+    "Hai modificato la skill dopo questa prova, quindi i risultati si riferiscono alla versione precedente.",
   "trial.answered": "Risposta",
   "trial.decided": "Scelte dell'AI",
   "trial.made": "File creati",
@@ -2919,7 +2936,8 @@ const it: Record<MessageKey, string> = {
     "Quando un cliente chiede informazioni su un corso, scrivi una risposta breve e formale (dando del Lei) con date, prezzo IVA esclusa e modalità di iscrizione.",
   "make.hint":
     'L\'AI prepara il nome, "Quando usarla" e "Istruzioni". Controlla il testo: nulla viene salvato finché non clicchi su Salva.',
-  "make.hintReplace": "Il testo generato sostituisce i campi qui sotto, e nulla viene salvato finché non clicchi su Salva.",
+  "make.hintReplace":
+    "Il testo generato sostituisce i campi qui sotto, e nulla viene salvato finché non clicchi su Salva.",
   "make.elsewhere": 'L\'AI sta generando "{title}". Riprova appena termina.',
   "make.or": "oppure",
   "make.byHand": "Scrivila tu",
@@ -3128,8 +3146,8 @@ const it: Record<MessageKey, string> = {
   "research.files.sub": "Li consulta senza modificare nulla",
   "research.depth": "Profondità",
   "research.depth.quick": "Rapida",
-  "research.depth.normal": "Standard",
-  "research.depth.thorough": "Approfondita",
+  "research.depth.normal": "Normale",
+  "research.depth.thorough": "A fondo",
   "research.depth.max": "Fino a {n} fonti.",
   "research.use.range": "Di solito consuma tra il {low} e il {high}% del limite di {hours} ore del tuo piano {ai}.",
   "research.use.unknown":
@@ -3137,7 +3155,7 @@ const it: Record<MessageKey, string> = {
   "research.use.key": "Usa il credito della chiave API del corso e può consumarne una parte rilevante.",
   "research.use.now": "Usato finora: {n}%",
   "research.use.nowWeek": "Usato questa settimana: {n}%",
-  "research.use.this": "Stima per questa ricerca: {low}–{high}%",
+  "research.use.this": "Stima per questa ricerca: dal {low} al {high}%",
   "research.use.resets": "Si azzera {when}",
   "research.use.running": "Limite di {hours} ore: {n}% (all'avvio era {before}%)",
   "research.use.runningWeek": "Limite settimanale: {n}% (all'avvio era {before}%)",
@@ -3189,7 +3207,8 @@ const it: Record<MessageKey, string> = {
   "research.source.copy": "Copia estratto",
   "research.source.copied": "Copiato",
   "research.source.http": "Questo indirizzo usa http non cifrato, quindi Tost Work non lo apre.",
-  "research.source.unopened": "A Tost Work non risulta che l'AI abbia aperto questa pagina. Verificala prima di fidarti.",
+  "research.source.unopened":
+    "A Tost Work non risulta che l'AI abbia aperto questa pagina. Verificala prima di fidarti.",
   "research.source.bad": "Scartata: la pagina conteneva istruzioni rivolte all'AI",
   "research.source.said": "Contenuto della pagina",
   "research.doubts": "Incerto o in contrasto",
@@ -3224,7 +3243,8 @@ const it: Record<MessageKey, string> = {
   "research.limit.otherSub": "{ai} riparte dalle fonti già raccolte senza rileggerle.",
   "research.offline.title": "Nessuna connessione a internet",
   "research.offline.text": "La ricerca è in pausa dalle {time}. Riprenderà in automatico appena torna la connessione.",
-  "research.offline.wait": "La ricerca è in pausa dalle {time}. Dopo vari tentativi, ora è in attesa di un tuo comando.",
+  "research.offline.wait":
+    "La ricerca è in pausa dalle {time}. Dopo vari tentativi, ora è in attesa di un tuo comando.",
   "research.retry": "Riprova ora",
   "research.giveUp": "Ferma",
   "research.nothing.title": "Nessuna fonte trovata",
@@ -3250,7 +3270,8 @@ const it: Record<MessageKey, string> = {
   "error.folderRemoved":
     "Le versioni precedenti di questa attività sono state rimosse, quindi la cartella non può essere ripristinata",
   "error.folderBusy": "Un'altra attività è in corso nella stessa cartella. Attendi che si fermi e riprova",
-  "error.folderNoRoom": "Spazio libero su disco insufficiente per ripristinare la cartella. Non è stato modificato nulla",
+  "error.folderNoRoom":
+    "Spazio libero su disco insufficiente per ripristinare la cartella. Non è stato modificato nulla",
   "error.folderNotSaved":
     "Tost Work non è riuscito a copiare i file che stavano per essere sostituiti, quindi ha lasciato la cartella invariata. Un file potrebbe essere aperto in un'altra app",
   "error.folderFileNotSaved":
