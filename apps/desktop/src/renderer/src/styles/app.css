@@ -6027,6 +6027,11 @@ fieldset.fld {
   -webkit-mask-image: none;
   padding: 0;
 }
+/* A Word page is scaled to the box, so a page about as tall as the box would bring the scrollbar in, shrink to make
+   room for it, lose it and grow back, without end. The scrollbar's space is always kept. */
+.page.pv:has(> .pv-docx) {
+  scrollbar-gutter: stable;
+}
 .pv-note {
   padding: 20px 24px;
   color: var(--t3);
