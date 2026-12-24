@@ -1,7 +1,7 @@
 /** @vitest-environment node */
 import { type ChildProcess, execFileSync, fork } from "node:child_process";
 import { closeSync, constants, openSync, readFileSync, rmSync, writeSync } from "node:fs";
-import { lstat, mkdir, mkdtemp, opendir, realpath, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, opendir, realpath, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
@@ -187,7 +187,11 @@ describe("a folder's listing", () => {
       Object.fromEntries(
         Object.entries(expected).map(([name, s]) => [
           pathKey(join(work, name)),
-          { path: join(named, name), stamp: s, ...(s ? { changedAt: expect.any(Number) } : {}) },
+          {
+            path: join(named, name),
+            stamp: s,
+            ...(s && name !== "link to a file" ? { changedAt: expect.any(Number) } : {}),
+          },
         ]),
       ),
     );
@@ -196,17 +200,6 @@ describe("a folder's listing", () => {
     for await (const entry of await opendir(work, { recursive: true }))
       all.push(pathKey(join(entry.parentPath, entry.name)));
     expect([...(listed ?? new Map()).keys()].sort()).toEqual(all.sort());
-  });
-
-  it("gives a link's own change time, not the one of the file it leads to", async () => {
-    await writeFile(join(folder, "old.csv"), "a");
-    await wait(50);
-    await symlink(join(folder, "old.csv"), join(folder, "alias.csv"));
-    const listed = await listFolder(folder, log, running());
-    const changedAt = (name: string) => listed?.get(pathKey(join(folder, name)))?.changedAt;
-    expect(changedAt("old.csv")).toBe((await lstat(join(folder, "old.csv"))).ctimeMs);
-    expect(changedAt("alias.csv")).toBe((await lstat(join(folder, "alias.csv"))).ctimeMs);
-    expect(changedAt("alias.csv")).toBeGreaterThan(changedAt("old.csv") ?? Number.POSITIVE_INFINITY);
   });
 
   it("takes names with spaces, quotes, accents and line breaks", async () => {
@@ -688,10 +681,12 @@ describe("a task in a folder that's slow to list", () => {
     expect(events).toEqual(["command starts", "command ends", "owns 0", "table.csv", "stopped"]);
   });
 
-  it("stamps what the task owned before it looks into whose the new files are, and Stop ends that look", async () => {
+  it("stamps what the task owned before it looks into whose the new files are, those as they were listed, and Stop ends it", async () => {
     const { engine, get, end } = setup();
     slow.open();
-    const [old, made] = [join(folder, "old.csv"), join(folder, "new.csv")];
+    const old = join(folder, "old.csv");
+    const news = [join(folder, "one.csv"), join(folder, "two.csv")];
+    const asked: string[] = [];
     await writeFile(old, "a");
     const task = { ...get(), own: [old], ownSeen: { [old]: (await stampOf(old)) as FileStamp } };
     const stop = new AbortController();
@@ -703,8 +698,11 @@ describe("a task in a folder that's slow to list", () => {
       followUp: null,
       signal: stop.signal,
       byAnother: async (path) => {
-        if (path !== made) return false;
-        // The user saves the task's file while a drive takes its time over the new one, and then presses Stop.
+        if (!news.includes(path)) return false;
+        // The user saves the first new file and the task's old one while a drive takes its time over the second, and
+        // then presses Stop.
+        await writeFile(path, "the user's");
+        if (asked.push(path) === 1) return false;
         await writeFile(old, "the user's");
         stop.abort();
         return new Promise(() => {});
@@ -713,12 +711,14 @@ describe("a task in a folder that's slow to list", () => {
     for await (const event of run) {
       if (event.type === "session") {
         await writeFile(old, "ab");
-        await writeFile(made, "x");
+        for (const path of news) await writeFile(path, "x");
         end();
       }
       if (event.type === "own") owned.push(event.seen);
     }
-    expect(owned).toEqual([{ [old]: { mtimeMs: expect.any(Number), size: 2 } }]);
+    const size = (n: number) => ({ mtimeMs: expect.any(Number), size: n });
+    expect(asked).toHaveLength(2);
+    expect(owned).toEqual([{ [old]: size(2), [asked[0] ?? ""]: size(1) }]);
   });
 
   it("stops at once when the listing at the run's end is slow", async () => {

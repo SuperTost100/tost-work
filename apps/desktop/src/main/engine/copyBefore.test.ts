@@ -9,6 +9,7 @@ import {
   rename,
   rm,
   stat,
+  symlink,
   truncate,
   utimes,
   writeFile,
@@ -438,6 +439,7 @@ for (const provider of ["codex", "claude"] as const) {
           await run("python3 grafico.py", async () => {
             await writeFile(chart, "<svg/>");
             for (const name of [".cache", "~$Tabella.csv"]) await writeFile(join(ctx.work, name), "x");
+            await symlink(process.execPath, join(ctx.work, "Collegamento"));
             await mkdir(join(ctx.work, "node_modules"));
             await writeFile(join(ctx.work, "node_modules", "x.js"), "x");
           });

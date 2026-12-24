@@ -25,7 +25,7 @@ export interface Limits {
   ms: number;
 }
 
-/** One entry: its path inside the folder, and for a file its modification time, its size and its change time. */
+/** One entry: its path inside the folder, and for a file its modification time, its size and, unless it's a link, its change time. */
 export type Entry = [name: string, mtimeMs?: number, size?: number, ctimeMs?: number];
 
 /**
@@ -209,9 +209,7 @@ async function list(folder: string, max: number): Promise<void> {
   for await (const entries of inBatches(found, async ({ name, file, link }): Promise<Entry> => {
     const now = file ? await stat(join(real, name)).catch(() => null) : null;
     if (!now?.isFile()) return [name];
-    // A new link to an old file is new: the link's own change time counts, not its file's.
-    const itself = link ? await lstat(join(real, name)).catch(() => now) : now;
-    return [name, now.mtimeMs, now.size, itself.ctimeMs];
+    return link ? [name, now.mtimeMs, now.size] : [name, now.mtimeMs, now.size, now.ctimeMs];
   }))
     send({ entries });
 }

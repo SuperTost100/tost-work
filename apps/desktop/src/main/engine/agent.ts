@@ -2512,7 +2512,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
    * Lists the new files this run's commands made when it ended early, by Stop or a failure: the AI, which names such
    * files at the end, never got there. Only the ones the user would look for, the last changed first. They're listed
    * and nothing more: changing one later asks first, and restoring the folder decides by itself whose each file is.
-   * After Stop the folder is read here, for at most STOPPED_LISTING_MS. A deep research's notes aren't the user's files.
+   * A link isn't listed, since "Save a copy" refuses one that leads out of the folder. After Stop the folder is read
+   * here, for at most STOPPED_LISTING_MS. A deep research's notes aren't the user's files.
    */
   private async unnamed(live: Live, after: Map<string, Listed> | null): Promise<void> {
     const { before, workdir, byCommand } = live;
@@ -2561,23 +2562,23 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   private async ownAtEnd(live: Live, after: Map<string, Listed> | null): Promise<Owned> {
     const { before } = live;
     const own: Owned = { paths: [], seen: {} };
-    const add = async (path: string) => {
-      // A file that's gone, or that can't be read now, is left out: changing it later asks first.
-      const stamp = await stampOf(path);
-      if (!stamp) return;
+    const add = (path: string, stamp: FileStamp) => {
       own.paths.push(path);
       own.seen[path] = stamp;
     };
     for (const path of live.own) {
       if (own.paths.length >= OWN_MAX) return own;
-      await add(path);
+      // A file that's gone, or that can't be read now, is left out: changing it later asks first.
+      const stamp = await stampOf(path);
+      if (stamp) add(path, stamp);
     }
     if (!before || !after) return own;
-    for (const [key, { path }] of after) {
+    for (const [key, { path, stamp }] of after) {
       if (own.paths.length >= OWN_MAX || live.signal.aborted) break;
-      if (before.has(key) || live.own.has(path)) continue;
+      if (!stamp || before.has(key) || live.own.has(path)) continue;
       const another = live.byAnother ? await untilStop(live.byAnother(path, live.since), live.signal) : false;
-      if (another === false) await add(path);
+      // As the listing saw it: one the user saved since looks different to the next run, which then asks.
+      if (another === false) add(path, stamp);
     }
     return own;
   }
