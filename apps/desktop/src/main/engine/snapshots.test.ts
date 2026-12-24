@@ -18,7 +18,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EngineEvent, FolderCopy, Task } from "../../shared/model";
@@ -29,7 +29,7 @@ import { deletesFiles } from "./agent";
 import type { Engine, RunContext } from "./engine";
 import { TaskRunner } from "./runner";
 import type { Entry } from "./snapshotHelper";
-import { newWork, SNAPSHOT, type SnapshotDeps, Snapshots, Watch, whose } from "./snapshots";
+import { byCommand, newWork, SNAPSHOT, type SnapshotDeps, Snapshots, Watch, whose } from "./snapshots";
 
 // Every copy, look and restore starts the real helper process, which takes its time on a busy machine.
 vi.setConfig({ testTimeout: 60_000 });
@@ -1185,6 +1185,24 @@ describe("whose", () => {
       others: ["x maybe"],
     });
     expect(split([changed("x", at + 5_000)], none, mine, [run([[at + 8_000, null]])], key).ours).toEqual(["x"]);
+  });
+
+  it("takes a file nobody named for a command's work only when it changed while just that run's commands ran", async () => {
+    const path = join(await mkdtemp(join(tmpdir(), "tw-by-command-")), "table.csv");
+    await writeFile(path, "a;b");
+    const { ctimeMs } = await stat(path);
+    const during = run([[ctimeMs - 10_000, ctimeMs]]);
+    const earlier = run([[ctimeMs - 60_000, ctimeMs - 30_000]]);
+    expect(await byCommand(during, [earlier], path)).toBe(true);
+    // Still running when the app looks.
+    expect(await byCommand(run([[ctimeMs, null]]), [], path)).toBe(true);
+    // A file the user saved while no command ran, one another task could have made, and ones already listed.
+    expect(await byCommand(earlier, [], path)).toBe(false);
+    expect(await byCommand(during, [run([[ctimeMs, null]])], path)).toBe(false);
+    expect(await byCommand(run([[ctimeMs, null]], [[path, ctimeMs]]), [], path)).toBe(false);
+    expect(await byCommand(during, [run([], [[path, ctimeMs]])], path)).toBe(false);
+    await rm(dirname(path), { recursive: true });
+    expect(await byCommand(during, [], path)).toBe(false);
   });
 
   it("doesn't blame a command for a file that went before it ran", () => {

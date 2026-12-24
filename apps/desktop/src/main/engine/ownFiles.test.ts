@@ -357,29 +357,6 @@ for (const provider of ["codex", "claude"] as const) {
       expect(await changeAgain(ctx, draft, "Continua")).toEqual([]);
     });
 
-    for (const [how, status] of [
-      ["the user stopped the run", "stopped"],
-      ["the run failed", "failed"],
-    ] as const)
-      it(`lists a file a script made, which the AI never named, after ${how}`, async () => {
-        const ctx = await setup(provider);
-        const table = join(ctx.work, "Tabella.csv");
-        await ctx.go(async ({ ask }) => {
-          await ask({ command: "python3 fai.py" });
-          await writeFile(table, "a;b");
-          for (const name of [".cache", "~$Tabella.csv"]) await writeFile(join(ctx.work, name), "x");
-          await mkdir(join(ctx.work, "node_modules"));
-          await writeFile(join(ctx.work, "node_modules", "x.js"), "x");
-          if (status === "stopped") ctx.runner.stop(ctx.id);
-          throw new Error("It ended");
-        });
-        expect(ctx.get().status).toBe(status);
-        expect(ctx.get().files).toEqual([{ path: table, ...MADE }]);
-        expect(ctx.get().own).toContain(table);
-        // Files that were there before the task aren't its work.
-        expect(listed(ctx.get(), ctx.note)).toBeUndefined();
-      });
-
     it("stays the task's own after the run failed", async () => {
       const ctx = await setup(provider);
       const draft = await draftThen(ctx, async () => {

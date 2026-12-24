@@ -21,6 +21,8 @@ export interface RunContext {
    * this run doesn't list it as its own work.
    */
   byAnother?: (path: string, since: number) => Promise<boolean>;
+  /** Whether a file no run has named is the work of one of this run's commands. */
+  byCommand?: (path: string) => Promise<boolean>;
 }
 
 /** A one-off answer the AI gives with no tools and no files, such as a skill written from the user's description. */

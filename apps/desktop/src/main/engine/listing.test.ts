@@ -503,8 +503,8 @@ describe("comparing files with their copies", () => {
   });
 });
 
-/** A task on the real engine and runner, with a stand-in for the CLI. */
-function setup(workdir = folder, keptDir?: string) {
+/** A task on the real engine and runner, with a stand-in for the CLI. With `command` it runs one that Stop cuts short. */
+function setup(workdir = folder, keptDir?: string, command = false) {
   const started: unknown[] = [];
   const closed: string[] = [];
   let end = () => {};
@@ -515,17 +515,19 @@ function setup(workdir = folder, keptDir?: string) {
     models: async () => [{ id: "m", efforts: [{ id: "medium" }], defaultEffort: "medium" }],
     stream: (input: unknown) => {
       started.push(input);
-      const result = ended.then(() => ({ text: "Fatto.", toolCalls: [], deniedActions: [], finishReason: "stop" }));
+      const finishReason = command ? "cancelled" : "stop";
+      const result = ended.then(() => ({ text: "Fatto.", toolCalls: [], deniedActions: [], finishReason }));
       return {
         result,
         async *[Symbol.asyncIterator]() {
           yield { type: "session", sessionId: "s1" };
+          if (command) yield { type: "tool.start", id: "c1", name: "Bash", input: { command: "python3 make.py" } };
           await result;
         },
       };
     },
   } as unknown as AgentFunnel;
-  const engine = new AgentEngine(funnel, () => "it", { codexHook: async () => {} });
+  const engine = new AgentEngine(funnel, () => "it", { codexHook: async () => {}, claudeFolder: async () => {} });
   engine.attachTools({
     open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }),
     close: (token) => closed.push(token),
@@ -533,7 +535,12 @@ function setup(workdir = folder, keptDir?: string) {
   const store = new Store(":memory:");
   const guard = keptDir ? fileGuard(keptDir, (path) => rm(path)) : undefined;
   const runner = new TaskRunner(store, engine, () => {}, undefined, guard);
-  const { id } = runner.create({ projectId: "p", brief: "Prepara il preventivo", workdir });
+  const { id } = runner.create({
+    projectId: "p",
+    brief: "Prepara il preventivo",
+    workdir,
+    ...(command ? { provider: "claude" } : {}),
+  });
   const get = () => store.getTask(id) as Task;
   return { runner, store, engine, id, get, started, closed, end };
 }
@@ -617,16 +624,18 @@ describe("a task in a folder that's slow to list", () => {
       expect((await again).status).toBe("done");
     });
 
-  it("stops within seconds when the folder doesn't answer after Stop", async () => {
-    const { runner, id, started, closed, end } = setup();
+  it("stops within seconds when the folder doesn't answer the look for what a command made", async () => {
+    const { runner, id, get, closed, end } = setup(folder, undefined, true);
     slow.open();
     const run = runner.start(id);
-    await until(() => started.length === 1);
+    await until(() => shown(get()).length > 0);
     slow = hold("slow");
+    const before = helpers.started.length;
     runner.stop(id);
     end();
     const status = await Promise.race([run.then((task) => task.status), wait(8_000).then(() => "still running")]);
-    expect(status).not.toBe("still running");
+    expect(status).toBe("stopped");
+    expect(helpers.started.length).toBe(before + 1);
     expect(await ended(helpers.started.at(-1))).toBe("SIGKILL");
     expect(closed).toEqual(["tok"]);
   }, 20_000);

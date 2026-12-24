@@ -56,7 +56,7 @@ import { noteText } from "./activity";
 import type { Engine } from "./engine";
 import { continuation, shortenedPrompt } from "./handover";
 import { folderThere, sameAsCopies, takesLong, untilStop } from "./listing";
-import { byRival, overlap, type Snapshots, Watch, type Work } from "./snapshots";
+import { byCommand, byRival, overlap, type Snapshots, Watch, type Work } from "./snapshots";
 
 /**
  * Throws when a project task's folder isn't there any more, or isn't a folder, which happens when it was moved or
@@ -417,8 +417,17 @@ export class TaskRunner {
       }
       const byAnother = (path: string, since: number) =>
         byRival(watch.work, this.rivals(taskId, watch.work), path, since);
+      const byOwnCommand = (path: string) => byCommand(watch.work, this.rivals(taskId, watch.work), path);
       const events = copied
-        ? this.engine.run({ task, project, workdir, followUp, signal: controller.signal, byAnother })
+        ? this.engine.run({
+            task,
+            project,
+            workdir,
+            followUp,
+            signal: controller.signal,
+            byAnother,
+            byCommand: byOwnCommand,
+          })
         : [];
       for await (const sent of events) {
         for (const u of carried.splice(0)) u.next = false;
@@ -1150,7 +1159,7 @@ export class TaskRunner {
       if (!this.rivals(taskId, watch.work).length) watch.name(event.copy.path);
     }
     // One found by comparing the folder at the end isn't named by the agent: anyone can have changed it.
-    else if (event.type === "file" && !event.unkept && event.change.role === "made") {
+    else if (event.type === "file" && !event.unkept && !event.found && event.change.role === "made") {
       watch.name(event.change.path);
       if (event.from) watch.name(event.from);
     } else return false;

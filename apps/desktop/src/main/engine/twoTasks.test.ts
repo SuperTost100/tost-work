@@ -56,11 +56,12 @@ beforeEach(async () => {
         if (said === "allow") await effect?.();
         emit({ type: "tool.end", id: call.id, output: "" });
       };
-      const result = (agents.get(id) ?? (async () => {}))(run).then(() => {
-        ended = true;
-        wake();
-        return { text: "", toolCalls: [], deniedActions: [], finishReason: "stop" };
-      });
+      const result = (agents.get(id) ?? (async () => {}))(run)
+        .then(() => ({ text: "", toolCalls: [], deniedActions: [], finishReason: "stop" }))
+        .finally(() => {
+          ended = true;
+          wake();
+        });
       async function* iterate() {
         while (true) {
           while (events.length) yield events.shift();
@@ -159,6 +160,33 @@ describe("two tasks in one folder", () => {
       expect((await runner.folderPlan(writer.id)).back.map((b) => b.path)).toEqual([flyer]);
       await runner.restoreFolder(writer.id);
       expect(await readFile(flyer, "utf8")).toBe("old flyer");
+    });
+
+  for (const how of ["stopped", "failed"] as const)
+    it(`lists only what its own commands made when it ${how}, and doesn't take the other's file as its own`, async () => {
+      const [mine, other] = [newTask(), newTask()];
+      const [made, theirs] = [gate(), gate()];
+      const path = (name: string) => join(work, name);
+      agents.set(mine.id, async (run) => {
+        await run("python3 table.py", () => writeFile(path("table.csv"), "a;b"));
+        // Past the two seconds around a command in which a change can still be its work. Then the user saves a file.
+        await pause(2_500);
+        await writeFile(path("letter.txt"), "the user's");
+        made.open();
+        await theirs.opened;
+        if (how === "stopped") runner.stop(mine.id);
+        throw new Error("It ended");
+      });
+      agents.set(other.id, async (run) => {
+        await made.opened;
+        await run("python3 chart.py", () => writeFile(path("chart.svg"), "<svg/>"));
+        theirs.open();
+      });
+      await Promise.all([runner.start(mine.id), runner.start(other.id)]);
+      expect(saved(mine).status).toBe(how);
+      expect(saved(mine).files).toEqual([{ path: path("table.csv"), kind: "add", role: "made" }]);
+      expect(saved(mine).own ?? []).not.toContain(path("chart.svg"));
+      expect(saved(other).own).toContain(path("chart.svg"));
     });
 
   it("asks again before this task changes a file it had named and the other replaced", async () => {

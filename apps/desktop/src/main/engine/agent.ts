@@ -224,7 +224,7 @@ const OWN_MAX = 2_000;
 /** The most files a run that ended early lists without the AI having named them. The rest are only in the folder. */
 const UNNAMED_MAX = 50;
 
-/** How long a stopped run may read its folder once more. Stop has to answer, and a network folder can hang. */
+/** How long a stopped run may look for the files its commands made. Stop has to answer, and a network folder can hang. */
 const STOPPED_LISTING_MS = 3_000;
 
 /**
@@ -566,6 +566,7 @@ interface Live {
   /** When `before` was read, in milliseconds. */
   since: number;
   byAnother: RunContext["byAnother"];
+  byCommand: RunContext["byCommand"];
   /** The user's files when the run started, by name: every file in `before` that wasn't the task's own. */
   theirs: FileNames | null;
   /** Copies kept before commands that named a user's file, by path, until the file changes or the run ends. */
@@ -1303,6 +1304,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     signal: stopped,
     trial,
     byAnother,
+    byCommand,
   }: RunContext): AsyncIterable<EngineEvent> {
     if (!this.tools) throw new Error("The tool server isn't attached");
     const provider = task.provider ?? "codex";
@@ -1424,6 +1426,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       before,
       since,
       byAnother,
+      byCommand,
       theirs,
       startOwn: new Set(own),
       provisional: new Map(),
@@ -1641,17 +1644,17 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     let resetAt: string | undefined;
     // The commands running now, by their call's id.
     const commands = new Set<string>();
+    let ranCommand = false;
     // Set when Codex started a step its hook never allowed: the hook isn't running, so the task stops.
     let unchecked: string | null = null;
     // However the run ends: the copies kept before commands are settled, the user's files that changed unseen are
     // listed, and the files the task owns go on the task, only when they changed. A run that ended early also lists
-    // the new files, since the AI never got to say which it made.
+    // what its commands made, since the AI never got to say.
     const wrapUp = async (finished: boolean) => {
       await this.serial(live, () => this.settleAll(live));
-      const signal = live.signal.aborted ? AbortSignal.timeout(STOPPED_LISTING_MS) : live.signal;
-      const after = live.before && (await listFolder(live.workdir, live.log, signal));
+      const after = live.before && (await listFolder(live.workdir, live.log, live.signal));
       await this.unseen(live, after);
-      if (!finished) await this.unnamed(live, after);
+      if (!finished && ranCommand) await this.unnamed(live, after);
       await research?.checkAtEnd();
       record(await this.ownAtEnd(live, after));
     };
@@ -1673,6 +1676,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
           // A subagent's commands count too: any of them can change files it doesn't name.
           if (event.type === "tool.start" && (event.name === "command" || CLAUDE_COMMANDS.has(event.name))) {
             commands.add(event.id);
+            ranCommand = true;
             channel.push({ type: "command", on: true, at: Date.now() });
           } else if (event.type === "tool.end" && commands.delete(event.id))
             channel.push({ type: "command", on: false, at: Date.now() });
@@ -2481,8 +2485,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   /**
    * Lists the user's files that changed or went during the run with neither a card nor a copy: a script that walked
    * the folder, or code that built a file's name. There's no earlier version to give back, but the user sees what
-   * changed. Needs both listings, so a run with too many files, or a folder too slow to read again after Stop, lists
-   * none. What another task changed meanwhile is that task's.
+   * changed. Needs both listings, so a run with too many files, or one that Stop ended, lists none. What another task
+   * changed meanwhile is that task's.
    */
   private async unseen(live: Live, after: Map<string, Listed> | null): Promise<void> {
     if (!live.before || !after) return;
@@ -2501,28 +2505,33 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   }
 
   /**
-   * Lists the files that are new in the folder when a run ended early, by Stop or a failure: a script can have made
-   * them, and the AI, which names such files at the end, never got there. Only the ones the user would look for, the
-   * last changed first, and none that another task made. A deep research's notes aren't the user's files.
+   * Lists the new files this run's commands made when it ended early, by Stop or a failure: the AI, which names such
+   * files at the end, never got there. Only the ones the user would look for, the last changed first. They're listed
+   * and nothing more: changing one later asks first, and restoring the folder decides by itself whose each file is.
+   * After Stop the folder is read here, and all of it has to end within STOPPED_LISTING_MS. A deep research's notes
+   * aren't the user's files.
    */
   private async unnamed(live: Live, after: Map<string, Listed> | null): Promise<void> {
-    const { before, workdir } = live;
-    if (!before || !after || live.research) return;
-    const listed = new Set([...live.made].map(pathKey));
-    const found = [...after]
-      .filter(([key, { path, stamp }]) => {
-        if (!stamp || before.has(key) || listed.has(pathKey(path))) return false;
-        return relative(workdir, path).split(sep).every(namedByUser);
-      })
-      .map(([, { path, stamp }]) => ({ path, at: stamp?.mtimeMs ?? 0 }))
+    const { before, workdir, byCommand } = live;
+    if (!before || !byCommand || live.research) return;
+    const stopped = live.signal.aborted;
+    const signal = stopped ? AbortSignal.timeout(STOPPED_LISTING_MS) : live.signal;
+    const now = stopped ? await listFolder(workdir, live.log, signal) : after;
+    if (!now) return;
+    const news = [...now]
+      .flatMap(([key, { path, stamp }]) => (stamp && !before.has(key) ? [{ path, at: stamp.mtimeMs }] : []))
+      .filter(({ path }) => relative(workdir, path).split(sep).every(namedByUser))
       .sort((a, b) => b.at - a.at);
-    let left = UNNAMED_MAX;
-    for (const { path } of found) {
-      if (!left) break;
-      if (await live.byAnother?.(path, live.since)) continue;
-      left--;
-      live.channel.push({ type: "file", change: { path, kind: "add", role: "made" } });
-    }
+    const pick = async () => {
+      const found: string[] = [];
+      for (const { path } of news) {
+        if (found.length >= UNNAMED_MAX || signal.aborted) break;
+        if (await byCommand(path)) found.push(path);
+      }
+      return found;
+    };
+    for (const path of (await untilStop(pick(), signal)) ?? [])
+      live.channel.push({ type: "file", change: { path, kind: "add", role: "made" }, found: true });
   }
 
   /**
@@ -2545,14 +2554,16 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
 
   /**
    * The files the task owns once the run ends: those it owned before, those found while it ran, and every other file
-   * that's in the folder now and wasn't when the run started, less any that are gone. Without both listings only the
+   * that's in the folder now and wasn't when the run started, less any that are gone or another task's. Without both listings only the
    * first two count. Each comes with how it looks now, which the next run compares with, so a change the task made in
    * this run isn't taken for the user's.
    */
   private async ownAtEnd(live: Live, after: Map<string, Listed> | null): Promise<Owned> {
     const { before } = live;
     const found = new Set(live.own);
-    if (before && after) for (const [key, { path }] of after) if (!before.has(key)) found.add(path);
+    if (before && after)
+      for (const [key, { path }] of after)
+        if (!before.has(key) && !(await live.byAnother?.(path, live.since))) found.add(path);
     const own: Owned = { paths: [], seen: {} };
     for (const path of found) {
       if (own.paths.length >= OWN_MAX) break;

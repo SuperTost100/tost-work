@@ -576,9 +576,10 @@ export type EngineEvent =
   /**
    * `unkept` marks a file of the user's that changed or went during the run in a way Tost Work couldn't see coming, so
    * no earlier version was kept. It's listed as changed or deleted, never as made. `from` is where a file the agent
-   * moved was before.
+   * moved was before. `found` marks a new file the app found in the folder when the run ended early. It's listed, and
+   * nothing more: the agent didn't name it, so it says nothing about whose the file is.
    */
-  | { type: "file"; change: FileChange; unkept?: boolean; from?: string }
+  | { type: "file"; change: FileChange; unkept?: boolean; from?: string; found?: boolean }
   /**
    * A copy Tost Work kept of a user's file before a command that named it, now that the command changed or removed the
    * file: it becomes the file's earlier version, as an allowed card's copy does.
