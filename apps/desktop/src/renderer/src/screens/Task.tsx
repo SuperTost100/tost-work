@@ -152,10 +152,13 @@ export function MadeFile({
       onOpen={onOpen}
       onSelect={onSelect}
       sub={
+        // An error is a sentence, so it wraps instead of being cut.
         <span className="kept" role={error ? "alert" : undefined}>
-          <span className="truncate">
-            {error ?? t(restored ? "kept.restored" : deleted ? "folder.file.deleted" : "kept.note")}
-          </span>
+          {error ?? (
+            <span className="truncate">
+              {t(restored ? "kept.restored" : deleted ? "folder.file.deleted" : "kept.note")}
+            </span>
+          )}
         </span>
       }
       action={

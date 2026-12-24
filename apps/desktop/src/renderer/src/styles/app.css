@@ -1865,6 +1865,11 @@ textarea {
   min-width: 0;
   white-space: nowrap;
 }
+.fileline .kept[role="alert"] {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .fileline .grow:has(.kept) {
   padding-right: 4px;
 }
