@@ -8,7 +8,7 @@ Usa `@` quando la cartella contiene file con nomi simili o vuoi che l'AI parta d
 
 1. **Digita @**
 
-   Si apre un elenco con i file allegati al messaggio, i file dell'attività e quelli della cartella del progetto (dai più recenti ai più vecchi).
+   Si apre un elenco con i file allegati al messaggio, i file dell'attività e poi quelli della cartella del progetto, ordinati dal più recente al più vecchio.
 
 2. **Scrivi parte del nome**
 

@@ -8,7 +8,7 @@ Use `@` when a folder has several similar files or when you want the AI to work 
 
 1. **Type @**
 
-   A menu opens with files attached to your message, files already in the task, and files from the project folder (most recently modified first).
+   A menu opens with files attached to your message, files already in the task, and then files from the project folder ordered from most recently modified.
 
 2. **Type part of the name**
 

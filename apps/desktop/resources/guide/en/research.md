@@ -1,6 +1,6 @@
 # Run deep research
 
-Deep research has the AI search the web from multiple angles, read full pages, and produce a written report with numbered sources. Use it when a quick answer is not enough, such as comparing suppliers or checking which business grants you qualify for.
+Deep research has the AI search the web from multiple angles, open and read the pages it finds, and produce a written report with numbered sources. Use it when a quick answer is not enough, such as comparing suppliers or checking which business grants you qualify for.
 
 ## Start a research request {#ask}
 

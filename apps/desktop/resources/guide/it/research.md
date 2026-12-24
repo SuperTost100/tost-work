@@ -1,6 +1,6 @@
 # Avviare una ricerca approfondita
 
-Con la ricerca approfondita l'AI cerca sul web da più angolazioni, legge pagine complete e prepara un report scritto con fonti numerate. Usala quando devi prendere una decisione e una risposta rapida non basta, ad esempio per confrontare fornitori o verificare quali bandi riguardano la tua azienda.
+Con la ricerca approfondita l'AI cerca sul web da più angolazioni, apre e legge le pagine che trova e prepara un report scritto con fonti numerate. Usala quando devi prendere una decisione e una risposta rapida non basta, ad esempio per confrontare fornitori o verificare quali bandi riguardano la tua azienda.
 
 ## Impostare la ricerca {#ask}
 
