@@ -7,7 +7,7 @@ Tost Work non ha un proprio account e non raccoglie dati su di te: attività, pr
 - La tua richiesta, i messaggi successivi e le risposte alle domande dell'AI.
 - I file che alleghi e quelli che l'AI apre dentro la cartella del progetto. Non viene caricata tutta la cartella in automatico, ma è l'AI a decidere quali file aprire, quindi considera che può leggerli tutti.
 - Le istruzioni del progetto e ciò che hai scritto in **Su di te**, che viene inviato con ogni attività.
-- Il nome e il campo **Quando usarla** di tutte le skill attive, più le istruzioni complete delle skill che l'AI decide di seguire.
+- Il nome e il campo **Quando usarla** di tutte le skill attive, più le istruzioni complete di ogni skill seguita dall'AI (sia scelta da te sia scelta dall'AI).
 - Le ricerche sul web eseguite dall'AI.
 
 Lo stesso vale quando provi una skill o la fai generare dall'AI. Se [cambi AI a metà](switch.md), anche la seconda azienda riceve la conversazione. Un'attività che [continua da un'altra](failed.md#long) invia anche i messaggi della precedente e l'elenco dei file creati.

@@ -18,7 +18,7 @@ A job runs a task automatically on a schedule, such as every Monday morning or o
 
 4. **Result**
 
-   Choose the output folder. Each run saves new files with the date in the file name so previous outputs are never overwritten. If you want a specific naming scheme, state it in **What to do each time**.
+   Choose the output folder. By default each run saves new files with the date in the file name so earlier files stay as they are, unless your request in **What to do each time** specifies a different naming scheme or asks to update the same file.
 
 5. **Test**
 
@@ -35,7 +35,7 @@ A job runs a task automatically on a schedule, such as every Monday morning or o
 
 ## Good to know {#limits}
 
-- **A job can pause and wait for you.** It only asks a question when it cannot safely continue without your answer, or before [replacing or deleting an existing file](approve.md) (with [a few exceptions](approve.md#notasked)). While a run is waiting for you, subsequent scheduled runs are skipped.
+- **A job can pause and wait for you.** It asks a question only when it cannot continue without your answer, or asks for confirmation before [replacing or deleting an existing file](approve.md) (with [a few exceptions](approve.md#notasked)). While a run is waiting for you, subsequent scheduled runs are skipped.
 - **It uses the project's AI.** If the project follows the app default, jobs run on **Balanced** with your [default AI](connect.md#default).
 - **Day 31** automatically runs on the last day of shorter months.
 - **Jobs is missing from the sidebar.** It appears starting at **Intermediate**, or you can [turn on just this section](window.md#levels).

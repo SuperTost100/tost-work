@@ -25,7 +25,7 @@ The AI reads the file directly in place without duplicating it. Once your messag
 Typing `/` lists **Your skills** followed by **Actions**:
 
 - Any skill forces the AI to follow it for this task. Choose **Automatic** to let the AI decide again (see [Choose the skill for a task](pickskill.md)).
-- **Deep research…** runs multi-source web research and writes a report (see [Run deep research](research.md)).
+- **Deep research…** runs multi-source research across the web, your files, or both, and writes a report (see [Run deep research](research.md)).
 - **Attach files…** does the same thing as the **+** button.
 - **Choose project…** and **Choose model…** open the selectors below the box. Inside a running or started task, you see **Change model…** instead.
 - **Create a skill from this task** appears once a task has stopped.

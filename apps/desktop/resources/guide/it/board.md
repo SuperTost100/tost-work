@@ -9,7 +9,7 @@ La Bacheca riunisce in un solo posto le attività di tutti i progetti e le modif
 Le attività sono suddivise per stato: **Tocca a te**, **In corso**, **Bozze**, **Finite negli ultimi 7 giorni** e **Fermate** (che include anche quelle in errore). Clicca sul pulsante sotto le attività finite per visualizzare quelle meno recenti.
 
 - Usa i filtri in alto per restringere l'elenco, ad esempio **Da vedere** oppure **Pianificate**.
-- Passa da **Elenco** a **Colonne**, oppure apri **Opzioni di visualizzazione** per raggruppare per progetto.
+- Passa da **Elenco** a **Colonne**. Nella vista **Elenco**, apri **Opzioni di visualizzazione** per raggruppare per progetto.
 - Clicca su un'attività per aprire il pannello laterale con la richiesta e i file: da lì puoi rispondere a una conferma o a una domanda semplice, oppure cliccare su **Apri attività** per aprire l'intera conversazione.
 
 ## Salvare un'attività per dopo {#later}

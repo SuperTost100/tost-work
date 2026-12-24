@@ -51,7 +51,7 @@ Entrambi i comandi tornano indietro di un solo passaggio: il singolo file a prim
 - **Un'altra attività è in corso nella stessa cartella.** Attendi che si fermi prima di ripristinare.
 - **Sotto il file compare Nessuna versione precedente.** Un programma o script lanciato dall'AI ha modificato il file direttamente, impedendo a Tost Work di salvarne prima una copia.
 - {mac}{windows} **Il file è solo nel cloud.** OneDrive e iCloud possono tenere i file online senza scaricarli sul computer. Tost Work non li copia per evitare download automatici, e **Ripristina cartella** li lascia invariati.
-- **Le versioni precedenti sono state rimosse.** Di default Tost Work conserva le copie per 90 giorni e fino a 5 GB, senza mai rimuovere quelle delle attività in corso, in attesa di te o ancora da verificare. Puoi cambiare entrambi i limiti in **Attività e file** nelle Impostazioni.
+- **Le versioni precedenti sono state rimosse.** Di default Tost Work conserva le copie per 90 giorni e fino a 5 GB, senza mai rimuovere quelle delle attività in corso, in attesa di risposta o ancora da vedere. Puoi cambiare entrambi i limiti in **Attività e file** nelle Impostazioni.
 
 [Apri Attività e file](app:settings-tasks)
 

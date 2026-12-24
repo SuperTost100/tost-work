@@ -5,7 +5,7 @@ Inside a project, the AI works in that project's folder; outside a project, it w
 ## What it does without asking {#free}
 
 - Reads files in the folder, your attachments, and active skills.
-- Creates new files and edits files it created during the same task.
+- Creates new files and edits files it created while that work is still in progress (once it finishes its reply, those files count as yours and later changes ask for confirmation, even in the same task).
 - Runs commands, for example to build a Word document or run calculations.
 - Searches the web and opens web pages.
 

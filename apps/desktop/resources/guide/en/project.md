@@ -29,7 +29,7 @@ Click a project to open its page. From there you can start new tasks and review 
 - **Instructions**, read by the AI at the start of every task in the project,
 - **Skills**, to [turn skills on or off](pickskill.md#project) for this project,
 - **AI for new tasks**, to [set a dedicated AI](models.md#project) for the project,
-- **Jobs**, if you use scheduled jobs,
+- **Jobs**, if the Jobs section is turned on,
 - **Folder**, showing the linked path.
 
 ## Rename, reset, or remove a project {#remove}
@@ -44,7 +44,7 @@ Click the three-dot button at the top right of the project page to open its menu
 
 - **A project stays tied to its folder.** You can point it to a different folder only if the original folder [cannot be found](folder.md). To work in another folder, create a separate project.
 - **Large folders work, with one limit.** Above 2 GB, Tost Work [cannot back up the whole folder](restore.md#cant) before each message, though individual replaced files can still be restored.
-- **Cloud or network folders** work fine, though tasks may take slightly longer to start.
+- **Cloud or network folders** work fine, though tasks may take longer to start.
 
 ## Read next {#next}
 

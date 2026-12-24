@@ -7,7 +7,7 @@ Tost Work has no account of its own and collects no data about you: your tasks, 
 - Your request, follow-up messages, and answers to the AI's questions.
 - The files you attach and any files the AI reads inside the project folder. The whole folder is not uploaded automatically, but the AI decides which files to open, so assume it can read anything in that folder.
 - The project instructions and whatever you wrote in **About you**, which is included with every task.
-- The name and **When to use it** line of every active skill, plus the full instructions of any skill the AI decides to follow.
+- The name and **When to use it** line of every active skill, plus the full instructions of any skill the AI follows (whether you chose it or the AI did).
 - Any web searches the AI runs.
 
 The same applies when you test a skill or ask the AI to generate one. If you [switch AI during a task](switch.md), the second provider also receives the conversation. A task that [continues from another task](failed.md#long) sends that earlier conversation and its list of created files as well.

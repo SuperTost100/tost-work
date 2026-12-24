@@ -4,7 +4,7 @@ When something stops a task from finishing, its status changes to **failed** and
 
 1. **Read the error message**
 
-   The reason appears at the bottom of the conversation after **Error**. The most common causes are listed below.
+   The reason usually appears at the bottom of the conversation after **Error** (some causes, such as a conversation that grew too long or a sandbox issue, show their own heading). The most common causes are listed below.
 
 2. **Fix what is missing**
 
@@ -31,7 +31,7 @@ When something stops a task from finishing, its status changes to **failed** and
 
 Tost Work handles long tasks by having the AI [summarise the conversation](window.md#summary) whenever needed. It only stops if even the summary does not fit, which usually happens with a single very large file. Everything done so far stays safe, and you get two options:
 
-- **Continue in a new task** opens a fresh task with your request already in the box. The AI receives the previous messages and the list of files created so far, while the old task remains unchanged. In a very long conversation it receives your first request and the most recent messages, and very long messages have their middle trimmed, so add back anything important that was left out. Then click **Start task**.
+- **Continue in a new task** opens a fresh task with your request already in the box. The AI receives the previous messages and the list of files created so far, while the old task remains unchanged. In a very long conversation it receives your first request and the most recent messages, and very long messages have their middle trimmed, so add back anything important that was left out. Then click **Start**.
 - **Try again here** summarises the conversation again and continues inside the same task.
 
 If one large file caused the problem, split it into smaller parts or ask the AI to read it section by section.
@@ -46,7 +46,7 @@ That is not an app error. Tell the AI what to fix in the message box, or [restor
 
 ## If it keeps failing {#still}
 
-Quit Tost Work and open it again, then retry. If the same error keeps coming back, [report it](report.md).
+Quit the app completely with **Quit Tost Work** and open it again, then retry. If the same error keeps coming back, [report it](report.md).
 
 ## Read next {#next}
 

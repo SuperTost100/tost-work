@@ -38,13 +38,13 @@ L'accesso va eseguito dentro Tost Work anche se usi già Codex o Claude Code sul
 
 3. **Verifica che il programma sia installato**
 
-   Una chiave OpenAI richiede Codex, una chiave Anthropic richiede Claude Code. Se nella riga corrispondente compare ancora il pulsante di installazione, cliccalo. Non serve accedere con un abbonamento.
+   Una chiave OpenAI richiede Codex, una chiave Anthropic richiede Claude Code. Se nella riga dell'abbonamento ChatGPT o Claude compare ancora il pulsante di installazione, cliccalo. Non serve accedere con un abbonamento.
 
 I costi generati con la chiave vengono addebitati sull'account a cui appartiene. A corso concluso, clicca su **Rimuovi** per eliminarla da Tost Work.
 
 ## Se colleghi più di un'AI {#default}
 
-**Veloce**, **Equilibrato** e **Approfondito** usano l'**AI predefinita** scelta in fondo alla pagina (all'inizio è l'ultima che hai collegato). Se per un'attività selezioni un modello specifico, le attività successive mantengono quel modello finché non torni ai profili. Ogni progetto può avere [una propria AI](models.md#project) per le nuove attività. Per i dettagli vedi [Veloce, Equilibrato o Approfondito](models.md).
+**Veloce**, **Equilibrato** e **Approfondito** usano l'**AI predefinita** scelta in fondo alla pagina (all'inizio è l'ultima che hai collegato). Se per un'attività selezioni un modello specifico, le attività successive mantengono quel modello finché non torni alle tre scelte. Ogni progetto può avere [una propria AI](models.md#project) per le nuove attività. Per i dettagli vedi [Veloce, Equilibrato o Approfondito](models.md).
 
 ## Se qualcosa non funziona {#cant}
 

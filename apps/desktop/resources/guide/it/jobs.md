@@ -18,7 +18,7 @@ Un lavoro pianificato esegue un'attività in automatico secondo un calendario, a
 
 4. **Risultato**
 
-   Scegli la cartella di destinazione. Ogni esecuzione salva file nuovi con la data nel nome, evitando di sovrascrivere i risultati precedenti. Se vuoi uno schema di nomi diverso, indicalo in **Cosa fare ogni volta**.
+   Scegli la cartella di destinazione. Di default ogni esecuzione salva file nuovi con la data nel nome, lasciando intatti i risultati precedenti, a meno che in **Cosa fare ogni volta** tu non indichi un altro schema di nomi o chieda di aggiornare lo stesso file.
 
 5. **Prova**
 
@@ -35,7 +35,7 @@ Un lavoro pianificato esegue un'attività in automatico secondo un calendario, a
 
 ## Cosa conviene sapere {#limits}
 
-- **Un lavoro può fermarsi ad attenderti.** Chiede conferma solo se non può proseguire senza una risposta oppure prima di [sostituire o eliminare un file esistente](approve.md) (salvo [alcune eccezioni](approve.md#notasked)). Finché non rispondi, le esecuzioni successive vengono saltate.
+- **Un lavoro può fermarsi ad attenderti.** Ti fa una domanda solo se non può proseguire senza una tua risposta, oppure ti chiede conferma prima di [sostituire o eliminare un file esistente](approve.md) (salvo [alcune eccezioni](approve.md#notasked)). Finché non rispondi, le esecuzioni successive vengono saltate.
 - **Usa l'AI del progetto.** Se il progetto segue la scelta dell'app, il lavoro usa **Equilibrato** con l'[AI predefinita](connect.md#default).
 - **Il giorno 31** nei mesi più corti viene eseguito l'ultimo giorno del mese.
 - **Lavori pianificati non compare nella barra laterale.** È visibile dal livello **Intermedio** in su, oppure puoi [attivare solo questa sezione](window.md#levels).

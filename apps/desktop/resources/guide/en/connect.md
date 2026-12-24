@@ -38,13 +38,13 @@ You must sign in inside Tost Work even if you already use Codex or Claude Code o
 
 3. **Check that the AI tool is installed**
 
-   An OpenAI key requires Codex, and an Anthropic key requires Claude Code. If the install button still appears in that row, click it. You do not need to sign in with a subscription.
+   An OpenAI key requires Codex, and an Anthropic key requires Claude Code. If the install button still appears in the ChatGPT or Claude subscription row, click it. You do not need to sign in with a subscription.
 
 Usage with a course key is billed to the account that owns the key. When the course ends, click **Remove** to delete it from Tost Work.
 
 ## If you connect more than one {#default}
 
-**Fast**, **Balanced**, and **Thorough** use the **Default AI** selected at the bottom of the page, which starts as the last account you connected. If you select a specific model for a task, new tasks keep using that model until you switch back to presets. A project can also set [its own AI](models.md#project), which overrides the default for new tasks in that project. For details, see [Fast, Balanced, or Thorough](models.md).
+**Fast**, **Balanced**, and **Thorough** use the **Default AI** selected at the bottom of the page, which starts as the last account you connected. If you select a specific model for a task, new tasks keep using that model until you switch back to the three choices. A project can also set [its own AI](models.md#project), which overrides the default for new tasks in that project. For details, see [Fast, Balanced, or Thorough](models.md).
 
 ## When something goes wrong {#cant}
 

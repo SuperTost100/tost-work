@@ -43,7 +43,7 @@ Click **Move to project** at the top of the task if a quick edit grows into ongo
 ## Limits {#limits}
 
 - **No switching AI mid-task.** You pick the model before starting. To switch later, move the quick edit into a project first.
-- **No whole-folder restore.** You can restore individual replaced files, and your original file was never touched.
+- **No whole-folder restore.** You can restore individual replaced files, and the AI only worked on a copy of your original file (if you chose to replace the original with **Save a copy**, the earlier version is in the Trash or Recycle Bin).
 - **No project is missing from the selector.** The **Quick edit** section is turned off; turn it back on under **Level and sections** in Settings.
 - **Move to project is disabled.** Wait for the task to stop before moving it.
 

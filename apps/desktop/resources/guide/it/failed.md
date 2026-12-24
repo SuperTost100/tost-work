@@ -4,7 +4,7 @@ Quando un problema blocca un'attività, il suo stato diventa **errore** e il mot
 
 1. **Leggi il messaggio di errore**
 
-   Il motivo compare in fondo alla conversazione dopo **Errore**. I casi più frequenti sono elencati qui sotto.
+   Il motivo compare di solito in fondo alla conversazione dopo **Errore** (alcuni casi, come una conversazione troppo lunga o la sandbox non pronta, mostrano un titolo proprio). I casi più frequenti sono elencati qui sotto.
 
 2. **Sistema ciò che manca**
 
@@ -31,7 +31,7 @@ Quando un problema blocca un'attività, il suo stato diventa **errore** e il mot
 
 Tost Work gestisce anche le attività lunghe facendo [riassumere la conversazione](window.md#summary) all'AI quando serve. Si ferma solo se nemmeno il riassunto entra nello spazio disponibile, cosa che succede soprattutto con un singolo file molto grande. Il lavoro svolto finora resta salvo e hai due scelte:
 
-- **Continua in una nuova attività** apre una nuova attività con la tua richiesta già nella casella. L'AI riceve i messaggi precedenti e l'elenco dei file creati finora, mentre la vecchia attività resta intatta. Se la conversazione era molto lunga riceve la prima richiesta e i messaggi più recenti, e i messaggi molto lunghi perdono la parte centrale: aggiungi alla richiesta eventuali dettagli importanti rimasti fuori. Poi clicca su **Avvia attività**.
+- **Continua in una nuova attività** apre una nuova attività con la tua richiesta già nella casella. L'AI riceve i messaggi precedenti e l'elenco dei file creati finora, mentre la vecchia attività resta intatta. Se la conversazione era molto lunga riceve la prima richiesta e i messaggi più recenti, e i messaggi molto lunghi perdono la parte centrale: aggiungi alla richiesta eventuali dettagli importanti rimasti fuori. Poi clicca su **Avvia**.
 - **Riprova qui** riassume nuovamente la conversazione e continua nella stessa attività.
 
 Se il problema dipende da un file molto grande, dividilo in parti più piccole oppure chiedi all'AI di leggerlo una sezione alla volta.
@@ -46,7 +46,7 @@ Non si tratta di un errore dell'app. Indica all'AI cosa correggere nella casella
 
 ## Se il problema continua {#still}
 
-Chiudi e riapri Tost Work, poi riprova. Se compare sempre lo stesso errore, [segnalalo](report.md).
+Chiudi completamente l'app con **Esci da Tost Work**, riaprila e riprova. Se compare sempre lo stesso errore, [segnalalo](report.md).
 
 ## Continua con {#next}
 

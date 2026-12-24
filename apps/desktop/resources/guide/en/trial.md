@@ -10,7 +10,7 @@ Testing lets you see how a skill performs before you rely on it in real work, ev
 
 2. **Add sample files if needed**
 
-   Click **Choose files…** to add up to 10 files. If the draft was generated from a task, up to 10 files from that task are already attached. Check the list and add any files that the task created if the skill needs them.
+   Click **Choose files…** to add up to 10 files. If the draft was generated from a task, up to 10 of the files you gave that task are already attached. Check the list and add any files that the task created if the skill needs them.
 
 3. **Write a realistic request**
 

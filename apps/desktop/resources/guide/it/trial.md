@@ -10,7 +10,7 @@ Una prova ti permette di vedere come lavora una skill prima di usarla su lavori 
 
 2. **Aggiungi file di esempio se servono**
 
-   Clicca su **Scegli file…** per aggiungere fino a 10 file. Se la bozza nasce da un'attività, fino a 10 file di quell'attività sono già allegati. Controlla l'elenco e aggiungi eventuali file creati dall'attività se la skill ne ha bisogno.
+   Clicca su **Scegli file…** per aggiungere fino a 10 file. Se la bozza nasce da un'attività, fino a 10 dei file che avevi dato a quell'attività sono già allegati. Controlla l'elenco e aggiungi eventuali file creati dall'attività se la skill ne ha bisogno.
 
 3. **Scrivi una richiesta realistica**
 

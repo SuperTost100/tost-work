@@ -31,16 +31,17 @@ Il piano rimane salvato anche se chiudi Tost Work, quindi puoi avviare la ricerc
 
 ## Seguire l'avanzamento {#follow}
 
-Le domande si completano una alla volta con una sintesi di quanto emerso, mentre le fonti numerate compaiono nel pannello a destra. Una ricerca può richiedere diversi minuti, ma nel frattempo puoi passare ad altre attività.
+Le domande si completano una alla volta con una sintesi di quanto emerso, mentre le fonti numerate compaiono nel pannello a destra. Una ricerca può richiedere molto tempo, ma nel frattempo puoi passare ad altre attività.
 
 Se clicchi su **Ferma**, quanto raccolto finora resta salvato. Puoi poi scegliere **Scrivi il report con quanto raccolto** oppure **Riprendi ricerca**.
 
 ## Leggere e verificare il report {#read}
 
-I numeri nel testo rimandano alle fonti. Cliccando su un numero nell'anteprima leggi il passaggio citato e puoi aprire la pagina originale. Sotto il report trovi tre avvisi utili prima di fare affidamento sui risultati:
+I numeri nel testo rimandano alle fonti. Cliccando su un numero nell'anteprima leggi il passaggio citato e puoi aprire la pagina originale. Sotto il report controlla gli avvisi prima di fare affidamento sui risultati:
 
 - **Incerto o in contrasto** segnala i punti in cui le fonti non concordano o esiste una sola fonte.
-- **Apertura non verificata** indica che l'AI ha citato una pagina di cui Tost Work non ha registrato l'apertura: verificala direttamente.
+- Le fonti che non risultano aperte indicano che l'AI ha citato una pagina di cui Tost Work non ha registrato l'apertura (nel pannello a destra quella fonte è segnata come **Apertura non verificata**): verificala direttamente.
+- **Numeri di citazione senza fonte corrispondente** elenca i numeri citati nel report che rimandano a una fonte inesistente o scartata in questa ricerca.
 - **Scartate** raccoglie le pagine che contenevano istruzioni rivolte all'AI (come aprire un altro indirizzo). L'AI le ignora; cliccando una voce vedi cosa conteneva.
 
 > **Consiglio:** anche in presenza di fonti, l'AI può fraintendere un dettaglio. Se una decisione dipende da una cifra o una scadenza, apri sempre la pagina originale per controllarla.

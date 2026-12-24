@@ -17,11 +17,11 @@ La richiesta indica il nome del file e offre tre opzioni:
 
 ## Dove rispondere {#where}
 
-Puoi decidere direttamente dentro l'attività, dall'elenco in attesa sotto **Nuova attività**, oppure dal pannello destro della [Bacheca](board.md). Se le notifiche sono attive, Tost Work ti avvisa quando la finestra è in secondo piano.
+Puoi decidere dentro l'attività oppure dal pannello destro della [Bacheca](board.md). La richiesta compare anche nell'elenco in attesa sotto **Nuova attività**: cliccandola apri l'attività. Se le notifiche sono attive, Tost Work ti avvisa quando la finestra è in secondo piano.
 
 ## Quando l'AI non chiede conferma {#notasked}
 
-- **Il file è stato creato da questa stessa attività durante il turno in corso.** Appena l'AI termina la risposta, il file conta come tuo e le modifiche successive richiedono conferma.
+- **Il file è stato creato dall'attività e quel lavoro non è ancora finito** (anche dopo un arresto, un errore o una domanda). Appena l'AI termina la risposta, il file conta come tuo e le modifiche successive richiedono conferma.
 - **Stai provando una skill.** La [prova di una skill](trial.md) lavora sempre e solo su copie dei tuoi file.
 - **Un comando o uno script eseguito dall'AI modifica il file.** Tost Work controlla i comandi prima di eseguirli, ma uno script può comunque modificare o eliminare un file senza passare dalla richiesta di conferma, e in quel caso l'eliminazione non passa dal Cestino. A fine attività i file coinvolti compaiono nel pannello a destra e di solito puoi [ripristinare l'intera cartella](restore.md#folder).
 

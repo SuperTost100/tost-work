@@ -18,7 +18,7 @@ An AI can get a figure, name, or meaning wrong and state it with complete confid
 
 4. **Ask for edits if needed**
 
-   Write your corrections in the box at the bottom (you can bundle several in one message). Before replacing a file, the AI normally [asks for permission](approve.md), and you can [restore](restore.md) the earlier copy if needed.
+   Write your corrections in the box at the bottom (you can bundle several in one message). Before replacing a file, the AI normally [asks for permission](approve.md), and you can usually [restore](restore.md) the earlier copy if needed (with the exceptions noted there).
 
 5. **Click Mark as checked**
 
@@ -36,7 +36,7 @@ Because the AI generates the checklist too, it can miss things. Use it as a star
 
 ## If the AI asks too many questions {#fewer}
 
-In **Tasks and files**, turn on **Ask fewer questions** so the AI asks only when it cannot safely decide on its own. Every choice it makes automatically is listed in the checklist afterwards.
+In **Tasks and files**, turn on **Ask fewer questions** so the AI asks only when it cannot safely decide on its own. It is instructed to list the choices that matter in the checklist afterwards.
 
 [Open Tasks and files](app:settings-tasks)
 

@@ -43,7 +43,7 @@ Clicca su **Sposta in un progetto** in alto se una modifica veloce diventa un la
 ## Limiti {#limits}
 
 - **Non puoi cambiare AI a metà.** Il modello si sceglie prima dell'avvio; per cambiarlo in seguito, sposta prima la modifica in un progetto.
-- **Nessun ripristino dell'intera cartella.** Puoi ripristinare singoli file sostituiti, e il tuo originale non è stato toccato.
+- **Nessun ripristino dell'intera cartella.** Puoi ripristinare singoli file sostituiti, e l'AI ha lavorato solo su una copia del tuo originale (se hai scelto di sostituire l'originale con **Salva una copia**, la versione precedente è nel Cestino).
 - **Nessun progetto non compare tra le scelte.** La sezione **Modifica veloce** è disattivata: riattivala in **Livello e sezioni** nelle Impostazioni.
 - **Sposta in un progetto non è cliccabile.** Attendi che l'attività si fermi.
 

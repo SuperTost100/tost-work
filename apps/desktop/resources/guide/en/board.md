@@ -9,7 +9,7 @@ The Board gathers tasks from every project along with your quick edits, organise
 Tasks are grouped by status: **Needs you**, **Running**, **Drafts**, **Done in the last 7 days**, and **Stopped** (which also includes failed tasks). Click the button below completed tasks to show older ones.
 
 - Use the filter bar at the top to narrow the view, such as **To check** or **From jobs**.
-- Switch between **List** and **Columns** views, or open **Display options** to group by project.
+- Switch between **List** and **Columns** views. In **List** view, open **Display options** to group by project.
 - Click any task to open a side panel with its request and files. You can handle approvals or simple replies there, or click **Open task** to open the full conversation.
 
 ## Save a task for later {#later}

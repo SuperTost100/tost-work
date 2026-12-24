@@ -26,7 +26,7 @@ Premi `mod B` quando non stai scrivendo per comprimere la barra laterale in una 
 
 ## Dentro un'attività aperta {#task}
 
-Al centro vedi la conversazione, le anteprime dei file e la casella in fondo per scrivere nuovi messaggi. Quando l'AI finisce un passaggio, le operazioni intermedie si comprimono in una sola riga con la durata: cliccala per riaprirle.
+Al centro vedi la conversazione, le anteprime dei file e la casella in fondo per scrivere nuovi messaggi. Quando l'AI finisce una risposta, le operazioni intermedie si comprimono in una sola riga con la durata: cliccala per riaprirle.
 
 Dall'alto verso il basso, il pannello a destra contiene:
 

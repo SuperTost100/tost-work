@@ -5,7 +5,7 @@ In un progetto l'AI lavora nella cartella del progetto; senza progetto lavora in
 ## Cosa fa senza chiedere {#free}
 
 - Legge i file nella cartella, gli allegati e le skill attive.
-- Crea nuovi file e modifica quelli che ha creato nella stessa attività.
+- Crea nuovi file e modifica quelli che ha creato mentre quel lavoro è ancora in corso (appena termina la risposta, quei file contano come tuoi e le modifiche successive chiedono conferma, anche nella stessa attività).
 - Esegue comandi, per esempio per preparare un documento Word o fare dei calcoli.
 - Cerca sul web e apre pagine internet.
 

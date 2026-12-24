@@ -31,16 +31,17 @@ The plan stays saved even if you close Tost Work, so you can start the research 
 
 ## Follow progress {#follow}
 
-Questions check off one by one with a summary of what the AI found, while numbered sources appear in the right-hand panel. Deep research can take several minutes; you can switch to other tasks meanwhile.
+Questions check off one by one with a summary of what the AI found, while numbered sources appear in the right-hand panel. Deep research can take a long time; you can switch to other tasks meanwhile.
 
 If you click **Stop**, everything collected so far is kept. You can then click **Write report with findings so far** or **Resume research**.
 
 ## Read and verify the report {#read}
 
-Inline numbers in the report link to their sources. Click any number in the preview to read the quoted passage and open the original page. Below the report, check three verification flags before relying on the conclusions:
+Inline numbers in the report link to their sources. Click any number in the preview to read the quoted passage and open the original page. Below the report, check the warnings before relying on the conclusions:
 
 - **Uncertain or conflicting** lists points where sources disagree or where only one source was found.
-- **Not verified as opened** means the AI cited a page that Tost Work did not record it opening. Check that page directly.
+- Sources that have no record of being opened mean the AI cited a page that Tost Work did not record it opening (that source is marked **Not verified as opened** in the right-hand panel). Check that page directly.
+- **Citation numbers without a matching source** lists numbers cited in the report that point to no source in this research or to a discarded one.
 - **Discarded** lists pages that contained instructions aimed at the AI (such as telling it to visit another address). The AI ignores them; click an item to see what it contained.
 
 > **Tip:** even with citations, the AI can misread a source. Whenever a decision depends on a number or deadline, open the original page and verify it.

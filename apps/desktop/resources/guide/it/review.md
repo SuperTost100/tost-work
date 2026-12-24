@@ -18,7 +18,7 @@ L'AI può sbagliare una cifra, un nome o il senso di una frase presentandoli con
 
 4. **Chiedi eventuali correzioni**
 
-   Scrivile nella casella in basso, anche tutte in un solo messaggio. Prima di sostituire il file l'AI di solito [chiede conferma](approve.md), e puoi sempre [ripristinare](restore.md) la versione precedente.
+   Scrivile nella casella in basso, anche tutte in un solo messaggio. Prima di sostituire il file l'AI di solito [chiede conferma](approve.md), e di norma puoi [ripristinare](restore.md) la versione precedente (salvo le eccezioni indicate in quella pagina).
 
 5. **Clicca su Segna come controllata**
 
@@ -36,7 +36,7 @@ Anche il confronto è scritto dall'AI e può tralasciare qualcosa: usalo come gu
 
 ## Se l'AI fa troppe domande {#fewer}
 
-In **Attività e file**, attiva **Fai meno domande** perché l'AI ti chieda solo ciò che non può decidere da sola. Le scelte prese in autonomia compaiono comunque nel confronto finale.
+In **Attività e file**, attiva **Fai meno domande** perché l'AI ti chieda solo ciò che non può decidere da sola. Ha l'istruzione di elencare poi nel confronto finale le scelte rilevanti.
 
 [Apri Attività e file](app:settings-tasks)
 

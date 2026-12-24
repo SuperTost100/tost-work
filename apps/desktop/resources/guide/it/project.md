@@ -29,7 +29,7 @@ Clicca su un progetto per aprire la sua pagina. Da lì puoi avviare nuove attivi
 - **Istruzioni**, lette dall'AI all'inizio di ogni attività del progetto,
 - **Skill**, per [attivare o disattivare le skill](pickskill.md#project) in questo progetto,
 - **AI per le nuove attività**, per [scegliere un'AI dedicata](models.md#project) al progetto,
-- **Lavori pianificati**, se usi quella sezione,
+- **Lavori pianificati**, se quella sezione è attiva,
 - **Cartella**, con il percorso collegato.
 
 ## Rinominare, azzerare o rimuovere un progetto {#remove}
@@ -44,7 +44,7 @@ Clicca sul pulsante con i tre puntini in alto a destra nella pagina del progetto
 
 - **Un progetto resta legato alla sua cartella.** Puoi sceglierne un'altra solo se quella originale [non si trova più](folder.md). Per lavorare in una cartella diversa crea un altro progetto.
 - **Le cartelle grandi funzionano, con un limite.** Oltre i 2 GB Tost Work [non può fare la copia dell'intera cartella](restore.md#cant) prima di ogni messaggio, ma puoi comunque ripristinare i singoli file sostituiti.
-- **Cartelle su cloud o in rete** funzionano normalmente, ma l'avvio delle attività può richiedere qualche secondo in più.
+- **Cartelle su cloud o in rete** funzionano normalmente, ma l'avvio delle attività può richiedere più tempo.
 
 ## Continua con {#next}
 
