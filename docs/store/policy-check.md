@@ -1,6 +1,6 @@
 # What Microsoft will check
 
-This is the Microsoft Store Policies read against Tost Work as it is on `main` at `0230547` (0.1.0-alpha, the build to submit). Four points can fail certification: the `unvirtualizedResources` capability, where reports of AI results go, the installs of Codex and Claude Code, and test access for the reviewers. They come first, and each has the fallback to use if Microsoft says no.
+This is the Microsoft Store Policies read against Tost Work as it is on `main` at `0230547` (0.1.0-alpha). The build to submit is now 0.3.0-alpha, and this check wasn't repeated for it: the features added since, such as deep research, weren't read against the policies. Four points can fail certification: the `unvirtualizedResources` capability, where reports of AI results go, the installs of Codex and Claude Code, and test access for the reviewers. They come first, and each has the fallback to use if Microsoft says no.
 
 The policies read are **version 7.20, published 2026-09-15, in force since 2026-10-22** ([Microsoft Store Policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)). The Partner Center pages were read on 2026-11-11 at learn.microsoft.com and in their source repository, [MicrosoftDocs/windows-dev-docs](https://github.com/MicrosoftDocs/windows-dev-docs), last updated 2026-10-14. Policy quotes below are exact.
 
@@ -88,7 +88,7 @@ The notes say all of this, including the exceptions, and suggest testing with Ch
 
 ### 9. Startup task and Windows settings (policy 10.2.8)
 
-**Met.** 10.2.8 asks for "supported methods" and "user consent to change any user's Windows settings". The package's startup task is declared in the manifest with `Enabled="false"` and turned on only by the "Open Tost Work when you log in" switch in setup or Settings, which is off by default (`openAtLogin: false` in `apps/desktop/src/shared/model.ts`), through Windows' StartupTask API (`apps/desktop/src/main/startupTask.ts`, `apps/desktop/build/startup-task/StartupTask.cs`). The PATH changes come from the Codex and Claude Code installers, after the user pressed Install.
+**Met.** 10.2.8 asks for "supported methods" and "user consent to change any user's Windows settings". The package's startup task is declared in the manifest with `Enabled="false"` and turned on only by the "Open Tost Work at login" switch in setup or Settings, which is off by default (`openAtLogin: false` in `apps/desktop/src/shared/model.ts`), through Windows' StartupTask API (`apps/desktop/src/main/startupTask.ts`, `apps/desktop/build/startup-task/StartupTask.cs`). The PATH changes come from the Codex and Claude Code installers, after the user pressed Install.
 
 ### 10. Accurate listing, name and keywords (policies 10.1, 10.1.1, 10.1.3, 11.2)
 
