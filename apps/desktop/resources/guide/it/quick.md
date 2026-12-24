@@ -1,6 +1,6 @@
 # Cambiare un solo file con una modifica veloce
 
-Una modifica veloce serve quando hai un file solo da sistemare, come una lettera piena di refusi, e non vale la pena di creare un progetto. L'AI lavora su una copia, quindi l'originale resta com'è.
+Una modifica veloce serve quando hai un file solo da sistemare, come una lettera piena di refusi, e non vale la pena di creare un progetto. L'AI lavora su una copia, quindi l'originale resta com'è, a meno che tu non scelga di sostituirlo quando salvi.
 
 1. **Scegli il file**
 
@@ -43,7 +43,7 @@ Con **Sposta in un progetto**, in alto, la modifica veloce diventa un'attività 
 ## Cosa non fa {#limits}
 
 - **Non cambia AI a metà.** Il modello si sceglie prima di avviare. Per cambiarlo dopo, sposta la modifica in un progetto.
-- **Non ha il ripristino di tutta la cartella.** Puoi rimettere com'era un singolo file, e l'originale non è mai stato toccato.
+- **Non ha il ripristino di tutta la cartella.** Puoi rimettere com'era un singolo file, e l'AI ha lavorato solo su una copia del tuo originale.
 - **Nessun progetto non è tra le scelte.** La sezione **Modifica veloce** è spenta: si accende in Impostazioni, sotto **Livello e sezioni**.
 - **Sposta in un progetto non si può premere.** Aspetta che l'attività si fermi.
 

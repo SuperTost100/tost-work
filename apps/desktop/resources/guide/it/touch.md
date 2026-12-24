@@ -11,7 +11,7 @@ In un progetto l'AI lavora nella cartella del progetto, e senza progetto in una 
 
 ## Cosa ti chiede prima {#asks}
 
-Prima di sostituire un file che c'era già, o di eliminarne uno, si ferma e aspetta te, come spiega [Quando l'AI chiede di sostituire o eliminare un file](approve.md). I file che lasci eliminare vanno nel Cestino.
+Prima di sostituire un file che c'era già, o di eliminarne uno, si ferma e aspetta te, come spiega [Quando l'AI chiede di sostituire o eliminare un file](approve.md). Un programma lanciato dall'AI può però farlo senza chiedere, come è scritto più sotto. I file che lasci eliminare vanno nel Cestino.
 
 ## Cosa è bloccato {#blocked}
 
