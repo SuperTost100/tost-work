@@ -1,57 +1,57 @@
 # Collegare ChatGPT, Claude o la chiave del corso
 
-Tost Work non ha un'AI sua. Usa l'abbonamento ChatGPT o Claude che hai già, oppure la chiave che ti dà il docente di un corso. Ne basta uno, e lo colleghi durante la configurazione iniziale o più tardi in Impostazioni, sotto **Account AI**.
+Tost Work non ha un'AI propria: utilizza il tuo abbonamento ChatGPT o Claude, oppure una chiave API fornita dal docente di un corso. Ne basta una, da collegare durante la configurazione iniziale o in seguito da **Account AI** nelle Impostazioni.
 
 [Apri Account AI](app:settings-accounts)
 
 ## Con un abbonamento {#plan}
 
-Per ChatGPT serve un piano Plus o Pro, per Claude un piano Pro o Max.
+Per ChatGPT serve un piano Plus o Pro, mentre per Claude serve un piano Pro o Max.
 
 1. **Installa il programma dell'AI, se manca**
 
-   Tost Work usa ChatGPT tramite Codex, il programma di OpenAI, e Claude tramite Claude Code, il programma di Anthropic. Se nella riga c'è **Installa Codex** o **Installa Claude Code**, premilo e aspetta: ci vuole un minuto o due.
+   Tost Work usa ChatGPT tramite Codex (il programma di OpenAI) e Claude tramite Claude Code (il programma di Anthropic). Se nella riga compare **Installa Codex** o **Installa Claude Code**, cliccalo e attendi uno o due minuti.
 
-   {windows} Prima di installare o collegare Claude compare un avviso, perché su Windows Claude non è limitato alla cartella dell'attività. Leggi [cosa cambia da un sistema all'altro](touch.md#systems), poi premi **Continua** o **Annulla**.
+   {windows} Prima di installare o collegare Claude compare un avviso che spiega che su Windows Claude non è limitato alla cartella dell'attività. Leggi [cosa cambia da un sistema all'altro](touch.md#systems), poi clicca su **Continua** o **Annulla**.
 
-2. **Premi Accedi**
+2. **Clicca su Accedi**
 
-   Si apre nel browser la pagina di OpenAI o di Anthropic. Se non si apre, premi **Apri la pagina di accesso**.
+   Il browser apre la pagina di accesso di OpenAI o di Anthropic. Se non si apre in automatico, clicca su **Apri pagina di accesso**.
 
 3. **Completa l'accesso nel browser**
 
-   Se la pagina ti dà un codice, incollalo nel campo che compare in Tost Work e premi **Invia il codice**. Quando è fatta, nella riga c'è scritto **Collegato**.
+   Se la pagina mostra un codice, incollalo nel campo in Tost Work e clicca su **Invia codice**. A operazione conclusa, nella riga compare **Collegato**.
 
-L'accesso va fatto dentro Tost Work anche se usi già Codex o Claude Code per conto tuo.
+L'accesso va eseguito dentro Tost Work anche se usi già Codex o Claude Code sul tuo computer.
 
 ## Con la chiave del corso {#key}
 
 1. **Incolla la chiave**
 
-   Il campo è nella riga **Chiave API del corso**. Una chiave di OpenAI o di Anthropic inizia con sk-.
+   Vai alla riga **Chiave API del corso** e incolla una chiave OpenAI o Anthropic (inizia con sk-).
 
-2. **Premi Usa la chiave**
+2. **Clicca su Usa chiave**
 
-   La riga mostra di chi è la chiave e i suoi ultimi quattro caratteri. Tost Work la tiene cifrata su questo computer.
+   La riga mostra il fornitore e gli ultimi quattro caratteri della chiave. Tost Work la conserva cifrata sul tuo computer.
 
-   {linux} Se il computer non ha un archivio sicuro per le chiavi, Tost Work la tiene solo finché resta aperto, e poi va incollata di nuovo.
+   {linux} Se il sistema non dispone di un archivio sicuro per le chiavi, Tost Work la conserva solo finché l'app resta aperta e dovrai incollarla di nuovo alla riapertura.
 
-3. **Controlla che ci sia il programma**
+3. **Verifica che il programma sia installato**
 
-   Una chiave di OpenAI ha bisogno di Codex, una di Anthropic di Claude Code. Se nella riga di quell'AI c'è ancora il pulsante per installarlo, premilo. L'accesso con l'abbonamento invece non serve.
+   Una chiave OpenAI richiede Codex, una chiave Anthropic richiede Claude Code. Se nella riga corrispondente compare ancora il pulsante di installazione, cliccalo. Non serve accedere con un abbonamento.
 
-Quello che fai con la chiave viene addebitato sul conto a cui appartiene la chiave. A corso finito la togli con **Rimuovi**.
+I costi generati con la chiave vengono addebitati sull'account a cui appartiene. A corso concluso, clicca su **Rimuovi** per eliminarla da Tost Work.
 
-## Se ne colleghi più di una {#default}
+## Se colleghi più di un'AI {#default}
 
-**Veloce**, **Equilibrato** e **Approfondito** usano l'**AI predefinita**, che scegli in fondo alla stessa pagina. All'inizio è l'ultima che hai collegato. Se per un'attività hai scelto un modello preciso, le successive tengono quello finché non torni alle tre scelte. Un progetto può avere [la sua AI](models.md#project), e le sue attività nuove usano quella. Per usarne un'altra in una sola attività o in un progetto, leggi [Veloce, Equilibrato o Approfondito](models.md).
+**Veloce**, **Equilibrato** e **Approfondito** usano l'**AI predefinita** scelta in fondo alla pagina (all'inizio è l'ultima che hai collegato). Se per un'attività selezioni un modello specifico, le attività successive mantengono quel modello finché non torni ai profili. Ogni progetto può avere [una propria AI](models.md#project) per le nuove attività. Per i dettagli vedi [Veloce, Equilibrato o Approfondito](models.md).
 
-## Quando non si riesce {#cant}
+## Se qualcosa non funziona {#cant}
 
-- **Il programma non si installa.** La riga dice perché, per esempio che manca internet o lo spazio sul disco, e mostra un comando per installarlo dal Terminale. Dopo, premi **Controlla di nuovo**.
-- **L'accesso è scaduto.** La riga lo dice e mostra di nuovo **Accedi**.
-- **La chiave non viene accettata.** Controlla di averla copiata tutta. Tost Work ne guarda solo la forma: se è scaduta o annullata, lo scopri alla prima attività.
-- **Vuoi togliere un account.** Premi **Esci** nella sua riga. Le attività già fatte restano.
+- **L'installazione non riesce.** La riga indica il motivo (ad esempio assenza di connessione o spazio su disco insufficiente) e mostra il comando per installare il programma da Terminale. Al termine, clicca su **Controlla di nuovo**.
+- **L'accesso è scaduto.** La riga ti avvisa e mostra di nuovo **Accedi**.
+- **La chiave non viene accettata.** Verifica di averla copiata intera. Tost Work controlla solo il formato: se la chiave è scaduta o revocata, l'errore compare alla prima attività.
+- **Vuoi scollegare un account.** Clicca su **Esci** nella sua riga. Tutte le attività già svolte restano salvate.
 
 ## Continua con {#next}
 

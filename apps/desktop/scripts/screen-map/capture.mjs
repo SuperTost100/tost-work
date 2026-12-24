@@ -893,7 +893,7 @@ await safe("windows", async () => {
     await shot(w.page, "windows-claude-card");
     await w.page.getByRole("alertdialog").getByRole("button", { name: "Annulla" }).click();
     await w.page.locator(".opt input").fill(`sk-ant-${"x".repeat(24)}`);
-    await w.page.getByRole("button", { name: "Usa la chiave" }).click();
+    await w.page.getByRole("button", { name: "Usa chiave" }).click();
     await w.page.getByRole("alertdialog").waitFor({ timeout: 4000 });
     await shot(w.page, "windows-course-key-card");
     await w.page.getByRole("alertdialog").getByRole("button", { name: "Annulla" }).click();
