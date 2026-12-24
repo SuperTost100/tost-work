@@ -617,6 +617,20 @@ describe("a task in a folder that's slow to list", () => {
       expect((await again).status).toBe("done");
     });
 
+  it("stops within seconds when the folder doesn't answer after Stop", async () => {
+    const { runner, id, started, closed, end } = setup();
+    slow.open();
+    const run = runner.start(id);
+    await until(() => started.length === 1);
+    slow = hold("slow");
+    runner.stop(id);
+    end();
+    const status = await Promise.race([run.then((task) => task.status), wait(8_000).then(() => "still running")]);
+    expect(status).not.toBe("still running");
+    expect(await ended(helpers.started.at(-1))).toBe("SIGKILL");
+    expect(closed).toEqual(["tok"]);
+  }, 20_000);
+
   it("stops at once when the listing at the run's end is slow", async () => {
     const { runner, id, started, closed, end } = setup();
     slow.open();

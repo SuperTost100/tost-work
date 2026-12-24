@@ -3330,28 +3330,6 @@ label.opt input {
   min-height: 0;
   min-width: 0;
 }
-/* Another AI took the task over: said between the messages, on a line across the conversation. */
-.turn-note {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 26px 0 0;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--t3);
-  text-align: center;
-}
-.turn-note::before,
-.turn-note::after {
-  content: "";
-  flex: 1;
-  min-width: 24px;
-  height: 1px;
-  background: var(--line);
-}
-.turn-note span {
-  max-width: 430px;
-}
 .agent {
   font-size: 15px;
   line-height: 1.6;
@@ -8679,8 +8657,10 @@ progress.upbar::-webkit-progress-value {
   gap: 6px;
   margin-top: 12px;
 }
-/* How full it is and how often it was summarised are both worth reading, so they wrap instead of being cut. */
-.conversation-row .v {
+/* How full it is and how often it was summarised are both worth reading, so they wrap instead of being cut.
+   So does who picks the skill. */
+.conversation-row .v,
+.skill-row .v {
   white-space: normal;
 }
 /* The suggestion of a new task, once, under the work. */

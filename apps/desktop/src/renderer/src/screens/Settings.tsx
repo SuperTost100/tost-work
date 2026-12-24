@@ -328,7 +328,7 @@ export function Settings({
                   <div className="srow">
                     <div className="lbl">
                       <b>{t("settings.agents")}</b>
-                      <span>{t("settings.arrives", { level: t("level.advanced"), version: "0.3" })}</span>
+                      <span>{t("settings.arrives", { level: t("level.advanced"), version: "0.5" })}</span>
                     </div>
                     <span className="lock">
                       <Icon name="lock" />

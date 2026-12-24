@@ -133,6 +133,13 @@ export async function filesIn(folder: string, limits = NAMED): Promise<{ files: 
  */
 export const pathKey = (path: string) => path.normalize("NFC").toLowerCase();
 
+const PROGRAMS_OWN = /^(\.|~\$|(node_modules|__pycache__|Thumbs\.db|desktop\.ini)$)/i;
+/**
+ * Whether a file or folder's name is one the user would look for, rather than one a program keeps for itself. The
+ * helper has its own copy for "@" (`shows` in listingHelper.ts), because it can't import anything of the app's.
+ */
+export const namedByUser = (name: string) => !PROGRAMS_OWN.test(name);
+
 /** One entry of a folder listing: the path as the task names it, and for a file how it looked then. */
 export interface Listed {
   path: string;

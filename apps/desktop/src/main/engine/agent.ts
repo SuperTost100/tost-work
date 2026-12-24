@@ -89,7 +89,7 @@ import {
   projectNote,
   projectPart,
 } from "./instructions";
-import { type Listed, listFolder, pathKey, sameStamp, stampOf, takesLong, untilStop } from "./listing";
+import { type Listed, listFolder, namedByUser, pathKey, sameStamp, stampOf, takesLong, untilStop } from "./listing";
 import { CLAUDE_HELPER_TOOLS, CLAUDE_WEB_TOOLS, PLAN_FIRST, ResearchRun, writesInCode } from "./research";
 import { researchPart } from "./researchText";
 import { type AppLog, OVERWRITE_NOTE, withFiles } from "./runner";
@@ -220,6 +220,12 @@ const noApprovalNeeded = (paths: string[]) =>
  * shortcut: a task that unpacks thousands of files asks again for most of them; raise it if a real task does that.
  */
 const OWN_MAX = 2_000;
+
+/** The most files a run that ended early lists without the AI having named them. The rest are only in the folder. */
+const UNNAMED_MAX = 50;
+
+/** How long a stopped run may read its folder once more. Stop has to answer, and a network folder can hang. */
+const STOPPED_LISTING_MS = 3_000;
 
 /**
  * The biggest file Tost Work copies on its own before a command that names it. Documents, sheets, decks and PDFs are
@@ -1638,11 +1644,14 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     // Set when Codex started a step its hook never allowed: the hook isn't running, so the task stops.
     let unchecked: string | null = null;
     // However the run ends: the copies kept before commands are settled, the user's files that changed unseen are
-    // listed, and the files the task owns go on the task, only when they changed.
-    const wrapUp = async () => {
+    // listed, and the files the task owns go on the task, only when they changed. A run that ended early also lists
+    // the new files, since the AI never got to say which it made.
+    const wrapUp = async (finished: boolean) => {
       await this.serial(live, () => this.settleAll(live));
-      const after = live.before && (await listFolder(live.workdir, live.log, live.signal));
+      const signal = live.signal.aborted ? AbortSignal.timeout(STOPPED_LISTING_MS) : live.signal;
+      const after = live.before && (await listFolder(live.workdir, live.log, signal));
       await this.unseen(live, after);
+      if (!finished) await this.unnamed(live, after);
       await research?.checkAtEnd();
       record(await this.ownAtEnd(live, after));
     };
@@ -1724,7 +1733,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
         }
         const result = await stream.result;
         log.write({ type: "run.end", finishReason: result.finishReason, deniedActions: result.deniedActions });
-        await wrapUp();
+        await wrapUp(!unchecked && result.finishReason !== "cancelled");
         if (unchecked) channel.push({ type: "failed", error: translate(this.language(), "error.codexUnchecked") });
         else if (result.finishReason === "cancelled") channel.push({ type: "stopped" });
         else {
@@ -1736,7 +1745,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
           channel.push({ type: "done" });
         }
       } catch (err) {
-        await wrapUp();
+        await wrapUp(false);
         if (unchecked) channel.push({ type: "failed", error: translate(this.language(), "error.codexUnchecked") });
         else if (signal.aborted) channel.push({ type: "stopped" });
         else {
@@ -2472,8 +2481,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   /**
    * Lists the user's files that changed or went during the run with neither a card nor a copy: a script that walked
    * the folder, or code that built a file's name. There's no earlier version to give back, but the user sees what
-   * changed. Needs both listings, so a run with too many files, or one that Stop ended, lists none. What another task
-   * changed meanwhile is that task's.
+   * changed. Needs both listings, so a run with too many files, or a folder too slow to read again after Stop, lists
+   * none. What another task changed meanwhile is that task's.
    */
   private async unseen(live: Live, after: Map<string, Listed> | null): Promise<void> {
     if (!live.before || !after) return;
@@ -2488,6 +2497,31 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
         change: { path, kind: now ? "update" : "delete", role: "made" },
         unkept: true,
       });
+    }
+  }
+
+  /**
+   * Lists the files that are new in the folder when a run ended early, by Stop or a failure: a script can have made
+   * them, and the AI, which names such files at the end, never got there. Only the ones the user would look for, the
+   * last changed first, and none that another task made. A deep research's notes aren't the user's files.
+   */
+  private async unnamed(live: Live, after: Map<string, Listed> | null): Promise<void> {
+    const { before, workdir } = live;
+    if (!before || !after || live.research) return;
+    const listed = new Set([...live.made].map(pathKey));
+    const found = [...after]
+      .filter(([key, { path, stamp }]) => {
+        if (!stamp || before.has(key) || listed.has(pathKey(path))) return false;
+        return relative(workdir, path).split(sep).every(namedByUser);
+      })
+      .map(([, { path, stamp }]) => ({ path, at: stamp?.mtimeMs ?? 0 }))
+      .sort((a, b) => b.at - a.at);
+    let left = UNNAMED_MAX;
+    for (const { path } of found) {
+      if (!left) break;
+      if (await live.byAnother?.(path, live.since)) continue;
+      left--;
+      live.channel.push({ type: "file", change: { path, kind: "add", role: "made" } });
     }
   }
 
