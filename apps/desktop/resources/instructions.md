@@ -113,7 +113,15 @@ L'offerta comprende l'analisi e un "giorno di prova" a € 600.
 '@
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 ConvertTo-Json -Depth 5 -InputObject @(@{ command = "add"; parent = "/body"; type = "markdown"; props = @{ markdown = $md } }) | officecli batch "Proposta Alpi Logistica.docx" --json
+@'
+[
+  {"command":"set","path":"/styles/Normal","props":{"spaceBefore":"4pt","spaceAfter":"4pt"}},
+  {"command":"set","path":"/styles/Heading2","props":{"spaceBefore":"14pt","spaceAfter":"4pt"}}
+]
+'@ | officecli batch "Proposta Alpi Logistica.docx" --json
 ```
+
+The second batch gives the text room. The Word guide says which styles to name in it, and when to leave it out.
 
 A workbook's cells, with the JSON the Excel guide shows:
 
