@@ -1,6 +1,6 @@
 import type { PageViewport } from "pdfjs-dist";
 import type { TextContent } from "pdfjs-dist/types/src/display/api";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CitesContext, citeButton, useLinkedCites } from "@/lib/cites";
 import { errorText } from "@/lib/errorText";
 import { useT } from "@/lib/useT";
@@ -212,10 +212,38 @@ export async function load(file: FileContent): Promise<Loaded> {
 /** Called when a file can't be drawn, such as a damaged Word file or a PDF with a password. */
 type OnError = (error: unknown) => void;
 
+/**
+ * Scales each page of a drawn Word document down to the width of its box, as a PDF's pages are. docx-preview gives a
+ * page and its tables their real sizes and hides what passes the page's edge, so a page only made narrower lost the
+ * last columns of its tables.
+ */
+export function fitPages(box: HTMLElement): void {
+  const style = getComputedStyle(box);
+  const room = box.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+  // Not laid out, as in a hidden panel or in tests: the pages keep their size until the box has one.
+  if (!(room > 0)) return;
+  // offsetWidth is a page's width before its own zoom. All are read first, so the browser lays the pages out once.
+  const pages = Array.from(box.querySelectorAll<HTMLElement>("section.docx"), (page) => ({
+    page,
+    width: page.offsetWidth,
+  }));
+  for (const { page, width } of pages) page.style.zoom = width > room ? String(room / width) : "";
+}
+
 function Docx({ bytes, onError }: { bytes: Uint8Array; onError: OnError }) {
   const ref = useRef<HTMLDivElement>(null);
   const [drawn, setDrawn] = useState<HTMLElement | null>(null);
   useLinkedCites(ref, drawn);
+  // Again when the box changes width: the window, the side panel or a hidden preview that opens.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !drawn) return;
+    fitPages(el);
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(() => fitPages(el));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [drawn]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;

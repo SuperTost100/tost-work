@@ -6071,14 +6071,13 @@ fieldset.fld {
 .pv-docx {
   padding: 16px;
   background: var(--panel);
-  /* Content wider than the box, such as a fixed-width table, scrolls into view. Without this it would be cut off. */
   overflow: auto;
   contain: paint;
 }
+/* A page keeps its real width, and fitPages in Preview.tsx scales it to the box. */
 .pv-docx section.docx {
   margin: 0 auto 16px;
   box-shadow: var(--page-shadow);
-  max-width: 100%;
   /* Word's page is white unless the document sets a color, which docx-preview writes inline and so wins. */
   background-color: #fff;
   color: #000;
