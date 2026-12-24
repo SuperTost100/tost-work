@@ -1,33 +1,33 @@
 # Cambiare AI a metà di un'attività
 
-In un'attività già iniziata puoi passare da ChatGPT a Claude o viceversa, oppure cambiare solo il modello. Serve quando l'abbonamento ha raggiunto il limite, o quando il risultato non ti convince e vuoi provare l'altra.
+In un'attività già avviata puoi passare da ChatGPT a Claude o viceversa, oppure cambiare solo il modello. Torna utile quando raggiungi il limite dell'abbonamento o quando vuoi provare a ottenere un risultato migliore con l'altra AI.
 
 1. **Apri il menu del modello**
 
-   Nel pannello a destra, la prima riga sotto **Impostazioni dell'attività** dice cosa usa l'attività. Premi **Cambia**.
+   Nel pannello a destra, la prima riga sotto **Impostazioni dell'attività** mostra l'AI e il modello attuali. Clicca su **Cambia**.
 
-2. **Scegli**
+2. **Scegli la nuova opzione**
 
-   Le tre scelte, **Veloce**, **Equilibrato** e **Approfondito**, restano sull'AI che sta già lavorando. Per passare all'altra premi **Scegli il modello…** e prendi uno dei suoi modelli.
+   **Veloce**, **Equilibrato** e **Approfondito** restano sull'AI che sta già seguendo l'attività. Per passare all'altra AI clicca su **Scegli modello…** e seleziona uno dei suoi modelli.
 
 3. **Invia un messaggio**
 
-   Il cambio vale da lì, e fino a quel momento la riga dice **dal prossimo messaggio**. Nella conversazione compare una riga che dice da dove risponde la nuova AI.
+   Il cambio parte da quel messaggio, e fino a quel momento la riga mostra **vale dal prossimo messaggio**. Nella conversazione compare una linea che indica da dove risponde la nuova AI.
 
-## Cosa sa la nuova AI {#knows}
+## Cosa vede la nuova AI {#knows}
 
-Riceve i messaggi scritti fin qui, tuoi e dell'altra AI, e può leggere i file della cartella. Non vede i passaggi che l'altra ha fatto, per esempio le pagine web che ha aperto. Se la conversazione è molto lunga riceve il primo messaggio e i più recenti. Un messaggio di molte pagine, compreso il primo, arriva senza la parte centrale anche in una conversazione breve. In tutti e due i casi ripeti nel nuovo messaggio le cose che contano.
+La nuova AI riceve i messaggi scritti fin qui (sia i tuoi sia quelli dell'AI precedente) e può leggere i file nella cartella. Non vede però i passaggi interni svolti prima, come le pagine web aperte. Se la conversazione è molto lunga riceve il primo messaggio e i più recenti, e un messaggio lungo diverse pagine (compreso il primo) arriva senza la parte centrale anche in una conversazione breve. In entrambi i casi, ripeti nel nuovo messaggio i dettagli importanti.
 
-Così anche la seconda azienda riceve quello che hai scritto nell'attività. Se ci sono dati riservati, leggi prima [Cosa viene inviato all'AI](sent.md).
+Cambiando AI anche la seconda azienda riceve il testo dell'attività. Se nella conversazione ci sono dati riservati, leggi prima [Cosa viene inviato all'AI](sent.md).
 
-## Quando non si può {#cant}
+## Quando non è possibile {#cant}
 
-- **L'altra AI non è nell'elenco.** Non è collegata: [collegala](connect.md) e riapri il menu.
-- **È una modifica veloce.** Non ha quella riga. [Spostala in un progetto](quick.md#move), e poi cambia.
-- **L'AI sta lavorando.** Puoi già scegliere, ma il cambio aspetta il tuo prossimo messaggio.
-- **C'è una scheda che chiede di sostituire o eliminare un file.** Quando decidi, quel passaggio lo finisce l'AI che te l'ha chiesto.
+- **L'altra AI non compare nell'elenco.** Non è ancora collegata: [collegala](connect.md) e riapri il menu.
+- **L'attività è una Modifica veloce.** Questa riga non c'è in Modifica veloce: prima [spostala in un progetto](quick.md#move), poi cambia AI.
+- **L'AI sta ancora lavorando.** Puoi già impostare il nuovo modello, e verrà usato dal tuo prossimo messaggio.
+- **C'è una richiesta di conferma in attesa.** Quando approvi o rifiuti la sostituzione o l'eliminazione di un file, quel passaggio viene completato dall'AI che lo aveva chiesto.
 
-Per cambiare l'AI di tutte le attività nuove, leggi [Veloce, Equilibrato o Approfondito](models.md#default).
+Per cambiare l'AI usata per tutte le nuove attività, vedi [Veloce, Equilibrato o Approfondito](models.md#default).
 
 ## Continua con {#next}
 
