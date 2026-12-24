@@ -30,7 +30,7 @@ const answer = async (name: string) => {
 afterEach(() => vi.restoreAllMocks());
 
 /** The formatted editor, once it has started. */
-const stepsBox = async (name = "What to do") => {
+const stepsBox = async (name = "Instructions") => {
   const box = await screen.findByRole("textbox", { name });
   await waitFor(() => expect(box.getAttribute("contenteditable")).not.toBeNull());
   return box;
@@ -56,7 +56,7 @@ describe("skills", () => {
     const api = createMemoryApi();
     render(<Root api={api} />);
     await click("Skills");
-    expect(await screen.findByText("No skills yet.")).toBeTruthy();
+    expect(await screen.findByText("No skills yet")).toBeTruthy();
 
     await click("Write it yourself");
     const name = await screen.findByLabelText("Skill name");
@@ -106,7 +106,7 @@ describe("skills", () => {
     fireEvent.change(field("Skill name"), { target: { value: "Reminders" } });
     fireEvent.change(field("When to use it"), { target: { value: "An invoice is late." } });
     await typeSteps("<p>Write politely.</p>");
-    await click("Add a file");
+    await click("Add file");
     expect(await screen.findByText("letter-bank.docx")).toBeTruthy();
 
     // No question on the way out, nothing in the user's skills, and the draft in the list.
@@ -146,8 +146,8 @@ describe("skills", () => {
     await click(/^Old one/);
     await newSkill();
     expect(field("Skill name").value).toBe("Reminders");
-    expect(screen.getByText(/^You already have a new skill in progress/)).toBeTruthy();
-    await click("Delete the draft");
+    expect(screen.getByText(/^You already have a new skill draft open/)).toBeTruthy();
+    await click("Delete draft");
     await answer("Delete");
     await waitFor(() => expect(field("Skill name").value).toBe("Old one"));
     await newSkill();
@@ -228,7 +228,7 @@ describe("skills", () => {
     await click("Skills");
     await newSkill();
     fireEvent.click(screen.getByRole("radio", { name: "Write it yourself" }));
-    await click("Add a file");
+    await click("Add file");
     expect(await screen.findByText("letter-bank.docx")).toBeTruthy();
     await click("Remove letter-bank.docx");
     expect(screen.queryByText("letter-bank.docx")).toBeNull();
@@ -257,11 +257,11 @@ describe("skills", () => {
     // Emptied again while it's being saved, it still isn't free for another new skill.
     fireEvent.change(field("Skill name"), { target: { value: "New skill" } });
     await newSkill();
-    expect(screen.getByText(/^You already have a new skill in progress/)).toBeTruthy();
+    expect(screen.getByText(/^You already have a new skill draft open/)).toBeTruthy();
     fireEvent.change(field("Skill name"), { target: { value: "Reminders" } });
     fireEvent.change(field("When to use it"), { target: { value: "Typed meanwhile." } });
     // What the save has already taken can't change until it's done.
-    for (const name of ["Delete the draft", "Add a file"])
+    for (const name of ["Delete draft", "Add file"])
       expect(screen.getByRole("button", { name }).hasAttribute("disabled")).toBe(true);
     // Leaving Skills and coming back finds the save still on its way.
     await click("New task");
@@ -312,19 +312,19 @@ describe("skills", () => {
     expect(screen.queryByRole("img", { name: "Unsaved changes" })).toBeNull();
     await click(/^Price table/);
 
-    await click("Add a file");
+    await click("Add file");
     expect(await screen.findByText("template.docx")).toBeTruthy();
 
     // Delete is in the skill's … menu, as for a task.
     api.pickInMenu("delete");
-    await click("More for Price table");
+    await click("Options for Price table");
     const ask = await screen.findByRole("alertdialog");
     expect(within(ask).getByText('Delete "Price table"?')).toBeTruthy();
-    expect(within(ask).getByText("Its folder goes to the Trash.")).toBeTruthy();
+    expect(within(ask).getByText("Its folder moves to the Trash.")).toBeTruthy();
     // Cancel keeps it.
     await answer("Cancel");
     expect((await api.skills.list()).filter((s) => !s.builtIn)).toHaveLength(2);
-    await click("More for Price table");
+    await click("Options for Price table");
     await answer("Delete");
     await waitFor(async () =>
       expect((await api.skills.list()).filter((s) => !s.builtIn).map((s) => s.title)).toEqual(["Brand voice"]),
@@ -370,14 +370,14 @@ describe("skills", () => {
     await screen.findByLabelText("Skill name");
 
     api.pickInMenu("export");
-    await click("More for Brand voice");
+    await click("Options for Brand voice");
     expect(exported).toHaveBeenCalledTimes(1);
     expect(exported).toHaveBeenCalledWith(brand.id);
 
     api.skills.exportZip = async () => {
       throw new Error("The disk is full");
     };
-    await click("More for Brand voice");
+    await click("Options for Brand voice");
     expect(await screen.findByText(/The disk is full/)).toBeTruthy();
   });
 
@@ -396,7 +396,7 @@ describe("skills", () => {
     await screen.findByLabelText("Skill name");
 
     api.pickInMenu("delete");
-    await click("More for Price table");
+    await click("Options for Price table");
     await answer("Delete");
     await click("Price table");
     expect((screen.getByLabelText("Skill name") as HTMLInputElement).value).toBe("Price table");
@@ -421,9 +421,9 @@ describe("skills", () => {
     await screen.findByLabelText("Skill name");
     // Brand voice is open; delete it and the next one, then let both finish at once.
     api.pickInMenu("delete");
-    await click("More for Brand voice");
+    await click("Options for Brand voice");
     await answer("Delete");
-    await click("More for Price table");
+    await click("Options for Price table");
     await answer("Delete");
     await act(async () => {
       await Promise.all(pending.map((finish) => finish()));
@@ -436,10 +436,10 @@ describe("skills", () => {
     render(<Root api={api} />);
     await click("Skills");
     // With none of their own yet, the page invites the user to make one, and lists the guides.
-    expect(await screen.findByText("No skills yet.")).toBeTruthy();
+    expect(await screen.findByText("No skills yet")).toBeTruthy();
     await click("Word documents");
     expect((screen.getByLabelText("Skill name") as HTMLInputElement).readOnly).toBe(true);
-    expect(screen.getByText("Comes with Tost Work · read-only")).toBeTruthy();
+    expect(screen.getByText("Included with Tost Work · read-only")).toBeTruthy();
     await click("Duplicate to edit");
     const name = screen.getByLabelText("Skill name") as HTMLInputElement;
     expect(name.readOnly).toBe(false);
@@ -462,7 +462,7 @@ describe("skills", () => {
     );
     expect((screen.getByLabelText("Quando usarla") as HTMLTextAreaElement).value).toMatch(/^Crea o modifica/);
     // The steps' editor is named in the new language too.
-    expect((await stepsBox("Cosa fare")).textContent).toMatch(/^Chi lavora in azienda/);
+    expect((await stepsBox("Istruzioni")).textContent).toMatch(/^Chi lavora in azienda/);
 
     await act(async () => api.changeSettings({ language: "en" }));
     await click("Word documents");
@@ -511,9 +511,9 @@ describe("skills", () => {
     const api = createMemoryApi({ name: "Giulia", setupDone: true, language: "it" });
     render(<Root api={api} />);
     await click("Skill");
-    expect(await screen.findByText("Ancora nessuna skill.")).toBeTruthy();
+    expect(await screen.findByText("Nessuna skill")).toBeTruthy();
     await click("Documenti Word");
-    await click("Duplica per modificarla");
+    await click("Duplica per modificare");
     const [copy] = (await api.skills.list()).filter((s) => !s.builtIn);
     expect(copy).toMatchObject({ id: "documenti-word-copia", title: "Documenti Word (copia)" });
     expect(copy?.steps).toMatch(/^Chi lavora in azienda/);
@@ -535,7 +535,7 @@ describe("skills", () => {
 
     await click("Restore v1");
     const card = await screen.findByRole("alertdialog");
-    expect(within(card).getByText("Put version 1 back?")).toBeTruthy();
+    expect(within(card).getByText("Restore version 1?")).toBeTruthy();
     expect(within(card).getByRole("button", { name: "Restore" }).classList.contains("danger")).toBe(true);
     await answer("Cancel");
     expect(screen.getByText(/^Version 2/)).toBeTruthy();
@@ -557,9 +557,9 @@ describe("skills", () => {
         <Page api={api} tasks={tasks} />
       </ConfirmProvider>,
     );
-    await click("Import a skill");
+    await click("Import skill");
     expect(((await screen.findByLabelText("Skill name")) as HTMLInputElement).value).toBe("Meeting notes");
-    expect(screen.getByText("Version 1 · used 2 times · Available in every project")).toBeTruthy();
+    expect(screen.getByText("Version 1 · used 2 times · Available in all projects")).toBeTruthy();
   });
 
   it("imports every skill dropped on the page, and opens the last one", async () => {
@@ -575,16 +575,16 @@ describe("skills", () => {
         <Page api={api} />
       </ConfirmProvider>,
     );
-    const page = (await screen.findByRole("button", { name: "Import a skill" })).closest(".main") as HTMLElement;
+    const page = (await screen.findByRole("button", { name: "Import skill" })).closest(".main") as HTMLElement;
     const files = [new File(["zip"], "brief.zip"), new File([""], "quotes")];
     const dataTransfer = { types: ["Files"], files, dropEffect: "none" };
     fireEvent.dragOver(page, { dataTransfer });
-    expect(screen.getByText("Drop a skill's folder or a .zip to import it")).toBeTruthy();
+    expect(screen.getByText("Drop a skill folder or .zip file to import")).toBeTruthy();
     await act(async () => {
       fireEvent.drop(page, { dataTransfer });
     });
     expect(imported.map((f) => f?.name)).toEqual(["brief.zip", "quotes"]);
-    expect(screen.queryByText("Drop a skill's folder or a .zip to import it")).toBeNull();
+    expect(screen.queryByText("Drop a skill folder or .zip file to import")).toBeNull();
     expect(((await screen.findByLabelText("Skill name")) as HTMLInputElement).value).toBe("quotes");
     expect(screen.getAllByRole("button", { name: /^brief/ }).length).toBeGreaterThan(0);
   });
@@ -593,19 +593,21 @@ describe("skills", () => {
     const api = createMemoryApi();
     const realImport = api.skills.import;
     api.skills.import = (dropped) =>
-      dropped?.name === "notes.txt" ? Promise.reject(new Error("That folder has no SKILL.md")) : realImport(dropped);
+      dropped?.name === "notes.txt"
+        ? Promise.reject(new Error("That folder does not contain a SKILL.md file"))
+        : realImport(dropped);
     render(
       <ConfirmProvider>
         <Page api={api} />
       </ConfirmProvider>,
     );
-    const page = (await screen.findByRole("button", { name: "Import a skill" })).closest(".main") as HTMLElement;
+    const page = (await screen.findByRole("button", { name: "Import skill" })).closest(".main") as HTMLElement;
     const files = [new File([""], "notes.txt"), new File(["zip"], "quotes.zip")];
     await act(async () => {
       fireEvent.drop(page, { dataTransfer: { types: ["Files"], files } });
     });
     expect(((await screen.findByLabelText("Skill name")) as HTMLInputElement).value).toBe("quotes");
-    expect(screen.getByRole("alert").textContent).toBe("notes.txt: That folder has no SKILL.md");
+    expect(screen.getByRole("alert").textContent).toBe("notes.txt: That folder does not contain a SKILL.md file");
   });
 
   it("makes one copy of a guide however often Duplicate is clicked while it works", async () => {
@@ -654,13 +656,13 @@ describe("a skill's text, formatted or in Markdown", () => {
     });
   };
   const markdownBox = () =>
-    screen.findByRole("textbox", { name: "What to do, in Markdown" }) as Promise<HTMLTextAreaElement>;
+    screen.findByRole("textbox", { name: "Instructions (Markdown)" }) as Promise<HTMLTextAreaElement>;
   const saveButton = () => screen.getByRole("button", { name: "Save" });
 
   it("switches views without changing the text, and remembers the last view", async () => {
     const { api, save } = await setUp("intermediate");
     await stepsBox();
-    expect(await screen.findByText(/^3 grey lines: they stay in the file as they are/)).toBeTruthy();
+    expect(await screen.findByText(/^3 grey lines: preserved in the file as is/)).toBeTruthy();
     await pick("Markdown");
     expect((await markdownBox()).value).toBe(STEPS);
     await pick("Formatted");
@@ -712,10 +714,8 @@ describe("a skill's text, formatted or in Markdown", () => {
   it("has only the formatted view at Beginner, where the line doesn't lead to Markdown", async () => {
     await setUp("beginner", "markdown");
     await stepsBox();
-    expect(screen.queryByRole("radiogroup", { name: "How to edit the text" })).toBeNull();
-    expect(
-      await screen.findByText("3 grey lines: the editor can't show them, and they stay in the file as they are."),
-    ).toBeTruthy();
+    expect(screen.queryByRole("radiogroup", { name: "Editor view" })).toBeNull();
+    expect(await screen.findByText("3 grey lines cannot be edited here, and stay intact in the file.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open in Markdown" })).toBeNull();
   });
 });
@@ -734,7 +734,7 @@ describe("a skill written by the AI", () => {
     if (!write) throw new Error(`No write number ${n}`);
     return write;
   };
-  const describeBox = () => screen.findByRole("textbox", { name: "Describe the skill to the AI" });
+  const describeBox = () => screen.findByRole("textbox", { name: "Describe the skill for the AI" });
   const describeIt = async (text: string) => {
     fireEvent.change(await describeBox(), { target: { value: text } });
   };
@@ -751,14 +751,14 @@ describe("a skill written by the AI", () => {
   it("fills the fields as they arrive and saves nothing until Save", async () => {
     const api = await newSkill();
     // The write button waits for a description; an example gives one.
-    expect(screen.getByRole("button", { name: "Write the skill" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Generate skill" }).hasAttribute("disabled")).toBe(true);
     await click("Example: Payment reminders");
     expect((await describeBox()).getAttribute("value") ?? (await describeBox()).textContent).toContain("invoice");
-    await click("Write the skill");
+    await click("Generate skill");
     expect(api.writes).toHaveLength(1);
     // Below Advanced the app picks the AI: nothing is sent, and there's no picker.
     expect(nth(api, 0).pick).toBeUndefined();
-    expect(screen.queryByRole("button", { name: /AI that writes the skill/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /AI used to generate the skill/ })).toBeNull();
     expect(await screen.findByText("Starting the AI")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
 
@@ -767,12 +767,12 @@ describe("a skill written by the AI", () => {
     expect((screen.getByLabelText("Skill name") as HTMLInputElement).value).toBe("Payment reminders");
 
     await act(async () => nth(api, 0).done(DRAFT));
-    expect(await screen.findByText("Draft written by ChatGPT")).toBeTruthy();
+    expect(await screen.findByText("Draft generated by ChatGPT")).toBeTruthy();
     expect(
-      screen.getByText("You hadn't said these, so the AI decided them: a polite tone and a reply within 7 days."),
+      screen.getByText("Assumed by the AI because you did not specify it: a polite tone and a reply within 7 days."),
     ).toBeTruthy();
     expect((screen.getByLabelText("When to use it") as HTMLTextAreaElement).value).toBe("An invoice is past due.");
-    expect(screen.queryByRole("textbox", { name: "Describe the skill to the AI" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Describe the skill for the AI" })).toBeNull();
     // Still only a draft.
     expect((await own(api)).map((s) => s.title)).toEqual(["Old one"]);
 
@@ -782,29 +782,29 @@ describe("a skill written by the AI", () => {
       steps: DRAFT.steps,
     });
     // A saved skill isn't empty any more, so neither the box nor the note comes back.
-    expect(screen.queryByText("Draft written by ChatGPT")).toBeNull();
-    expect(screen.queryByRole("textbox", { name: "Describe the skill to the AI" })).toBeNull();
+    expect(screen.queryByText("Draft generated by ChatGPT")).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Describe the skill for the AI" })).toBeNull();
   });
 
   it("keeps a name the user typed, and brings the box back with Rewrite and Discard the draft", async () => {
     const api = await newSkill();
     fireEvent.change(screen.getByLabelText("Skill name"), { target: { value: "Reminders" } });
     await describeIt("Remind clients about late invoices");
-    await click("Write the skill");
+    await click("Generate skill");
     await act(async () => nth(api, 0).done(DRAFT));
-    await screen.findByText("Draft written by ChatGPT");
+    await screen.findByText("Draft generated by ChatGPT");
     expect((screen.getByLabelText("Skill name") as HTMLInputElement).value).toBe("Reminders");
 
-    await click("Rewrite");
+    await click("Regenerate");
     expect(((await describeBox()) as HTMLTextAreaElement).value).toBe("Remind clients about late invoices");
-    expect(screen.queryByText("Draft written by ChatGPT")).toBeNull();
-    await click("Write the skill");
+    expect(screen.queryByText("Draft generated by ChatGPT")).toBeNull();
+    await click("Generate skill");
     expect(api.writes).toHaveLength(2);
     await act(async () => nth(api, 1).done({ ...DRAFT, decided: [], provider: "claude" }));
-    expect(await screen.findByText("Draft written by Claude")).toBeTruthy();
-    expect(screen.queryByText(/so the AI decided them/)).toBeNull();
+    expect(await screen.findByText("Draft generated by Claude")).toBeTruthy();
+    expect(screen.queryByText(/^Assumed by the AI/)).toBeNull();
 
-    await click("Discard the AI's text");
+    await click("Discard generated text");
     expect(screen.queryByLabelText("When to use it")).toBeNull();
     expect(((await describeBox()) as HTMLTextAreaElement).value).toBe("Remind clients about late invoices");
   });
@@ -812,16 +812,16 @@ describe("a skill written by the AI", () => {
   it("stops, and says why a run failed with the description kept", async () => {
     const api = await newSkill();
     await describeIt("Something");
-    await click("Write the skill");
+    await click("Generate skill");
     await click("Stop");
     expect(nth(api, 0).stopped).toBe(true);
-    expect(await screen.findByRole("button", { name: "Write the skill" })).toBeTruthy();
-    expect(screen.queryByText(/Draft written by/)).toBeNull();
+    expect(await screen.findByRole("button", { name: "Generate skill" })).toBeTruthy();
+    expect(screen.queryByText(/Draft generated by/)).toBeNull();
 
-    await click("Write the skill");
+    await click("Generate skill");
     await act(async () => nth(api, 1).fail("ChatGPT isn't reachable."));
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "The skill wasn't written, and your description is still here. ChatGPT isn't reachable.",
+      "Could not generate the skill; your description is still here. ChatGPT isn't reachable.",
     );
     expect(((await describeBox()) as HTMLTextAreaElement).value).toBe("Something");
     // Changing the description clears the old failure.
@@ -832,28 +832,28 @@ describe("a skill written by the AI", () => {
   it("goes on writing while the user opens another skill or section, and fills the draft it was asked for", async () => {
     const api = await newSkill();
     await describeIt("Something");
-    await click("Write the skill");
+    await click("Generate skill");
     await click(/^Old one/);
     expect(nth(api, 0).stopped).toBe(false);
     expect((screen.getByLabelText("Skill name") as HTMLInputElement).value).toBe("Old one");
     // One skill at a time.
     await describeIt("Something else");
-    expect(screen.getByText('The AI is writing "New skill". It can write this one once it\'s done.')).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Write the skill" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText('The AI is generating "New skill" right now. Try again once it finishes.')).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Generate skill" }).hasAttribute("disabled")).toBe(true);
     await click("New task");
     await act(async () => nth(api, 0).done(DRAFT));
     await click("Skills");
     expect(((await describeBox()) as HTMLTextAreaElement).value).toBe("Something else");
     await click(/^Payment reminders\s*Draft/);
-    expect(screen.getByText("Draft written by ChatGPT")).toBeTruthy();
+    expect(screen.getByText("Draft generated by ChatGPT")).toBeTruthy();
     expect((screen.getByLabelText("When to use it") as HTMLTextAreaElement).value).toBe(DRAFT.description);
   });
 
   it("stops writing a draft that's deleted", async () => {
     const api = await newSkill();
     await describeIt("Something");
-    await click("Write the skill");
-    await click("Delete the draft");
+    await click("Generate skill");
+    await click("Delete draft");
     await answer("Delete");
     expect(nth(api, 0).stopped).toBe(true);
     await act(async () => nth(api, 0).done(DRAFT));
@@ -863,20 +863,20 @@ describe("a skill written by the AI", () => {
   it("asks who writes a new skill, and gives back the user's own text when the AI's is discarded", async () => {
     const api = await newSkill();
     // With the AI chosen there's only its box; by hand, only the fields.
-    expect((screen.getByRole("radio", { name: "Have the AI write it" }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("radio", { name: "Generate with AI" }) as HTMLInputElement).checked).toBe(true);
     expect(screen.queryByLabelText("When to use it")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Write it yourself" }));
-    expect(screen.queryByRole("textbox", { name: "Describe the skill to the AI" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Describe the skill for the AI" })).toBeNull();
     fireEvent.change(screen.getByLabelText("When to use it"), { target: { value: "Mine" } });
     // The choice stays while the user types. Back to the AI, what's typed stays in sight, with a line about it.
-    fireEvent.click(screen.getByRole("radio", { name: "Have the AI write it" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Generate with AI" }));
     expect((screen.getByLabelText("When to use it") as HTMLTextAreaElement).value).toBe("Mine");
-    expect(screen.getByText(/^The AI's text takes the place of what's below/)).toBeTruthy();
+    expect(screen.getByText(/^The generated text replaces the fields below/)).toBeTruthy();
     await describeIt("Something");
-    await click("Write the skill");
+    await click("Generate skill");
     await act(async () => nth(api, 0).done(DRAFT));
     expect((screen.getByLabelText("When to use it") as HTMLTextAreaElement).value).toBe(DRAFT.description);
-    await click("Discard the AI's text");
+    await click("Discard generated text");
     expect((screen.getByLabelText("When to use it") as HTMLTextAreaElement).value).toBe("Mine");
   });
 
@@ -885,19 +885,19 @@ describe("a skill written by the AI", () => {
     render(<Root api={api} />);
     await click("Skills");
     await describeIt("Minutes of our Monday meeting");
-    await click("Write the skill");
+    await click("Generate skill");
     expect((await screen.findByLabelText("Skill name")) as HTMLInputElement).toBeTruthy();
     await waitFor(() => expect(api.writes).toHaveLength(1));
     await act(async () => nth(api, 0).done({ ...DRAFT, title: "Meeting minutes" }));
     expect(((await screen.findByLabelText("Skill name")) as HTMLInputElement).value).toBe("Meeting minutes");
-    expect(screen.getByText("Draft written by ChatGPT")).toBeTruthy();
+    expect(screen.getByText("Draft generated by ChatGPT")).toBeTruthy();
   });
 
   it("shows the steps read-only as soon as they arrive", async () => {
     const api = await newSkill();
     await describeIt("Something");
-    await click("Write the skill");
-    expect(screen.queryByRole("textbox", { name: "What to do" })).toBeNull();
+    await click("Generate skill");
+    expect(screen.queryByRole("textbox", { name: "Instructions" })).toBeNull();
     await act(async () =>
       nth(api, 0).progress({
         ai: "ChatGPT",
@@ -910,7 +910,7 @@ describe("a skill written by the AI", () => {
 
     // After Stop the steps the AI sent are gone, because none of them were the user's.
     await click("Stop");
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: "What to do" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Instructions" })).toBeNull());
     fireEvent.click(screen.getByRole("radio", { name: "Write it yourself" }));
     expect((await stepsBox()).textContent).not.toContain("invoice");
   });
@@ -927,44 +927,44 @@ describe("a skill written by the AI", () => {
   it("keeps the description and the reason in the new skill when the AI fails from the invitation", async () => {
     const api = createMemoryApi();
     await invited(api);
-    await click("Write the skill");
+    await click("Generate skill");
     await act(async () => nth(api, 0).fail("ChatGPT isn't reachable."));
     expect((await screen.findByRole("alert")).textContent).toContain("ChatGPT isn't reachable.");
     expect(((await describeBox()) as HTMLTextAreaElement).value).toBe("Minutes of our Monday meeting");
     expect(await own(api)).toEqual([]);
     // Deleted, it leads back to the invitation.
-    await click("Delete the draft");
+    await click("Delete draft");
     await answer("Delete");
-    expect(await screen.findByText("No skills yet.")).toBeTruthy();
+    expect(await screen.findByText("No skills yet")).toBeTruthy();
   });
 
   it("stops the AI when the window closes", async () => {
     const api = createMemoryApi();
     const { unmount } = await invited(api);
-    await click("Write the skill");
+    await click("Generate skill");
     unmount();
     expect(nth(api, 0).stopped).toBe(true);
   });
 
   it("offers the AI to write with from Advanced, and the full list only at Expert", async () => {
     const advanced = await newSkill({ name: "Giulia", setupDone: true, level: "advanced" });
-    const trigger = await screen.findByRole("button", { name: /AI that writes the skill: Thorough/ });
-    await click("AI that writes the skill: Thorough");
+    const trigger = await screen.findByRole("button", { name: /AI used to generate the skill: Thorough/ });
+    await click("AI used to generate the skill: Thorough");
     expect(await screen.findByRole("menuitemradio", { name: /Balanced/ })).toBeTruthy();
-    expect(screen.queryByRole("menuitem", { name: "Choose the model…" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Choose model…" })).toBeNull();
     await act(async () => {
       fireEvent.click(screen.getByRole("menuitemradio", { name: /Balanced/ }));
     });
     await describeIt("Something");
-    await click("Write the skill");
+    await click("Generate skill");
     expect(nth(advanced, 0).pick).toEqual({ preset: "balanced" });
     expect(trigger).toBeTruthy();
   });
 
   it("offers the full list at Expert", async () => {
     await newSkill({ name: "Giulia", setupDone: true, level: "expert" });
-    await click(/AI that writes the skill/);
-    expect(await screen.findByRole("menuitem", { name: "Choose the model…" })).toBeTruthy();
+    await click(/AI used to generate the skill/);
+    expect(await screen.findByRole("menuitem", { name: "Choose model…" })).toBeTruthy();
   });
 });
 
@@ -984,31 +984,31 @@ describe("a trial of a skill's draft", () => {
     if (!run) throw new Error(`No trial number ${n}`);
     return run;
   };
-  const askBox = () => screen.getByRole("textbox", { name: "What to ask" }) as HTMLTextAreaElement;
+  const askBox = () => screen.getByRole("textbox", { name: "Test request" }) as HTMLTextAreaElement;
 
   it("runs the skill as on screen, says up front that the AI asks nothing, and shows what it did", async () => {
     const api = await opened();
     // An unsaved change, which the trial uses.
     fireEvent.change(screen.getByLabelText("When to use it"), { target: { value: "A client asks for a proposal." } });
-    await click("Try it");
-    const column = await screen.findByRole("complementary", { name: "Trial" });
+    await click("Test");
+    const column = await screen.findByRole("complementary", { name: "Test skill" });
     expect(
       within(column).getByText(
-        "In a trial the AI asks you nothing: it decides by itself and tells you what it decided.",
+        "During a test the AI does not ask questions: it makes its own choices and lists them afterwards.",
       ),
     ).toBeTruthy();
     // No file is needed, and the request says so until the user changes it.
-    expect(askBox().value).toBe("Use this skill on an example you make up.");
+    expect(askBox().value).toBe("Apply this skill to a realistic sample you invent.");
     await click("Choose files…");
-    expect(askBox().value).toBe("Use this skill on this file.");
+    expect(askBox().value).toBe("Apply this skill to this file.");
     expect(within(column).getByText("letter-bank.docx")).toBeTruthy();
 
-    await click("Start the trial");
+    await click("Run test");
     expect(trialRun(api, 0).input).toEqual({
       skillId: "proposals",
       draft: { title: "Proposals", description: "A client asks for a proposal.", steps: "1. Use the template." },
       files: ["/Users/giulia/Documents/letter-bank.docx"],
-      ask: "Use this skill on this file.",
+      ask: "Apply this skill to this file.",
     });
     expect(await within(column).findByText("Starting the AI")).toBeTruthy();
     await act(async () =>
@@ -1037,9 +1037,9 @@ describe("a trial of a skill's draft", () => {
 
     // A change to the skill afterwards marks the result as the earlier text's.
     fireEvent.change(screen.getByLabelText("When to use it"), { target: { value: "Something else." } });
-    expect(within(column).getByText(/You changed the skill after this trial/)).toBeTruthy();
+    expect(within(column).getByText(/You edited the skill after this test/)).toBeTruthy();
     // Trying again replaces the trial.
-    await click("Try again");
+    await click("Run again");
     expect(trialRun(api, 0).discarded).toBe(true);
     expect(trialRun(api, 1).input.draft.description).toBe("Something else.");
     // Nothing of it is a task.
@@ -1051,13 +1051,13 @@ describe("a trial of a skill's draft", () => {
     await act(async () =>
       trialRun(api, n).update({ status: "done", answer: "Done.", made: [`/tmp/t${n}/Proposta.docx`] }),
     );
-    return screen.findByRole("complementary", { name: "Trial" });
+    return screen.findByRole("complementary", { name: "Test skill" });
   };
 
   it("takes the last file error away once the next try works", async () => {
     const api = await opened();
-    await click("Try it");
-    await click("Start the trial");
+    await click("Test");
+    await click("Run test");
     const column = await endedTrial(api, 0);
     const saveCopy = api.trials.saveCopy;
     api.trials.saveCopy = async () => {
@@ -1088,14 +1088,14 @@ describe("a trial of a skill's draft", () => {
 
   it("doesn't show a save that finished after the next trial started as that trial's", async () => {
     const api = await opened();
-    await click("Try it");
-    await click("Start the trial");
+    await click("Test");
+    await click("Run test");
     await endedTrial(api, 0);
     const saveCopy = api.trials.saveCopy;
     let finish = () => {};
     api.trials.saveCopy = (id) => new Promise((done) => (finish = () => done(saveCopy(id))));
     await click("Save a copy…");
-    await click("Try again");
+    await click("Run again");
     const column = await endedTrial(api, 1);
     await act(async () => finish());
     expect(within(column).queryByText(/^Saved in/)).toBeNull();
@@ -1106,13 +1106,13 @@ describe("a trial of a skill's draft", () => {
     const start = api.trials.start;
     const letStart: (() => void)[] = [];
     api.trials.start = (input) => new Promise((done) => letStart.push(() => done(start(input))));
-    const startButton = () => screen.getByRole("button", { name: "Start the trial" });
-    await click("Try it");
-    await click("Start the trial");
-    await click("Close the trial");
-    await click("Try it");
+    const startButton = () => screen.getByRole("button", { name: "Run test" });
+    await click("Test");
+    await click("Run test");
+    await click("Close test");
+    await click("Test");
     expect(startButton().hasAttribute("disabled")).toBe(false);
-    await click("Start the trial");
+    await click("Run test");
     // The closed trial's start answers now: the new one is still on its way.
     await act(async () => letStart[0]?.());
     expect(startButton().hasAttribute("disabled")).toBe(true);
@@ -1123,31 +1123,31 @@ describe("a trial of a skill's draft", () => {
 
   it("says why a trial stopped, and ends it when the user closes the column or leaves the skill", async () => {
     const api = await opened();
-    await click("Try it");
-    await click("Start the trial");
+    await click("Test");
+    await click("Run test");
     await act(async () => trialRun(api, 0).update({ status: "failed", error: "ChatGPT isn't reachable." }));
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "The trial stopped. ChatGPT isn't reachable. The skill and your files are as they were.",
+      "The test stopped. ChatGPT isn't reachable. Your skill and files were not changed.",
     );
     await click("Try again");
     await click("Stop");
     expect(trialRun(api, 1).stopped).toBe(true);
-    expect(await screen.findByText("You stopped the trial. The skill and your files are as they were.")).toBeTruthy();
-    await click("Close the trial");
+    expect(await screen.findByText("You stopped the test. Your skill and files were not changed.")).toBeTruthy();
+    await click("Close test");
     expect(trialRun(api, 1).discarded).toBe(true);
-    expect(screen.queryByRole("complementary", { name: "Trial" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Test skill" })).toBeNull();
 
-    await click("Try it");
-    await click("Start the trial");
+    await click("Test");
+    await click("Run test");
     await click("New skill");
     expect(trialRun(api, 2).discarded).toBe(true);
   });
 
   it("lets the user choose the AI from Advanced, and runs on the app's choice below it", async () => {
     const below = await opened();
-    await click("Try it");
-    expect(screen.queryByRole("button", { name: /AI for the trial/ })).toBeNull();
-    await click("Start the trial");
+    await click("Test");
+    expect(screen.queryByRole("button", { name: /AI for this test/ })).toBeNull();
+    await click("Run test");
     expect(trialRun(below, 0).input.pick).toBeUndefined();
   });
 
@@ -1157,12 +1157,12 @@ describe("a trial of a skill's draft", () => {
     render(<Root api={api} />);
     await click("Skills");
     await click("New skill");
-    await click("Try it");
-    fireEvent.change(await screen.findByRole("textbox", { name: "Describe the skill to the AI" }), {
+    await click("Test");
+    fireEvent.change(await screen.findByRole("textbox", { name: "Describe the skill for the AI" }), {
       target: { value: "Remind clients about late invoices" },
     });
-    await click("Write the skill");
-    const start = screen.getByRole("button", { name: "Start the trial" });
+    await click("Generate skill");
+    const start = screen.getByRole("button", { name: "Run test" });
     expect(start.hasAttribute("disabled")).toBe(true);
     await act(async () => {
       fireEvent.click(start);
@@ -1173,18 +1173,18 @@ describe("a trial of a skill's draft", () => {
   it("drops a trial that starts after its column closed, and keeps one when the skill gets a new name", async () => {
     const api = await opened();
     const release = api.holdTrialStarts();
-    await click("Try it");
-    await click("Start the trial");
-    await click("Close the trial");
-    await click("Try it");
+    await click("Test");
+    await click("Run test");
+    await click("Close test");
+    await click("Test");
     await act(async () => release());
     // The first trial answered after its column closed: it goes, and the open column stays empty.
     expect(trialRun(api, 0).discarded).toBe(true);
-    const column = screen.getByRole("complementary", { name: "Trial" });
-    expect(within(column).getByRole("button", { name: "Start the trial" })).toBeTruthy();
+    const column = screen.getByRole("complementary", { name: "Test skill" });
+    expect(within(column).getByRole("button", { name: "Run test" })).toBeTruthy();
 
     const renamed = api.holdTrialStarts();
-    await click("Start the trial");
+    await click("Run test");
     fireEvent.change(screen.getByLabelText("Skill name"), { target: { value: "Offers" } });
     await click("Save");
     await act(async () => renamed());
@@ -1194,23 +1194,23 @@ describe("a trial of a skill's draft", () => {
 
   it("marks the result as the earlier skill's when a file is added to the skill after the trial", async () => {
     const api = await opened();
-    await click("Try it");
-    await click("Start the trial");
+    await click("Test");
+    await click("Run test");
     await act(async () => trialRun(api, 0).update({ status: "done", answer: "Done." }));
-    const column = await screen.findByRole("complementary", { name: "Trial" });
-    expect(within(column).queryByText(/You changed the skill after this trial/)).toBeNull();
-    await click("Add a file");
-    expect(await within(column).findByText(/You changed the skill after this trial/)).toBeTruthy();
+    const column = await screen.findByRole("complementary", { name: "Test skill" });
+    expect(within(column).queryByText(/You edited the skill after this test/)).toBeNull();
+    await click("Add file");
+    expect(await within(column).findByText(/You edited the skill after this test/)).toBeTruthy();
   });
 
   it("sends the AI picked at Advanced", async () => {
     const api = await opened({ name: "Giulia", setupDone: true, level: "advanced" });
-    await click("Try it");
-    await click(/AI for the trial: Balanced/);
+    await click("Test");
+    await click(/AI for this test: Balanced/);
     await act(async () => {
       fireEvent.click(await screen.findByRole("menuitemradio", { name: /Thorough/ }));
     });
-    await click("Start the trial");
+    await click("Run test");
     expect(trialRun(api, 0).input.pick).toEqual({ preset: "thorough" });
   });
 });

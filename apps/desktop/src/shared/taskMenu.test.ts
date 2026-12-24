@@ -68,8 +68,8 @@ describe("the task menu", () => {
     expect(labels(taskMenuItems({ status: "done", projectId: "p", reviewedAt: "x" }, true, t, true))).toEqual([
       "Rename",
       "Show in folder",
-      "Open the log",
-      "Copy the log",
+      "Open log",
+      "Copy log",
       "—",
       "Mark to check",
       "—",
@@ -78,7 +78,7 @@ describe("the task menu", () => {
     expect(actions(taskMenuItems({ status: "running", projectId: "p" }, false, t))).not.toContain("log-open");
     const it_ = (key: MessageKey) => translate("it", key);
     expect(labels(taskMenuItems({ status: "running", projectId: "p" }, false, it_, true))).toEqual(
-      expect.arrayContaining(["Apri il log", "Copia il log"]),
+      expect.arrayContaining(["Apri log", "Copia log"]),
     );
   });
 
@@ -89,19 +89,19 @@ describe("the task menu", () => {
     ];
     const move = (status: Task["status"], canDelete = true, among = projects) =>
       taskMenuItems({ status, projectId: null }, canDelete, t, false, among).find(
-        (item) => item !== "separator" && item.label === "Move to a project",
+        (item) => item !== "separator" && item.label === "Move to project",
       );
     expect(labels(taskMenuItems({ status: "done", projectId: null }, true, t, false, projects))).toEqual([
       "Rename",
       "Show in folder",
       "—",
       "Mark as checked",
-      "Move to a project",
+      "Move to project",
       "—",
       "Delete…",
     ]);
     expect(move("done")).toEqual({
-      label: "Move to a project",
+      label: "Move to project",
       enabled: true,
       submenu: [
         { label: "Alpi Logistica", action: "move:p1" },
@@ -119,15 +119,15 @@ describe("the task menu", () => {
     // One saved for later chooses its project in its editor, and a project's task stays where it is.
     expect(move("draft")).toBeUndefined();
     expect(labels(taskMenuItems({ status: "done", projectId: "p1" }, true, t, false, projects))).not.toContain(
-      "Move to a project",
+      "Move to project",
     );
   });
 
   it("offers a skill from the task once it stops, after the check", () => {
     const menu = (skill: "ready" | "busy" | "none") =>
       labels(taskMenuItems({ status: "done", projectId: "p" }, true, t, false, [], skill));
-    expect(menu("ready").slice(3, 5)).toEqual(["Mark as checked", "Make a skill from this task"]);
-    expect(menu("busy")).toContain("Make a skill from this task (off)");
+    expect(menu("ready").slice(3, 5)).toEqual(["Mark as checked", "Create a skill from this task"]);
+    expect(menu("busy")).toContain("Create a skill from this task (off)");
     expect(menu("none").join()).not.toContain("skill");
   });
 });

@@ -1,46 +1,46 @@
-# Point to files and skills as you type
+# Reference files and skills with @ and /
 
-In the task box, `@` points the AI to a specific file, and `/` chooses a skill or an action. They work at the start of a word, so nothing opens in an email address or a date.
+In the task input box, type `@` to reference a specific file and `/` to pick a skill or action. Both trigger only at the start of a word, so they never pop up inside an email address or a date.
 
-## Point to a file with @ {#file}
+## Reference a file with @ {#file}
 
-Use it when the folder has files with similar names, or when the AI has to start from that very one.
+Use `@` when a folder has several similar files or when you want the AI to work from one exact file.
 
 1. **Type @**
 
-   A list opens: first the files attached to the message and the task's own, then the ones in the project's folder, latest changed first.
+   A menu opens with files attached to your message, files already in the task, and then files from the project folder ordered from most recently modified.
 
 2. **Type part of the name**
 
-   The list narrows down as you type. You can also search for a subfolder's name.
+   The list filters as you type. You can also match by subfolder name.
 
-3. **Choose the file**
+3. **Select the file**
 
-   Move with `up down` and choose with `enter`, or click. The file's name appears in the text. `esc` closes the list, and what you typed stays.
+   Navigate with `up down` and press `enter`, or click the item. The file reference appears in your message. Press `esc` to close the menu without losing what you typed.
 
-The AI reads the file where it is, without making a copy. In the message you sent, a click on the name opens it.
+The AI reads the file directly in place without duplicating it. Once your message is sent, clicking the file name opens it.
 
-## Choose a skill or an action with / {#slash}
+## Pick a skill or action with / {#slash}
 
-`/` lists **Your skills**, then the **Actions**.
+Typing `/` lists **Your skills** followed by **Actions**:
 
-- A skill: the AI follows it in this task. **Automatic** gives the choice back to the AI, as [Choose the skill for a task](pickskill.md) explains.
-- **Deep research…** has the AI read many sources and write a report, as [Have the AI do deep research](research.md) explains.
-- **Attach files…** does the same as the **+** button.
-- **Choose the project…** and **Choose the model…** open the same menus as under the box. In a task that has started there's **Change the model…**.
-- **Make a skill from this task** shows once the task has stopped.
-- **Move to a project…** shows in a quick edit that has started.
+- Any skill forces the AI to follow it for this task. Choose **Automatic** to let the AI decide again (see [Choose the skill for a task](pickskill.md)).
+- **Deep research…** runs multi-source research across the web, your files, or both, and writes a report (see [Run deep research](research.md)).
+- **Attach files…** does the same thing as the **+** button.
+- **Choose project…** and **Choose model…** open the selectors below the box. Inside a running or started task, you see **Change model…** instead.
+- **Create a skill from this task** appears once a task has stopped.
+- **Move to project…** appears inside a started quick edit.
 
-## When you can't find what you're looking for {#cant}
+## If you cannot find what you need {#cant}
 
-- **The file is outside the project's folder.** Attach it with **+**, or drag it into the box.
-- **You haven't chosen a project.** Without a project there's no folder to look in: choose one, or attach the file.
-- **You're in a quick edit.** You find only its own files.
-- **The folder has too many files to list them all.** The search covers only some of them, and the list says how many. For the others use **+**.
-- **You're answering one of the AI's questions.** In that box `@` and `/` are ordinary characters.
+- **The file is outside the project folder.** Attach it with **+** or drag it into the box.
+- **No project is selected.** Without a project there is no folder to search; pick a project or attach the file directly.
+- **You are in a quick edit.** Only files belonging to that quick edit appear in the list.
+- **The folder has too many files to list.** Search covers only the indexed portion (the menu tells you how many). Use **+** for other files.
+- **You are replying to an AI question.** In the question reply box, `@` and `/` work as plain characters.
 
 ## Read next {#next}
 
 - [Your first task](first.md)
 - [Choose the skill for a task](pickskill.md)
-- [Make a project from a folder](project.md)
+- [Create a project from a folder](project.md)

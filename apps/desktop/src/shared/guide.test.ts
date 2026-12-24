@@ -137,6 +137,16 @@ describe("searchGuide", () => {
     expect(ids("fileshare")).toEqual([]);
   });
 
+  it("finds a word only where it starts, so a client's name doesn't find what has it inside", () => {
+    const rossi = [{ id: "project", title: "Across projects", find: "", texts: ["It works across projects."] }];
+    expect(searchGuide(rossi, "rossi")).toEqual([]);
+    expect(searchGuide(rossi, "project").map((h) => h.id)).toEqual(["project"]);
+    expect(markWords("Across, then Rossi", guideWords("rossi"))).toEqual([
+      { text: "Across, then ", hit: false },
+      { text: "Rossi", hit: true },
+    ]);
+  });
+
   it("shows the sentence the word is in, and marks the word to its end", () => {
     const [hit] = searchGuide(list, "ripeti");
     expect(hit?.text).toBe("Così non ripeti il file.");

@@ -39,7 +39,7 @@ describe('what "/" lists', () => {
     skill("docx", "Word documents", { builtIn: true }),
   ];
   const skills = { all, projectId: "p1", chosen: null, onChoose: noop, onNew: noop };
-  const actions = [action("project", "Choose the project…"), action("model", "Choose the model…")];
+  const actions = [action("project", "Choose project…"), action("model", "Choose model…")];
 
   it("is the skills a task in the project can follow, then the actions", () => {
     expect(shown({ skills, actions }, "/")).toEqual([
@@ -48,8 +48,8 @@ describe('what "/" lists', () => {
       "Alpi terms (only here)",
       "# Actions",
       "Attach files…",
-      "Choose the project…",
-      "Choose the model…",
+      "Choose project…",
+      "Choose model…",
     ]);
   });
 
@@ -59,23 +59,23 @@ describe('what "/" lists', () => {
       "# Your skills",
       "Città e prezzi (only here)",
     ]);
-    expect(shown({ skills, actions }, "/", "model")).toEqual(["# Actions", "Choose the model…"]);
-    expect(shown({ skills, actions }, "/", "zz")).toEqual(['~ No skill and no action with "zz".']);
+    expect(shown({ skills, actions }, "/", "model")).toEqual(["# Actions", "Choose model…"]);
+    expect(shown({ skills, actions }, "/", "zz")).toEqual(['~ No skill or action matches "zz".']);
   });
 
   it("offers the way back to Automatic once a skill is chosen", () => {
     const list = shown({ skills: { ...skills, chosen: "sales" }, actions }, "/");
-    expect(list.slice(1, 3)).toEqual(["Automatic (the AI picks them)", "Sales proposals ✓"]);
+    expect(list.slice(1, 3)).toEqual(["Automatic (picked by the AI)", "Sales proposals ✓"]);
   });
 
   it("tells who has no skills what one is, and only lists actions where Skills is off", () => {
     expect(shown({ skills: { ...skills, all: [] }, actions }, "/").slice(0, 3)).toEqual([
       "# Your skills",
       "New skill…",
-      "~ You have none yet. A skill tells the AI how to do a job you repeat.",
+      "~ No skills yet. Skills tell the AI how to handle recurring work.",
     ]);
     expect(shown({ actions }, "/")[0]).toBe("# Actions");
-    expect(shown({ actions }, "/", "zz")).toEqual(['~ No action with "zz".']);
+    expect(shown({ actions }, "/", "zz")).toEqual(['~ No action matches "zz".']);
   });
 });
 
@@ -90,13 +90,13 @@ describe('what "@" lists', () => {
     expect(list).toEqual([
       "# Attached to this message",
       "logo.png",
-      "# Of this task",
+      "# In this task",
       "a.md",
-      "# In the folder of Ferraris",
+      "# In Ferraris",
       "prezzi.xlsx",
       "prezzi.xlsx (Clienti)",
       "b.md",
-      "~ 4 more files: type to find them.",
+      "~ More files: 4. Type to filter.",
     ]);
   });
 
@@ -111,35 +111,37 @@ describe('what "@" lists', () => {
 
   it("says that nothing matches, that the folder is empty, that it's being read, and that it can't be", () => {
     const say = (state: FolderState, q = "") => shown({ folder: project }, "@", q, { state }).at(-1);
-    expect(say(read(files), "qq")).toMatch(/^~ No file with "qq" in the folder of Ferraris\./);
-    expect(say(read([]))).toMatch(/^~ There are no files in the folder of Ferraris yet\./);
-    expect(say(nothing)).toBe("~ Reading the folder…");
-    expect(say({ state: "failed", listing: null })).toMatch(/^~ The folder can't be read right now\./);
+    expect(say(read(files), "qq")).toMatch(/^~ No file matches "qq" in Ferraris\./);
+    expect(say(read([]))).toMatch(/^~ No files in Ferraris yet\./);
+    expect(say(nothing)).toBe("~ Loading folder…");
+    expect(say({ state: "failed", listing: null })).toMatch(/^~ Could not read the folder right now\./);
   });
 
   it("says when the list is only part of the folder, also when a search in it finds nothing", () => {
     const say = (q: string) => shown({ folder: project }, "@", q, { state: read(files, true) }).at(-1);
-    expect(say("")).toMatch(/too many files to list them all: the search covers 8\./);
-    expect(say("qq")).toMatch(/^~ No file with "qq" among the 8 listed .* which has more\./);
+    expect(say("")).toMatch(/too many files to list; search covers the first 8\./);
+    expect(say("qq")).toMatch(/^~ No file matches "qq" among the 8 listed files in Ferraris\./);
   });
 
   it("without a project offers the attached files, and the ways to get one only before a search", () => {
-    const offers = { actions: [action("project", "Choose the project…"), action("model", "Choose the model…")] };
-    const note = "~ Without a project there's no folder to look in. Attach the file, or choose a project.";
-    expect(shown(offers, "@")).toEqual(["Attach files…", "Choose the project…", note]);
+    const offers = { actions: [action("project", "Choose project…"), action("model", "Choose model…")] };
+    const note = "~ Without a project, there is no folder to search. Attach a file or select a project.";
+    expect(shown(offers, "@")).toEqual(["Attach files…", "Choose project…", note]);
     expect(shown(offers, "@", "mario")).toEqual([note]);
     const attached = ["/tmp/logo.png"];
     expect(shown(offers, "@", "log", { attached })).toEqual(["# Attached to this message", "logo.png"]);
-    expect(shown(offers, "@", "qq", { attached })).toEqual(['~ No attached file with "qq". For another one use "+".']);
+    expect(shown(offers, "@", "qq", { attached })).toEqual([
+      '~ No attached file matches "qq". Use "+" to attach another.',
+    ]);
   });
 
   it("in a quick edit has its own files, and never a folder", () => {
     const quick = { quick: true, own: ["/data/q1/quote.docx"], folder: null };
     expect(shown(quick, "@")).toEqual([
-      "# Of this quick edit",
+      "# In this quick edit",
       "quote.docx",
-      '~ A quick edit has no folder. For another file use "+".',
+      '~ Quick edits have no project folder. Use "+" to attach another file.',
     ]);
-    expect(shown(quick, "@", "qq")[0]).toMatch(/^~ No file with "qq" in this quick edit\./);
+    expect(shown(quick, "@", "qq")[0]).toMatch(/^~ No file matches "qq" in this quick edit\./);
   });
 });

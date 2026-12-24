@@ -33,7 +33,7 @@ describe("the menu-bar panel", () => {
     expect(screen.getByText("Working")).toBeTruthy();
     expect(screen.getByText("Sum up the calls")).toBeTruthy();
     expect(await screen.findByText("Invoice check")).toBeTruthy();
-    expect(screen.queryByText(/All quiet/)).toBeNull();
+    expect(screen.queryByText(/Nothing is running or waiting/)).toBeNull();
 
     fireEvent.click(screen.getByText("Write the quote"));
     fireEvent.click(screen.getByRole("button", { name: "New task" }));
@@ -73,6 +73,6 @@ describe("the menu-bar panel", () => {
 
   it("says all is quiet when nothing works or waits", async () => {
     render(<Panel api={createMemoryApi()} />);
-    expect(await screen.findByText("All quiet: nothing is working or waiting for you.")).toBeTruthy();
+    expect(await screen.findByText("Nothing is running or waiting for you.")).toBeTruthy();
   });
 });

@@ -369,6 +369,16 @@ export const guideWords = (query: string): string[] => {
   return [...shortcuts, ...(telling.length || shortcuts.length ? telling : words).map(stem)];
 };
 
+/** Where a word typed starts a word of the text, from `at` on, or -1: "ross" is in "Rossi", and not in "across". */
+const wordAt = (flat: string, w: string, at = 0): number => {
+  let from = flat.indexOf(w, at);
+  // A sign or a shortcut is found wherever it stands.
+  if (!/^[\p{L}\p{N}]/u.test(w)) return from;
+  while (from > 0 && /[\p{L}\p{N}]/u.test(flat[from - 1] ?? "")) from = flat.indexOf(w, from + 1);
+  return from;
+};
+const holds = (flat: string, w: string): boolean => wordAt(flat, w) >= 0;
+
 export interface GuideHit {
   id: string;
   title: string;
@@ -392,9 +402,9 @@ export function searchGuide(articles: readonly GuideSearchable[], query: string)
   for (const { id, title, find, texts } of articles) {
     const [inTitle, inFind] = [fold(title), fold(find)];
     const all = `${inTitle} ${inFind} ${fold(texts.join(" "))}`;
-    if (!words.every((w) => all.includes(w))) continue;
-    const text = texts.flatMap((t) => t.split(/(?<=[.:?!])\s+/)).find((s) => words.some((w) => fold(s).includes(w)));
-    const score = words.reduce((sum, w) => sum + (inTitle.includes(w) ? 2 : 0) + (inFind.includes(w) ? 1 : 0), 0);
+    if (!words.every((w) => holds(all, w))) continue;
+    const text = texts.flatMap((t) => t.split(/(?<=[.:?!])\s+/)).find((s) => words.some((w) => holds(fold(s), w)));
+    const score = words.reduce((sum, w) => sum + (holds(inTitle, w) ? 2 : 0) + (holds(inFind, w) ? 1 : 0), 0);
     found.push({ id, title, text: text ?? texts[0] ?? "", score });
   }
   return found.sort((a, b) => b.score - a.score).map(({ score: _score, ...hit }) => hit);
@@ -408,7 +418,7 @@ export function markWords(text: string, words: readonly string[]): { text: strin
   const out: { text: string; hit: boolean }[] = [];
   let at = 0;
   while (at < text.length) {
-    const spots = words.map((w) => ({ from: flat.indexOf(w, at), w })).filter((s) => s.from >= 0);
+    const spots = words.map((w) => ({ from: wordAt(flat, w, at), w })).filter((s) => s.from >= 0);
     if (!spots.length) break;
     const { from, w } = spots.reduce((a, b) => (b.from < a.from ? b : a));
     let to = from + w.length;

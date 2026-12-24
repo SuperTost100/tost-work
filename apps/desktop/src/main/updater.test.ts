@@ -411,7 +411,7 @@ describe("restartQuestion", () => {
   it("asks, in red, while a task works, since the restart stops it", () => {
     expect(restartQuestion("en", { working: 1, waiting: 0 })).toEqual({
       message: "Restart now?",
-      detail: "A task is still working, and it stops if you restart now. You can resume it when Tost Work opens again.",
+      detail: "A task is still running and will stop if you restart now. You can resume it once Tost Work reopens.",
       yes: "Restart now",
       danger: true,
     });
@@ -420,16 +420,16 @@ describe("restartQuestion", () => {
   it("asks without red while tasks only wait for an answer, which they still do after it", () => {
     const question = restartQuestion("it", { working: 0, waiting: 2 });
     expect(question?.danger).toBe(false);
-    expect(question?.message).toBe("Riavviare adesso?");
+    expect(question?.message).toBe("Riavviare ora?");
     expect(question?.detail).toBe(
-      "2 attività aspettano una tua risposta. Restano in attesa, e potrai risponder loro quando Tost Work si riapre.",
+      "2 attività sono in attesa di una tua risposta. Resteranno in attesa e potrai rispondere quando Tost Work si riapre.",
     );
   });
 
   it("says both when tasks work and others wait", () => {
     const detail = restartQuestion("en", { working: 3, waiting: 1 })?.detail ?? "";
-    expect(detail).toContain("3 tasks are still working");
-    expect(detail).toContain("A task is waiting for your answer");
+    expect(detail).toContain("3 tasks are still running");
+    expect(detail).toContain("A task is waiting for your reply");
   });
 });
 

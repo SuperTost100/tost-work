@@ -25,7 +25,7 @@ const aboutPage = async (api = createMemoryApi()) => {
 describe("About", () => {
   it("is reached from Settings, under the crumb Settings / About", async () => {
     await aboutPage();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Tost Work.AI that works with you.");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Tost WorkAI that works on your files");
     const crumb = screen.getByRole("navigation", { name: "About" });
     expect(crumb.textContent).toBe("Settings/About");
     expect(within(crumb).getByText("About").getAttribute("aria-current")).toBe("page");
@@ -102,7 +102,7 @@ describe("About", () => {
     await click("Impostazioni");
     await click("Informazioni");
     expect(screen.getByText(/Un'app gratuita e open source di Tommaso Barbera/)).toBeTruthy();
-    const feedback = new URL((screen.getByRole("link", { name: /Invia un feedback/ }) as HTMLAnchorElement).href);
+    const feedback = new URL((screen.getByRole("link", { name: /Invia feedback/ }) as HTMLAnchorElement).href);
     expect(feedback.searchParams.get("body")).toContain("Language: Italian");
     await click(/Novità della versione/);
     // This version's first change, in Italian, so the test doesn't change with every release.

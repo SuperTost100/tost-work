@@ -93,7 +93,7 @@ describe("the sidebar", () => {
     // The text box is drawn before the app listens for its shortcuts, so wait for the app as the menu test does.
     await screen.findByRole("button", { name: "Start task" });
     await act(async () => {});
-    const box = await screen.findByRole("textbox", { name: "What should get done?" });
+    const box = await screen.findByRole("textbox", { name: "Describe what you need" });
     await write(box, "Prepare the offer");
     await press(box, { key: "a", ctrlKey: true });
     await press(box, { ctrlKey: true });
@@ -263,7 +263,7 @@ describe("the collapsed sidebar's rail", () => {
     fireEvent.pointerEnter(box);
     act(() => vi.advanceTimersByTime(PEEK_OPEN_MS));
     vi.useRealTimers();
-    await click("Keep the sidebar open");
+    await click("Keep sidebar open");
     expect(sections()).toBeTruthy();
     expect(peek()).toBeNull();
     expect((await api.settings.get()).sidebarHidden).toBe(false);
@@ -352,7 +352,7 @@ describe("the collapsed sidebar's rail", () => {
     act(() => vi.advanceTimersByTime(PEEK_OPEN_MS));
     vi.useRealTimers();
     api.pickInMenu("rename");
-    await click("More for Sum up the calls");
+    await click("Options for Sum up the calls");
     const field = await screen.findByRole("textbox", { name: "Rename" });
     expect(field.closest(".peek")).toBeNull();
     expect((field as HTMLInputElement).value).toBe("Sum up the calls");

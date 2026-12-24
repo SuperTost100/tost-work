@@ -1,33 +1,33 @@
-# La cartella di un progetto non si trova più
+# Quando manca la cartella di un progetto
 
-Un progetto è legato a una cartella precisa. Se la sposti, le cambi nome o scolleghi il disco su cui sta, le sue attività non partono e la pagina del progetto dice **Cartella non trovata**. Il progetto, con le sue istruzioni, le attività e i lavori pianificati, resta in Tost Work.
+Ogni progetto è collegato a una cartella precisa sul computer. Se la sposti, la rinomini o scolleghi il disco in cui si trova, le attività non possono partire e la pagina del progetto mostra **Cartella non trovata**. Il progetto, insieme alle sue istruzioni, alle attività e ai lavori pianificati, resta comunque in Tost Work.
 
 1. **Controlla il disco o il servizio cloud**
 
-   Se la cartella è su un disco esterno, su un'unità di rete o su un servizio come Google Drive, collegalo di nuovo. L'avviso sparisce quando torni sulla finestra di Tost Work o riapri il progetto.
+   Se la cartella si trova su un disco esterno, un'unità di rete o un servizio come Google Drive, ricollegalo. L'avviso sparisce appena torni nella finestra di Tost Work o riapri il progetto.
 
-2. **Se l'hai spostata o rinominata, scegli dov'è ora**
+2. **Indica la nuova posizione se l'hai spostata o rinominata**
 
-   Nella pagina del progetto, nella riga **Cartella**, premi **Scegli la cartella** e indica quella giusta. Puoi anche rimettere la cartella dov'era, con il nome di prima.
+   Nella pagina del progetto clicca su **Scegli cartella** nella riga **Cartella** e seleziona dove si trova adesso. In alternativa, riporta la cartella nella posizione originale con il vecchio nome.
 
    [Apri Progetti](app:projects)
 
 3. **Avvia una nuova attività**
 
-   Le attività nuove, i lavori pianificati e le bozze lavorano nella cartella che hai scelto.
+   Le nuove attività, i lavori pianificati e le bozze useranno la cartella appena selezionata.
 
-## Le attività già fatte {#old}
+## Le attività già svolte {#old}
 
-Restano legate alla cartella vecchia. Le puoi rileggere, ma se scrivi un altro messaggio ti chiedono di avviare una nuova attività nel progetto. Se invece rimetti la cartella dov'era, continuano come prima.
+Le attività precedenti restano collegate al vecchio percorso. Puoi comunque rileggerle, ma se invii un nuovo messaggio ti verrà chiesto di avviare una nuova attività nel progetto. Se invece riporti la cartella dov'era, riprendono a funzionare normalmente.
 
 ## Altri casi {#other}
 
-- **Scegli la cartella non compare.** Tost Work vede ancora la cartella, e finché c'è non si può cambiare. Per lavorare in un'altra crea un [progetto nuovo](project.md).
-- **La cartella non risponde.** Il disco o la rete sono bloccati. Prova ad aprirla dal computer, e quando si apre riprova l'attività.
-- **La cartella è stata eliminata.** Cercala nel Cestino. Tost Work non elimina la cartella di un progetto, neanche quando togli il progetto dall'app.
+- **Scegli cartella non compare.** Tost Work vede ancora la cartella e, finché è raggiungibile, non è possibile cambiarla. Per lavorare in un'altra cartella crea un [nuovo progetto](project.md).
+- **La cartella non risponde.** Il disco o la rete sono bloccati. Prova prima ad aprire la cartella dal computer, poi riprova l'attività appena si apre.
+- **La cartella è stata eliminata.** Cercala nel Cestino. Tost Work non elimina mai la cartella di un progetto, nemmeno quando rimuovi il progetto dall'app.
 
 ## Continua con {#next}
 
 - [Creare un progetto da una cartella](project.md)
-- [Un'attività non è riuscita](failed.md)
-- [Dove finiscono i file che l'AI crea](where.md)
+- [Quando un'attività non riesce](failed.md)
+- [Dove vengono salvati i file dell'AI](where.md)

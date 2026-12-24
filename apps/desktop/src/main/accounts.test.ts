@@ -111,7 +111,7 @@ describe("Accounts", () => {
   it("passes the code on, and allows one sign-in at a time", async () => {
     const { accounts, seen, codes } = setup([{ type: "code-prompt", message: "Paste the code" }]);
     const flow = accounts.signIn();
-    expect(() => accounts.signIn()).toThrow(/already open/);
+    expect(() => accounts.signIn()).toThrow(/already in progress/);
     accounts.sendCode("ABCD-1234");
     await flow;
     expect(codes).toEqual(["ABCD-1234"]);
@@ -129,7 +129,7 @@ describe("Accounts", () => {
     const { accounts, seen } = setup([{ type: "open-url", url: "https://auth.openai.com/fail" }]);
     await accounts.signIn();
     expect(seen[0]).toEqual({ type: "link", url: "https://auth.openai.com/fail" });
-    expect(seen[1]).toMatchObject({ type: "error", message: expect.stringMatching(/browser didn't open/) });
+    expect(seen[1]).toMatchObject({ type: "error", message: expect.stringMatching(/Could not open the browser/) });
   });
 
   it("drops what a cancelled sign-in still had queued", async () => {

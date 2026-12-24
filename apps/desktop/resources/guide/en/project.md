@@ -1,53 +1,53 @@
-# Make a project from a folder
+# Create a project from a folder
 
-A project is a folder on your computer that the AI works in: for a client, a course or a kind of work. The project's tasks read the files that are there and save the new ones there.
+A project links Tost Work to a folder on your computer for a client, a course, or an area of work. Tasks in that project read existing files from the folder and save new ones directly into it.
 
-1. **Press New project**
+1. **Click New project**
 
-   It's at the top right of **Projects**. From anywhere in the app you can press `shift mod N`.
+   You will find it at the top right of **Projects**, or press `shift mod N` from anywhere in the app.
 
    [Open Projects](app:projects)
 
 2. **Choose the folder**
 
-   Press **Choose folder** and pick a folder you already use, for example the one for Alpi Logistica. Tost Work doesn't copy it or move it: the AI works on those very files.
+   Click **Choose folder** and select an existing folder (for example, the folder for Alpi Logistica). Tost Work does not copy or move it; the AI works directly on those files.
 
-3. **Give it a name**
+3. **Name the project**
 
-   Tost Work suggests the folder's name, and you can change it. Under **What is it for? (optional)** you can write a line that helps you recognise it. It's for you, and the AI doesn't read it: what the AI should know goes in the [project's instructions](instructions.md).
+   Tost Work pre-fills the folder name, which you can edit. Under **What is this project for? (optional)**, you can add a short reminder for yourself. The AI does not read this description; anything the AI should follow belongs in [project instructions](instructions.md).
 
-4. **Press Create project**
+4. **Click Create project**
 
-   From now on the project is among the ones you choose under the **New task** box.
+   The project now appears in the project selector below the **New task** box.
 
-> **Tip:** choose the folder of a single job, not your whole Documents folder. The AI can read everything in it, and with fewer files it finds the right ones sooner.
+> **Tip:** pick a folder dedicated to one area of work rather than your entire Documents folder. The AI can read everything inside the project folder, and a focused folder helps it find the right files faster.
 
-## The project's page {#page}
+## The project page {#page}
 
-Press the project to open it. From there you start a task and go back to the ones you've done, and the column on the right has:
+Click a project to open its page. From there you can start new tasks and review past ones. The right-hand column contains:
 
-- **Instructions**, what the AI reads at the start of every task,
-- **Skills**, to [turn skills on and off](pickskill.md#project) in this project,
-- **AI for new tasks**, to [give it an AI of its own](models.md#project),
-- **Jobs**, if you use that section,
-- **Folder**, with its path.
+- **Instructions**, read by the AI at the start of every task in the project,
+- **Skills**, to [turn skills on or off](pickskill.md#project) for this project,
+- **AI for new tasks**, to [set a dedicated AI](models.md#project) for the project,
+- **Jobs**, if the Jobs section is turned on,
+- **Folder**, showing the linked path.
 
-## Rename or remove it {#remove}
+## Rename, reset, or remove a project {#remove}
 
-The button with the three dots, at the top right of the page, opens the project's menu.
+Click the three-dot button at the top right of the project page to open its menu:
 
-- **Rename** changes the name in Tost Work, and the folder keeps its own.
-- **Reset the project…** clears the project's tasks and leaves the rest. It can't be undone.
-- **Remove from Tost Work…** takes the project, its tasks and its jobs out of the app. The folder and the files stay where they are.
+- **Rename** changes the project name inside Tost Work without renaming the folder on disk.
+- **Reset project…** deletes the project's tasks from Tost Work while keeping the project, its instructions, its jobs, and your files. This cannot be undone.
+- **Remove from Tost Work…** removes the project, its tasks, and its scheduled jobs from the app. The folder and all its files stay on your computer.
 
 ## Good to know {#limits}
 
-- **A project stays tied to its folder.** You can choose another one only if the old one [can't be found any more](folder.md). To work in a different folder, make another project.
-- **A very large folder** works, but above 2 GB Tost Work [can't put the whole folder back as it was](restore.md#cant).
-- **A folder on a cloud service or a network** is fine, but the task may take longer to start.
+- **A project stays tied to its folder.** You can point it to a different folder only if the original folder [cannot be found](folder.md). To work in another folder, create a separate project.
+- **Large folders work, with one limit.** Above 2 GB, Tost Work [cannot back up the whole folder](restore.md#cant) before each message, though individual replaced files can still be restored.
+- **Cloud or network folders** work fine, though tasks may take longer to start.
 
 ## Read next {#next}
 
-- [Give a project its instructions](instructions.md)
-- [Where the files the AI makes go](where.md)
+- [Set instructions for a project](instructions.md)
+- [Where the AI saves files](where.md)
 - [What the AI can touch on your computer](touch.md)

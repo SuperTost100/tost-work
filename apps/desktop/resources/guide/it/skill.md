@@ -1,76 +1,76 @@
 # Creare una skill
 
-Una skill è il modo in cui fai un lavoro che ripeti spesso, scritto una volta sola. Ogni attività la segue quando il lavoro corrisponde, quindi non devi rispiegarlo ogni volta.
+Una skill raccoglie le regole di un lavoro che ripeti spesso, così le scrivi una volta sola. Quando una nuova attività corrisponde, l'AI applica la skill in automatico senza che tu debba rispiegare tutto da capo.
 
 [Apri Skill](app:skills)
 
 ## Falla scrivere all'AI {#ai}
 
-1. **Premi Nuova skill**
+1. **Clicca su Nuova skill**
 
-   È in alto a destra nella sezione **Skill**. Se non hai ancora skill tue, la casella del passo 2 è già sulla pagina.
+   Il pulsante è in alto a destra nella sezione **Skill**. Se non hai ancora skill personalizzate, il modulo del passo 2 è già aperto nella pagina.
 
 2. **Descrivi il lavoro**
 
-   In **Falla scrivere all'AI** scrivi cosa deve saper fare la skill, come lo diresti a un collega: cosa ricevi, cosa deve uscire e le regole che segui sempre. Sotto la casella ci sono tre esempi da cui partire.
+   In **Genera con l'AI** spiega cosa deve saper fare la skill come faresti con un collega: da quali file o dati parti, come deve essere il risultato e quali regole segui sempre. Sotto la casella trovi tre esempi da cui iniziare.
 
    ![La casella in cui descrivi la skill.](figure:make)
 
-3. **Premi Scrivi la skill**
+3. **Clicca su Genera skill**
 
-   Oppure `mod enter`. L'AI scrive il nome, **Quando usarla** e **Cosa fare**.
+   Oppure premi `mod enter`. L'AI compila il nome della skill, **Quando usarla** e **Istruzioni**.
 
 4. **Controlla la bozza**
 
-   Sopra il testo l'AI elenca le cose che non avevi detto e che ha deciso lei: leggile per prime, e cambia quello che non va. Con **Riscrivi** gliela fai scrivere di nuovo.
+   Sopra i campi l'AI elenca ciò che ha scelto da sola perché non lo avevi indicato. Controlla prima quei punti e correggi quello che non va, oppure clicca su **Rigenera** per farle scrivere una nuova proposta.
 
-5. **Premi Salva**
+5. **Clicca su Salva**
 
-   Fino a quel momento la skill è una bozza, che resta lì finché non esci da Tost Work.
+   Finché non salvi, la skill resta una bozza disponibile fino a quando chiudi Tost Work.
 
-> **Consiglio:** **Quando usarla** è la riga che conta di più, perché è da lì che l'AI capisce se la skill serve per un'attività. Scrivila con le parole che useresti nella richiesta, per esempio «quando chiedo una proposta o un preventivo per un cliente».
+> **Consiglio:** **Quando usarla** è il campo più importante, perché l'AI lo legge per capire se la skill si applica a un'attività. Scrivilo con le parole che usi di solito nelle richieste, per esempio "quando chiedo una proposta o un preventivo per un cliente".
 
 ## Creala da un'attività finita {#task}
 
-Se hai appena corretto un lavoro fino a farlo andare bene, la skill può partire da lì. L'AI legge una copia della conversazione, quindi l'attività non cambia.
+Se hai appena guidato l'AI passo dopo passo fino a ottenere un buon risultato, puoi trasformare quell'attività in una skill. L'AI legge una copia della conversazione, quindi l'attività originale non cambia.
 
-1. **Premi Crea nella riga Nuova skill**
+1. **Clicca su Crea nella riga Nuova skill**
 
-   È nel pannello a destra dell'attività, dopo le skill seguite. La stessa voce è nel menu dell'attività, come **Crea una skill da questa attività**.
+   La trovi nel pannello a destra dell'attività, sotto le skill usate. Puoi anche aprire il menu dell'attività e scegliere **Crea una skill da questa attività**.
 
-2. **Scrivi cosa deve tenere**
+2. **Indica cosa conservare**
 
-   Per esempio «le tre opzioni di prezzo e il controllo finale». Puoi anche lasciarlo vuoto. Poi premi **Scrivi la skill**.
+   Per esempio "le tre opzioni di prezzo e il controllo finale", oppure lascia vuoto per far decidere all'AI. Poi clicca su **Genera skill**.
 
 3. **Controlla la bozza**
 
-   Le righe segnate vengono dalle tue correzioni e dalle tue risposte, e un clic sul segno mostra il messaggio. L'AI ha l'istruzione di lasciare fuori quello che valeva solo per quel lavoro, come nomi, prezzi e date. Sopra il testo vedi cosa ha tolto e quali parole è meglio che controlli.
+   Le righe evidenziate derivano dalle tue correzioni e dalle tue risposte, e cliccando sul segno vedi il messaggio di origine. L'AI ha l'istruzione di escludere i dettagli specifici di quel singolo lavoro, come nomi di clienti, prezzi e date. Sopra i campi trovi l'elenco di ciò che ha tolto e dei dettagli che è bene ricontrollare.
 
-4. **Premi Salva**
+4. **Clicca su Salva**
 
-   Se hai già una skill simile, prima puoi scegliere **Tienila come nuova skill** oppure aggiungere a quella le regole nuove.
+   Se hai già una skill simile, puoi scegliere **Mantieni come nuova skill** oppure aggiungere le nuove regole a quella esistente.
 
-## Oppure scrivila tu {#hand}
+## Scrivila tu {#hand}
 
-Scegli **Scrivila tu** e riempi i tre campi. In **Cosa fare** metti i passaggi, uno per riga, come li spiegheresti a un nuovo collega. Con `/` a inizio riga, la riga diventa un titolo o un elenco. In **Allegati della skill** aggiungi i file che la skill deve avere sempre con sé, come un modello Word.
+Scegli **Scrivila tu** e compila i tre campi. In **Istruzioni** scrivi i passaggi uno per riga, come li spiegheresti a un nuovo collega. Digitando `/` a inizio riga puoi creare un titolo o un elenco. In **Allegati della skill** aggiungi i file che la skill deve avere sempre a disposizione, per esempio un modello Word.
 
 ## Provala prima di usarla {#try}
 
-Con **Prova** l'AI lavora con la skill com'è sullo schermo, anche prima che tu la salvi. Lavora su copie dei file che le dai, quindi i tuoi non cambiano, e la prova non compare tra le attività. I dettagli sono in [Provare una skill](trial.md).
+Con **Prova** puoi verificare come lavora la skill così com'è sullo schermo, anche prima di salvarla. L'AI lavora su copie dei file che le dai, quindi gli originali non vengono toccati e la prova non compare nell'elenco attività. Trovi tutti i passaggi in [Provare una skill](trial.md).
 
-## Dove vale {#where}
+## Dove è attiva {#where}
 
-Una skill nuova è disponibile in tutti i progetti, e in un'attività non devi fare niente: con **Skill automatica** l'AI legge le skill adatte alla richiesta. Se vuoi sceglierne una tu, leggi [Scegliere la skill per un'attività](pickskill.md).
+Una nuova skill è attiva in tutti i progetti per impostazione predefinita. Con **Skill automatica** l'AI sceglie da sola le skill adatte alla richiesta. Per indicarne una manualmente, vedi [Scegliere la skill per un'attività](pickskill.md).
 
-{intermediate} Puoi tenere una skill solo in alcuni progetti, con **Scegli i progetti…** nella colonna a destra.
+{intermediate} Per limitare una skill solo ad alcuni progetti, clicca su **Scegli progetti…** nella colonna a destra.
 
-## Quando non si può {#cant}
+## Quando non è possibile {#cant}
 
-- **Hai già una skill nuova in corso.** Se ne scrive una alla volta: salva la bozza oppure eliminala.
-- **Nell'attività la riga Nuova skill manca o non si può premere.** Serve almeno una risposta dell'AI, e l'attività dev'essere ferma. Se da lì hai già creato una skill, la riga apre quella.
+- **Hai già una bozza di nuova skill aperta.** Tost Work gestisce una bozza alla volta, quindi salvala o eliminala prima di iniziarne un'altra.
+- **Nell'attività la riga Nuova skill manca o non è cliccabile.** Servono almeno una risposta dell'AI e un'attività ferma. Se hai già creato una skill da quell'attività, la riga apre la skill esistente.
 
 ## Continua con {#next}
 
 - [Provare una skill](trial.md)
 - [Scegliere la skill per un'attività](pickskill.md)
-- [Importare una skill](import.md)
+- [Importare ed esportare una skill](import.md)

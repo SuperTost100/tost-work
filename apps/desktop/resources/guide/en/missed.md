@@ -1,46 +1,46 @@
-# If the computer is off at a job's time
+# If the computer is off when a job is due
 
-A job starts only if the computer is on and Tost Work is open, even without its window. If the computer was off or asleep at that time, or Tost Work was closed, you decide what happens next.
+A scheduled job only runs when your computer is awake and Tost Work is open (even with its window closed). If your computer was off or asleep, or Tost Work was closed, the job follows the rule you chose for missed runs.
 
-## The two options {#choice}
+## Your two choices {#choice}
 
-- **Run when it's back on**: the job starts as soon as the computer and Tost Work are up again. If it missed several runs in the meantime, it runs only once.
-- **Wait for the next time**: that run doesn't happen. **Last run** says **skipped, computer off**. If no more than five minutes have passed, the job starts all the same.
+- **Run once it is back on**: starts the job as soon as your computer and Tost Work are running again. If several runs were missed, it runs only once.
+- **Wait for the next run**: skips the missed run and marks **Last run** as **skipped (computer off)**. If Tost Work opens within five minutes of the scheduled time, the job still runs.
 
-A job you create starts with **Run when it's back on** chosen. To change it:
+New jobs default to **Run once it is back on**. To change this setting:
 
 1. **Open the job**
 
-   Press it in **Jobs**.
+   Click it in **Jobs**.
 
    [Open Jobs](app:jobs)
 
-2. **Go to the step When**
+2. **Go to the When step**
 
-   Choose under **If the computer is off then**.
+   Pick your option under **If the computer is off**.
 
-3. **Press Save**
+3. **Click Save**
 
-   It counts from the next time.
+   The change applies from the next scheduled run.
 
-## Have it start on time {#ontime}
+## Make sure jobs run on time {#ontime}
 
-- Choose a time when the computer is usually on.
-- Under **Notifications and startup** turn on **Open Tost Work when you log in**.
-- {mac} Leave **Stay in the menu bar when you close the window** on.
-- {windows}{linux} Leave **Stay in the notification area when you close the window** on.
+- Schedule jobs for times when your computer is normally on.
+- Under **Notifications and startup**, turn on **Open Tost Work at login**.
+- {mac} Keep **Stay in the menu bar when closing the window** turned on.
+- {windows}{linux} Keep **Stay in the notification area when closing the window** turned on.
 
 [Open Notifications and startup](app:settings-notify)
 
-## If it was skipped for another reason {#other}
+## Other reasons a run was skipped {#other}
 
-- **skipped, waited for you**: the run before was still working or waiting for your answer. Open it: if it asks you something, answer, and if it's working, let it finish. The job starts again from the next time.
-- **didn't start**: it couldn't begin, for example because no AI is connected. Rest the pointer on it to read the reason.
-- **Skips** and a date, under **Next run**: you pressed **Skip once**, and that run is left out.
+- **skipped (previous run waiting)**: the previous run is still active or waiting for your reply. Open it to answer or let it finish; the job resumes on its next scheduled time.
+- **failed to start**: the job could not launch (for example, no AI is connected). Hover over the status to see the exact reason.
+- **Skipping** followed by a date under **Next run**: you clicked **Skip once** for that run.
 
-To make up for it now, open the job, go to the step **Try it** and press **Save and run once**.
+To run a missed job immediately, open it, go to the **Test** step, and click **Save and run once**.
 
 ## Read next {#next}
 
-- [Have a job start by itself](jobs.md)
-- [A task didn't work](failed.md)
+- [Schedule a recurring job](jobs.md)
+- [When a task fails](failed.md)

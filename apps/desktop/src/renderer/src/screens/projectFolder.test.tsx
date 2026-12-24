@@ -43,29 +43,29 @@ describe("the project page's folder row", () => {
     // The check has answered by now: a settled promise later the row is the same.
     await act(async () => {});
     expect(status().textContent).toBe("");
-    expect(screen.queryByRole("button", { name: "Choose the folder" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Choose folder" })).toBeNull();
   });
 
   it("says the folder isn't found, keeps its path and offers to choose it again", async () => {
     await setup({ gone: true });
-    expect(await screen.findByRole("button", { name: "Choose the folder" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Choose folder" })).toBeTruthy();
     expect(status().textContent).toBe("Folder not found");
     expect(screen.getByText(FOLDER)).toBeTruthy();
   });
 
   it("says it in Italian", async () => {
     await setup({ gone: true, language: "it" });
-    expect(await screen.findByRole("button", { name: "Scegli la cartella" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Scegli cartella" })).toBeTruthy();
     expect(status().textContent).toBe("Cartella non trovata");
   });
 
   it("points the project at the folder the user picks, and the row goes back to normal", async () => {
     const { api, project } = await setup({ gone: true });
     const pick = vi.spyOn(api.projects, "pickFolder").mockResolvedValue(RENAMED);
-    await click("Choose the folder");
+    await click("Choose folder");
     expect(pick).toHaveBeenCalledOnce();
     expect(await screen.findByText(RENAMED)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Choose the folder" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Choose folder" })).toBeNull();
     expect(status().textContent).toBe("");
     // The project is the same one, with only its folder changed.
     expect(await api.projects.list()).toEqual([{ ...project, folder: RENAMED }]);
@@ -86,14 +86,14 @@ describe("the project page's folder row", () => {
           answer = resolve;
         }),
     );
-    const button = await screen.findByRole("button", { name: "Choose the folder" });
+    const button = await screen.findByRole("button", { name: "Choose folder" });
     await act(async () => {
       fireEvent.click(button);
       fireEvent.click(button);
     });
     expect(pick).toHaveBeenCalledOnce();
     await act(async () => answer(null));
-    await click("Choose the folder");
+    await click("Choose folder");
     expect(pick).toHaveBeenCalledTimes(2);
   });
 
@@ -106,10 +106,10 @@ describe("the project page's folder row", () => {
     const { api, project } = await setup({ gone: true });
     vi.spyOn(api.projects, "pickFolder").mockResolvedValue(null);
     const update = vi.spyOn(api.projects, "update");
-    await click("Choose the folder");
+    await click("Choose folder");
     expect(update).not.toHaveBeenCalled();
     expect(await api.projects.list()).toEqual([project]);
-    expect(screen.getByRole("button", { name: "Choose the folder" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Choose folder" })).toBeTruthy();
     expect(status().textContent).toBe("Folder not found");
   });
 
@@ -117,30 +117,32 @@ describe("the project page's folder row", () => {
     const { api } = await setup();
     await screen.findByText(FOLDER);
     await act(async () => {});
-    expect(screen.queryByRole("button", { name: "Choose the folder" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Choose folder" })).toBeNull();
     // Renamed in the file manager while the app was in the background.
     api.missingFolders.add(FOLDER);
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
     });
-    expect(await screen.findByRole("button", { name: "Choose the folder" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Choose folder" })).toBeTruthy();
     // Put back where it was.
     api.missingFolders.delete(FOLDER);
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
     });
-    expect(screen.queryByRole("button", { name: "Choose the folder" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Choose folder" })).toBeNull();
     expect(status().textContent).toBe("");
   });
 
   it("shows the app's sentence when the folder came back before the user picked another", async () => {
     const { api } = await setup({ gone: true });
     vi.spyOn(api.projects, "pickFolder").mockResolvedValue(RENAMED);
-    await screen.findByRole("button", { name: "Choose the folder" });
+    await screen.findByRole("button", { name: "Choose folder" });
     // The drive was connected again while the picker was open.
     api.missingFolders.delete(FOLDER);
-    await click("Choose the folder");
-    expect(await screen.findByText(`This project's folder is there again: ${FOLDER}. Nothing changed.`)).toBeTruthy();
+    await click("Choose folder");
+    expect(
+      await screen.findByText(`This project's folder is available again: ${FOLDER}. Nothing was changed.`),
+    ).toBeTruthy();
     expect((await api.projects.list())[0]?.folder).toBe(FOLDER);
   });
 });

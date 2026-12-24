@@ -54,11 +54,11 @@ describe("taskInput", () => {
       projectId: null,
       attachments: ["/shot.png"],
     });
-    expect(() => taskInput({ brief: "", attachments: [] })).toThrow(/needs a brief/);
+    expect(() => taskInput({ brief: "", attachments: [] })).toThrow(/Write a request/);
   });
 
   it("refuses an empty brief, odd projects and relative files", () => {
-    expect(() => taskInput({ brief: "   " })).toThrow(/needs a brief/);
+    expect(() => taskInput({ brief: "   " })).toThrow(/Write a request/);
     expect(() => taskInput(null)).toThrow(/brief must be text/);
     expect(() => taskInput({ brief: "x", projectId: 3 })).toThrow(/projectId/);
     expect(() => taskInput({ brief: "x", attachments: ["notes.txt"] })).toThrow(/absolute/);
@@ -87,8 +87,8 @@ describe("droppedInput", () => {
     expect(() => droppedInput([{ path: "a.docx" }])).toThrow(/absolute/);
     expect(() => droppedInput([{ name: "a.png", bytes: "AAAA" }])).toThrow(/bytes/);
     expect(() => droppedInput(Array.from({ length: 21 }, () => ({ path: "/a" })))).toThrow(/at most/);
-    expect(() => droppedInput([{ name: "a.png", bytes: new Uint8Array(PASTED_MAX_BYTES + 1) }])).toThrow(/too big/i);
-    expect(() => droppedInput([{ name: "a.png", size: PASTED_MAX_BYTES + 1 }])).toThrow(/too big/i);
+    expect(() => droppedInput([{ name: "a.png", bytes: new Uint8Array(PASTED_MAX_BYTES + 1) }])).toThrow(/too large/i);
+    expect(() => droppedInput([{ name: "a.png", size: PASTED_MAX_BYTES + 1 }])).toThrow(/too large/i);
   });
 });
 
@@ -158,8 +158,8 @@ describe("placedTask", () => {
   });
 
   it("refuses an empty brief and a project that isn't there", () => {
-    expect(() => place({ brief: "  ", projectId: "p1" })).toThrow(/needs a brief/);
-    expect(() => place({ brief: "Rewrite About", projectId: "gone" })).toThrow(/doesn't exist/);
+    expect(() => place({ brief: "  ", projectId: "p1" })).toThrow(/Write a request/);
+    expect(() => place({ brief: "Rewrite About", projectId: "gone" })).toThrow(/does not exist/);
   });
 });
 
@@ -352,7 +352,7 @@ describe("movedFolder", () => {
     const other = join(root, "Other");
     await mkdir(other);
     await expect(movedFolder(project, other)).rejects.toThrow(
-      `This project's folder is there again: ${project.folder}. Nothing changed.`,
+      `This project's folder is available again: ${project.folder}. Nothing was changed.`,
     );
   });
 
@@ -364,8 +364,8 @@ describe("movedFolder", () => {
     );
     expect(refusal).toBeInstanceOf(UserError);
     const said = refusal as UserError;
-    expect(said.say("en")).toBe(`The folder you chose isn't there any more: ${String(folder)}. Choose it again.`);
-    expect(said.say("it")).toBe(`La cartella che hai scelto non c'è più: ${String(folder)}. Sceglila di nuovo.`);
+    expect(said.say("en")).toBe(`The selected folder could not be found: ${String(folder)}. Choose it again.`);
+    expect(said.say("it")).toBe(`Impossibile trovare la cartella selezionata: ${String(folder)}. Sceglila di nuovo.`);
   };
 
   it("refuses a folder that isn't there", async () => {

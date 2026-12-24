@@ -119,7 +119,7 @@ export function Sidebar({
   // While the search field has words, its results take the place of these.
   const items = (
     <>
-      <nav aria-label="Sections">
+      <nav aria-label={t("settings.sections")}>
         {NAV.filter((n) => !n.section || showSection(n.section)).map((n) => (
           <button
             type="button"
@@ -481,7 +481,7 @@ export function SidebarRail({
   );
   return (
     <div className="railbox" ref={box}>
-      <nav className="rail" aria-label="Sections">
+      <nav className="rail" aria-label={t("settings.sections")}>
         <span className="rail-chrome" />
         <span className="rail-logo">
           <LogoButton label={t("nav.expand")} isMac={isMac} onClick={onExpand} />

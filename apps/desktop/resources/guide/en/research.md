@@ -1,61 +1,62 @@
-# Have the AI do deep research
+# Run deep research
 
-In deep research the AI searches the web from several angles, reads many pages and writes a report with numbered sources. Use it when you have something to decide and a quick answer isn't enough, such as whether to change supplier or which grants your company can apply for.
+Deep research has the AI search the web from multiple angles, open and read the pages it finds, and produce a written report with numbered sources. Use it when a quick answer is not enough, such as comparing suppliers or checking which business grants you qualify for.
 
-## Ask for the research {#ask}
+## Start a research request {#ask}
 
-1. **Type / in the task box**
+1. **Type / in the task input**
 
-   It works in **New task** and in a task that has already started. Choose **Deep research…** from the list.
+   Works in **New task** and in an existing task. Select **Deep research…** from the menu.
 
    [Open New task](app:home)
 
-2. **Write what you want to find out**
+2. **Describe what you need to find out**
 
-   Say what you need it for too, and for which place and period, because that changes what the AI looks for. Then press **Prepare the research plan**.
+   Include the goal, location, and timeframe so the AI focuses on relevant sources. Then click **Prepare research plan**.
 
-3. **Answer the AI's questions, if it has any**
+3. **Answer follow-up questions if asked**
 
-   It asks only what it can't tell from your request. Right after that it prepares the plan.
+   The AI asks only for details it cannot infer from your request, then builds the plan.
 
-## Check the plan {#plan}
+## Review the plan {#plan}
 
-The research doesn't start until you press **Start the research**. First read the **Research plan** and change it as you like, on the card or by writing what to change in the box.
+Nothing is searched until you click **Start research**. Review the **Research plan** first and adjust it directly on the card or by describing changes in the box below:
 
-- **What I look into** lists the questions the research has to answer. You can rewrite them, remove them and add more, up to ten.
-- **Where I look** says whether the AI looks on the web, in your files or in both.
-- **How deep** decides how many sources it can keep: at most 10 with **Quick**, 25 with **Normal** and 50 with **Thorough**. More sources use a larger share of your subscription.
-- **The report** is a Word document, or a PDF.
+- **Research questions** lists what the AI will investigate. You can edit, remove, or add questions (up to ten).
+- **Sources to search** controls whether the AI searches the web, your files, or both.
+- **Depth** sets the maximum number of sources kept: up to 10 for **Quick**, 25 for **Normal**, and 50 for **Thorough**. Deeper research uses more of your plan's usage limit.
+- **Report** lets you pick a Word document or a PDF.
 
-The plan stays there even if you close Tost Work, so you can start the research later.
+The plan stays saved even if you close Tost Work, so you can start the research later.
 
-## Follow it as it works {#follow}
+## Follow progress {#follow}
 
-The questions tick off one at a time, each with what the AI found. The sources appear in the panel on the right, with their numbers. Deep research can take a long time, and you can work on something else meanwhile.
+Questions check off one by one with a summary of what the AI found, while numbered sources appear in the right-hand panel. Deep research can take a long time; you can switch to other tasks meanwhile.
 
-If you press **Stop**, what it found stays. You can choose **Write the report with what's there** or **Resume the research**.
+If you click **Stop**, everything collected so far is kept. You can then click **Write report with findings so far** or **Resume research**.
 
-## Read the report {#read}
+## Read and verify the report {#read}
 
-The numbers in the report lead to the sources. A click on a number, in the preview, shows the passage the fact comes from and the button that opens the page. Under the report you find what to look at before you rely on it:
+Inline numbers in the report link to their sources. Click any number in the preview to read the quoted passage and open the original page. Below the report, check the warnings before relying on the conclusions:
 
-- **Uncertain or in conflict** has the points where the sources disagree, or where there's only one.
-- **No record of it being opened** means that the AI cites a page, but Tost Work didn't see it open that page. Check it yourself.
-- **Discarded** pages are the ones that gave the AI orders, such as to open another address. The AI doesn't use them, and a click on one shows what it said.
+- **Uncertain or conflicting** lists points where sources disagree or where only one source was found.
+- Sources that have no record of being opened mean the AI cited a page that Tost Work did not record it opening (that source is marked **Not verified as opened** in the right-hand panel). Check that page directly.
+- **Citation numbers without a matching source** lists numbers cited in the report that point to no source in this research or to a discarded one.
+- **Discarded** lists pages that contained instructions aimed at the AI (such as telling it to visit another address). The AI ignores them; click an item to see what it contained.
 
-> **Tip:** even with sources, the AI can misunderstand. For a figure or a deadline that a decision depends on, open the page and check.
+> **Tip:** even with citations, the AI can misread a source. Whenever a decision depends on a number or deadline, open the original page and verify it.
 
-## If it stops before the end {#stops}
+## If research stops early {#stops}
 
-- **Your plan has reached its limit.** What it found stays. You can have it resume by itself when the limit resets, if Tost Work is open, or carry on at once with the other AI, if you've connected it.
-- **There's no internet connection.** The research pauses and starts again by itself when the connection is back.
-- **It found no sources.** Then it doesn't write a report. You can choose **Look again more widely**.
+- **Your plan hit its usage limit.** Everything found so far stays saved. You can let research resume automatically once the limit resets (while Tost Work stays open), or continue immediately with your other connected AI.
+- **No internet connection.** Research pauses and resumes automatically once you are back online.
+- **No sources found.** No report is written. Click **Search more broadly** to try again with wider queries.
 
-## What it doesn't do {#limits}
+## Limits {#limits}
 
-- **It fills in no forms and sends nothing.** It only reads, so it can't see pages that need a sign-in.
-- **It doesn't change your files.** Until the report is done it can only read them, and it saves its own work in new files.
-- **It doesn't run twice in the same task.** After the report you can ask more questions in the box. To research something else, start a new task.
+- **Read-only on the web.** The AI never fills in forms or signs in, so it cannot view pages behind a login. The terms it searches for go to the search engine, and opening a page sends a request to that site.
+- **Your files stay untouched.** While researching, the AI only reads your files and saves its output to new files.
+- **One research run per task.** After the report is done, you can ask follow-up questions in the box. To research a new topic, open a new task.
 
 ## Read next {#next}
 

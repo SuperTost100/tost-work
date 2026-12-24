@@ -1,55 +1,55 @@
-# A task didn't work
+# When a task fails
 
-When a task doesn't work it turns **failed**, and the end of the conversation says why. The files made up to then stay, and nearly always you can carry on from the same point.
+When something stops a task from finishing, its status changes to **failed** and the reason appears at the bottom of the conversation. Any files already created stay untouched, and in most cases you can pick up right where it stopped.
 
-1. **Read the reason**
+1. **Read the error message**
 
-   It's usually after the words **Something went wrong**. The most common cases are below.
+   The reason usually appears at the bottom of the conversation after **Error** (some causes, such as a conversation that grew too long or a sandbox issue, show their own heading). The most common causes are listed below.
 
-2. **Fix what's missing**
+2. **Fix what is missing**
 
-   If **Open Settings** or **Open AI accounts** is beside the message, press it: it takes you to the right place.
+   If **Open Settings** or **Open AI accounts** appears next to the message, click it to jump straight to the right screen.
 
-3. **Write a message to try again**
+3. **Send a message to retry**
 
-   In the box at the bottom write, for example, "try again" and send it. The AI still has the conversation, so you don't have to make the request again.
+   Type something like "try again" in the box at the bottom and send it. The AI still has the conversation, so you do not need to start over.
 
-## The most common reasons {#reasons}
+## The most common causes {#reasons}
 
-- **Tost Work can't reach the AI.** Check your internet connection.
-- **The sign-in has expired, or you haven't signed in yet.** Press **Open Settings**, then **Sign in** in that AI's row.
-- **The plan has reached its usage limit.** Read [When your plan reaches its limit](limits.md).
-- **The folder isn't there any more, or doesn't answer.** Read [A project's folder is missing](folder.md).
-- **The AI's program is too old.** Press **Open AI accounts**, then **Update**.
-- **The conversation got too long.** Read [below](failed.md#long) how to go on.
-- **The course key isn't there any more.** Paste it again under **AI accounts**.
-- {linux} **The sandbox isn't ready.** Run the commands you see in the task in a terminal, then press **Check and try again**.
+- **Tost Work cannot reach the AI.** Check your internet connection.
+- **Your sign-in expired or you have not signed in yet.** Click **Open Settings**, then click **Sign in** in that AI's row.
+- **Your plan hit its usage limit.** See [When your plan reaches its limit](limits.md).
+- **The project folder is missing or unresponsive.** See [When a project folder is missing](folder.md).
+- **The AI program is out of date.** Click **Open AI accounts**, then click **Update**.
+- **The conversation grew too long.** See [below](failed.md#long) for how to continue.
+- **The course key is missing.** Paste it again under **AI accounts**.
+- {linux} **The sandbox is not ready.** Run the commands shown inside the task in a terminal, then click **Check and retry**.
 
 [Open AI accounts](app:settings-accounts)
 
 ## If the conversation is too long {#long}
 
-Tost Work normally goes on even in a long task, because the AI [summarises the conversation](window.md#summary) when it needs to. It stops if even that doesn't fit, which mostly happens with one very large file. What it did so far is safe, and there are two buttons:
+Tost Work handles long tasks by having the AI [summarise the conversation](window.md#summary) whenever needed. It only stops if even the summary does not fit, which usually happens with a single very large file. Everything done so far stays safe, and you get two options:
 
-- **Continue in a new task** opens one with your request in the box. The AI also gets the messages you wrote each other and the list of the files made so far, and the old task stays as it is. If you wrote each other a lot, it gets your first request and the latest messages, and very long ones lose their middle part. Add to the request anything left out that still matters. Then press **Start**.
-- **Try again here** summarises the conversation again and goes on in the same task.
+- **Continue in a new task** opens a fresh task with your request already in the box. The AI receives the previous messages and the list of files created so far, while the old task remains unchanged. In a very long conversation it receives your first request and the most recent messages, and very long messages have their middle trimmed, so add back anything important that was left out. Then click **Start**.
+- **Try again here** summarises the conversation again and continues inside the same task.
 
-If a file is the problem, it's best to split it, or to ask the AI to read it a part at a time.
+If one large file caused the problem, split it into smaller parts or ask the AI to read it section by section.
 
-## If it's stopped {#stopped}
+## If the task is stopped {#stopped}
 
-A task that is **stopped** had no error. If you stopped it, write a message to have it carry on. If it stopped because you closed Tost Work, press **Resume**.
+A task marked **stopped** did not hit an error. If you stopped it yourself, send a message to continue. If it stopped because you closed Tost Work, click **Resume**.
 
-## If it finished but the result isn't right {#wrong}
+## If it finished but the result is wrong {#wrong}
 
-That isn't an error of the app. Say what's wrong in the box, or [put the files back as they were](restore.md) and ask in another way. With a more precise request, or with **Thorough**, the result can change.
+That is not an app error. Tell the AI what to fix in the message box, or [restore your files](restore.md) and phrase the request differently. Being more specific or switching to **Thorough** often helps.
 
-## If it still doesn't work {#still}
+## If it keeps failing {#still}
 
-Close Tost Work and open it again, then retry. If the message is always the same, [report it](report.md).
+Quit the app completely with **Quit Tost Work** and open it again, then retry. If the same error keeps coming back, [report it](report.md).
 
 ## Read next {#next}
 
 - [When your plan reaches its limit](limits.md)
-- [A project's folder is missing](folder.md)
+- [When a project folder is missing](folder.md)
 - [Report a problem](report.md)

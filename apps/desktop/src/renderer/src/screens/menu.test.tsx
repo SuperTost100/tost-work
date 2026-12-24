@@ -39,7 +39,7 @@ describe("the menu bar", () => {
     });
     await press(api, "new-task");
     frame.mockRestore();
-    const box = await screen.findByRole("textbox", { name: /What should/ });
+    const box = await screen.findByRole("textbox", { name: /Describe what you need/ });
     await waitFor(() => expect(box.getAttribute("contenteditable")).toBe("true"));
     await waitFor(() => expect(document.activeElement).toBe(box));
   });
@@ -160,7 +160,7 @@ describe("the menu bar", () => {
     await press(api, "quick-edit");
     fireEvent.click(await screen.findByRole("button", { name: "Projects" }));
     api.pickInProjectMenu("remove");
-    fireEvent.click(await screen.findByRole("button", { name: "More for Ferraris" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Options for Ferraris" }));
     const card = await screen.findByRole("alertdialog");
     await act(async () => {
       fireEvent.click(within(card).getByRole("button", { name: "Remove" }));
@@ -201,7 +201,7 @@ describe("the menu bar", () => {
     // The user removes Ferraris before the quick edit has finished starting.
     fireEvent.click(await screen.findByRole("button", { name: "Projects" }));
     api.pickInProjectMenu("remove");
-    fireEvent.click(await screen.findByRole("button", { name: "More for Ferraris" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Options for Ferraris" }));
     const card = await screen.findByRole("alertdialog");
     await act(async () => {
       fireEvent.click(within(card).getByRole("button", { name: "Remove" }));

@@ -20,7 +20,7 @@ Answer with JSON only, with these fields, in this order:
 - "steps": what to do, in Markdown, for the AI that will do the work. Use a few "##" headings when the work has parts, numbered lists for steps in order, bullet lists for rules, and bold for the words that matter most. No other formatting, no code, no tables, no title at the top. A line that comes from a message of the user's ends with that message's id in double square brackets, as explained below.
 - "similar": the id of the user's skill that is already for this same kind of work, such as "s2", or "" when there's none.
 - "leftOut": what you left out because it belonged to that one job, as explained below.
-- "decided": the choices you made that nothing in the task states, each as a short noun phrase, with no "I" or "you", no verb at the start and no full stop: "la validità di 30 giorni", "one page at most". The app shows them after "decided by the AI, because you hadn't said:". At most four, only ones the user would want to check, and empty when there are none.
+- "decided": the choices you made that nothing in the task states, each as a short noun phrase, with no "I" or "you", no verb at the start and no full stop: "la validità di 30 giorni", "one page at most". The app shows them after "Assumed by the AI because it was not specified:". At most four, only ones the user would want to check, and empty when there are none.
 
 What the skill keeps:
 1. When the message has "What the user wants to keep", that decides what the skill is about and what goes in it. It comes before everything else here, also when it asks to keep a name or a figure, or to leave out part of the work.

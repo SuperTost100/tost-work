@@ -1,43 +1,43 @@
-# Indicare file e skill mentre scrivi
+# Richiamare file e skill con @ e /
 
-Nella casella dell'attività `@` indica all'AI un file preciso, e `/` sceglie una skill o un'azione. Funzionano all'inizio di una parola, quindi in un indirizzo email o in una data non si apre niente.
+Nella casella di testo dell'attività, digita `@` per richiamare un file preciso e `/` per scegliere una skill o un'azione. Entrambi si attivano solo all'inizio di una parola, così non disturbano negli indirizzi email o nelle date.
 
-## Indicare un file con @ {#file}
+## Richiamare un file con @ {#file}
 
-Serve quando nella cartella ci sono file con nomi simili, o quando l'AI deve partire proprio da quello.
+Usa `@` quando la cartella contiene file con nomi simili o vuoi che l'AI parta da un documento specifico.
 
 1. **Digita @**
 
-   Si apre un elenco: prima i file allegati al messaggio e quelli dell'attività, poi quelli della cartella del progetto, a partire dagli ultimi modificati.
+   Si apre un elenco con i file allegati al messaggio, i file dell'attività e poi quelli della cartella del progetto, ordinati dal più recente al più vecchio.
 
-2. **Scrivi una parte del nome**
+2. **Scrivi parte del nome**
 
-   L'elenco si restringe mentre scrivi. Puoi cercare anche il nome di una sottocartella.
+   L'elenco si filtra mentre scrivi; puoi cercare anche il nome di una sottocartella.
 
-3. **Scegli il file**
+3. **Seleziona il file**
 
-   Ti sposti con `up down` e scegli con `enter`, oppure con un clic. Nel testo compare il nome del file. Con `esc` chiudi l'elenco, e quello che hai scritto resta.
+   Spostati con `up down` e premi `enter`, oppure clicca sul file. Il riferimento viene inserito nel testo. Premi `esc` per chiudere il menu senza perdere ciò che hai digitato.
 
-L'AI legge il file dov'è, senza farne una copia. Nel messaggio inviato, un clic sul nome lo apre.
+L'AI legge il file direttamente dove si trova, senza farne una copia. Nel messaggio inviato puoi cliccare sul nome per aprirlo.
 
 ## Scegliere una skill o un'azione con / {#slash}
 
-Con `/` trovi **Le tue skill**, poi le **Azioni**.
+Digitando `/` vedi prima **Le tue skill** e poi le **Azioni**:
 
-- Una skill: l'AI la segue in questa attività. Con **Automatica** le ridai la scelta, come spiega [Scegliere la skill per un'attività](pickskill.md).
-- **Ricerca approfondita…** fa cercare all'AI molte fonti e scrivere un report, come spiega [Far fare una ricerca approfondita](research.md).
-- **Allega file…** fa come il pulsante **+**.
-- **Scegli il progetto…** e **Scegli il modello…** aprono gli stessi menu che stanno sotto la casella. In un'attività già iniziata c'è **Cambia il modello…**.
+- Selezionando una skill l'AI la applica in questa attività; scegli **Automatica** per lasciare di nuovo la scelta all'AI (vedi [Scegliere la skill per un'attività](pickskill.md)).
+- **Ricerca approfondita…** avvia una ricerca su più fonti (sul web, nei tuoi file o in entrambi) e scrive un report (vedi [Avviare una ricerca approfondita](research.md)).
+- **Allega file…** equivale al pulsante **+**.
+- **Scegli progetto…** e **Scegli modello…** aprono i menu sotto la casella; in un'attività già avviata trovi **Cambia modello…**.
 - **Crea una skill da questa attività** compare quando l'attività si è fermata.
-- **Sposta in un progetto…** compare in una modifica veloce già avviata.
+- **Sposta in un progetto…** compare nelle modifiche veloci già avviate.
 
-## Quando non trovi quello che cerchi {#cant}
+## Se non trovi ciò che cerchi {#cant}
 
-- **Il file sta fuori dalla cartella del progetto.** Allegalo con **+**, oppure trascinalo nella casella.
-- **Non hai scelto un progetto.** Senza un progetto non c'è una cartella in cui cercare: scegline uno, oppure allega il file.
-- **Sei in una modifica veloce.** Trovi solo i suoi file.
-- **La cartella ha troppi file per elencarli tutti.** La ricerca ne copre solo una parte, e l'elenco dice quanti. Per gli altri usa **+**.
-- **Stai rispondendo a una domanda dell'AI.** In quella casella `@` e `/` sono caratteri normali.
+- **Il file è fuori dalla cartella del progetto.** Allegalo con **+** o trascinalo nella casella.
+- **Non hai selezionato un progetto.** Senza un progetto non c'è una cartella in cui cercare: scegli un progetto oppure allega il file.
+- **Sei in una modifica veloce.** L'elenco mostra solo i file di quella modifica veloce.
+- **La cartella contiene troppi file.** La ricerca copre solo una parte dei file (il menu indica quanti); per gli altri usa **+**.
+- **Stai rispondendo a una domanda dell'AI.** Nella casella di risposta `@` e `/` sono caratteri normali.
 
 ## Continua con {#next}
 

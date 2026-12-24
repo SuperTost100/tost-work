@@ -107,6 +107,6 @@ describe("trayMenu", () => {
     for (const item of items) item.click?.(undefined as never, undefined, undefined as never);
     expect(calls).toEqual(["open", "task a", "quit"]);
     const quiet = trayMenu(t, "en", [], [], now, actions);
-    expect(quiet.map((i) => i.label ?? i.type)).toContain("No job on");
+    expect(quiet.map((i) => i.label ?? i.type)).toContain("No active jobs");
   });
 });

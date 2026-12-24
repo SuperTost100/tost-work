@@ -1,47 +1,47 @@
 # Check what the AI did
 
-The AI can get a number, a name or the meaning of a sentence wrong, and write it with the same confidence as what's right. That's why a finished task stays **to check** until you say you've checked it.
+An AI can get a figure, name, or meaning wrong and state it with complete confidence. For that reason, every finished task stays marked **to check** until you confirm you have reviewed it.
 
-1. **Read the answer**
+1. **Read the AI's reply**
 
-   It says what the AI did. The line above it, with how long it worked, opens onto the steps and the questions you answered.
+   It summarises what was done. Click the line above it showing how long the AI worked to inspect the steps taken and the questions you answered.
 
-2. **Look at the file**
+2. **Check the file**
 
-   The preview is under the answer, and **Open** opens it in its app. If there's more than one file, you choose them from the tabs above the preview.
+   The preview appears below the reply, and **Open** launches it in its default app. When a task produces multiple files, switch between them using the tabs above the preview.
 
-3. **Read Check it against your brief**
+3. **Review Check against your request**
 
-   It has three parts. **What you asked** lists your requests, **What it decided on its own** the choices you hadn't specified, and **To check** the points the AI suggests you verify.
+   This checklist has three parts: **What you asked** repeats your requests, **Decided by the AI** lists choices you left open, and **Worth checking** flags items the AI recommends verifying yourself.
 
-   ![The three parts of the check against your brief.](figure:review)
+   ![The three sections of Check against your request.](figure:review)
 
-4. **Ask for corrections**
+4. **Ask for edits if needed**
 
-   Write them in the box at the bottom, all in one message if you like. Before it replaces the file the AI usually [asks you](approve.md), and you can [restore](restore.md) the version from before.
+   Write your corrections in the box at the bottom (you can bundle several in one message). Before replacing a file, the AI normally [asks for permission](approve.md), and you can usually [restore](restore.md) the earlier copy if needed (with the exceptions noted there).
 
-5. **Press Mark as checked**
+5. **Click Mark as checked**
 
-   The task is no longer **to check**. If you change your mind, the task's menu has **Mark to check**.
+   The **to check** status clears. If you need to revisit it later, choose **Mark to check** from the task menu.
 
-> **Tip:** always compare numbers, dates, names and VAT numbers with the document they come from. Those mistakes are the easiest to miss.
+> **Tip:** always check numbers, dates, names, and VAT numbers against the source documents. Those mistakes are the easiest to overlook.
 
-## When there's no check {#cant}
+## When the checklist does not appear {#cant}
 
-- The AI answered in the conversation without making or changing files.
-- The task is still working. The check shows at the end, and a new one takes the old one's place after each correction.
-- The AI didn't write it. Ask for it: "list what you decided on your own and what I should check".
+- The AI replied in chat without creating or editing any files.
+- The task is still running. The checklist appears when the turn finishes and updates after each follow-up edit.
+- The AI skipped it. Ask in the box: "list what you decided on your own and what I should check".
 
-The AI writes the check too, so it can leave something out. It tells you where to begin, and doesn't replace reading the file.
+Because the AI generates the checklist too, it can miss things. Use it as a starting point, not as a substitute for reading the file.
 
-## If the AI asks too much {#fewer}
+## If the AI asks too many questions {#fewer}
 
-Under **Tasks and files**, with **Ask fewer questions** the AI asks only what it can't decide by itself. It decides the rest, and you find it in the check.
+In **Tasks and files**, turn on **Ask fewer questions** so the AI asks only when it cannot safely decide on its own. It is instructed to list the choices that matter in the checklist afterwards.
 
 [Open Tasks and files](app:settings-tasks)
 
 ## Read next {#next}
 
-- [Put a file back as it was](restore.md)
+- [Restore a file or folder](restore.md)
 - [When the AI asks to replace or delete a file](approve.md)
-- [Make a skill](skill.md)
+- [Create a skill](skill.md)

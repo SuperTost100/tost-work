@@ -1,45 +1,45 @@
 # Veloce, Equilibrato o Approfondito
 
-Sotto la casella dell'attività scegli quanto l'AI deve ragionare. Se non sai cosa scegliere, lascia **Equilibrato**.
+Sotto la casella dell'attività scegli quanto a fondo deve ragionare l'AI. Se non sai cosa scegliere, lascia **Equilibrato**.
 
-- **Veloce** risponde in fretta. Va bene per i lavori semplici: una mail, un riassunto, una correzione.
-- **Equilibrato** è il giusto per quasi tutto.
-- **Approfondito** è più lento, ma ragiona di più. Serve per documenti lunghi e lavori difficili, e consuma prima i limiti del tuo abbonamento.
+- **Veloce** risponde in fretta ed è adatto a lavori semplici come un'email, un riassunto o una correzione rapida.
+- **Equilibrato** va bene per la maggior parte delle attività di ogni giorno.
+- **Approfondito** impiega più tempo ma ragiona di più. Usalo per documenti lunghi o lavori complessi, tenendo conto che consuma più in fretta i limiti del tuo abbonamento.
 
-Sotto ogni scelta c'è scritto il modello che usa. L'ultima scelta resta per le attività successive. In un'attività già iniziata si cambia dal pannello a destra, come spiega [Cambiare AI a metà di un'attività](switch.md).
+Sotto ciascuna voce compare il nome del modello usato, e l'ultima scelta rimane attiva per le attività successive. Per cambiare a lavoro già avviato, usa il pannello a destra come spiegato in [Cambiare AI a metà di un'attività](switch.md).
 
 [Apri Nuova attività](app:home)
 
 ## Scegliere un modello preciso {#list}
 
-1. **Premi la scelta sotto la casella**
+1. **Clicca sulla scelta attuale sotto la casella**
 
-   Si apre il menu con le tre scelte.
+   Si apre il menu con le tre opzioni.
 
-2. **Premi Scegli il modello…**
+2. **Clicca su Scegli modello…**
 
-   L'elenco ha i modelli di tutte le AI che hai collegato. Da qui usi anche l'AI che non è quella predefinita.
+   L'elenco mostra i modelli di tutti gli account AI che hai collegato, così puoi usare anche un'AI diversa da quella predefinita.
 
 3. **Scegli il modello e il Ragionamento**
 
-   Più il ragionamento è alto, più l'AI ci mette e più consuma. Con **Torna alle tre scelte** torni al menu di prima.
+   Un livello di ragionamento più alto richiede più tempo e consuma più quota del piano. Clicca su **Torna alle scelte** per tornare alle tre scelte.
 
-{expert} Nel ragionamento c'è anche **Massimo**.
+{expert} Nel menu del ragionamento è disponibile anche **Massimo**.
 
 ## Quale AI usano le tre scelte {#default}
 
-Usano l'**AI predefinita**, che si sceglie in Impostazioni, sotto **Account AI**, quando ne hai collegata più di una.
+Usano l'**AI predefinita**, che imposti nelle Impostazioni sotto **Account AI** quando hai collegato più di un account.
 
 [Apri Account AI](app:settings-accounts)
 
-## Dare a un progetto la sua AI {#project}
+## Impostare un'AI specifica per un progetto {#project}
 
-Nella pagina del progetto premi **Cambia** nella riga **AI per le nuove attività**. Le attività nuove del progetto, e i suoi lavori pianificati, partono da quella. Se poi sotto la casella ne scegli un'altra, vale per una sola attività. Con **Come nel resto dell'app** il progetto torna a seguire la tua ultima scelta.
+Nella pagina del progetto clicca su **Cambia** nella riga **AI per le nuove attività**. Le nuove attività e i lavori pianificati di quel progetto partiranno con quella scelta. Se poi selezioni un altro modello sotto la casella, varrà solo per quella singola attività. Scegli **Usa la scelta dell'app** per far tornare il progetto a seguire la tua ultima scelta.
 
 ## Cosa conviene sapere {#limits}
 
-- **Il tuo piano può non avere tutti i modelli.** In quel caso la scelta usa il più vicino tra quelli che hai, e il nome che vedi è quello vero.
-- **Se scolleghi un'AI**, un'attività nuova che doveva usare un suo modello parte con **Equilibrato** sull'AI predefinita. Prima di avviare guarda cosa c'è scritto sotto la casella.
+- **Il tuo piano potrebbe non includere tutti i modelli.** Quando un modello non è disponibile, Tost Work usa il modello più vicino incluso nel tuo piano e mostra il suo nome reale.
+- **Se scolleghi un'AI**, una nuova attività configurata per usare uno dei suoi modelli riparte con **Equilibrato** sull'AI predefinita. Controlla la voce sotto la casella prima di avviare.
 
 ## Continua con {#next}
 

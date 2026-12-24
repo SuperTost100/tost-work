@@ -1,45 +1,45 @@
-# Vedere tutte le attività nella Bacheca
+# Seguire tutte le attività nella Bacheca
 
-La Bacheca mette insieme le attività di tutti i progetti e le modifiche veloci, divise per stato. Ti serve per vedere cosa aspetta te, e per preparare richieste da avviare più tardi.
+La Bacheca riunisce in un solo posto le attività di tutti i progetti e le modifiche veloci, organizzate per stato. Usala per vedere cosa richiede la tua attenzione e per preparare richieste da avviare in un secondo momento.
 
 [Apri Bacheca](app:board)
 
-## Cosa ci trovi {#groups}
+## Muoversi nella Bacheca {#groups}
 
-L'elenco ha un gruppo per ogni stato: **Tocca a te**, **In corso**, **Bozze**, **Fatte negli ultimi 7 giorni** e **Interrotte**, che contiene anche quelle non riuscite. Un pulsante sotto le attività fatte mostra le più vecchie.
+Le attività sono suddivise per stato: **Tocca a te**, **In corso**, **Bozze**, **Finite negli ultimi 7 giorni** e **Fermate** (che include anche quelle in errore). Clicca sul pulsante sotto le attività finite per visualizzare quelle meno recenti.
 
-- In alto scegli cosa vedere, per esempio solo **Da vedere**, oppure **Pianificate** per quelle partite da un lavoro pianificato.
-- **Elenco** e **Colonne** cambiano la vista. In **Opzioni di visualizzazione** raggruppi l'elenco per progetto.
-- Premi un'attività per aprire un pannello con la richiesta e i file. Da lì puoi rispondere a una scheda o a una domanda semplice, e con **Apri attività** vai alla sua pagina.
+- Usa i filtri in alto per restringere l'elenco, ad esempio **Da vedere** oppure **Pianificate**.
+- Passa da **Elenco** a **Colonne**. Nella vista **Elenco**, apri **Opzioni di visualizzazione** per raggruppare per progetto.
+- Clicca su un'attività per aprire il pannello laterale con la richiesta e i file: da lì puoi rispondere a una conferma o a una domanda semplice, oppure cliccare su **Apri attività** per aprire l'intera conversazione.
 
-## Preparare un'attività per dopo {#later}
+## Salvare un'attività per dopo {#later}
 
-1. **Premi Nuova**
+1. **Clicca su Nuova**
 
-   È in alto. Se invece stai già scrivendo in **Nuova attività**, premi **Salva per dopo** nella casella.
+   Si trova in alto nella Bacheca. Se invece stai già scrivendo in **Nuova attività**, clicca su **Salva per dopo** nella casella.
 
 2. **Scrivi la richiesta e scegli il progetto**
 
-   Poi premi **Salva per dopo**. L'attività va tra le **Bozze**, e le trovi anche in **Nuova attività**, sotto la casella.
+   Clicca su **Salva per dopo**. L'attività viene salvata tra le **Bozze** (visibili anche sotto la casella in **Nuova attività**).
 
-3. **Premi Avvia quando vuoi farla partire**
+3. **Clicca su Avvia quando vuoi eseguirla**
 
-   Se prima vuoi cambiarla, aprila. Una bozza non parte mai da sola: per quello ci sono i [lavori pianificati](jobs.md).
+   Apri la bozza se vuoi modificarla prima. Le bozze non partono mai da sole: per esecuzioni programmate usa i [lavori pianificati](jobs.md).
 
-## Trascinare le schede {#columns}
+## Trascinare le schede tra le colonne {#columns}
 
-In **Colonne** ne puoi spostare di due tipi: una bozza su **In corso** per avviarla, e una **Da vedere** su **Fatte** per segnarla come controllata. Le altre cambiano colonna da sole.
+Nella vista **Colonne** puoi spostare due tipi di schede: trascina una bozza in **In corso** per avviarla, oppure un'attività **Da vedere** in **Finite** per segnarla come controllata. Gli altri stati si aggiornano in automatico.
 
 ## Rinominare o eliminare un'attività {#menu}
 
-Il pulsante con i tre puntini, o il clic destro, apre il menu dell'attività. **Elimina…** la toglie da Tost Work, e i file che ha creato restano dove sono. Se sta lavorando, prima interrompila.
+Clicca sui tre puntini o fai clic destro su un'attività per aprire il menu. **Elimina…** rimuove l'attività da Tost Work lasciando intatti tutti i file sul tuo computer. Se l'attività è in corso, fermala prima di eliminarla.
 
 ## Se non vedi la Bacheca {#cant}
 
-Compare nella barra laterale da **Intermedio** in su. Puoi [accendere solo questa sezione](window.md#levels) senza cambiare livello. Quando è spenta non c'è neanche **Salva per dopo**.
+La Bacheca compare nella barra laterale dal livello **Intermedio** in su. Puoi [attivare solo questa sezione](window.md#levels) senza cambiare livello. Quando la Bacheca è disattivata, anche **Salva per dopo** non è disponibile.
 
 ## Continua con {#next}
 
 - [Controllare il lavoro dell'AI](review.md)
-- [Far partire un lavoro da solo](jobs.md)
-- [Cosa c'è nella finestra](window.md)
+- [Pianificare un lavoro automatico](jobs.md)
+- [Come è fatta la finestra](window.md)

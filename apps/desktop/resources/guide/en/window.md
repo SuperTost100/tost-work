@@ -1,77 +1,77 @@
-# What's in the window
+# The Tost Work window
 
-On the left is the sidebar, with the sections and your recent tasks. In the middle you see what you've opened, and a task also has a panel on the right with its files.
+The sidebar on the left holds your sections and recent tasks. The center shows the active screen, and an open task adds a right-hand panel with its files and settings.
 
 ## The sidebar {#sidebar}
 
-- **Search** (`mod K`) finds tasks, by title or by the text of the request, and projects.
-- **New task** (`mod N`) is where you hand a job to the AI.
-- **Projects** lists the folders the AI works in.
-- **Skills** holds the kinds of work you've taught the AI.
-- **Jobs** and **Board** show from a certain level up, as explained [further down](window.md#levels).
-- **Recent tasks** shows the last eight. You find the others with **Search**, on their project's page or on the Board.
-- At the bottom, your name opens **About you**, where you tell the AI who you are, and the gear opens **Settings** (`mod ,`).
+- **Search** (`mod K`) finds tasks by title or request text, projects, and guide articles.
+- **New task** (`mod N`) is where you start work with the AI.
+- **Projects** lists the folders where the AI works.
+- **Skills** stores reusable instructions you have created for recurring work.
+- **Jobs** and **Board** appear starting from the Intermediate level (see [Sections you do not see](window.md#levels)).
+- **Recent tasks** lists your last eight tasks. Find older ones with **Search**, on their project page, or on the Board.
+- At the bottom, your name opens **About you** (context shared with the AI), and the gear icon opens **Settings** (`mod ,`).
 
-`mod B`, when you aren't typing, shrinks the sidebar to a strip of icons.
+Press `mod B` when not typing to collapse the sidebar to a narrow icon rail.
 
-## The icons beside the tasks {#icons}
+## Status icons next to tasks {#icons}
 
-- A hand: **needs you**, because the AI is waiting for an answer or a permission.
-- A turning ring: **working**.
-- An amber dot: **to check**, meaning finished and not checked yet.
-- A check mark: **done** and checked.
-- A dashed circle: **draft**, saved and not started yet.
-- A grey square: **stopped**.
-- A red warning: **failed**.
+- Hand: **needs you**, waiting for your reply or permission.
+- Spinning ring: **working**.
+- Amber dot: **to check**, finished and not yet marked as checked.
+- Check mark: **done** and checked.
+- Dashed circle: **draft**, saved for later and not started yet.
+- Grey square: **stopped**.
+- Red warning: **failed**.
 
-## An open task {#task}
+## Inside an open task {#task}
 
-In the middle are the conversation, the preview of the files and, at the bottom, the box to write to the AI again. Once the work is done, the steps fold into a line that says how long it worked: press it to see them again.
+The center holds the conversation, file previews, and the input box at the bottom for follow-up messages. Once a reply finishes, its intermediate steps collapse into a single line showing how long it took; click it to expand them again.
 
-In the panel on the right you find, from the top:
+From top to bottom, the right-hand panel shows:
 
-- the files it made or changed, with [what you need to put them back as they were](restore.md),
-- the files under **Used**, meaning the ones the AI started from,
-- the skills it followed,
-- in a project's task, the **Task settings**: the model, the skill and the folder it saves to (a [quick edit](switch.md#cant) doesn't have them),
-- **Report this result**, for [what the AI shouldn't have written](report.md#result).
+- files created or changed, with controls to [restore previous versions](restore.md),
+- **Used** files that the AI read as input,
+- skills used during the task,
+- **Task settings** for project tasks (model, skill, and output folder; [quick edits](switch.md#cant) do not have this section),
+- **Report this result** to flag [inappropriate or harmful AI output](report.md#result).
 
-## When the conversation is summarised {#summary}
+## When a conversation is summarised {#summary}
 
-The AI keeps only so much of a conversation in mind. When a long task goes past that, the AI writes a summary of what came before and goes on from there. Where it happened you see the line **Conversation summarised so the work can go on**: press it to see what stayed as it was and what was shortened. Your files don't change.
+An AI can only hold a limited conversation in memory. When a long task exceeds that limit, the AI summarises earlier messages and continues from there. A **Conversation summarised to continue** line marks where this happened; click it to see what stayed intact and what was shortened. Your files are not changed.
 
-Every summary loses some detail. If the AI forgot something you had said, say it again in your next message. After the third summary Tost Work suggests, only once, **Continue in a new task**.
+Every summary drops some detail. If the AI misses an instruction you gave earlier, repeat it in your next message. After the third summary, Tost Work offers **Continue in a new task** once.
 
-{expert} Under **Task settings** the **Conversation** row says how full it is and how many times it was summarised. While the AI isn't working, **Summarise** shortens it right away.
+{expert} Under **Task settings**, the **Conversation** row shows how full the conversation is and how many times it has been summarised. When the AI is idle, click **Summarise** to shorten it immediately.
 
-## Sections you don't see {#levels}
+## Sections you do not see {#levels}
 
-Your level decides which sections show. From **Beginner** you have projects, skills and quick edits, and from **Intermediate** up also **Jobs** and **Board**. Under **Level and sections** you change your level, or turn on a single section and your level stays as it is. When you change level, the sections go back to the ones the new level has.
+Your experience level controls which sections appear in the sidebar. **Beginner** includes projects, skills, and quick edits; **Intermediate** and above add **Jobs** and **Board**. In **Level and sections**, you can change your level or turn individual sections on and off without changing your level. Switching levels resets section visibility to the defaults for the new level.
 
 [Open Level and sections](app:settings-level)
 
 ## When you close the window {#close}
 
-{mac} Tost Work stays open, so tasks finish and jobs start on time.
+{mac} Tost Work stays running in the background so active tasks can finish and scheduled jobs start on time.
 
-{windows}{linux} Tost Work stays open while **Stay in the notification area when you close the window** is on, in **Notifications and startup**. Then tasks finish and jobs start on time. With it off, closing the window closes the app.
+{windows}{linux} Tost Work stays running while **Stay in the notification area when closing the window** is on in **Notifications and startup**, allowing active tasks to finish and scheduled jobs to run on time. If turned off, closing the window quits the app.
 
-{mac} Its icon is in the menu bar, at the top. A click shows what needs you, what's working and the next jobs.
+{mac} Click the Tost Work icon in the top menu bar to see tasks needing your attention, running tasks, and upcoming jobs.
 
-{windows} Its icon is in the notification area, beside the clock. A click shows what needs you, what's working and the next jobs.
+{windows} Click the Tost Work icon in the notification area next to the clock to see tasks needing your attention, running tasks, and upcoming jobs.
 
-{linux} Its icon is in the notification area, and opens a menu with what needs you and the next job.
+{linux} Click the Tost Work icon in the notification area to open a menu showing tasks needing your attention and the next scheduled job.
 
-To close it completely, right-click the icon and choose **Quit Tost Work**. If a task is still working it tells you first, and when you open the app again you carry on with **Resume**.
+To quit completely, right-click the icon and choose **Quit Tost Work**. If a task is still running, Tost Work warns you first; when you reopen the app, click **Resume** to continue it.
 
 ## Keyboard and menus {#keys}
 
-`mod /` opens the list of **Keyboard shortcuts**, which is also in Settings and in the **Help** menu. On keyboards that have `/` on the 7, such as the Italian one, press Shift too.
+Press `mod /` to open **Keyboard shortcuts** (also available in Settings and the **Help** menu). On keyboards where `/` sits on the 7 key, such as Italian layouts, hold Shift as well.
 
-{windows}{linux} The menu bar is hidden: it appears when you press Alt.
+{windows}{linux} The menu bar is hidden by default; press Alt to reveal it.
 
 ## Read next {#next}
 
 - [Your first task](first.md)
-- [Make a project from a folder](project.md)
-- [See every task on the Board](board.md)
+- [Create a project from a folder](project.md)
+- [Track all tasks on the Board](board.md)

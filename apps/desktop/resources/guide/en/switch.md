@@ -1,36 +1,36 @@
-# Change AI in the middle of a task
+# Switch AI during a task
 
-In a task that has started you can go from ChatGPT to Claude or back, or change only the model. Use it when your plan has reached its limit, or when you don't like the result and want to try the other one.
+Once a task has started, you can switch between ChatGPT and Claude, or simply change the model. This is useful when your plan hits its usage limit or when you want a second attempt from the other AI.
 
-1. **Open the model's menu**
+1. **Open the model menu**
 
-   In the panel on the right, the first row under **Task settings** says what the task runs on. Press **Change**.
+   In the right-hand panel, the first row under **Task settings** shows the current AI and model. Click **Change**.
 
-2. **Choose**
+2. **Pick the new option**
 
-   The three choices, **Fast**, **Balanced** and **Thorough**, stay on the AI that's already working. To go to the other one, press **Choose the model…** and pick one of its models.
+   **Fast**, **Balanced**, and **Thorough** stay on the AI currently handling the task. To switch to the other AI, click **Choose model…** and select one of its models.
 
 3. **Send a message**
 
-   The change counts from there, and until then the row says **from your next message**. The conversation gets a line that says from where the new AI answers.
+   The switch takes effect from that message onward, and until then the row shows **applies from your next message**. A divider appears in the conversation to mark where the new AI takes over.
 
-## What the new AI knows {#knows}
+## What the new AI can see {#knows}
 
-It gets the messages written so far, yours and the other AI's, and can read the files in the folder. It doesn't see the steps the other one took, for example the web pages it opened. If the conversation is very long it gets the first message and the most recent ones. A message of several pages, the first one included, arrives without its middle even in a short conversation. In both cases, repeat what matters in the new message.
+The new AI receives the conversation messages written so far (both yours and the previous AI's) and can read the files in the folder. It does not see the internal steps the first AI took, such as web pages it visited. In a very long conversation it receives your first message and the most recent ones, and a multi-page message (including the first) has its middle trimmed even in a short conversation. In either case, repeat any crucial details in your next message.
 
-This way the second company also receives what you wrote in the task. If there's confidential data in it, first read [What is sent to the AI](sent.md).
+Switching also means the second company receives what was written in the task. If the conversation contains confidential information, read [What is sent to the AI](sent.md) first.
 
-## When it can't be done {#cant}
+## When it cannot be done {#cant}
 
-- **The other AI isn't in the list.** It isn't connected: [connect it](connect.md) and open the menu again.
-- **It's a quick edit.** It doesn't have that row. [Move it to a project](quick.md#move), and then change.
-- **The AI is working.** You can already choose, but the change waits for your next message.
-- **There's a card asking to replace or delete a file.** When you decide, the AI that asked finishes that step.
+- **The other AI is missing from the list.** It is not connected yet: [connect it](connect.md) and open the menu again.
+- **The task is a Quick edit.** Quick edit does not have this row. [Move it to a project](quick.md#move) first, then switch.
+- **The AI is currently running.** You can pick the new model right away, and it will apply from your next message.
+- **A confirmation card is waiting.** When you approve or decline replacing or deleting a file, the AI that asked completes that step.
 
-To change the AI of all new tasks, read [Fast, Balanced or Thorough](models.md#default).
+To change the AI used for all new tasks, see [Fast, Balanced, or Thorough](models.md#default).
 
 ## Read next {#next}
 
-- [Fast, Balanced or Thorough](models.md)
+- [Fast, Balanced, or Thorough](models.md)
 - [When your plan reaches its limit](limits.md)
 - [What is sent to the AI](sent.md)

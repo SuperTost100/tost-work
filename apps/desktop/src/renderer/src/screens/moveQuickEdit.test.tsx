@@ -26,7 +26,7 @@ async function opened({ finish = true } = {}) {
   return { api, id, project };
 }
 
-const button = () => screen.getByRole("button", { name: "Move to a project" });
+const button = () => screen.getByRole("button", { name: "Move to project" });
 const pick = async (name: string) => {
   await click(button());
   await click(await screen.findByRole("menuitem", { name }));
@@ -40,25 +40,25 @@ describe("moving a quick edit into a project", () => {
     const revealed = vi.spyOn(api.tasks, "reveal");
     await pick("Alpi Logistica");
     const asks = await card();
-    await within(asks).findByText("Go into the project's folder");
+    await within(asks).findByText("Will move into the project folder");
     expect(
       within(asks)
         .getAllByRole("listitem")
         .map((line) => line.textContent),
     ).toEqual([
-      "quote.docx with the AI's changes, saved as “quote 2.docx” because a file with this name is already there",
-      "Your original, unchanged",
-      "The quote.docx already in the project",
-      "The conversation, which carries on in the project",
+      'quote.docx (edited by the AI), saved as "quote 2.docx" because a file with that name already exists',
+      "Your original file, unchanged",
+      "The existing quote.docx in the project",
+      "The conversation, which continues in the project",
     ]);
     expect((await api.tasks.get(id))?.projectId).toBeNull();
 
     await click(within(asks).getByRole("button", { name: "Move" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(await api.tasks.get(id)).toMatchObject({ projectId: project.id, workdir: FOLDER });
-    expect(screen.queryByRole("button", { name: "Move to a project" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Move to project" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Save a copy" })).toBeNull();
-    expect(screen.queryByText(/not in a project/)).toBeNull();
+    expect(screen.queryByText(/outside any project/)).toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: /Fix the typos/ })).toBeTruthy();
 
     expect(screen.getByText("Moved to Alpi Logistica")).toBeTruthy();
@@ -76,7 +76,7 @@ describe("moving a quick edit into a project", () => {
 
     const move = vi.spyOn(api.tasks, "move").mockRejectedValueOnce(new Error("There isn't enough free space"));
     await pick("Alpi Logistica");
-    await screen.findByText("Your original, unchanged");
+    await screen.findByText("Your original file, unchanged");
     const yes = within(await card()).getByRole("button", { name: "Move" });
     // Two clicks before the first one is answered.
     await act(async () => {
@@ -101,7 +101,7 @@ describe("moving a quick edit into a project", () => {
   it("is off while the task waits for the user", async () => {
     await opened({ finish: false });
     expect(button()).toHaveProperty("disabled", true);
-    expect(button().title).toBe("You can move it when it stops");
+    expect(button().title).toBe("Available once the task stops");
   });
 
   it("asks from the task's menu too, and into a project made on the spot", async () => {
@@ -119,7 +119,7 @@ describe("moving a quick edit into a project", () => {
     fireEvent.change(within(dialog).getAllByRole("textbox")[0] as HTMLElement, { target: { value: "Ferraris" } });
     await click(within(dialog).getByRole("button", { name: "Create project" }));
     const asks = await screen.findByRole("alertdialog", { name: "Move this task to Ferraris?" });
-    await within(asks).findByText("Your original, unchanged");
+    await within(asks).findByText("Your original file, unchanged");
     await click(within(asks).getByRole("button", { name: "Move" }));
     const made = (await api.projects.list()).find((p) => p.name === "Ferraris");
     await waitFor(async () => expect((await api.tasks.get(id))?.projectId).toBe(made?.id));
