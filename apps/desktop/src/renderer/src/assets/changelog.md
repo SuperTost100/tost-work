@@ -23,7 +23,7 @@
 - **Long tasks go on:** when a conversation gets longer than the AI can keep in mind, the AI summarises it and carries on. A line in the conversation shows where that happened, and opens onto what stayed as it was and what was shortened.
 - **Continue in a new task:** when a conversation is too long even for a summary, you now see why and what to do. One button opens a new task with your request, the files made so far and a record of the conversation, and another tries again in the same task. Tost Work also suggests the new task once, after the third summary.
 - **How full the conversation is:** at the Expert level, the task's settings show how full the conversation is, and "Summarise" shortens it whenever the AI isn't working.
-- **Smaller changes:** new Word documents have more space between paragraphs and a coloured first row in their tables, and web addresses in them open when you click them. A SKILL.md you drop on Skills comes in on its own, without the files next to it. To bring those too, drop the whole folder.
+- **Smaller changes:** new Word documents have more space between paragraphs and a coloured first row in their tables, and web addresses in them open when you click them. A SKILL.md you drop on Skills comes in on its own, without the files next to it. To bring those too, drop the whole folder. When you stop a task, or it fails, the files a script had already made are listed too.
 
 ### it
 
@@ -31,7 +31,7 @@
 - **Le attività lunghe vanno avanti:** quando una conversazione supera quello che l'AI riesce a tenere a mente, l'AI la riassume e continua. Una riga nella conversazione mostra dove è successo, e si apre su cosa è rimasto com'era e cosa è stato accorciato.
 - **Continua in una nuova attività:** quando una conversazione è troppo lunga anche per essere riassunta, ora vedi perché e cosa puoi fare. Un pulsante apre una nuova attività con la tua richiesta, i file fatti finora e quello che vi siete detti, e un altro riprova nella stessa attività. Tost Work ti propone la nuova attività anche dopo il terzo riassunto, una volta sola.
 - **Quanto è piena la conversazione:** al livello Esperto, le impostazioni dell'attività dicono quanto è piena la conversazione, e «Riassumi» la accorcia quando l'AI non sta lavorando.
-- **Cambiamenti più piccoli:** i nuovi documenti Word hanno più spazio tra i paragrafi e la prima riga delle tabelle colorata, e gli indirizzi web si aprono con un clic. Un file SKILL.md trascinato su Skill entra da solo, senza i file che ha accanto. Per portare anche quelli, trascina tutta la cartella.
+- **Cambiamenti più piccoli:** i nuovi documenti Word hanno più spazio tra i paragrafi e la prima riga delle tabelle colorata, e gli indirizzi web si aprono con un clic. Un file SKILL.md trascinato su Skill entra da solo, senza i file che ha accanto. Per portare anche quelli, trascina tutta la cartella. Quando interrompi un'attività, o non riesce, nell'elenco ci sono anche i file già creati da uno script.
 
 ## 0.2.3-dev
 

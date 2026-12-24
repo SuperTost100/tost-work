@@ -133,11 +133,20 @@ export async function filesIn(folder: string, limits = NAMED): Promise<{ files: 
  */
 export const pathKey = (path: string) => path.normalize("NFC").toLowerCase();
 
+const PROGRAMS_OWN = /^(\.|~\$|(node_modules|__pycache__|Thumbs\.db|desktop\.ini)$)/i;
+/**
+ * Whether a file or folder's name is one the user would look for, rather than one a program keeps for itself. The
+ * helper has its own copy for "@" (`shows` in listingHelper.ts), because it can't import anything of the app's.
+ */
+export const namedByUser = (name: string) => !PROGRAMS_OWN.test(name);
+
 /** One entry of a folder listing: the path as the task names it, and for a file how it looked then. */
 export interface Listed {
   path: string;
   /** The file's modification time and size; null for a folder, or a file that couldn't be read. */
   stamp: FileStamp | null;
+  /** When the disk last saw the file change (its ctime, which no program can set). Not on a folder or a link. */
+  changedAt?: number;
 }
 
 export const sameStamp = (a: FileStamp | undefined, b: FileStamp | undefined) =>
@@ -211,10 +220,10 @@ function answerOf(helper: ChildProcess, folder: string): Promise<Map<string, Lis
         left = answer.total;
         if (left > LISTING_MAX) return resolve(null);
       } else
-        for (const [name, mtimeMs, size] of answer.entries) {
+        for (const [name, mtimeMs, size, changedAt] of answer.entries) {
           left--;
           const stamp = mtimeMs === undefined || size === undefined ? null : { mtimeMs, size };
-          entries.set(pathKey(join(real, name)), { path: join(folder, name), stamp });
+          entries.set(pathKey(join(real, name)), { path: join(folder, name), stamp, changedAt });
         }
       if (left === 0) resolve(entries);
     };

@@ -1415,6 +1415,8 @@ const en = {
   "error.taskKeyGone": "This task ran on the course key, which isn't there any more. Paste it again in Settings.",
   "error.folderGone":
     "This task's folder isn't there any more: {folder}. It may have been moved or renamed, or the disk or cloud drive it's on isn't connected. Put it back where it was, or choose the folder again on the project's page.",
+  "error.quickFolderGone":
+    "This quick edit's temporary folder isn't there any more, so {name} can't be put back. Nothing changed.",
   "error.folderMoved":
     "This task worked in a folder that isn't there any more: {folder}. The project now uses another folder, so start a new task in the project.",
   "error.folderStillThere": "This project's folder is there again: {folder}. Nothing changed.",
@@ -3099,6 +3101,8 @@ const it: Record<MessageKey, string> = {
     "Questa attività usava la chiave del corso, che non c'è più. Incollala di nuovo in Impostazioni.",
   "error.folderGone":
     "La cartella di questa attività non c'è più: {folder}. Forse è stata spostata o rinominata, oppure il disco o il servizio cloud su cui si trova non è collegato. Rimettila dov'era, oppure scegli di nuovo la cartella nella pagina del progetto.",
+  "error.quickFolderGone":
+    "La cartella temporanea di questa modifica veloce non c'è più, quindi {name} non si può ripristinare. Non è cambiato niente.",
   "error.folderMoved":
     "Questa attività lavorava in una cartella che non c'è più: {folder}. Il progetto ora usa un'altra cartella: avvia una nuova attività nel progetto.",
   "error.folderStillThere": "La cartella del progetto è di nuovo al suo posto: {folder}. Non è cambiato niente.",

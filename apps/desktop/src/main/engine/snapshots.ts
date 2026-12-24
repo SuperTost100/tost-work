@@ -199,6 +199,17 @@ export async function byRival(work: Work, rivals: Work[], path: string, since: n
 }
 
 /**
+ * Whether a file no run has named is the work of one of this run's commands: it last changed while one ran, and while
+ * none of `rivals` ran one. A file the user saved at another moment isn't. The answer is for the runs as they are now,
+ * so ask again for a later look.
+ */
+export function byCommand(work: Work, rivals: Work[]): (path: string, changedAt: number) => boolean {
+  const named = new Set([work, ...rivals].flatMap((w) => [...w.named.keys()].map(pathKey)));
+  return (path, changedAt) =>
+    !named.has(pathKey(path)) && inWindow(work, changedAt) && !rivals.some((r) => inWindow(r, changedAt));
+}
+
+/**
  * Sorts out whose each difference is, from what is known of this run and of the other tasks' runs at the same time in
  * the same folder. Only what is the agent's beyond a doubt can be undone. What another task, or the user, changed on
  * their own isn't in the answer at all: the restore has nothing to do with it.

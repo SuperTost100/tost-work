@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -75,6 +75,24 @@ describe("fileGuard", () => {
     await writeFile(join(work, "report\\"), "the one to delete");
     await fileGuard(join(work, "kept"), trash).trash({ id: "t1", workdir: work } as Task, join(work, "report\\"));
     expect(trash.mock.calls).toEqual([[join(work, "report\\")]]);
+  });
+
+  it("says so in the user's words when the task's folder is gone, and makes nothing in its place", async () => {
+    const work = await realpath(await mkdtemp(join(tmpdir(), "tw-guard-work-")));
+    const guard = fileGuard(await mkdtemp(join(tmpdir(), "tw-guard-kept-")), async () => {});
+    const quick = { id: "t1", projectId: null, workdir: work } as Task;
+    const path = join(work, "sub", "hours.txt");
+    await mkdir(join(work, "sub"));
+    await writeFile(path, "9-18");
+    const kept = await guard.keep(quick, path, "overwrite");
+    // Only the file's own folder went: it's made again.
+    await rm(join(work, "sub"), { recursive: true });
+    await guard.restore(quick, kept);
+    expect(await readFile(path, "utf8")).toBe("9-18");
+    await rm(work, { recursive: true });
+    await expect(guard.restore(quick, kept)).rejects.toMatchObject({ key: "error.quickFolderGone" });
+    await expect(guard.restore({ ...quick, projectId: "p1" }, kept)).rejects.toMatchObject({ key: "error.folderGone" });
+    await expect(readFile(path)).rejects.toMatchObject({ code: "ENOENT" });
   });
 
   it("doesn't pass a failed copy off as a missing file", async () => {

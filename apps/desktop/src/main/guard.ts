@@ -20,6 +20,12 @@ export interface Guard {
   missing(kept: KeptCopy): Promise<boolean>;
 }
 
+const gone = (path: string) =>
+  access(path).then(
+    () => false,
+    (err: NodeJS.ErrnoException) => err.code === "ENOENT" || err.code === "ENOTDIR",
+  );
+
 /** Makes a folder of the task's again when it went, each one inside a folder that is really in the task's. */
 async function makeFolders(task: Task, folder: string): Promise<void> {
   if (!inside(task.workdir, folder)) return;
@@ -65,6 +71,10 @@ export function fileGuard(keptDir: string, trashItem: (path: string) => Promise<
       await trashItem(await taskEntry(task, path));
     },
     async restore(task, kept) {
+      if (await gone(task.workdir))
+        throw task.projectId
+          ? new UserError("error.folderGone", { folder: task.workdir })
+          : new UserError("error.quickFolderGone", { name: basename(kept.path) });
       // The file may be gone, removed by the user after the edit, or with its folder by a command; restoring puts it back.
       await makeFolders(task, dirname(kept.path));
       await copyFile(kept.copy, await writablePath(task, kept.path));
@@ -74,11 +84,6 @@ export function fileGuard(keptDir: string, trashItem: (path: string) => Promise<
       if (!inside(keptDir, kept.copy)) throw new Error(`${kept.copy} isn't a kept copy`);
       await rm(kept.copy, { force: true });
     },
-    async missing(kept) {
-      return access(kept.copy).then(
-        () => false,
-        (err: NodeJS.ErrnoException) => err.code === "ENOENT" || err.code === "ENOTDIR",
-      );
-    },
+    missing: (kept) => gone(kept.copy),
   };
 }

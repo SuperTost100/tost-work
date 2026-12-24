@@ -7,11 +7,11 @@ import { basename, dirname, join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { translate } from "../../shared/i18n";
-import type { Task } from "../../shared/model";
+import type { FileStamp, Task } from "../../shared/model";
 import { fileGuard } from "../guard";
 import { Store } from "../store/store";
 import { AgentEngine, type AgentFunnel } from "./agent";
-import { FOLDER_ANSWER_MS, filesIn, folderThere, listFolder, pathKey, sameAsCopies } from "./listing";
+import { FOLDER_ANSWER_MS, filesIn, folderThere, listFolder, pathKey, sameAsCopies, stampOf } from "./listing";
 import { TaskRunner } from "./runner";
 
 // The helper is the real one, unless a test names a stand-in. In the real one a folder can be made to hang, see `hold`.
@@ -185,7 +185,14 @@ describe("a folder's listing", () => {
     };
     expect(Object.fromEntries(listed ?? [])).toEqual(
       Object.fromEntries(
-        Object.entries(expected).map(([name, s]) => [pathKey(join(work, name)), { path: join(named, name), stamp: s }]),
+        Object.entries(expected).map(([name, s]) => [
+          pathKey(join(work, name)),
+          {
+            path: join(named, name),
+            stamp: s,
+            ...(s && name !== "link to a file" ? { changedAt: expect.any(Number) } : {}),
+          },
+        ]),
       ),
     );
     // The same entries Node's own recursive listing finds.
@@ -203,7 +210,7 @@ describe("a folder's listing", () => {
     const listed = await listFolder(work, log, running());
     expect([...(listed ?? new Map()).values()]).toEqual([
       { path: join(inside, ".."), stamp: null },
-      { path: inside, stamp: { mtimeMs: expect.any(Number), size: 2 } },
+      { path: inside, stamp: { mtimeMs: expect.any(Number), size: 2 }, changedAt: expect.any(Number) },
     ]);
   });
 
@@ -503,8 +510,8 @@ describe("comparing files with their copies", () => {
   });
 });
 
-/** A task on the real engine and runner, with a stand-in for the CLI. */
-function setup(workdir = folder, keptDir?: string) {
+/** A task on the real engine and runner, with a stand-in for the CLI. With `command` it runs one that Stop cuts short. */
+function setup(workdir = folder, keptDir?: string, command = false) {
   const started: unknown[] = [];
   const closed: string[] = [];
   let end = () => {};
@@ -515,17 +522,19 @@ function setup(workdir = folder, keptDir?: string) {
     models: async () => [{ id: "m", efforts: [{ id: "medium" }], defaultEffort: "medium" }],
     stream: (input: unknown) => {
       started.push(input);
-      const result = ended.then(() => ({ text: "Fatto.", toolCalls: [], deniedActions: [], finishReason: "stop" }));
+      const finishReason = command ? "cancelled" : "stop";
+      const result = ended.then(() => ({ text: "Fatto.", toolCalls: [], deniedActions: [], finishReason }));
       return {
         result,
         async *[Symbol.asyncIterator]() {
           yield { type: "session", sessionId: "s1" };
+          if (command) yield { type: "tool.start", id: "c1", name: "Bash", input: { command: "python3 make.py" } };
           await result;
         },
       };
     },
   } as unknown as AgentFunnel;
-  const engine = new AgentEngine(funnel, () => "it", { codexHook: async () => {} });
+  const engine = new AgentEngine(funnel, () => "it", { codexHook: async () => {}, claudeFolder: async () => {} });
   engine.attachTools({
     open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }),
     close: (token) => closed.push(token),
@@ -533,7 +542,12 @@ function setup(workdir = folder, keptDir?: string) {
   const store = new Store(":memory:");
   const guard = keptDir ? fileGuard(keptDir, (path) => rm(path)) : undefined;
   const runner = new TaskRunner(store, engine, () => {}, undefined, guard);
-  const { id } = runner.create({ projectId: "p", brief: "Prepara il preventivo", workdir });
+  const { id } = runner.create({
+    projectId: "p",
+    brief: "Prepara il preventivo",
+    workdir,
+    ...(command ? { provider: "claude" } : {}),
+  });
   const get = () => store.getTask(id) as Task;
   return { runner, store, engine, id, get, started, closed, end };
 }
@@ -616,6 +630,96 @@ describe("a task in a folder that's slow to list", () => {
       end();
       expect((await again).status).toBe("done");
     });
+
+  it("stops within seconds when the folder doesn't answer the look for what a command made", async () => {
+    const { runner, id, get, closed, end } = setup(folder, undefined, true);
+    slow.open();
+    const run = runner.start(id);
+    await until(() => shown(get()).length > 0);
+    slow = hold("slow");
+    const before = helpers.started.length;
+    runner.stop(id);
+    end();
+    const status = await Promise.race([run.then((task) => task.status), wait(8_000).then(() => "still running")]);
+    expect(status).toBe("stopped");
+    expect(helpers.started.length).toBe(before + 1);
+    expect(await ended(helpers.started.at(-1))).toBe("SIGKILL");
+    expect(closed).toEqual(["tok"]);
+  }, 20_000);
+
+  it("ends a command Stop cut short, and settles what the task owns, before it looks for what the command made", async () => {
+    const { engine, get, end } = setup(folder, undefined, true);
+    slow.open();
+    // The task's own from an earlier run, and gone by the end of this one, so what it owns changes.
+    const old = join(folder, "old.csv");
+    await writeFile(old, "a");
+    const task = { ...get(), own: [old], ownSeen: { [old]: (await stampOf(old)) as FileStamp } };
+    const stop = new AbortController();
+    const events: string[] = [];
+    const reading = (async () => {
+      const run = engine.run({
+        task,
+        project: null,
+        workdir: folder,
+        followUp: null,
+        signal: stop.signal,
+        byCommand: () => () => true,
+      });
+      for await (const event of run) {
+        if (event.type === "command") events.push(event.on ? "command starts" : "command ends");
+        if (event.type === "own") events.push(`owns ${event.paths.length}`);
+        if (event.type === "file") events.push(basename(event.change.path));
+        if (event.type === "stopped") events.push("stopped");
+      }
+    })();
+    await until(() => events.length > 0);
+    await writeFile(join(folder, "table.csv"), "a;b");
+    await rm(old);
+    stop.abort();
+    end();
+    await reading;
+    expect(events).toEqual(["command starts", "command ends", "owns 0", "table.csv", "stopped"]);
+  });
+
+  it("stamps what the task owned before it looks into whose the new files are, those as they were listed, and Stop ends it", async () => {
+    const { engine, get, end } = setup();
+    slow.open();
+    const old = join(folder, "old.csv");
+    const news = [join(folder, "one.csv"), join(folder, "two.csv")];
+    const asked: string[] = [];
+    await writeFile(old, "a");
+    const task = { ...get(), own: [old], ownSeen: { [old]: (await stampOf(old)) as FileStamp } };
+    const stop = new AbortController();
+    const owned: Record<string, FileStamp>[] = [];
+    const run = engine.run({
+      task,
+      project: null,
+      workdir: folder,
+      followUp: null,
+      signal: stop.signal,
+      byAnother: async (path) => {
+        if (!news.includes(path)) return false;
+        // The user saves the first new file and the task's old one while a drive takes its time over the second, and
+        // then presses Stop.
+        await writeFile(path, "the user's");
+        if (asked.push(path) === 1) return false;
+        await writeFile(old, "the user's");
+        stop.abort();
+        return new Promise(() => {});
+      },
+    });
+    for await (const event of run) {
+      if (event.type === "session") {
+        await writeFile(old, "ab");
+        for (const path of news) await writeFile(path, "x");
+        end();
+      }
+      if (event.type === "own") owned.push(event.seen);
+    }
+    const size = (n: number) => ({ mtimeMs: expect.any(Number), size: n });
+    expect(asked).toHaveLength(2);
+    expect(owned).toEqual([{ [old]: size(2), [asked[0] ?? ""]: size(1) }]);
+  });
 
   it("stops at once when the listing at the run's end is slow", async () => {
     const { runner, id, started, closed, end } = setup();

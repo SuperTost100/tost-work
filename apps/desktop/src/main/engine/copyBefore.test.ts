@@ -9,6 +9,7 @@ import {
   rename,
   rm,
   stat,
+  symlink,
   truncate,
   utimes,
   writeFile,
@@ -76,15 +77,20 @@ async function setup(provider: "codex" | "claude") {
         if (provider === "codex") answer = await engine.gate(taskId, hook(id, tool, { command }, work));
         else if (input.onApproval) answer = await input.onApproval({ id, tool, input: { command } });
         else throw new Error("This run takes no approvals");
-        if (allowed(answer)) await effect?.();
+        if (allowed(answer)) {
+          emit({ type: "tool.start", id, name: provider === "codex" ? "command" : tool, input: { command } });
+          await effect?.();
+        }
         emit({ type: "tool.end", id, ...(allowed(answer) ? { output: "" } : { error: "denied" }) });
         return allowed(answer);
       };
-      const result = holder.steps({ engine, run }).then(() => {
-        ended = true;
-        wake?.();
-        return { text: "", toolCalls: [], deniedActions: [], finishReason: "stop" };
-      });
+      const result = holder
+        .steps({ engine, run })
+        .then(() => ({ text: "", toolCalls: [], deniedActions: [], finishReason: "stop" }))
+        .finally(() => {
+          ended = true;
+          wake?.();
+        });
       async function* iterate() {
         while (true) {
           const event = events.shift();
@@ -418,6 +424,44 @@ for (const provider of ["codex", "claude"] as const) {
       expect(listed(ctx.get(), ctx.note)).toEqual({ path: ctx.note, ...CHANGED });
       expect(listed(ctx.get(), listino)).toEqual({ path: listino, ...CHANGED });
       expect(ctx.get().unkept?.sort()).toEqual([listino, ctx.note].sort());
+    });
+
+    for (const [how, status] of [
+      ["Stop", "stopped"],
+      ["a failure", "failed"],
+    ] as const)
+      it(`lists the new files a command made, which the AI never named, after ${how}`, async () => {
+        const ctx = await setup(provider);
+        const [table, chart] = [join(ctx.work, "Tabella.csv"), join(ctx.work, "Grafico.svg")];
+        await ctx.go(async ({ run }) => {
+          // The first names its file, so the task may change it without asking, and the second doesn't.
+          await run("python3 tabella.py > Tabella.csv", () => writeFile(table, "a;b"));
+          await run("python3 grafico.py", async () => {
+            await writeFile(chart, "<svg/>");
+            for (const name of [".cache", "~$Tabella.csv"]) await writeFile(join(ctx.work, name), "x");
+            await symlink(process.execPath, join(ctx.work, "Collegamento"));
+            await mkdir(join(ctx.work, "node_modules"));
+            await writeFile(join(ctx.work, "node_modules", "x.js"), "x");
+          });
+          if (status === "stopped") ctx.runner.stop(ctx.taskId);
+          throw new Error("It ended");
+        });
+        expect(ctx.get().status).toBe(status);
+        const files = ctx.get().files.toSorted((a, b) => a.path.localeCompare(b.path));
+        expect(files).toEqual([chart, table].map((path) => ({ path, kind: "add", role: "made" })));
+        // After Stop it's only a list: the next run asks before it changes the file no command named.
+        if (status === "stopped") expect(ctx.get().own ?? []).not.toContain(chart);
+      });
+
+    it("lists nothing new after Stop when no command ran", async () => {
+      const ctx = await setup(provider);
+      await ctx.go(async () => {
+        await writeFile(join(ctx.work, "Mio.txt"), "the user's");
+        ctx.runner.stop(ctx.taskId);
+        throw new Error("It ended");
+      });
+      expect(ctx.get().status).toBe("stopped");
+      expect(ctx.get().files).toEqual([]);
     });
 
     it("lists a user's file that went as deleted: with its copy when a command named it, without one when not", async () => {

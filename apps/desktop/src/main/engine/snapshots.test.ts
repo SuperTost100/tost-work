@@ -18,7 +18,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EngineEvent, FolderCopy, Task } from "../../shared/model";
@@ -29,7 +29,7 @@ import { deletesFiles } from "./agent";
 import type { Engine, RunContext } from "./engine";
 import { TaskRunner } from "./runner";
 import type { Entry } from "./snapshotHelper";
-import { newWork, SNAPSHOT, type SnapshotDeps, Snapshots, Watch, whose } from "./snapshots";
+import { byCommand, newWork, SNAPSHOT, type SnapshotDeps, Snapshots, Watch, whose } from "./snapshots";
 
 // Every copy, look and restore starts the real helper process, which takes its time on a busy machine.
 vi.setConfig({ testTimeout: 60_000 });
@@ -1185,6 +1185,19 @@ describe("whose", () => {
       others: ["x maybe"],
     });
     expect(split([changed("x", at + 5_000)], none, mine, [run([[at + 8_000, null]])], key).ours).toEqual(["x"]);
+  });
+
+  it("takes a file nobody named for a command's work only when it changed while just that run's commands ran", () => {
+    const during = run([[at - 10_000, at]]);
+    const earlier = run([[at - 60_000, at - 30_000]]);
+    expect(byCommand(during, [earlier])("x", at)).toBe(true);
+    // Still running when the app looks.
+    expect(byCommand(run([[at, null]]), [])("x", at)).toBe(true);
+    // A file the user saved while no command ran, one another task could have made, and ones already listed.
+    expect(byCommand(earlier, [])("x", at)).toBe(false);
+    expect(byCommand(during, [run([[at, null]])])("x", at)).toBe(false);
+    expect(byCommand(run([[at, null]], [["X", at]]), [])("x", at)).toBe(false);
+    expect(byCommand(during, [run([], [["x", at]])])("x", at)).toBe(false);
   });
 
   it("doesn't blame a command for a file that went before it ran", () => {

@@ -25,8 +25,8 @@ export interface Limits {
   ms: number;
 }
 
-/** One entry: its path inside the folder, and for a file its modification time and size. */
-export type Entry = [name: string, mtimeMs?: number, size?: number];
+/** One entry: its path inside the folder, and for a file its modification time, its size and, unless it's a link, its change time. */
+export type Entry = [name: string, mtimeMs?: number, size?: number, ctimeMs?: number];
 
 /**
  * For a listing, first the folder's real path and how many entries follow, then the entries, some at a time. More
@@ -186,7 +186,7 @@ async function files(folder: string, { files: max, entries, ms }: Limits): Promi
 
 async function list(folder: string, max: number): Promise<void> {
   const real = await realpath(folder);
-  const found: { name: string; file: boolean }[] = [];
+  const found: { name: string; file: boolean; link: boolean }[] = [];
   // The folders of one level at a time, so the entries come in the same order however long each folder takes.
   let level = [""];
   while (level.length && found.length <= max) {
@@ -196,7 +196,8 @@ async function list(folder: string, max: number): Promise<void> {
       return here.map((entry) => ({ name: join(dir, entry.name), entry }));
     })) {
       for (const { name, entry } of folders.flat()) {
-        found.push({ name, file: entry.isFile() || entry.isSymbolicLink() });
+        const link = entry.isSymbolicLink();
+        found.push({ name, file: entry.isFile() || link, link });
         if (entry.isDirectory()) below.push(name);
       }
       if (found.length > max) break;
@@ -205,9 +206,10 @@ async function list(folder: string, max: number): Promise<void> {
   }
   send({ real, total: found.length });
   if (found.length > max) return;
-  for await (const entries of inBatches(found, async ({ name, file }): Promise<Entry> => {
+  for await (const entries of inBatches(found, async ({ name, file, link }): Promise<Entry> => {
     const now = file ? await stat(join(real, name)).catch(() => null) : null;
-    return now?.isFile() ? [name, now.mtimeMs, now.size] : [name];
+    if (!now?.isFile()) return [name];
+    return link ? [name, now.mtimeMs, now.size] : [name, now.mtimeMs, now.size, now.ctimeMs];
   }))
     send({ entries });
 }
