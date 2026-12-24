@@ -54,7 +54,7 @@ I numeri nel testo rimandano alle fonti. Cliccando su un numero nell'anteprima l
 
 ## Limiti {#limits}
 
-- **Solo lettura sul web.** L'AI non compila moduli, non effettua accessi e non invia dati, quindi non può leggere pagine protette da login.
+- **Solo lettura sul web.** L'AI non compila moduli e non effettua accessi, quindi non può leggere pagine protette da login. I termini che cerca vengono inviati al motore di ricerca, e aprire una pagina invia una richiesta a quel sito.
 - **I tuoi file non vengono modificati.** Durante la ricerca l'AI legge soltanto i file e salva il risultato in file nuovi.
 - **Una sola ricerca per attività.** Una volta pronto il report puoi fare domande di approfondimento nella casella, ma per un nuovo argomento avvia una nuova attività.
 

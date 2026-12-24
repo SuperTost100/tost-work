@@ -34,7 +34,7 @@ Include rules that apply to the whole project: client details, language, tone, f
 
 ## Limits {#limits}
 
-Instructions cannot bypass confirmations before [replacing or deleting files](approve.md), and they cannot grant access outside the project folder. The AI can also overlook a rule; if that happens, point it out in a follow-up message.
+Instructions cannot bypass confirmations before [replacing or deleting files](approve.md) and do not widen what the AI may touch (though on Windows Claude's commands are not confined to the project folder: see [what differs by operating system](touch.md#systems)). The AI can also overlook a rule; if that happens, point it out in a follow-up message.
 
 ## Read next {#next}
 

@@ -34,7 +34,7 @@ Inserisci le regole valide per tutto il progetto: dati del cliente, lingua, tono
 
 ## Limiti {#limits}
 
-Le istruzioni non eliminano le richieste di conferma prima di [sostituire o eliminare un file](approve.md) e non permettono all'AI di lavorare fuori dalla cartella del progetto. L'AI può comunque dimenticare una regola: se succede, segnalalo nel messaggio successivo.
+Le istruzioni non eliminano le richieste di conferma prima di [sostituire o eliminare un file](approve.md) e non ampliano ciò che l'AI può toccare (su Windows però i comandi di Claude non sono limitati alla cartella del progetto: vedi [cosa cambia da un sistema all'altro](touch.md#systems)). L'AI può comunque dimenticare una regola: se succede, segnalalo nel messaggio successivo.
 
 ## Continua con {#next}
 

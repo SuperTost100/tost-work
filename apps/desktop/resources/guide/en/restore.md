@@ -4,7 +4,7 @@ Before the AI replaces an existing file, Tost Work saves a backup copy. Inside a
 
 ## Restore one file {#one}
 
-Use this for files that already existed before the AI replaced them, including files created in an earlier turn of the same task. Brand-new files have no previous version; to undo them, use whole-folder restore below.
+Use this for files that already existed before the AI replaced them, including files created in an earlier turn of the same task. Brand-new files have no previous version: inside a project you can undo them with whole-folder restore below (Quick edit has no whole-folder restore and does not need it, since new files stay in a temporary folder until you save a copy).
 
 1. **Open the task that modified the file**
 

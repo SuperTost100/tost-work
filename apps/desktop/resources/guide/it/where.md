@@ -22,7 +22,7 @@ Clicca su **Salva una copia** per scegliere in quale cartella salvare il risulta
 
 ## In un lavoro pianificato {#job}
 
-I file vengono salvati nella cartella del progetto, oppure nella sottocartella indicata nel passaggio **Risultato**, con la data aggiunta al nome del file. Per i dettagli vedi [Pianificare un lavoro automatico](jobs.md).
+I file vengono salvati nella cartella del progetto, oppure nella sottocartella indicata nel passaggio **Risultato**. Di default la data viene aggiunta al nome del file, salvo che **Cosa fare ogni volta** chieda nomi diversi o di aggiornare lo stesso file. Per i dettagli vedi [Pianificare un lavoro automatico](jobs.md).
 
 ## Quali formati crea l'AI {#kinds}
 
