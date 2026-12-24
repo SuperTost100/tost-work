@@ -100,7 +100,7 @@ describe("a conversation too long to go on", () => {
   it("says so in the app's words, with the two ways to go on", async () => {
     const { api, id } = await started({ level: "beginner" }, summary(), full);
     expect(await screen.findByText(/became too long even after summarising/)).toBeTruthy();
-    expect(screen.queryByText(/Prompt is too long|Something went wrong/)).toBeNull();
+    expect(screen.queryByText(/Prompt is too long|^Error:/)).toBeNull();
     expect(screen.getByRole("button", { name: "Continue in a new task" })).toBeTruthy();
     const retry = vi.spyOn(api.tasks, "retryShorter");
     await click(screen.getByRole("button", { name: "Try again here" }));

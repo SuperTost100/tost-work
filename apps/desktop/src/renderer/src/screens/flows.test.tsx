@@ -1565,7 +1565,7 @@ describe("a running task", () => {
     expect(screen.getByRole("button", { name: /Write a proposal.*working/ }).getAttribute("title")).toBe("working");
 
     act(() => api.emit(task?.id ?? "", { type: "stopped" }));
-    expect(screen.queryByText("Working on it")).toBeNull();
+    expect(screen.queryByText("Working")).toBeNull();
   });
 });
 

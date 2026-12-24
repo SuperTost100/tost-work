@@ -33,7 +33,7 @@ describe("the menu-bar panel", () => {
     expect(screen.getByText("Working")).toBeTruthy();
     expect(screen.getByText("Sum up the calls")).toBeTruthy();
     expect(await screen.findByText("Invoice check")).toBeTruthy();
-    expect(screen.queryByText(/All quiet/)).toBeNull();
+    expect(screen.queryByText(/Nothing is running or waiting/)).toBeNull();
 
     fireEvent.click(screen.getByText("Write the quote"));
     fireEvent.click(screen.getByRole("button", { name: "New task" }));

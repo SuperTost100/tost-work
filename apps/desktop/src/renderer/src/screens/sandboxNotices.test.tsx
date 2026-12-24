@@ -441,7 +441,7 @@ describe("the sandbox notice in a failed task", () => {
     expect(screen.getByText("sudo apt install socat")).toBeTruthy();
     // A single step has no number.
     expect(screen.queryByText(/^1\. /)).toBeNull();
-    expect(screen.queryByText(/Something went wrong/)).toBeNull();
+    expect(screen.queryByText(/^Error:/)).toBeNull();
     expect(screen.queryByText("Show the original error")).toBeNull();
   });
 
