@@ -463,7 +463,7 @@ describe("putting the whole folder back (#31)", () => {
     const running = [runner.start(one.id), runner.start(two.id)];
     await running[0];
     // Not while the other works there.
-    await expect(runner.folderPlan(one.id)).rejects.toThrow(/Another task is working in the same folder/);
+    await expect(runner.folderPlan(one.id)).rejects.toThrow(/Another task is running in the same folder/);
     letTwoEnd();
     await Promise.all(running);
     const plan = await runner.folderPlan(one.id);
@@ -521,7 +521,7 @@ describe("putting the whole folder back (#31)", () => {
     expect(prompts.at(-1)).toMatch(/^Since the last answer the user had Tost Work put[^\n]*\n\nTry another way$/);
     // The list is as it was before the undone message, and there's no going back to that message any more.
     expect(names(saved(task).files.map((f) => f.path))).toEqual(["first.txt"]);
-    await expect(runner.undoFolder(task.id)).rejects.toThrow(/no copy of the folder/);
+    await expect(runner.undoFolder(task.id)).rejects.toThrow(/No backup of the folder/);
     runner.followUp(task.id, "And again");
     await runner.start(task.id, "And again");
     expect(prompts.at(-1)).toBe("And again");
@@ -680,7 +680,7 @@ describe("when something goes wrong", () => {
     const files = join(kept, task.id, saved(task).folder?.dir ?? "", "files");
     await chmod(files, 0o555);
     await expect(runner.restoreFolder(task.id)).rejects.toThrow(
-      /couldn't make a copy of (offer\.docx|made\.txt|other\.txt) before replacing it, so it left the folder as it is/,
+      /could not back up (offer\.docx|made\.txt|other\.txt) before replacing it, so the folder was left unchanged/,
     );
     await chmod(files, 0o755);
     expect(await picture()).toEqual(theirs);
@@ -1001,7 +1001,7 @@ describe("when something goes wrong", () => {
     const task = newTask(runner);
     await runner.start(task.id);
     await rm(join(kept, task.id), { recursive: true });
-    await expect(runner.restoreFolder(task.id)).rejects.toThrow(/have been removed/);
+    await expect(runner.restoreFolder(task.id)).rejects.toThrow(/were removed/);
     expect(saved(task).folder?.removed).toBe(true);
     expect(await read("offer.docx")).toBe("the agent's");
   });
@@ -1020,7 +1020,7 @@ describe("the copy before each message", () => {
     expect((await runner.start(task.id)).status).toBe("done");
     expect(saved(task).folder).toMatchObject({ off: "large", size: 600 });
     expect(await readdir(join(kept, task.id)).catch(() => [])).toEqual([]);
-    await expect(runner.restoreFolder(task.id)).rejects.toThrow(/no copy of the folder/);
+    await expect(runner.restoreFolder(task.id)).rejects.toThrow(/No backup of the folder/);
   });
 
   it("isn't made when it would fill the disk", async () => {
@@ -1057,7 +1057,7 @@ describe("the copy before each message", () => {
     expect((await versions.free()).freed).toBe(3);
     expect(saved(one).folder?.removed).toBe(true);
     expect(saved(two).folder?.removed).toBeUndefined();
-    await expect(runner.folderPlan(one.id)).rejects.toThrow(/have been removed/);
+    await expect(runner.folderPlan(one.id)).rejects.toThrow(/were removed/);
   });
 
   it("counts the copies a restore makes for its undo, and lets them go once undone", async () => {
@@ -1149,7 +1149,7 @@ describe("the copy before each message", () => {
     const quick = runner.create({ projectId: null, brief: "Fix this", workdir: work });
     await runner.start(quick.id);
     expect(saved(quick).folder).toBeUndefined();
-    await expect(runner.folderPlan(quick.id)).rejects.toThrow(/no copy of the folder/);
+    await expect(runner.folderPlan(quick.id)).rejects.toThrow(/No backup of the folder/);
     await access(work);
   });
 });

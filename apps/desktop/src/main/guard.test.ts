@@ -106,7 +106,7 @@ describe("fileGuard", () => {
       const err = await guard.keep(task, join(work, "a.txt"), "overwrite").catch((e: NodeJS.ErrnoException) => e);
       expect(err).toBeInstanceOf(Error);
       expect((err as NodeJS.ErrnoException).code).toBeUndefined();
-      expect((err as Error).message).toMatch(/Couldn't keep a copy of a\.txt/);
+      expect((err as Error).message).toMatch(/Could not back up a\.txt/);
     } finally {
       failing.copy = false;
     }

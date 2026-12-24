@@ -143,7 +143,7 @@ describe("SkillFolder", () => {
     await symlink(join(outside, "SKILL.md"), join(root, "linked-file", "SKILL.md"));
     expect(await skills.list()).toEqual([]);
     await expect(skills.save("linked-file", { title: "linked file", description: "", steps: "" })).rejects.toThrow(
-      /isn't there any more/,
+      /no longer exists/,
     );
   });
 
@@ -197,9 +197,9 @@ describe("SkillFolder", () => {
     await writeFile(join(outside, "SKILL.md"), "---\nname: x\ndescription: y\n---\nBody");
     await symlink(outside, join(root, "linked"));
     await expect(skills.save("linked", { title: "linked", description: "", steps: "" })).rejects.toThrow(
-      /isn't a skill/,
+      /is not a valid skill/,
     );
-    await expect(skills.addFiles("linked", [])).rejects.toThrow(/isn't a skill/);
+    await expect(skills.addFiles("linked", [])).rejects.toThrow(/is not a valid skill/);
     expect(await readFile(join(outside, "SKILL.md"), "utf8")).toContain("Body");
   });
 
@@ -208,8 +208,8 @@ describe("SkillFolder", () => {
     const made = await skills.create("Old");
     await skills.remove(made.id);
     expect(trashed).toEqual([join(root, "old")]);
-    await expect(skills.get("../escape")).rejects.toThrow(/isn't a skill/);
-    await expect(skills.remove("..")).rejects.toThrow(/isn't a skill/);
+    await expect(skills.get("../escape")).rejects.toThrow(/is not a valid skill/);
+    await expect(skills.remove("..")).rejects.toThrow(/is not a valid skill/);
   });
 
   it("makes a skill with its text, projects and files at once, and leaves nothing when a file can't be copied", async () => {
@@ -229,7 +229,9 @@ describe("SkillFolder", () => {
     const [word] = await skills.builtIns();
     expect(word).toMatchObject({ id: "@word", title: "Word documents", builtIn: true });
     // A guide's id can't be used as one of the user's skills.
-    await expect(skills.save("@word", { title: "x", description: "", steps: "" })).rejects.toThrow(/isn't a skill/);
+    await expect(skills.save("@word", { title: "x", description: "", steps: "" })).rejects.toThrow(
+      /is not a valid skill/,
+    );
     const copy = await skills.duplicate("@word");
     expect(copy).toMatchObject({
       id: "word-documents-copy",
@@ -382,7 +384,7 @@ describe("SkillFolder", () => {
     const second = await skills.import(source);
     expect(second.id).toBe("notes-2");
     expect(second.name).toBe("notes-2");
-    await expect(skills.import(join(base, "downloads"))).rejects.toThrow(/no SKILL.md/);
+    await expect(skills.import(join(base, "downloads"))).rejects.toThrow(/does not contain a SKILL\.md/);
   });
 
   it("imports a SKILL.md on its own without the files it sits with", async () => {
@@ -473,10 +475,10 @@ describe("SkillFolder", () => {
     expect(await readFile(join(other.root, "notes", "templates", "minutes.docx"), "utf8")).toBe("x");
 
     await expect(skills.zip("missing")).rejects.toThrow();
-    await expect(skills.zip("@word")).rejects.toThrow(/isn't a skill/);
+    await expect(skills.zip("@word")).rejects.toThrow(/is not a valid skill/);
     // A skill whose SKILL.md went after the list was read.
     await rm(join(root, "notes", "SKILL.md"));
-    await expect(skills.zip("notes")).rejects.toThrow(/no SKILL.md/);
+    await expect(skills.zip("notes")).rejects.toThrow(/no SKILL\.md/);
   });
 
   it("keeps every version when two saves of one skill come at once", async () => {
@@ -498,7 +500,7 @@ describe("SkillFolder", () => {
     const limit = IMPORT_LIMITS.bytes;
     IMPORT_LIMITS.bytes = 1024;
     try {
-      await expect(skills.import(join(base, "big.zip"))).rejects.toThrow(/too big/);
+      await expect(skills.import(join(base, "big.zip"))).rejects.toThrow(/too large/);
     } finally {
       IMPORT_LIMITS.bytes = limit;
     }

@@ -246,7 +246,7 @@ describe("Jobs", () => {
     await tick(at(28, 9));
     expect(service.list()[0]?.last).toEqual({
       at: at(28, 9).toISOString(),
-      error: "La chiave del corso non c'è più. Incollala di nuovo in Impostazioni, Account AI.",
+      error: "La chiave API del corso non è più salvata. Incollala di nuovo in Impostazioni > Account AI.",
     });
   });
 

@@ -234,7 +234,7 @@ it("finds the report's numbers that lead nowhere, while the AI can fix them and 
 
 it("gives each phase the part of the method that fits it", () => {
   const part = (research: Research) => researchPart(research, "it") ?? "";
-  expect(part(newResearch())).toContain("Avvia la ricerca");
+  expect(part(newResearch())).toContain("Avvia ricerca");
   expect(part({ ...newResearch(), plan })).toContain("1. Prices");
   expect(part(running)).toContain("four to six searches");
   expect(part(running)).toContain("25");

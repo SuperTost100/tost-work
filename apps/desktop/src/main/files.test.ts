@@ -75,7 +75,7 @@ describe("takeDropped", () => {
   });
 
   it("refuses a dropped folder", async () => {
-    await expect(takeDropped([{ path: work }], join(root, "pasted"))).rejects.toThrow(/isn't a file/);
+    await expect(takeDropped([{ path: work }], join(root, "pasted"))).rejects.toThrow(/is not a file/);
   });
 });
 
@@ -88,14 +88,14 @@ describe("readablePath", () => {
   it("allows a file the task deleted once the folder was put back, and it with it", async () => {
     const path = join(work, "Proposta.docx");
     const task = base([{ path, kind: "delete", role: "made" }]);
-    await expect(readablePath(task, path)).rejects.toThrow(/isn't part/);
+    await expect(readablePath(task, path)).rejects.toThrow(/is not part/);
     const restored = { at: "t", back: [path], trashed: [] };
     const back = { ...task, folder: { msg: 0, at: "t", files: [], restored } };
     await expect(readablePath(back, path)).resolves.toMatch(/Proposta\.docx$/);
   });
 
   it("refuses a file the task doesn't list", async () => {
-    await expect(readablePath(base([]), join(work, "Proposta.docx"))).rejects.toThrow(/isn't part/);
+    await expect(readablePath(base([]), join(work, "Proposta.docx"))).rejects.toThrow(/is not part/);
   });
 
   it("refuses a listed file outside the folder, and a link that points out", async () => {
@@ -123,7 +123,7 @@ describe("readablePath", () => {
     const notes = join(root, "notes.docx");
     await expect(readablePath(base([], [notes]), notes)).resolves.toMatch(/notes\.docx$/);
     const path = join(work, "Proposta.docx");
-    await expect(readablePath(base([{ path, kind: "delete", role: "made" }]), path)).rejects.toThrow(/isn't part/);
+    await expect(readablePath(base([{ path, kind: "delete", role: "made" }]), path)).rejects.toThrow(/is not part/);
   });
 
   it("allows a file one of the user's messages points to, and still none outside the folder", async () => {
@@ -131,7 +131,7 @@ describe("readablePath", () => {
     const said = (from: "user" | "agent", text: string) => ({ ...base([]), messages: [{ from, text, at: "" }] });
     const chip = "Read [Proposta.docx](<./Proposta.docx>)";
     await expect(readablePath(said("user", chip), path)).resolves.toMatch(/Proposta\.docx$/);
-    await expect(readablePath(said("agent", chip), path)).rejects.toThrow(/isn't part/);
+    await expect(readablePath(said("agent", chip), path)).rejects.toThrow(/is not part/);
     const out = join(root, "secret.txt");
     await expect(readablePath(said("user", `[secret.txt](<${out}>)`), out)).rejects.toThrow(/outside/);
     const link = join(work, "link.txt");
@@ -149,7 +149,7 @@ describe("readablePath", () => {
     await writeFile(path, "");
     await truncate(path, MAX_PREVIEW_BYTES + 1);
     const task = base([{ path, kind: "add", role: "made" }]);
-    await expect(readablePath(task, path)).rejects.toThrow(/too big/);
+    await expect(readablePath(task, path)).rejects.toThrow(/too large/);
     await expect(readablePath(task, path, false)).resolves.toMatch(/big\.pdf$/);
   });
 

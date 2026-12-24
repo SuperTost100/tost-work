@@ -109,12 +109,12 @@ describe("a run whose conversation gets long", () => {
     const seen = await setup([session], coded("context-full", raw)).run(task());
     expect(seen.at(-1)).toEqual({
       type: "failed",
-      error: "The conversation got too long and couldn't be summarised, so the AI stopped.",
+      error: "The conversation became too long and could not be summarised, so the AI stopped.",
       contextFull: { said: raw },
     });
     const after = await setup([session, done], coded("context-full", raw)).run(task());
     expect(after.at(-1)).toMatchObject({
-      error: "The conversation got too long even after it was summarised, so the AI stopped.",
+      error: "The conversation became too long even after summarising, so the AI stopped.",
     });
   });
 

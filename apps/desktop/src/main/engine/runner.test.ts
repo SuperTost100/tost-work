@@ -182,7 +182,7 @@ describe("TaskRunner with the fake engine", () => {
     const { store, runner } = setup();
     const task = runner.create({ projectId: null, brief: "Write a proposal", workdir: "/tmp/p" });
     const done = runner.start(task.id);
-    expect(() => runner.followUp(task.id, "faster")).toThrow(/still working/);
+    expect(() => runner.followUp(task.id, "faster")).toThrow(/still running/);
     await waitFor(() => store.getTask(task.id)?.status === "needs-you");
     runner.stop(task.id);
     await done;
@@ -206,7 +206,7 @@ describe("TaskRunner with the fake engine", () => {
   it("refuses an answer when no question is open", () => {
     const { runner } = setup();
     const task = runner.create({ projectId: null, brief: "Hello", workdir: "/tmp/p" });
-    expect(() => runner.answer(task.id, ["yes"])).toThrow(/isn't waiting/);
+    expect(() => runner.answer(task.id, ["yes"])).toThrow(/is not waiting/);
   });
 });
 
@@ -237,7 +237,8 @@ describe("TaskRunner when a run fails with a message for the user", () => {
     await runner.start(task.id);
     expect(store.getTask(task.id)).toMatchObject({
       status: "failed",
-      error: "Questa attività usava la chiave del corso, che non c'è più. Incollala di nuovo in Impostazioni.",
+      error:
+        "Questa attività usava la chiave API del corso, che non è più salvata. Incollala di nuovo in Impostazioni.",
     });
   });
 });
@@ -289,7 +290,7 @@ describe("TaskRunner when a project's folder is gone", () => {
     await runner.start(task.id);
     expect(store.getTask(task.id)).toMatchObject({
       status: "failed",
-      error: `This task's folder isn't there any more: ${folder}. It may have been moved or renamed, or the disk or cloud drive it's on isn't connected. Put it back where it was, or choose the folder again on the project's page.`,
+      error: `This task's folder could not be found: ${folder}. It may have been moved or renamed, or its drive or cloud storage may be disconnected. Restore it to its original location, or choose the folder again on the project page.`,
     });
     expect(runs).toEqual([]);
     expect(await there(folder)).toBe(false);
@@ -301,7 +302,7 @@ describe("TaskRunner when a project's folder is gone", () => {
     const task = runner.create({ projectId: "p", brief: "Riassumi i preventivi", workdir: folder });
     await runner.start(task.id);
     expect(store.getTask(task.id)?.error).toBe(
-      `La cartella di questa attività non c'è più: ${folder}. Forse è stata spostata o rinominata, oppure il disco o il servizio cloud su cui si trova non è collegato. Rimettila dov'era, oppure scegli di nuovo la cartella nella pagina del progetto.`,
+      `Impossibile trovare la cartella di questa attività: ${folder}. Potrebbe essere stata spostata o rinominata, oppure il disco o il servizio cloud potrebbe essere scollegato. Riportala nella posizione originale o scegli di nuovo la cartella nella pagina del progetto.`,
     );
   });
 
@@ -316,7 +317,7 @@ describe("TaskRunner when a project's folder is gone", () => {
     runner.followUp(task.id, "Add the totals");
     const after = await runner.start(task.id, "Add the totals");
     expect(after.status).toBe("failed");
-    expect(after.error).toContain(`This task's folder isn't there any more: ${folder}.`);
+    expect(after.error).toContain(`This task's folder could not be found: ${folder}.`);
     expect(runs).toEqual([task.id]);
     expect(await there(folder)).toBe(false);
   });
@@ -327,7 +328,7 @@ describe("TaskRunner when a project's folder is gone", () => {
     await writeFile(folder, "");
     const task = runner.create({ projectId: "p", brief: "Sum up the quotes", workdir: folder });
     await runner.start(task.id);
-    expect(store.getTask(task.id)?.error).toContain(`This task's folder isn't there any more: ${folder}.`);
+    expect(store.getTask(task.id)?.error).toContain(`This task's folder could not be found: ${folder}.`);
     expect(runs).toEqual([]);
   });
 
@@ -356,7 +357,7 @@ describe("TaskRunner when a project's folder is gone", () => {
     const after = await runner.start(task.id, "Add the totals");
     expect(after).toMatchObject({
       status: "failed",
-      error: `This task worked in a folder that isn't there any more: ${folder}. The project now uses another folder, so start a new task in the project.`,
+      error: `This task used a folder that no longer exists: ${folder}. The project now points to a different folder, so start a new task in the project.`,
       workdir: folder,
     });
     expect(runs).toEqual([task.id]);
@@ -380,7 +381,7 @@ describe("TaskRunner when a project's folder is gone", () => {
     const task = runner.create({ projectId: "p", brief: "Riassumi i preventivi", workdir: folder });
     await runner.start(task.id);
     expect(store.getTask(task.id)?.error).toBe(
-      `Questa attività lavorava in una cartella che non c'è più: ${folder}. Il progetto ora usa un'altra cartella: avvia una nuova attività nel progetto.`,
+      `Questa attività usava una cartella che non esiste più: ${folder}. Il progetto ora usa un'altra cartella, quindi avvia una nuova attività nel progetto.`,
     );
   });
 
@@ -442,7 +443,7 @@ describe("TaskRunner when a project's folder is gone", () => {
     });
     const task = runner.create({ projectId: "p", brief: "Sum up the quotes", workdir: folder });
     await runner.start(task.id);
-    expect(store.getTask(task.id)?.error).toContain(`This task's folder isn't there any more: ${folder}.`);
+    expect(store.getTask(task.id)?.error).toContain(`This task's folder could not be found: ${folder}.`);
   });
 
   it("leaves a quick task's folder to the engine", async () => {
@@ -625,7 +626,7 @@ describe("TaskRunner when the sandbox can't start", () => {
 
     // A task that failed for another reason can't be resumed this way.
     store.saveTask({ ...(store.getTask(task.id) as Task), status: "failed", error: "Offline" });
-    expect(() => runner.resume(task.id)).toThrow(/Only a task stopped by closing/);
+    expect(() => runner.resume(task.id)).toThrow(/Only a task stopped when Tost Work closed/);
   });
 });
 
@@ -660,7 +661,7 @@ describe("TaskRunner when a task mustn't run yet", () => {
     const task = runner.create({ projectId: null, brief: "Plan the week", workdir: "/w", provider: "claude" });
     await runner.start(task.id);
     expect(runs).toEqual([]);
-    expect(store.getTask(task.id)).toMatchObject({ status: "failed", error: expect.stringMatching(/didn't start/) });
+    expect(store.getTask(task.id)).toMatchObject({ status: "failed", error: expect.stringMatching(/did not start/) });
     allowed = true;
     await runner.start(task.id, "Plan the week");
     expect(runs).toEqual([task.id]);
@@ -1153,7 +1154,7 @@ describe("TaskRunner when the agent ends its turn to wait", () => {
 
   it("resumes a task Tost Work closed on, in its conversation or from the brief", async () => {
     const { store, runner, task, prompts } = turnTaking([() => [], () => [], () => [], () => []]);
-    expect(() => runner.resume(task.id)).toThrow(/Only a task stopped by closing/);
+    expect(() => runner.resume(task.id)).toThrow(/Only a task stopped when Tost Work closed/);
 
     // Closed before the agent's first answer: no conversation yet, so the brief runs again.
     store.saveTask({ ...task, status: "running" });
@@ -1385,7 +1386,7 @@ describe("stopping a project's tasks", () => {
     });
     const restoring = runner.restore(task.id, "/p/a.docx");
     await waitFor(() => gate.finish !== null);
-    await expect(runner.stopProject("p")).rejects.toThrow(/saving its files/);
+    await expect(runner.stopProject("p")).rejects.toThrow(/saving files/);
     // Called off, so the project still takes tasks.
     expect(runner.create({ projectId: "p", brief: "Another", workdir: "/p" }).id).toBeTruthy();
     gate.finish?.();
@@ -1402,7 +1403,7 @@ describe("stopping a project's tasks", () => {
       kept: [{ path: "/p/a.docx", copy: "/k/a.docx", at: "", reason: "overwrite" }],
     });
     await runner.stopProject("p");
-    expect(() => runner.create({ projectId: "p", brief: "Write a proposal", workdir: "/p" })).toThrow(/doesn't exist/);
+    expect(() => runner.create({ projectId: "p", brief: "Write a proposal", workdir: "/p" })).toThrow(/does not exist/);
     // Another project still takes them.
     expect(runner.create({ projectId: null, brief: "Write a proposal", workdir: "/q" }).id).toBeTruthy();
 
@@ -1655,7 +1656,7 @@ describe("editing a task saved for later", () => {
     const { store, runner } = setup();
     const saved = runner.create({ projectId: null, brief: "Fix the letter", workdir: "/tmp/q" });
     const edit = { brief: "   ", projectId: null, workdir: "/tmp/q", attachments: [] };
-    expect(() => runner.updateDraft(saved.id, edit)).toThrow(/needs a brief/);
+    expect(() => runner.updateDraft(saved.id, edit)).toThrow(/Write a request/);
     expect(store.getTask(saved.id)?.brief).toBe("Fix the letter");
     await runner.startSaved(saved.id, async (t) => t.attachments);
     expect(() => runner.updateDraft(saved.id, { ...edit, brief: "Something else" })).toThrow(/already started/);

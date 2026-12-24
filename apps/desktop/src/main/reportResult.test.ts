@@ -160,7 +160,9 @@ describe("the report", () => {
     const err = await r.report("t1", input).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(UserError);
     expect((err as UserError).key).toBe("error.reportMaybeSent");
-    expect((err as UserError).message).toMatch(/^OpenAI didn't confirm the report in time\. It may have arrived/);
+    expect((err as UserError).message).toMatch(
+      /^OpenAI did not confirm receipt in time\. The report may still have arrived/,
+    );
     expect(sendFeedback).toHaveBeenCalledTimes(1);
     expect(deps.log).toHaveBeenCalledWith(
       "warn",

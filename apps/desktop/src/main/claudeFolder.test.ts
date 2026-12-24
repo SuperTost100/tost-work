@@ -15,8 +15,8 @@ import { CliTooOld, UserError } from "./userError";
 
 /** Where the message sends the user to update Claude Code, in each language. */
 const UPDATE_BUTTON = {
-  en: "“Update” button in Settings > AI accounts",
-  it: "«Aggiorna» in Impostazioni > Account AI",
+  en: '"Update" in Settings > AI accounts',
+  it: '"Aggiorna" in Impostazioni > Account AI',
 };
 
 let root = "";

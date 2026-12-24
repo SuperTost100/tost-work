@@ -20,14 +20,14 @@ vi.mock("electron", () => ({
 describe("UserError", () => {
   it("keeps the English sentence as its message and says it in the language asked for", () => {
     const err = new UserError("error.stillWorking");
-    expect(err.message).toBe("This task is still working");
-    expect(userMessage(err, "en")).toBe("This task is still working");
-    expect(userMessage(err, "it")).toBe("Questa attività è ancora al lavoro");
+    expect(err.message).toBe("This task is still running");
+    expect(userMessage(err, "en")).toBe("This task is still running");
+    expect(userMessage(err, "it")).toBe("Questa attività è ancora in corso");
   });
 
   it("fills in the names an error carries", () => {
     const err = new UserError("error.notAFile", { name: "notes" });
-    expect(err.message).toBe("notes isn't a file");
+    expect(err.message).toBe("notes is not a file");
     expect(userMessage(err, "it")).toBe("notes non è un file");
   });
 
@@ -40,10 +40,10 @@ describe("UserError", () => {
     });
     expect(err).toBeInstanceOf(UserError);
     expect(err.message).toBe(
-      "ChatGPT can't work safely on this computer yet, because its sandbox can't start: bubblewrap isn't installed, the system doesn't let bubblewrap create user namespaces. Fix that in a terminal, then send the task again.",
+      "ChatGPT cannot run safely on this computer yet because its sandbox failed to start: bubblewrap is not installed, the system does not allow bubblewrap to create user namespaces. Fix this in a terminal, then send the task again.",
     );
     expect(userMessage(err, "it")).toMatch(
-      /^ChatGPT non può ancora .*: bubblewrap non è installato, il sistema non permette a bubblewrap di creare user namespace\./,
+      /^ChatGPT non può ancora .*: bubblewrap non è installato, il sistema non consente a bubblewrap di creare user namespace\./,
     );
   });
 
@@ -96,7 +96,7 @@ describe("errors from the IPC handlers", () => {
   }
 
   it("reach the window in the app's language", async () => {
-    expect(await failure("it")).toBe("Scrivi prima cosa cambiare");
-    expect(await failure("en")).toBe("Write what to change first");
+    expect(await failure("it")).toBe("Descrivi prima cosa modificare");
+    expect(await failure("en")).toBe("Describe what to change first");
   });
 });
