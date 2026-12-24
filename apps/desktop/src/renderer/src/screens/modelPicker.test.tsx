@@ -199,7 +199,7 @@ describe("the model picker under the task box", () => {
   it("goes back from the full list to the three choices", async () => {
     await open();
     await click(screen.getByRole("menuitem", { name: "Choose model…" }));
-    await click(await screen.findByRole("menuitem", { name: "Back to presets" }));
+    await click(await screen.findByRole("menuitem", { name: "Back to choices" }));
     expect(await choice(/Fast/)).toBeTruthy();
   });
 

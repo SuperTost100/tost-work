@@ -22,7 +22,7 @@ The model name appears underneath each option, and your last choice carries over
 
 3. **Choose the model and Reasoning**
 
-   Higher reasoning takes longer and uses more of your plan's quota. Click **Back to presets** to return to the three choices.
+   Higher reasoning takes longer and uses more of your plan's quota. Click **Back to choices** to return to the three choices.
 
 {expert} The reasoning menu also includes **Maximum**.
 

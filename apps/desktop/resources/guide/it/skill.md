@@ -52,7 +52,7 @@ Se hai appena guidato l'AI passo dopo passo fino a ottenere un buon risultato, p
 
 ## Scrivila tu {#hand}
 
-Scegli **Scrivila tu** e compila i tre campi. In **Istruzioni** scrivi i passaggi uno per riga, come li spiegheresti a un nuovo collega. Digitando `/` a inizio riga puoi creare un titolo o un elenco. In **File allegati** aggiungi i file che la skill deve avere sempre a disposizione, per esempio un modello Word.
+Scegli **Scrivila tu** e compila i tre campi. In **Istruzioni** scrivi i passaggi uno per riga, come li spiegheresti a un nuovo collega. Digitando `/` a inizio riga puoi creare un titolo o un elenco. In **Allegati della skill** aggiungi i file che la skill deve avere sempre a disposizione, per esempio un modello Word.
 
 ## Provala prima di usarla {#try}
 

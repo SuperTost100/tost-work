@@ -45,7 +45,7 @@ describe('what "/" lists', () => {
     expect(shown({ skills, actions }, "/")).toEqual([
       "# Your skills",
       "Sales proposals",
-      "Alpi terms (only in this project)",
+      "Alpi terms (only here)",
       "# Actions",
       "Attach files…",
       "Choose project…",
@@ -57,7 +57,7 @@ describe('what "/" lists', () => {
     expect(shown({ skills, actions }, "/", "PROP")).toEqual(["# Your skills", "Sales proposals"]);
     expect(shown({ skills: { ...skills, projectId: "p2" }, actions }, "/", "citta e")).toEqual([
       "# Your skills",
-      "Città e prezzi (only in this project)",
+      "Città e prezzi (only here)",
     ]);
     expect(shown({ skills, actions }, "/", "model")).toEqual(["# Actions", "Choose model…"]);
     expect(shown({ skills, actions }, "/", "zz")).toEqual(['~ No skill or action matches "zz".']);
@@ -96,7 +96,7 @@ describe('what "@" lists', () => {
       "prezzi.xlsx",
       "prezzi.xlsx (Clienti)",
       "b.md",
-      "~ 4 more files: type to filter.",
+      "~ More files: 4. Type to filter.",
     ]);
   });
 

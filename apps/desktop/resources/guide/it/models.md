@@ -22,7 +22,7 @@ Sotto ciascuna voce compare il nome del modello usato, e l'ultima scelta rimane 
 
 3. **Scegli il modello e il Ragionamento**
 
-   Un livello di ragionamento più alto richiede più tempo e consuma più quota del piano. Clicca su **Torna ai profili** per tornare alle tre scelte.
+   Un livello di ragionamento più alto richiede più tempo e consuma più quota del piano. Clicca su **Torna alle scelte** per tornare alle tre scelte.
 
 {expert} Nel menu del ragionamento è disponibile anche **Massimo**.
 

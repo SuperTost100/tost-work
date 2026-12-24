@@ -137,7 +137,7 @@ describe("the board", () => {
     await openBoard(api);
     const needsYou = await group("Needs you");
     expect(within(needsYou).getByText(/contracts\.xlsx/)).toBeTruthy();
-    expect(within(needsYou).queryByRole("button", { name: "Replace file" })).toBeNull();
+    expect(within(needsYou).queryByRole("button", { name: "Replace" })).toBeNull();
     expect(within(needsYou).queryByRole("button", { name: "Don't save" })).toBeNull();
     await click(row("Supplier contracts summary"));
     const panel = await screen.findByRole("complementary", { name: "Supplier contracts summary" });
@@ -182,7 +182,7 @@ describe("the board", () => {
     await click(row("Supplier contracts summary"));
     const panel = await screen.findByRole("complementary", { name: "Supplier contracts summary" });
     expect(within(panel).getByText(/contracts\.xlsx/)).toBeTruthy();
-    await click(within(panel).getByRole("button", { name: "Replace file" }));
+    await click(within(panel).getByRole("button", { name: "Replace" }));
     expect(decide).toHaveBeenCalledWith(ids.approving, "allow");
   });
 

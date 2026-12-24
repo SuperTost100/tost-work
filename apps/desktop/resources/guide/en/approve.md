@@ -6,14 +6,14 @@ The AI creates new files without asking. Before replacing an existing file or de
 
 The prompt names the file and gives you three choices:
 
-- **Replace file**: writes the AI's version over yours. Tost Work saves a backup of the earlier file so you can [restore it](restore.md).
+- **Replace**: writes the AI's version over yours. Tost Work saves a backup of the earlier file so you can [restore it](restore.md).
 - **Save as new file**: keeps your original file untouched and saves the AI's version under a new name. Pick this when you are unsure, so you keep both.
 - **Don't save**: leaves your file unchanged and discards the AI's version.
 
 ## Deleting a file {#delete}
 
 - **Move to Trash** (on Windows, **Move to Recycle Bin**): moves the listed files to your system Trash or Recycle Bin, where you can recover them.
-- **Keep file**: leaves the files where they are and lets the AI continue the rest of the task.
+- **Keep**: leaves the files where they are and lets the AI continue the rest of the task.
 
 ## Where to reply {#where}
 

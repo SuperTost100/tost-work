@@ -52,7 +52,7 @@ If you just guided the AI through a job until the result was right, you can turn
 
 ## Write it yourself {#hand}
 
-Choose **Write it yourself** and fill in the three fields. Under **Instructions**, write the steps one per line as you would explain them to a new colleague. Typing `/` at the start of a line turns it into a heading or a list. Under **Attached files**, add any files the skill should always have available, such as a Word template.
+Choose **Write it yourself** and fill in the three fields. Under **Instructions**, write the steps one per line as you would explain them to a new colleague. Typing `/` at the start of a line turns it into a heading or a list. Under **Skill attachments**, add any files the skill should always have available, such as a Word template.
 
 ## Test it before using it {#try}
 

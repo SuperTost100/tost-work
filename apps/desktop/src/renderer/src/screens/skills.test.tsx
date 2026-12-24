@@ -715,9 +715,7 @@ describe("a skill's text, formatted or in Markdown", () => {
     await setUp("beginner", "markdown");
     await stepsBox();
     expect(screen.queryByRole("radiogroup", { name: "Editor view" })).toBeNull();
-    expect(
-      await screen.findByText("3 grey lines: cannot be rendered in this view, but stay intact in the file."),
-    ).toBeTruthy();
+    expect(await screen.findByText("3 grey lines cannot be edited here, and stay intact in the file.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open in Markdown" })).toBeNull();
   });
 });

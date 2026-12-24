@@ -6,14 +6,14 @@ L'AI crea nuovi file senza chiedere permesso. Prima di sostituire un file già e
 
 La richiesta indica il nome del file e offre tre opzioni:
 
-- **Sostituisci file**: salva la versione dell'AI al posto della tua. Tost Work conserva una copia di sicurezza del file precedente così puoi [ripristinarlo](restore.md).
+- **Sostituisci**: salva la versione dell'AI al posto della tua. Tost Work conserva una copia di sicurezza del file precedente così puoi [ripristinarlo](restore.md).
 - **Salva come nuovo file**: lascia intatto il tuo file e salva quello dell'AI con un altro nome. È la scelta più sicura se sei indeciso, perché li tieni entrambi.
 - **Non salvare**: lascia invariato il tuo file e scarta la versione dell'AI.
 
 ## Eliminare un file {#delete}
 
 - **Sposta nel Cestino**: sposta i file elencati nel Cestino del computer, da dove puoi recuperarli.
-- **Mantieni file**: lascia i file dov'erano e fa proseguire l'AI con il resto del lavoro.
+- **Mantieni**: lascia i file dov'erano e fa proseguire l'AI con il resto del lavoro.
 
 ## Dove rispondere {#where}
 

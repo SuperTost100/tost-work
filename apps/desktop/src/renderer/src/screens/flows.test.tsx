@@ -775,9 +775,9 @@ describe("approvals", () => {
     );
     expect(screen.getByText("This task wants to replace Proposta.docx")).toBeTruthy();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Replace file" }));
+      fireEvent.click(screen.getByRole("button", { name: "Replace" }));
     });
-    expect(screen.queryByRole("button", { name: "Replace file" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Replace" })).toBeNull();
     expect(screen.getByText("Previous version")).toBeTruthy();
 
     await act(async () => {
@@ -846,7 +846,7 @@ describe("turning an overwrite down", () => {
       fireEvent.click(screen.getByRole("button", { name: "Don't save" }));
     });
     expect(decide).toHaveBeenCalledWith("t1", "discard");
-    expect(screen.queryByRole("button", { name: "Replace file" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Replace" })).toBeNull();
     expect(screen.queryByText("Previous version")).toBeNull();
   });
 

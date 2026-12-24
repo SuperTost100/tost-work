@@ -61,7 +61,7 @@ describe("the skill a task follows", () => {
     expect(auto.getAttribute("aria-checked")).toBe("true");
     const names = screen.getAllByRole("menuitemradio").map((item) => item.textContent);
     // Meeting minutes is off in Alpi, Ferraris rates belongs to the other project, and the built-in guides stay the AI's.
-    expect(names.slice(1)).toEqual(["Sales proposals", "Alpi termsonly in this project"]);
+    expect(names.slice(1)).toEqual(["Sales proposals", "Alpi termsonly here"]);
   });
 
   it("follows the project picked: another project lists its own skills", async () => {
@@ -71,7 +71,7 @@ describe("the skill a task follows", () => {
     await click(picker());
     await choice(/^Automatic/);
     const names = screen.getAllByRole("menuitemradio").map((item) => item.textContent);
-    expect(names.slice(1)).toEqual(["Meeting minutes", "Sales proposals", "Ferraris ratesonly in this project"]);
+    expect(names.slice(1)).toEqual(["Meeting minutes", "Sales proposals", "Ferraris ratesonly here"]);
   });
 
   it("starts the task with the skill chosen, marks it in the task and lets the next task choose again", async () => {

@@ -153,7 +153,7 @@ it("lists what to check once it's over, and the numbers in the answer lead to th
   for (const line of [
     "1 page was discarded",
     "1 source has no record of being opened",
-    "Some figures in the report have no cited source: 9",
+    "Citation numbers without a matching source: 9",
     "Uncertain or conflicting",
   ])
     expect(screen.getByText(line, { exact: false })).toBeTruthy();
@@ -161,7 +161,7 @@ it("lists what to check once it's over, and the numbers in the answer lead to th
   expect(answer.textContent).toContain("[9]");
   await act(async () => void fireEvent.click(await within(answer).findByRole("button", { name: /^Source 1:/ })));
   expect(await screen.findByRole("dialog", { name: "Page of one.example.org" })).toBeTruthy();
-  await click("Research summary: 1 of 2 questions answered");
+  await click("Research summary: questions answered 1 of 2");
   expect(screen.getAllByText("Dearer to buy").length).toBeGreaterThan(0);
 });
 
@@ -170,7 +170,7 @@ it("at the limit offers to wait for the reset or to go on with the other AI", as
   const until = new Date(Date.now() + 3_600_000).toISOString();
   await emit(api, id, ...FOUND, { type: "failed", error: "Limit", hold: { why: "limit", until } });
   const card = screen.getByRole("region", { name: "Research on hold" });
-  expect(card.textContent).toContain("1 of 2 questions answered");
+  expect(card.textContent).toContain("questions answered: 1 of 2");
   expect(screen.getByText("paused")).toBeTruthy();
   await act(async () => void fireEvent.click(within(card).getByRole("button", { name: /^Resume automatically/ })));
   expect(api.researchActs).toEqual(["auto"]);

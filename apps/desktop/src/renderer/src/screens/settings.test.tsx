@@ -118,7 +118,7 @@ describe("settings", () => {
       {
         language: "en" as const,
         sends:
-          /Running a task sends your request and the files it reads to your connected provider \(OpenAI or Anthropic\)\./,
+          /During a task, your messages and the files the AI reads are sent to your connected provider \(OpenAI or Anthropic\)\./,
         link: "Privacy notice",
         close: "Close",
         accounts: "AI accounts",
@@ -126,7 +126,7 @@ describe("settings", () => {
       {
         language: "it" as const,
         sends:
-          /Avviare un'attività invia la tua richiesta e i file che legge al fornitore collegato \(OpenAI o Anthropic\)\./,
+          /Durante un'attività, i tuoi messaggi e i file letti dall'AI vengono inviati al fornitore collegato \(OpenAI o Anthropic\)\./,
         link: "Informativa privacy",
         close: "Chiudi",
         accounts: "Account AI",
@@ -285,10 +285,10 @@ describe("settings", () => {
 
     await click("Notifications", "switch");
     expect(screen.queryByRole("radiogroup", { name: "Failed" })).toBeNull();
-    expect(screen.queryByRole("radiogroup", { name: "On startup, show" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "At login, open" })).toBeNull();
     await click("Open Tost Work at login", "switch");
     // Starting at login offers what to show, the icon alone by default.
-    const opens = screen.getByRole("radiogroup", { name: "On startup, show" });
+    const opens = screen.getByRole("radiogroup", { name: "At login, open" });
     // The memory API is on Linux, where the icon is in the notification area, not a menu bar.
     expect(
       (within(opens).getByRole("radio", { name: "Notification area icon only" }) as HTMLInputElement).checked,
@@ -311,7 +311,7 @@ describe("settings", () => {
     await click("Notifications and startup");
     expect(await screen.findByRole("switch", { name: "Stay in the notification area when closing the window" }));
     expect(screen.queryByRole("switch", { name: "Open Tost Work at login" })).toBeNull();
-    expect(screen.queryByRole("radiogroup", { name: "On startup, show" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "At login, open" })).toBeNull();
   });
 });
 
@@ -464,7 +464,7 @@ describe("the Update button of each AI", () => {
     await click("Account AI");
     expect(await screen.findByText("Tramite Claude Code 2.1.325")).toBeTruthy();
     await click("Aggiorna Claude Code");
-    expect(await screen.findByText("Tramite Claude Code 2.1.325 · Aggiornato")).toBeTruthy();
+    expect(await screen.findByText("Tramite Claude Code 2.1.325 · Già aggiornato")).toBeTruthy();
   });
 });
 

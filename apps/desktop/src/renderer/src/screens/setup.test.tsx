@@ -218,7 +218,7 @@ describe("first-run setup", () => {
         next: "Next",
         skip: "Skip for now",
         sends:
-          /Running a task sends your request and the files it reads to your connected provider \(OpenAI or Anthropic\)\./,
+          /During a task, your messages and the files the AI reads are sent to your connected provider \(OpenAI or Anthropic\)\./,
         link: "Privacy notice",
         close: "Close",
       },
@@ -227,7 +227,7 @@ describe("first-run setup", () => {
         next: "Avanti",
         skip: "Salta per ora",
         sends:
-          /Avviare un'attività invia la tua richiesta e i file che legge al fornitore collegato \(OpenAI o Anthropic\)\./,
+          /Durante un'attività, i tuoi messaggi e i file letti dall'AI vengono inviati al fornitore collegato \(OpenAI o Anthropic\)\./,
         link: "Informativa privacy",
         close: "Chiudi",
       },
@@ -289,7 +289,7 @@ describe("first-run setup", () => {
     await act(async () => {
       fireEvent.change(language, { target: { value: "it" } });
     });
-    expect(await screen.findByText("Benvenuto in Tost Work")).toBeTruthy();
+    expect(await screen.findByText("Ti diamo il benvenuto in Tost Work")).toBeTruthy();
   });
 
   it("opens the app directly once setup is done", async () => {
