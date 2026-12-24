@@ -186,7 +186,7 @@ async function files(folder: string, { files: max, entries, ms }: Limits): Promi
 
 async function list(folder: string, max: number): Promise<void> {
   const real = await realpath(folder);
-  const found: { name: string; file: boolean }[] = [];
+  const found: { name: string; file: boolean; link: boolean }[] = [];
   // The folders of one level at a time, so the entries come in the same order however long each folder takes.
   let level = [""];
   while (level.length && found.length <= max) {
@@ -196,7 +196,8 @@ async function list(folder: string, max: number): Promise<void> {
       return here.map((entry) => ({ name: join(dir, entry.name), entry }));
     })) {
       for (const { name, entry } of folders.flat()) {
-        found.push({ name, file: entry.isFile() || entry.isSymbolicLink() });
+        const link = entry.isSymbolicLink();
+        found.push({ name, file: entry.isFile() || link, link });
         if (entry.isDirectory()) below.push(name);
       }
       if (found.length > max) break;
@@ -205,9 +206,12 @@ async function list(folder: string, max: number): Promise<void> {
   }
   send({ real, total: found.length });
   if (found.length > max) return;
-  for await (const entries of inBatches(found, async ({ name, file }): Promise<Entry> => {
+  for await (const entries of inBatches(found, async ({ name, file, link }): Promise<Entry> => {
     const now = file ? await stat(join(real, name)).catch(() => null) : null;
-    return now?.isFile() ? [name, now.mtimeMs, now.size, now.ctimeMs] : [name];
+    if (!now?.isFile()) return [name];
+    // A new link to an old file is new: the link's own change time counts, not its file's.
+    const itself = link ? await lstat(join(real, name)).catch(() => now) : now;
+    return [name, now.mtimeMs, now.size, itself.ctimeMs];
   }))
     send({ entries });
 }

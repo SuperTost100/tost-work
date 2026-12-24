@@ -2524,9 +2524,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const byOne = byCommand();
     const news = [...now]
       .flatMap(([key, { path, stamp, changedAt }]) =>
-        stamp && changedAt !== undefined && !before.has(key) && byOne(path, changedAt)
-          ? [{ path, at: stamp.mtimeMs }]
-          : [],
+        stamp && changedAt !== undefined && !before.has(key) && byOne(path, changedAt) ? [{ path, at: changedAt }] : [],
       )
       .filter(({ path }) => relative(workdir, path).split(sep).every(namedByUser))
       .sort((a, b) => b.at - a.at);
@@ -2556,23 +2554,30 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
    * The files the task owns once the run ends: those it owned before, those found while it ran, and every other file
    * that's in the folder now and wasn't when the run started, less any that are gone or another task's.
    * Without both listings only the first two count. Each comes with how it looks now, which the next run compares with,
-   * so a change the task made in this run isn't taken for the user's.
+   * so a change the task made in this run isn't taken for the user's. Those it already owned are looked at first: whose
+   * a new file is can take a while to tell, and a save of the user's meanwhile must not be taken for the task's. Stop
+   * ends the wait for that.
    */
   private async ownAtEnd(live: Live, after: Map<string, Listed> | null): Promise<Owned> {
     const { before } = live;
-    const found = new Set(live.own);
-    if (before && after)
-      for (const [key, { path }] of after)
-        if (!before.has(key) && !(await live.byAnother?.(path, live.since))) found.add(path);
     const own: Owned = { paths: [], seen: {} };
-    for (const path of found) {
-      if (own.paths.length >= OWN_MAX) break;
+    const add = async (path: string) => {
       // A file that's gone, or that can't be read now, is left out: changing it later asks first.
       const stamp = await stampOf(path);
-      if (stamp) {
-        own.paths.push(path);
-        own.seen[path] = stamp;
-      }
+      if (!stamp) return;
+      own.paths.push(path);
+      own.seen[path] = stamp;
+    };
+    for (const path of live.own) {
+      if (own.paths.length >= OWN_MAX) return own;
+      await add(path);
+    }
+    if (!before || !after) return own;
+    for (const [key, { path }] of after) {
+      if (own.paths.length >= OWN_MAX || live.signal.aborted) break;
+      if (before.has(key) || live.own.has(path)) continue;
+      const another = live.byAnother ? await untilStop(live.byAnother(path, live.since), live.signal) : false;
+      if (another === false) await add(path);
     }
     return own;
   }

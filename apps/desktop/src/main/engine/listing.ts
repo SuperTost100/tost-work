@@ -145,7 +145,7 @@ export interface Listed {
   path: string;
   /** The file's modification time and size; null for a folder, or a file that couldn't be read. */
   stamp: FileStamp | null;
-  /** When the disk last saw the file change (its ctime), which no program can set, in milliseconds. Files only. */
+  /** When the disk last saw the file, or the link to it, change (its ctime, which no program can set). Files only. */
   changedAt?: number;
 }
 
