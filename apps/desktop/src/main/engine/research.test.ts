@@ -82,11 +82,26 @@ it("tells the AI when it cites a page Tost Work never saw it open", async () => 
   expect(await run.call(source("https://example.org/never"))).toContain("no record of you opening");
   run.saw(see({ type: "tool.start", id: "f1", name: "WebFetch", input: { url: "https://example.org/read" } }));
   run.saw(see({ type: "tool.end", id: "f1" }));
-  expect(await run.call(source("https://example.org/read"))).toBe("Source 2. Cite it as [2].");
+  expect(await run.call(source("https://example.org/read"))).toMatch(/^Source 2\. Cite it as \[2\]\./);
   // A page that failed to open wasn't read.
   run.saw(see({ type: "tool.start", id: "f2", name: "WebFetch", input: { url: "https://example.org/gone" } }));
   run.saw(see({ type: "tool.end", id: "f2", error: "404" }));
   expect(await run.call(source("https://example.org/gone"))).toContain("no record of you opening");
+});
+
+it("says how many sources are left while a question of the plan has none", async () => {
+  const { run } = start();
+  expect(await run.call(source("https://example.org/1"))).toContain(
+    "24 of 25 sources left, and none yet for question 2: keep enough for it.",
+  );
+  // One that serves no question leaves both without, and a question closed with nothing found needs none.
+  const { run: other } = start();
+  const page = { tool: "source" as const, source: { url: "https://example.org/1", title: "a", quote: "b" } };
+  expect(await other.call(page)).toContain("none yet for questions 1, 2: keep enough for them.");
+  for (let n = 2; n <= 25; n++) await other.call(source(`https://example.org/${n}`));
+  expect(await other.call(source("https://example.org/25"))).not.toContain("left");
+  await run.call({ tool: "question", question: 2, status: "done", text: "Nothing found" });
+  expect(await run.call(source("https://example.org/2"))).not.toContain("left");
 });
 
 it("learns which pages Codex opened from its search and from its web tool", async () => {
@@ -129,7 +144,7 @@ it("keeps a page that gives orders out of the sources for good, with what it sai
 it("takes as a source only a file that's really in the folder", async () => {
   const { run } = start();
   const file = (name: string) => run.call({ tool: "source", source: { file: name, title: name, quote: "a" } });
-  expect(await file("costs.csv")).toBe("Source 1. Cite it as [1].");
+  expect(await file("costs.csv")).toMatch(/^Source 1\. Cite it as \[1\]\./);
   for (const name of ["missing.csv", "../tw-secret.txt", "link.txt", "."])
     expect(await file(name)).toContain("no file");
 });

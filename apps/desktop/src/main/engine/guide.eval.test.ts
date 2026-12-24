@@ -293,6 +293,10 @@ async function runCase(c: Case, pick: Preset, n: number): Promise<void> {
     messages: task.messages.filter((m) => m.from === "agent").map((m) => ({ text: m.text, guide: m.guide })),
     suggestion: task.suggestion ?? null,
     offered: lines.filter((line) => (line as { type?: string }).type === "suggestion"),
+    /** What the AI answered in the review's field, "none" included. */
+    chose: lines
+      .filter((line) => (line as { type?: string }).type === "tool.start")
+      .flatMap((line) => (line as { input?: { suggestion?: unknown } }).input?.suggestion ?? []),
     reviewed: !!task.reviewedAt,
     activity: (task.activity ?? []).map((a) => `${a.kind}${a.target ? `: ${a.target}` : ""}`),
     commands: lines

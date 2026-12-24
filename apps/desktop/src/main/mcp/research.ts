@@ -72,7 +72,9 @@ export function researchTools(server: McpServer, handle: (call: ResearchCall) =>
         url: words.optional().describe("The page's whole address"),
         file: words.optional().describe("For a file of the user's, its path in the task's folder instead of url"),
         title: words.min(1).describe("The page's own title, or the file's name with the place in it"),
-        quote: words.min(1).describe("The passage you use, copied word for word from the source"),
+        quote: words
+          .min(1)
+          .describe("The passage you use, word for word as the page has it, never as a summary put it"),
         says: words.optional().describe("What the report says from it, in one sentence in the user's language"),
         question: number.optional().describe("The number of the question it serves"),
       },

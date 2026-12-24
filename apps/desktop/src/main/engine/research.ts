@@ -17,7 +17,7 @@ import {
 import { inside } from "../files";
 import type { ResearchCall } from "../mcp/research";
 import { onlyReads } from "./commands";
-import { sourceNote } from "./researchText";
+import { sourceNote, sourcesLeft } from "./researchText";
 
 /** The tools of both CLIs that reach the web. Codex's own search has two forms, and only `web.run` passes its hook. */
 const WEB_TOOLS = /^(WebSearch|WebFetch|web_search|web[_.].*|webrun)$/i;
@@ -268,7 +268,9 @@ export class ResearchRun {
       return `The research has all the ${MAX_SOURCES[this.research.plan?.depth ?? "normal"]} sources its depth allows. Write the report from them.`;
     this.change({ kind: "source", source: { ...rest, ...of } });
     const source = sourceFor(this.research, of);
-    return source ? sourceNote(source, wasOpened(this.research, source)) : "That source couldn't be kept.";
+    return source
+      ? `${sourceNote(source, wasOpened(this.research, source))}${sourcesLeft(this.research)}`
+      : "That source couldn't be kept.";
   }
 
   /** The whole path of a file in the task's folder, or null: a source can't point anywhere else on the computer. */

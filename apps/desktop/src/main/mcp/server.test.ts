@@ -173,16 +173,25 @@ describe("ToolServer", () => {
     expect(await schemaOf(none)).not.toHaveProperty("suggestion");
     const some = await connect(server.open("task-s", [{ section: "jobs", name: "Lavori pianificati" }]));
     const field = JSON.stringify((await schemaOf(some))?.suggestion);
-    expect(field).toContain('"enum":["jobs"]');
+    // The agent has to choose, because a field it could leave out was left out where a section fitted.
+    const tool = (await some.listTools()).tools.find((x) => x.name === "submit_review");
+    expect(tool?.inputSchema.required).toContain("suggestion");
+    expect(field).toContain('"enum":["none","jobs"]');
     expect(field).toContain("Lavori pianificati");
+    expect(field).not.toContain('"default"');
     const suggestion = { section: "jobs", ask: "Lo fai ogni mese?", how: "Con Lavori pianificati parte da solo." };
     // Sent where it isn't offered, or with a section that isn't, it's dropped and the review still counts.
     await none.callTool({ name: "submit_review", arguments: { ...review, suggestion } });
     const odd = { name: "submit_review", arguments: { ...review, suggestion: { ...suggestion, section: "board" } } };
     expect((await some.callTool(odd)).isError).toBeFalsy();
+    const nothing = { ...review, suggestion: { section: "none" } };
+    for (const args of [nothing, review])
+      expect((await some.callTool({ name: "submit_review", arguments: args })).isError).toBeFalsy();
     await some.callTool({ name: "submit_review", arguments: { ...review, suggestion } });
     expect(calls.map((c) => `${c.taskId}:${c.tool}`)).toEqual([
       "task-n:review",
+      "task-s:review",
+      "task-s:review",
       "task-s:review",
       "task-s:review",
       "task-s:suggest",

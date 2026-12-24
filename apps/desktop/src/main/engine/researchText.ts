@@ -3,6 +3,7 @@ import type { Language } from "../../shared/i18n";
 import { translate } from "../../shared/i18n";
 import {
   type Depth,
+  goodSources,
   MAX_SOURCES,
   type Research,
   type ResearchPlan,
@@ -145,3 +146,20 @@ export const sourceNote = (source: Source, opened: boolean): string =>
       ? `Cite it as [${source.n}].`
       : `Tost Work has no record of you opening ${siteOf(source.url ?? "")}'s page at that address. Open it and check the passage before you cite it as [${source.n}]: the user sees which sources weren't opened.`
   }`;
+
+/**
+ * How many sources are left, and the questions still without one. A research that wasn't told used all its sources on
+ * the first questions and had none for the last ones. Empty once every question has a source, or no source is left.
+ */
+export function sourcesLeft(research: Research): string {
+  const good = goodSources(research);
+  const served = new Set([
+    ...good.map((s) => s.question),
+    ...research.found.flatMap((f, i) => (f.sources.length ? [i + 1] : [])),
+  ]);
+  const without = research.found.flatMap((f, i) => (f.status === "done" || served.has(i + 1) ? [] : [i + 1]));
+  const most = MAX_SOURCES[research.plan?.depth ?? "normal"];
+  const left = most - good.length;
+  if (!without.length || left <= 0) return "";
+  return ` ${left} of ${most} sources left, and none yet for ${without.length === 1 ? "question" : "questions"} ${without.join(", ")}: keep enough for ${without.length === 1 ? "it" : "them"}.`;
+}
