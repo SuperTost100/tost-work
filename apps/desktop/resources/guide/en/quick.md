@@ -1,54 +1,54 @@
-# Change one file with a quick edit
+# Edit a single file with Quick edit
 
-A quick edit is for when you have a single file to fix, such as a letter full of typos, and it isn't worth making a project. The AI works on a copy, so the original stays as it is, unless you choose to replace it when you save.
+Use Quick edit when you only need to fix one file, such as proofreading a letter, without creating a project. The AI works on a temporary copy, so your original file stays untouched unless you choose to overwrite it when saving.
 
-1. **Choose the file**
+1. **Pick the file**
 
-   Press `mod O`, or choose **Quick edit a file…** in the **File** menu. You can also open **New task**, choose **No project** under the box and attach the file with **+**.
+   Press `mod O`, or choose **Quick edit a file…** from the **File** menu. You can also open **New task**, select **No project** below the box, and attach the file with **+**.
 
-   {windows}{linux} The menu bar appears when you press Alt.
+   {windows}{linux} Press Alt to reveal the menu bar.
 
    [Open New task](app:home)
 
-2. **Write what to change and start**
+2. **Describe the edit and start**
 
-   For example "fix the typos and leave the rest as it is". If the AI asks to replace the file, it means the copy it's working on.
+   Write what you want changed (for example, "fix the typos and keep everything else as is"). If the AI asks permission to replace the file, it is referring to its working copy.
 
-3. **Look at what changed**
+3. **Review the result**
 
-   In the panel on the right, **What changed** lists the files **Edited** and the **New** ones, and the preview is in the middle. If it isn't right yet, ask for another change in the box at the bottom.
+   In the right-hand panel, **Changes** lists **Edited** and **New** files, with the preview in the center. If you want further adjustments, write them in the bottom box.
 
-4. **Press Save a copy**
+4. **Click Save a copy**
 
-   Choose the folder and press **Save here**. If there's already a file with the same name, Tost Work asks whether you want to keep both or replace it. A replaced one goes to the Trash (the Recycle Bin on Windows).
+   Choose a destination folder and click **Save here**. If a file with the same name already exists, Tost Work asks whether to keep both or replace it; a replaced file moves to the Trash (the Recycle Bin on Windows).
 
-> **Tip:** the result stays in a temporary folder until you press **Save a copy**. If you need it, save it before you move on to something else.
+> **Tip:** your result lives in a temporary folder until you click **Save a copy**. Save it before moving on if you want to keep it.
 
-## If it turns into a bigger job {#move}
+## Turn a quick edit into a project task {#move}
 
-**Move to a project**, at the top, turns the quick edit into a task of the project you choose.
+Click **Move to project** at the top of the task if a quick edit grows into ongoing work.
 
-1. **Choose the project**
+1. **Pick the target project**
 
-   You can also make a new one from there.
+   You can select an existing project or create a new one from the same menu.
 
-2. **Read what moves**
+2. **Check what moves**
 
-   A card lists the files that go into the project's folder and the ones that stay where they are. Your original doesn't move. If the project already has a file with the same name, the new one gets another name.
+   A summary shows which files will move into the project folder and which will stay put. Your original file does not move. If a file with the same name already exists in the project, the moved file is renamed automatically.
 
-3. **Press Move**
+3. **Click Move**
 
-   The conversation carries on there. From the next message the AI works in the project's folder, with its instructions and its skills.
+   The conversation continues inside the project, and from your next message the AI uses the project folder, instructions, and skills.
 
-## What it doesn't do {#limits}
+## Limits {#limits}
 
-- **It doesn't change AI halfway.** You choose the model before you start. To change it later, move the edit to a project.
-- **It doesn't restore a whole folder.** You can put a single file back as it was, and the AI has only worked on a copy of your original.
-- **No project isn't among the choices.** The **Quick edit** section is off: you turn it on in Settings, under **Level and sections**.
-- **Move to a project can't be pressed.** Wait for the task to stop.
+- **No switching AI mid-task.** You pick the model before starting. To switch later, move the quick edit into a project first.
+- **No whole-folder restore.** You can restore individual replaced files, and your original file was never touched.
+- **No project is missing from the selector.** The **Quick edit** section is turned off; turn it back on under **Level and sections** in Settings.
+- **Move to project is disabled.** Wait for the task to stop before moving it.
 
 ## Read next {#next}
 
-- [Make a project from a folder](project.md)
-- [Put a file back as it was](restore.md)
+- [Create a project from a folder](project.md)
+- [Restore a file or folder](restore.md)
 - [When the AI asks to replace or delete a file](approve.md)

@@ -1,44 +1,44 @@
-# Where the files the AI makes go
+# Where the AI saves files
 
-In a project, new files are already saved in the project's folder, so you don't have to download them. Without a project they stay in a temporary folder until you save a copy.
+In a project, new files are saved directly inside the project folder, so there is nothing to download. Outside a project, files stay in a temporary folder until you save a copy.
 
-## In a project {#project}
+## Inside a project {#project}
 
-If the folder already has a subfolder for that client or topic, the AI puts them there, and otherwise it saves them at the top level. To decide it yourself, say so in the request, for example "save it in Quotes and call it quote Alpi Logistica". It has to be a place inside the project's folder.
+If the project folder already contains a subfolder for that client or topic, the AI saves the file there; otherwise it saves at the top level. To specify an exact destination, write it in your request (for example, "save it in Quotes as quote Alpi Logistica"). The destination must be inside the project folder.
 
-1. **Find the file in the panel on the right**
+1. **Find the file in the right-hand panel**
 
-   New files are under **Made by this task**. Press one to see its preview.
+   New files appear under **Created by this task**. Click one to preview it.
 
-2. **Open it or go to its folder**
+2. **Open the file or locate it on disk**
 
-   Above the preview, **Open** opens it in its app and **Show in folder** shows you where it is. From the keyboard, `shift mod R` shows the task's latest file in its folder.
+   Above the preview, click **Open** to launch its default app or **Show in folder** to reveal it in your file manager. Press `shift mod R` to reveal the task's latest file from the keyboard.
 
-At the bottom of the panel, **Saves to** says which folder the task works in.
+At the bottom of the panel, **Saves to** shows the folder used by the task.
 
-## Without a project {#noproject}
+## Outside a project {#noproject}
 
-You take the result out yourself with **Save a copy**, which asks you which folder to put it in. How it works is in [Change one file with a quick edit](quick.md).
+Click **Save a copy** to export the result to any folder on your computer. See [Edit a single file with Quick edit](quick.md) for the full flow.
 
-## In a job {#job}
+## In a scheduled job {#job}
 
-The files go in the project's folder, or in the subfolder you chose in the **Result** step, and have the date in their name. The details are in [Have a job start by itself](jobs.md).
+Files are saved in the project folder, or in the subfolder chosen during the **Result** step, with the date added to the file name. See [Schedule a recurring job](jobs.md) for details.
 
-## What kind of file it makes {#kinds}
+## Which file formats the AI creates {#kinds}
 
-Unless you say otherwise, it makes Word documents, Excel sheets and PowerPoint presentations. It prepares a PDF when you ask for one. If you ask a question or want to sort out your ideas, it answers in the conversation and makes no file.
+By default, the AI creates Word documents, Excel spreadsheets, and PowerPoint presentations, and produces a PDF when you ask for one. If you only ask a question or want help sorting out ideas, it replies in the conversation without creating a file.
 
-## When you can't find it or see it {#cant}
+## When a file is missing or cannot be previewed {#cant}
 
-- **There's no file.** The AI answered in the conversation. Write "put it in a Word document".
-- **There's no preview for this kind of file yet.** That's the case with PowerPoint. Press **Open**.
-- **The preview is incomplete.** Of an Excel file it shows the first 200 rows of the first sheet, of a PDF the first 20 pages. The file is whole, and **Open** shows all of it.
-- **The file is too big to preview.** The limit is about 25 MB.
-- **This file isn't there any more.** After the work, someone moved, renamed or deleted it.
-- **Open opens the folder instead.** Tost Work doesn't start programs and scripts, and shows you where they are.
+- **No file was created.** The AI replied in the conversation. Write "put this in a Word document" to get a file.
+- **No preview is available yet.** Some formats, such as PowerPoint, do not have an inline preview yet. Click **Open**.
+- **The preview looks cut off.** Previews show the first 200 rows of the first sheet for Excel files and the first 20 pages for PDFs. The file itself is complete; click **Open** to view all of it.
+- **The file is too large to preview.** The preview size limit is around 25 MB.
+- **The file cannot be found.** Someone moved, renamed, or deleted it after the task finished.
+- **Open shows the folder instead.** Tost Work never executes programs or scripts directly; it opens their folder instead.
 
 ## Read next {#next}
 
 - [Check what the AI did](review.md)
-- [Put a file back as it was](restore.md)
+- [Restore a file or folder](restore.md)
 - [A project's folder is missing](folder.md)
