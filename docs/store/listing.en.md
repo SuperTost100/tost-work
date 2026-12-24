@@ -18,17 +18,17 @@ Work on the documents in your folders with ChatGPT or Claude. Pick a project fol
 
 ## Description
 
-Limit 10,000 characters. This one is 5,935.
+Limit 10,000 characters. This one is 6,230.
 
 ```text
 Tost Work needs a ChatGPT or Claude subscription, or an OpenAI or Anthropic API key. It carries out tasks through OpenAI's Codex CLI or Anthropic's Claude Code, which run on your PC. If they aren't installed yet, Tost Work offers to install them with OpenAI's and Anthropic's own installers when you connect your account.
 
-Tost Work uses live generative AI. The answers and files a task produces are written by ChatGPT or Claude while the task runs, and they can contain mistakes, so check them before you use them. If a result is offensive or harmful, "Report this result" under the task sends a report to OpenAI or Anthropic.
+Tost Work uses live generative AI. The answers and files a task produces are written by ChatGPT or Claude while the task runs, and they can contain mistakes, so check them before you use them. If a result is offensive or harmful, "Report this result" under the task lets you report it to OpenAI or Anthropic.
 
 ChatGPT and Claude can already produce Word, Excel, PowerPoint and PDF files, but their tools for working on local files are built for programmers and change often. Tost Work puts that work in a desktop app built around your folders, with file previews, a built-in guide, and confirmations before replacing or deleting an existing file.
 
 WORK IN A PROJECT
-A project is a folder you already use, such as client proposals. Write what you need, attach files, and type "@" to point to a file or "/" to pick a skill or action. The AI works in that folder, and it also reads your attachments, your skills and the built-in instructions for Word, Excel, PowerPoint, PDF and email, which live outside the folder. ChatGPT's commands are confined to the folder. On Windows, Claude's commands are not, and Tost Work warns you before you connect Claude (see Before you start). It saves Word, Excel, PowerPoint and PDF files where they fit, answers in the chat when you asked a question, and lets you switch between Claude and ChatGPT in the middle of a task if both are connected.
+A project is a folder you already use, such as client proposals. Write what you need, attach files, and type "@" to point to a file or "/" to pick a skill or action. The AI works in that folder, and it also reads your attachments, your skills and the built-in instructions for Word, Excel, PowerPoint, PDF and email, which live outside the folder. With ChatGPT, the sandbox stops commands from writing outside the folder, though they can still read files elsewhere: the AI is told not to, but nothing blocks it. On Windows, Claude's commands can both read and write elsewhere, and Tost Work warns you before you connect Claude (see Before you start). It saves Word, Excel, PowerPoint and PDF files where they fit, answers in the chat when you asked a question, and lets you switch between Claude and ChatGPT in the middle of a task if both are connected.
 
 RUN DEEP RESEARCH
 Type "/" in the message box and pick Deep research when you need a written report from web sources. The AI first proposes a research plan for you to approve, then reads web pages and writes a Word or PDF report where source numbers link to their sources. Uncertain points are listed below the report. Deep research uses more of your plan than a normal task.
@@ -37,7 +37,7 @@ ANSWER ITS QUESTIONS
 When the AI needs a decision, it asks up to 16 questions at once, each with ready answers and room for your own, and keeps going once you reply.
 
 CHECK AND RESTORE CHANGES
-Every task ends with the files it made or changed, a preview of each one, and a check against what you asked. Before the AI replaces or deletes a file you already had, Tost Work asks and keeps the earlier version so you can restore it with one click. You can also restore the whole project folder to how it was before your last message, moving newly created files to the Recycle Bin, and undo the restore if needed. Deleted files go to the Recycle Bin. These confirmations cover the AI's file edits and the commands Tost Work can read. A script that works out its file names while it runs can change a file without asking, and then Tost Work usually still has a copy, though not always.
+Every task ends with the files it made or changed, a preview of each one, and a check against what you asked. Before the AI replaces or deletes a file you already had, Tost Work asks and keeps the earlier version so you can restore it with one click. You can also restore the whole project folder to how it was before your last message, moving newly created files to the Recycle Bin, and undo the restore if needed (not available when the folder is over 2 GB, holds too many files, or disk space is low). Deleted files go to the Recycle Bin. These confirmations cover the AI's file edits and the commands Tost Work can read. A script that works out its file names while it runs can change a file without asking, and then Tost Work usually still has a copy, though not always.
 
 EDIT ONE FILE QUICKLY
 Drop a file into Quick edit and say what to change. The work happens in a temporary folder, and you choose where to save the result or move the task into a project folder later.
@@ -57,7 +57,7 @@ Tost Work has no account, no server of its own and no telemetry. Your projects, 
 BEFORE YOU START
 - Windows 10 version 2004 or later, or Windows 11, on a 64-bit Intel or AMD PC.
 - An internet connection while a task runs (the built-in guide works offline).
-- On Windows, Claude Code doesn't yet keep its commands inside the task's folder, so they could read or write elsewhere on your PC. Tost Work warns you about this before you connect Claude. ChatGPT's commands stay inside the folder.
+- With ChatGPT, the sandbox stops commands from writing outside the task's folder, though they can still read files elsewhere on your PC. On Windows, Claude Code has no command sandbox yet, so its commands can both read and write elsewhere, and Tost Work warns you before you connect Claude.
 
 UNINSTALLING
 Uninstalling Tost Work leaves its data folder, %APPDATA%\Tost Work, your skills in Documents\Tost Work if you created any, and Codex or Claude Code if Tost Work installed them. To remove everything, sign out in Settings first, uninstall the app, then delete those folders and uninstall Codex or Claude Code as OpenAI or Anthropic describe.

@@ -84,7 +84,7 @@ Download the file for your computer from the [releases page](https://github.com/
 - **Debian and Ubuntu:** install the package with `sudo apt install ./tost-work_*_amd64.deb`. It also adds Tost Work's apt source, so new versions arrive with the system's updates. The AIs' sandbox needs `bubblewrap` and `socat`, and apt installs them with the package.
 - **Other Linux:** make the file executable (`chmod +x Tost.Work-*.AppImage`) and open it. AppImages need FUSE 2, which Ubuntu 24.04 and later don't install by default: `sudo apt install libfuse2t64`. The AIs run their commands in a sandbox that needs `bubblewrap`, and `socat` for Claude Code. When something is missing, the app shows the commands to install it.
 
-Tost Work downloads new versions by itself and asks you to restart when one is ready, and Settings > Updates and reset shows your version and checks for a new one. The `.deb` package updates through apt instead. If you are still on 0.1.0-alpha, download the new file from the releases page once, because that release doesn't update itself ([#149](https://github.com/SuperTost100/tost-work/issues/149)).
+Tost Work downloads new versions by itself and asks you to restart when one is ready, and Settings > Updates and reset shows your version and checks for a new one. The `.deb` package updates through apt instead. Versions before 0.1.3-dev, 0.1.0-alpha included, don't update themselves, so download the new file from the releases page once ([#149](https://github.com/SuperTost100/tost-work/issues/149)).
 
 ### First launch
 
@@ -105,13 +105,16 @@ These actions send something off your computer:
 - **Installing Codex or Claude Code** downloads them from OpenAI or Anthropic with their own installers.
 - **Checking for updates** contacts GitHub to check for and download new releases (copies installed from the Microsoft Store or through `apt` update through those services instead).
 - **Report a problem and Send feedback** open a public GitHub issue form in your browser.
-- **Report this result** sends a report about an AI answer to OpenAI or Anthropic, not to Tost Work.
+- **Report this result** reports an AI answer to OpenAI or Anthropic, not to Tost Work: with a ChatGPT account it sends the report directly, while with Claude or an API key it opens a pre-written email or the provider's form for you to send.
 
 Tost Work itself has no telemetry. The full list is in the [privacy notice](legal/privacy.en.md), and the [terms of use](legal/terms.en.md) cover the rest. Security problems go through [SECURITY.md](SECURITY.md).
 
 ### Limits
 
-Confirmations before replacing or deleting an existing file cover the AI's direct file edits and the commands Tost Work can read, while a script that works out its file names as it runs can change a file without asking (a copy is usually still kept, though not always). ChatGPT's commands are confined to the project folder on every system and Claude's are on Mac and Linux, whereas on Windows Claude's commands are not confined and the app warns you before you connect Claude. Tost Work is still in alpha, so expect some bugs.
+- Confirmations before replacing or deleting an existing file cover the AI's direct file edits and the commands Tost Work can read, while a script that works out its file names as it runs can change a file without asking (a copy is usually still kept, though not always).
+- Restoring the whole folder is not available if the folder is over 2 GB, holds too many files, or disk space is low.
+- With ChatGPT on every system and Claude on Mac and Linux, the sandbox stops commands from writing outside the project folder, though they can still read files elsewhere: the AI is told not to, but nothing blocks it. On Windows, Claude's commands can both read and write elsewhere, and the app warns you before you connect Claude.
+- Tost Work is still in alpha, so expect some bugs.
 
 ## Build from source
 
