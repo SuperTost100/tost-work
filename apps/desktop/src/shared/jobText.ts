@@ -30,8 +30,8 @@ export function scheduleText(lang: Language, s: JobSchedule): string {
       const day = s.day ?? 1;
       // A day some months don't have runs on their last day instead.
       const short = day > 28;
-      if (it) return `Il giorno ${day} di ogni mese${short ? " (o l'ultimo)" : ""} ${at}`;
-      return `On the ${ordinal(day)} of every month${short ? " (or its last day)" : ""} ${at}`;
+      if (it) return `Il ${day} di ogni mese${short ? " (o l'ultimo giorno)" : ""} ${at}`;
+      return `On the ${ordinal(day)} of every month${short ? " (or the last day)" : ""} ${at}`;
     }
   }
 }
