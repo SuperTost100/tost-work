@@ -6,7 +6,7 @@
   "author": "Tommaso Barbera",
   "homepage": "https://github.com/SuperTost100/tost-work",
   "license": "MIT",
-  "version": "0.2.4-dev",
+  "version": "0.3.0-alpha",
   "private": true,
   "type": "module",
   "main": "out/main/index.js",

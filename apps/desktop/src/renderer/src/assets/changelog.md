@@ -15,6 +15,38 @@
   wait here until the release bumps the version.
 -->
 
+## 0.3.0-alpha
+
+### en
+
+- **Deep research:** type "/" in the task box and choose it to have the AI search the web from several angles, read many pages and write a report in Word or PDF. First it shows you a plan with its questions, where it looks and how deep it goes, and it starts only when you press the button. Each number in the report leads to its source, and what's uncertain is listed under it. If your plan reaches its limit halfway, what was found stays, and the research can resume by itself or carry on with the other AI.
+- **A guide inside the app:** open it from the Help menu, or with F1 on Windows and Linux. It has short articles on how to do things, with the steps, drawings of what you see on screen and buttons that open the right place in the app. A small link opens the right article when a task fails or a project's folder is missing, and in the sections that are still empty.
+- **Ask the AI about Tost Work:** ask in a task how to do something in the app, and the AI looks it up in the guide and in What's new before it answers. Under the answer you see which articles it read.
+- **Make a skill from a task:** when a task is done, "New skill" beside it has the AI write a skill from your request, your corrections and your answers. The AI is told to leave out names, prices and dates, and the lines that come from your corrections and answers are marked. If you already have a similar skill, you can add the new rules to that one.
+- **"/" and "@" in the task box:** type "/" to choose a skill or an action, and "@" to point the AI to a file in the project's folder.
+- **Long tasks go on:** when a conversation gets longer than the AI can keep in mind, the AI summarises it and carries on, and a line in the conversation shows where. If it's too long even for a summary, "Continue in a new task" opens one with your request, the files made so far and a record of the conversation.
+- **Another AI in the same task:** the model in a started task can now be one from the other AI too. It counts from your next message: the new AI reads the conversation and the files in the folder, and the task says from where it answers.
+- **A quick edit becomes a project's task:** "Move to a project", at the top of a quick edit and in its menu, puts its files in the project's folder and carries on the conversation there. A card first shows what goes in and what stays, and nothing already in the project is replaced.
+- **Restore the whole folder:** under a project task's files, "The whole folder" puts back everything the AI changed or deleted since your last message, and moves what it made to the Trash (the Recycle Bin on Windows). The files you changed yourself stay as they are, and you can undo the restore.
+- **Tasks and files, a new page in Settings:** with "Ask fewer questions", the AI asks only what it can't decide by itself and tells you at the end what it chose. The page also shows how much space the earlier versions of your files take, and you decide for how long to keep them and how much space they may use.
+- **Sections that fit your work:** when a task looks like something you'll do again, the AI can suggest Jobs or Skills under its answer, at most once per task. You can turn it off in Settings, in Tasks and files.
+- **Smaller changes:** the keyboard shortcuts have a card of their own, in the Help menu and with ⌘/ on a Mac or Ctrl+/ on Windows and Linux. New Word documents have more space between paragraphs and a coloured first row in their tables. The AI answers in the language you write in. A SKILL.md you drop on Skills comes in on its own, and to bring the files next to it you drop the whole folder.
+
+### it
+
+- **Ricerca approfondita:** digita «/» nella casella dell'attività e sceglila, e l'AI cerca sul web da più punti di vista, legge molte pagine e scrive un report in Word o in PDF. Prima ti mostra un piano con le domande, dove cerca e quanto a fondo va, e parte solo quando premi il pulsante. Ogni numero nel report porta alla sua fonte, e sotto trovi quello che è rimasto incerto. Se il tuo abbonamento raggiunge il limite a metà, quello che ha trovato resta, e la ricerca può riprendere da sola o continuare con l'altra AI.
+- **Una guida dentro l'app:** si apre dal menu Aiuto, o con F1 su Windows e Linux. Ha articoli brevi su come fare le cose, con i passaggi, i disegni di quello che vedi sullo schermo e i pulsanti che aprono il punto giusto dell'app. Un piccolo collegamento apre l'articolo giusto quando un'attività non riesce o manca la cartella di un progetto, e nelle sezioni ancora vuote.
+- **Chiedi all'AI come funziona Tost Work:** chiedi in un'attività come si fa una cosa nell'app, e l'AI la cerca nella guida e nelle Novità prima di risponderti. Sotto la risposta vedi quali articoli ha letto.
+- **Una skill da un'attività:** quando un'attività è finita, «Nuova skill» accanto fa scrivere all'AI una skill a partire dalla tua richiesta, dalle tue correzioni e dalle tue risposte. L'AI ha l'istruzione di lasciare fuori nomi, prezzi e date, e le righe che vengono dalle tue correzioni e dalle tue risposte sono segnate. Se hai già una skill simile, puoi aggiungere a quella le regole nuove.
+- **«/» e «@» nella casella dell'attività:** digita «/» per scegliere una skill o un'azione, e «@» per indicare all'AI un file della cartella del progetto.
+- **Le attività lunghe vanno avanti:** quando una conversazione supera quello che l'AI riesce a tenere a mente, l'AI la riassume e continua, e una riga nella conversazione mostra dove è successo. Se è troppo lunga anche per essere riassunta, «Continua in una nuova attività» ne apre una con la tua richiesta, i file fatti finora e quello che vi siete detti.
+- **Un'altra AI nella stessa attività:** il modello di un'attività già partita ora può essere anche quello dell'altra AI. Vale dal prossimo messaggio: la nuova AI legge la conversazione e i file della cartella, e l'attività indica da dove risponde lei.
+- **Una modifica veloce diventa un'attività di un progetto:** «Sposta in un progetto», in alto nella modifica veloce e nel suo menu, mette i suoi file nella cartella del progetto e fa continuare lì la conversazione. Prima una scheda mostra cosa ci va e cosa resta dov'è, e niente di quello che c'è già nel progetto viene sostituito.
+- **Ripristinare tutta la cartella:** sotto i file di un'attività di un progetto, «Tutta la cartella» rimette com'era tutto quello che l'AI ha modificato o eliminato dopo il tuo ultimo messaggio, e sposta nel Cestino quello che ha creato. I file che hai modificato tu restano come sono, e il ripristino si può annullare.
+- **Attività e file, una nuova pagina delle Impostazioni:** con «Fai meno domande» l'AI ti chiede solo quello che non può decidere da sola, e alla fine ti dice cosa ha scelto. La pagina mostra anche quanto spazio occupano le versioni precedenti dei tuoi file, e decidi tu per quanto tempo tenerle e quanto spazio possono usare.
+- **Le sezioni adatte al tuo lavoro:** quando un'attività sembra una cosa che rifarai, l'AI può suggerirti Lavori pianificati o Skill sotto la risposta, al massimo una volta per attività. Puoi spegnerlo nelle Impostazioni, in Attività e file.
+- **Cambiamenti più piccoli:** le scorciatoie da tastiera hanno una scheda tutta loro, nel menu Aiuto e con ⌘/ su Mac o Ctrl+/ su Windows e Linux. I nuovi documenti Word hanno più spazio tra i paragrafi e la prima riga delle tabelle colorata. L'AI risponde nella lingua in cui scrivi. Un file SKILL.md trascinato su Skill entra da solo, e per portare anche i file che ha accanto trascini tutta la cartella.
+
 ## 0.2.4-dev
 
 ### en

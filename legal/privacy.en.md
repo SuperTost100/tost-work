@@ -1,6 +1,6 @@
 # Privacy notice
 
-Last updated: 23 December 2026
+Last updated: 24 December 2026
 
 ## 1. Introduction
 
@@ -49,7 +49,7 @@ To access, export or delete the data they hold, or to change training settings, 
 ## 4. Data the User shares
 
 - **Reporting a problem:** the "Report a problem" function opens the bug form on GitHub in the browser, with the App's version, the operating system and, in test versions, the last lines of the events log described in section 2 already filled in. The User may change or delete them before posting.
-- **Reporting a result:** the "Report this result" function allows the User to report a result of the artificial intelligence to OpenAI or Anthropic. A report to OpenAI contains the kind of problem, the User's note and the code that identifies the conversation and, only if the User so chooses, the whole conversation, with the files and pages read during the task, and Codex CLI's technical logs. For a report to Anthropic, the App prepares an email with the kind of problem, the User's note and the model used, which the User sends. The Author does not receive these reports.
+- **Reporting a result:** the "Report this result" function allows the User to report a result of the artificial intelligence to OpenAI or Anthropic. A report to OpenAI contains the kind of problem, the User's note and the code that identifies the conversation and, only if the User so chooses, the whole conversation, with the files and pages read during the task, and Codex CLI's technical logs. For a report to Anthropic, the App prepares an email with the kind of problem, the User's note and the model used, which the User sends. If the task ran on an OpenAI API key, the App instead opens OpenAI's report form in the browser, without filling in or sending any data, and it is the User who completes and sends it. The Author does not receive these reports.
 - **Feedback:** the "Send feedback" function opens a new issue on GitHub in the browser, with the App's version, the operating system and the language already filled in. The User decides what to add before posting it. Issues on GitHub are public and subject to GitHub's privacy policy.
 - **Exported logs:** the "Export logs" function creates a zip archive on the User's computer with the App's logs and a summary of the settings, with keys masked and without the User's name or accounts. If debug was on, the logs contain the text of the User's files and requests. The archive reaches others only if the User sends it.
 - **Email:** if the User writes to the Author, the address and message are used solely to reply and are deleted once no longer needed.

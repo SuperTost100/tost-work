@@ -1,6 +1,6 @@
 # Informativa privacy
 
-Ultimo aggiornamento: 23 dicembre 2026
+Ultimo aggiornamento: 24 dicembre 2026
 
 ## Art. 1. Premessa
 
@@ -49,7 +49,7 @@ Per consultare, esportare o cancellare i dati da esse conservati, o per modifica
 ## Art. 4. Dati condivisi dall'Utente
 
 - **Segnalazione di un problema:** la funzione "Segnala un problema" apre nel browser il modulo per le segnalazioni su GitHub, con la versione dell'Applicazione, il sistema operativo e, nelle versioni di prova, le ultime righe del registro degli eventi di cui all'art. 2 già inseriti. L'Utente può modificarli o eliminarli prima della pubblicazione.
-- **Segnalazione di un risultato:** la funzione "Segnala questo risultato" consente di segnalare a OpenAI o ad Anthropic un risultato dell'intelligenza artificiale. La segnalazione a OpenAI contiene il tipo di problema, la nota dell'Utente e il codice che identifica la conversazione e, solo se l'Utente lo sceglie, l'intera conversazione, con i file e le pagine letti durante l'attività, e i log tecnici di Codex CLI. Per la segnalazione ad Anthropic l'Applicazione prepara un'email con il tipo di problema, la nota dell'Utente e il modello utilizzato, che è l'Utente a inviare. L'Autore non riceve tali segnalazioni.
+- **Segnalazione di un risultato:** la funzione "Segnala questo risultato" consente di segnalare a OpenAI o ad Anthropic un risultato dell'intelligenza artificiale. La segnalazione a OpenAI contiene il tipo di problema, la nota dell'Utente e il codice che identifica la conversazione e, solo se l'Utente lo sceglie, l'intera conversazione, con i file e le pagine letti durante l'attività, e i log tecnici di Codex CLI. Per la segnalazione ad Anthropic l'Applicazione prepara un'email con il tipo di problema, la nota dell'Utente e il modello utilizzato, che è l'Utente a inviare. Se l'attività è stata svolta con una chiave API di OpenAI, l'Applicazione apre invece nel browser il modulo di OpenAI per le segnalazioni, senza inserirvi né trasmettere alcun dato, ed è l'Utente a compilarlo e a inviarlo. L'Autore non riceve tali segnalazioni.
 - **Feedback:** la funzione "Invia un feedback" apre nel browser una nuova segnalazione su GitHub, con la versione dell'Applicazione, il sistema operativo e la lingua già indicati. L'Utente decide cosa aggiungere prima di pubblicarla. Le segnalazioni su GitHub sono pubbliche e soggette all'informativa sulla privacy di GitHub.
 - **Log esportati:** la funzione "Esporta i log" crea sul computer dell'Utente un archivio zip con i log dell'Applicazione e un riepilogo delle impostazioni, con le chiavi oscurate e senza il nome né gli account dell'Utente. Se l'opzione di debug era attiva, i log contengono il testo dei file e delle richieste dell'Utente. L'archivio è trasmesso a terzi solo se l'Utente lo invia.
 - **Email:** se l'Utente scrive all'Autore, l'indirizzo e il messaggio sono utilizzati al solo fine di rispondere e sono cancellati quando non sono più necessari.
