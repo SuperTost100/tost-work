@@ -1,45 +1,45 @@
-# See every task on the Board
+# Track all tasks on the Board
 
-The Board brings together the tasks of every project and the quick edits, split by status. Use it to see what's waiting for you, and to prepare requests to start later.
+The Board gathers tasks from every project along with your quick edits, organised by status. Use it to see what needs your attention and to draft requests you want to run later.
 
 [Open Board](app:board)
 
-## What's on it {#groups}
+## Navigating the Board {#groups}
 
-The list has a group for each status: **Needs you**, **Running**, **Drafts**, **Done in the last 7 days** and **Stopped**, which also holds the ones that failed. A button under the finished tasks shows the older ones.
+Tasks are grouped by status: **Needs you**, **Running**, **Drafts**, **Done in the last 7 days**, and **Stopped** (which also includes failed tasks). Click the button below completed tasks to show older ones.
 
-- At the top you choose what to see, for example only **To check**, or **From jobs** for the ones a job started.
-- **List** and **Columns** change the view. **Display options** groups the list by project.
-- Press a task to open a panel with the request and the files. From there you can answer a card or a simple question, and **Open task** takes you to its page.
+- Use the filter bar at the top to narrow the view, such as **To check** or **From jobs**.
+- Switch between **List** and **Columns** views, or open **Display options** to group by project.
+- Click any task to open a side panel with its request and files. You can handle approvals or simple replies there, or click **Open task** to open the full conversation.
 
-## Prepare a task for later {#later}
+## Save a task for later {#later}
 
-1. **Press New**
+1. **Click New**
 
-   It's at the top. If you're already writing in **New task**, press **Save for later** in the box instead.
+   It sits at the top of the Board. If you are already writing in **New task**, click **Save for later** in the box instead.
 
-2. **Write the request and choose the project**
+2. **Write the request and pick a project**
 
-   Then press **Save for later**. The task goes to **Drafts**, which are also in **New task**, under the box.
+   Click **Save for later**. The task is stored under **Drafts** (also visible below the box in **New task**).
 
-3. **Press Start when you want it to run**
+3. **Click Start when ready**
 
-   To change it first, open it. A draft never starts by itself: for that there are [jobs](jobs.md).
+   Open the draft first if you want to edit it. Drafts never run on their own; for automatic schedules, use [jobs](jobs.md).
 
-## Drag the cards {#columns}
+## Drag cards between columns {#columns}
 
-In **Columns** you can move two kinds: a draft onto **Running** to start it, and one that's **To check** onto **Done** to mark it as checked. The others change column by themselves.
+In **Columns** view, you can drag two kinds of cards: drop a draft onto **Running** to start it, or drop a **To check** task onto **Done** to mark it as checked. Other statuses update automatically.
 
 ## Rename or delete a task {#menu}
 
-The button with the three dots, or a right-click, opens the task's menu. **Delete…** removes it from Tost Work, and the files it made stay where they are. If it's working, stop it first.
+Click the three-dot button or right-click a task to open its menu. **Delete…** removes the task from Tost Work while leaving all created files on your computer. Stop a running task before deleting it.
 
-## If you don't see the Board {#cant}
+## If you do not see the Board {#cant}
 
-It shows in the sidebar from **Intermediate** up. You can [turn on this one section](window.md#levels) without changing your level. While it's off there's no **Save for later** either.
+The Board appears in the sidebar starting at **Intermediate**. You can [turn on just this section](window.md#levels) without changing your level. When the Board is turned off, **Save for later** is hidden as well.
 
 ## Read next {#next}
 
 - [Check what the AI did](review.md)
-- [Have a job start by itself](jobs.md)
-- [What's in the window](window.md)
+- [Schedule a recurring job](jobs.md)
+- [The Tost Work window](window.md)

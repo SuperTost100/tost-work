@@ -1,36 +1,36 @@
 # When the AI asks to replace or delete a file
 
-The AI makes new files without asking. Before it replaces a file that was already there, or deletes one, it stops and shows you a card, except in [a few cases](approve.md#notasked). The task turns to **needs you**, and the AI waits for your decision, for hours if need be.
+The AI creates new files without asking. Before replacing an existing file or deleting one, it pauses and asks for your confirmation, except in [a few cases](approve.md#notasked). The task status switches to **needs you**, and the AI waits as long as needed for your decision.
 
-## If it wants to replace a file {#replace}
+## Replacing a file {#replace}
 
-The card says which file, and you have three options:
+The prompt names the file and gives you three choices:
 
-- **Allow overwrite**: the AI writes its version in place of yours. Tost Work keeps a copy of the one from before, and you can [restore it](restore.md).
-- **Save as new file**: your file stays as it is, and the AI saves its version under another name. It's the right choice when you can't decide, because in the end you have both.
-- **Don't save**: your file stays as it is, and the AI's version isn't saved.
+- **Replace file**: writes the AI's version over yours. Tost Work saves a backup of the earlier file so you can [restore it](restore.md).
+- **Save as new file**: keeps your original file untouched and saves the AI's version under a new name. Pick this when you are unsure, so you keep both.
+- **Don't save**: leaves your file unchanged and discards the AI's version.
 
-## If it wants to delete a file {#delete}
+## Deleting a file {#delete}
 
-- **Move to Trash** (on Windows, **Move to Recycle Bin**): the files named go to the computer's Trash or Recycle Bin, where you can get them back.
-- **Don't delete**: they stay where they are, and the AI carries on with the rest of the work.
+- **Move to Trash** (on Windows, **Move to Recycle Bin**): moves the listed files to your system Trash or Recycle Bin, where you can recover them.
+- **Keep file**: leaves the files where they are and lets the AI continue the rest of the task.
 
-## Where to answer {#where}
+## Where to reply {#where}
 
-You answer in the task. You also find it in **New task**, under the box, and on the [Board](board.md), where you can decide from the panel on the right. If notifications are on, Tost Work lets you know when it isn't in front.
+You can decide directly inside the task, from the waiting list below **New task**, or from the right-hand panel of the [Board](board.md). If notifications are enabled, Tost Work alerts you when the window is in the background.
 
-## When it doesn't ask {#notasked}
+## When the AI does not ask {#notasked}
 
-- **This same task made the file, and the work isn't finished yet.** Once the AI has finished its answer, the file counts as yours and it asks before the next change.
-- **You're trying a skill.** In a [trial](trial.md) there are only copies of your files.
-- **A program the AI uses changes the file.** Tost Work reads commands before they run, but a script can change or delete a file without going through the card, and then the deletion doesn't go through the Trash. At the end of the work you find that file in the panel on the right, and usually you can [put the whole folder back as it was](restore.md#folder).
+- **The task created the file during the current turn.** Once the AI finishes its reply, that file counts as yours and later edits require confirmation.
+- **You are testing a skill.** A [skill test](trial.md) runs only on copies of your files.
+- **A command or script run by the AI modifies the file.** Tost Work checks commands before running them, but a script can still change or delete a file without triggering the confirmation dialog, and such deletions bypass the Trash. When the task ends, affected files appear in the right-hand panel and you can usually [restore the whole folder](restore.md#folder).
 
-That's why it's worth keeping a backup of the folders that matter. With Claude on Windows there are more such cases, explained in [What the AI can touch on your computer](touch.md#systems).
+Keep independent backups of folders that matter. On Windows, Claude has additional exceptions explained in [What the AI can touch on your computer](touch.md#systems).
 
-You can't turn the cards off. **Ask fewer questions**, in Settings, doesn't remove them either.
+File confirmations cannot be disabled; turning on **Ask fewer questions** in Settings does not remove them.
 
 ## Read next {#next}
 
-- [Put a file back as it was](restore.md)
+- [Restore a file or folder](restore.md)
 - [What the AI can touch on your computer](touch.md)
 - [Check what the AI did](review.md)
