@@ -9,6 +9,7 @@ import { createFunnel } from "cli-funnel";
 import { afterAll, describe, it } from "vitest";
 import type { Language } from "../../shared/i18n";
 import { type AiId, questionItems, type Task } from "../../shared/model";
+import type { Preset } from "../../shared/modelChoice";
 import { codexConfig } from "../agentHomes";
 import { leavesFolderOut } from "../claudeFolder";
 import { codexHookCheck, writeCodexHook } from "../codexHook";
@@ -23,7 +24,7 @@ import { TaskRunner } from "./runner";
  * the instructions before and after a change (#153). Each run spends real usage, so it runs only when asked:
  *
  *   TOST_WORK_EVAL=<label> TOST_WORK_EVAL_OUT=<folder> [TOST_WORK_EVAL_AI=chatgpt|claude] [TOST_WORK_EVAL_ONLY=a,b]
- *     [TOST_WORK_EVAL_FEWER=1] pnpm vitest run src/main/engine/instructions.eval.test.ts
+ *     [TOST_WORK_EVAL_FEWER=1] [TOST_WORK_EVAL_PRESET=fast|balanced|thorough] pnpm vitest run src/main/engine/instructions.eval.test.ts
  *
  * TOST_WORK_EVAL_FEWER=1 runs them with "Ask fewer questions" on; the briefs from 12 on are there to compare the two.
  *
@@ -38,6 +39,7 @@ const label = process.env.TOST_WORK_EVAL ?? "";
 const out = process.env.TOST_WORK_EVAL_OUT ?? "";
 const ais = (process.env.TOST_WORK_EVAL_AI ?? "chatgpt,claude").split(",") as AiId[];
 const only = process.env.TOST_WORK_EVAL_ONLY?.split(",");
+const preset = process.env.TOST_WORK_EVAL_PRESET as Preset | undefined;
 const fewer = process.env.TOST_WORK_EVAL_FEWER === "1";
 const run = promisify(execFile);
 
@@ -266,7 +268,7 @@ for (const ai of ais) {
           undefined,
           fileGuard(kept, async () => {}),
         );
-        const { provider, model, effort } = await engine.defaults();
+        const { provider, model, effort } = await engine.defaults(preset && { preset });
         store.saveProject({ id: "p", name: "Lavoro", description: "", folder: work, instructions: "", createdAt: "" });
         const task = runner.create({
           projectId: "p",

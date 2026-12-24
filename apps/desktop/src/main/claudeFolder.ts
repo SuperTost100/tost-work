@@ -43,11 +43,15 @@ export async function leavesFolderOut(provider: FolderConfigSupport): Promise<bo
   return version !== undefined && compareVersions(version, min) >= 0;
 }
 
-/** Whether something is at `path`, a link that leads nowhere included. Any error other than a missing path is thrown. */
+/**
+ * Whether something that could hold settings is at `path`, a link that leads nowhere included. An empty file holds none:
+ * on Linux, Claude's sandbox puts one at each of these paths while a command runs, and takes it away afterwards, so
+ * another task in the folder mustn't stop on them. Any error other than a missing path is thrown.
+ */
 async function present(path: string): Promise<boolean> {
   try {
-    await lstat(path);
-    return true;
+    const stats = await lstat(path);
+    return !(stats.isFile() && stats.size === 0);
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     if (code === "ENOENT" || code === "ENOTDIR") return false;
