@@ -46,11 +46,11 @@ describe("an answer from the app's guide", () => {
   it("names the articles under it, and the steps say which were read", async () => {
     await opened(["restore", "where", "@news"]);
     const line = (await screen.findByText("From the guide:")).parentElement as HTMLElement;
-    expect(within(line).getByRole("button", { name: "Put a file back as it was" })).toBeTruthy();
-    expect(within(line).getByRole("button", { name: "Where the files the AI makes go" })).toBeTruthy();
+    expect(within(line).getByRole("button", { name: "Restore a file or folder" })).toBeTruthy();
+    expect(within(line).getByRole("button", { name: "Where the AI saves files" })).toBeTruthy();
     await click(/^Worked/);
     for (const steps of screen.queryAllByRole("button", { name: /^Steps taken/ })) fireEvent.click(steps);
-    expect(screen.getByText("Reading the guide: Put a file back as it was")).toBeTruthy();
+    expect(screen.getByText("Reading the guide: Restore a file or folder")).toBeTruthy();
     expect(screen.getByText("Reading What's new")).toBeTruthy();
     // What's new opens its own page.
     fireEvent.click(within(line).getByRole("button", { name: "What's new" }));
@@ -59,8 +59,8 @@ describe("an answer from the app's guide", () => {
 
   it("opens the article in the guide, with a way back to the task", async () => {
     await opened(["restore"]);
-    await click("Put a file back as it was");
-    expect(await screen.findByRole("heading", { level: 1, name: "Put a file back as it was" })).toBeTruthy();
+    await click("Restore a file or folder");
+    expect(await screen.findByRole("heading", { level: 1, name: "Restore a file or folder" })).toBeTruthy();
     await click("Write a proposal", "button");
     expect(await screen.findByText("From the guide:")).toBeTruthy();
   });
@@ -121,7 +121,7 @@ describe("a suggested section", () => {
   it("opens the section's article from How it works", async () => {
     await opened([], {}, suggest);
     await click("How it works");
-    expect(await screen.findByRole("heading", { level: 1, name: "Have a job start by itself" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Schedule a recurring job" })).toBeTruthy();
   });
 
   it("goes while the task works again", async () => {

@@ -41,4 +41,4 @@ Di default crea documenti Word, fogli Excel e presentazioni PowerPoint, mentre p
 
 - [Controllare il lavoro dell'AI](review.md)
 - [Ripristinare un file o una cartella](restore.md)
-- [La cartella di un progetto non si trova più](folder.md)
+- [Quando manca la cartella di un progetto](folder.md)

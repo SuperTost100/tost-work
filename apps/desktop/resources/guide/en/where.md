@@ -41,4 +41,4 @@ By default, the AI creates Word documents, Excel spreadsheets, and PowerPoint pr
 
 - [Check what the AI did](review.md)
 - [Restore a file or folder](restore.md)
-- [A project's folder is missing](folder.md)
+- [When a project folder is missing](folder.md)

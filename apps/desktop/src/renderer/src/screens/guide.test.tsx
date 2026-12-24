@@ -32,9 +32,9 @@ describe("the guide's page", () => {
   it("opens on its first page, and an article takes the focus to its title", async () => {
     await openGuide();
     await title("Guide");
-    fireEvent.click(row("Put a file back as it was"));
-    expect(document.activeElement).toBe(await title("Put a file back as it was"));
-    expect(row("Put a file back as it was").getAttribute("aria-current")).toBe("page");
+    fireEvent.click(row("Restore a file or folder"));
+    expect(document.activeElement).toBe(await title("Restore a file or folder"));
+    expect(row("Restore a file or folder").getAttribute("aria-current")).toBe("page");
     // The guide's name leads back to its first page.
     fireEvent.click(within(screen.getByRole("navigation", { name: "Guide" })).getByRole("button", { name: "Guide" }));
     expect(document.activeElement).toBe(await title("Guide"));
@@ -92,8 +92,8 @@ describe("the guide's page", () => {
   it("draws each of the five figures", async () => {
     await openGuide();
     for (const [article, texts] of [
-      ["Put a file back as it was", ["ferraris-proposal.docx", "Whole folder"]],
-      ["Make a skill", ["Generate skill"]],
+      ["Restore a file or folder", ["ferraris-proposal.docx", "Whole folder"]],
+      ["Create a skill", ["Generate skill"]],
       ["Your first task", ["Mark as checked"]],
     ] as const) {
       fireEvent.click(row(article));
@@ -105,19 +105,19 @@ describe("the guide's page", () => {
 
   it("follows a link to a heading, and keeps the place on a trip to another section", async () => {
     await openGuide();
-    fireEvent.click(row("Put a file back as it was"));
-    await title("Put a file back as it was");
+    fireEvent.click(row("Restore a file or folder"));
+    await title("Restore a file or folder");
     const page = document.querySelector(".gread") as HTMLElement;
     page.scrollTop = 240;
     fireEvent.scroll(page);
     fireEvent.click(screen.getByRole("button", { name: "Projects" }));
     await screen.findByRole("heading", { level: 1, name: "Projects" });
     await press("guide");
-    await title("Put a file back as it was");
+    await title("Restore a file or folder");
     expect((document.querySelector(".gread") as HTMLElement).scrollTop).toBe(240);
     // Another article starts from its top.
-    fireEvent.click(row("Make a skill"));
-    await title("Make a skill");
+    fireEvent.click(row("Create a skill"));
+    await title("Create a skill");
     expect((document.querySelector(".gread") as HTMLElement).scrollTop).toBe(0);
   });
 });
@@ -129,7 +129,7 @@ describe("the guide's search", () => {
     await within(index()).findByText(/^\d+ articles?$/);
     expect(within(index()).getAllByRole("listitem")[0]?.querySelector("mark")).not.toBeNull();
     fireEvent.keyDown(field(), { key: "Enter" });
-    await title("Put a file back as it was");
+    await title("Restore a file or folder");
     expect((field() as HTMLInputElement).value).toBe("restore");
     fireEvent.keyDown(field(), { key: "Escape" });
     expect((field() as HTMLInputElement).value).toBe("");
@@ -164,7 +164,7 @@ describe("the guide's search", () => {
 });
 
 describe("an article about a section that's hidden", () => {
-  const JOBS = "Have a job start by itself";
+  const JOBS = "Schedule a recurring job";
 
   it("says its level in the index, and turns the section on and off from its card", async () => {
     await openGuide();
@@ -223,17 +223,17 @@ describe("an article about a section that's hidden", () => {
   it("goes back to the article that opened the place, also after another one was read", async () => {
     await api.projects.create({ name: "Alpi Logistica", folder: "/Alpi Logistica" });
     await openGuide("intermediate");
-    fireEvent.click(row("Make a skill"));
-    await title("Make a skill");
+    fireEvent.click(row("Create a skill"));
+    await title("Create a skill");
     const page = within(document.querySelector(".gread") as HTMLElement);
     fireEvent.click(page.getAllByRole("button", { name: "Open Skills" })[0] as HTMLElement);
     fireEvent.click(await screen.findByRole("button", { name: "How to create a skill" }));
     fireEvent.click(row(JOBS));
     await title(JOBS);
     fireEvent.click(within(screen.getByRole("navigation", { name: "Guide" })).getByRole("button", { name: "Skills" }));
-    await screen.findByText("Guide: Make a skill");
+    await screen.findByText("Guide: Create a skill");
     fireEvent.click(screen.getByRole("button", { name: "Back to article" }));
-    await title("Make a skill");
+    await title("Create a skill");
   });
 });
 
@@ -262,9 +262,9 @@ describe("the ways into the guide", () => {
       return found;
     });
     expect(options[0]?.textContent).toBe("Restore the archive");
-    const article = options.find((o) => o.textContent === "Put a file back as it was");
+    const article = options.find((o) => o.textContent === "Restore a file or folder");
     fireEvent.mouseDown(article as HTMLElement);
-    await title("Put a file back as it was");
+    await title("Restore a file or folder");
   });
 
   it("links to the article from the empty pages of Skills and Jobs", async () => {
@@ -272,14 +272,14 @@ describe("the ways into the guide", () => {
     await openApp("intermediate");
     fireEvent.click(screen.getByRole("button", { name: "Skills" }));
     fireEvent.click(await screen.findByRole("button", { name: "How to create a skill" }));
-    await title("Make a skill");
+    await title("Create a skill");
     // Back to where the link was.
     fireEvent.click(within(screen.getByRole("navigation", { name: "Guide" })).getByRole("button", { name: "Skills" }));
     await screen.findByRole("button", { name: "How to create a skill" });
 
     fireEvent.click(screen.getByRole("button", { name: "Jobs" }));
     fireEvent.click(await screen.findByRole("button", { name: "How to create your first job" }));
-    await title("Have a job start by itself");
+    await title("Schedule a recurring job");
   });
 
   it("opens at the heading that says what can still be done, from a folder that can't go back", async () => {
@@ -300,7 +300,7 @@ describe("the ways into the guide", () => {
     await openApp();
     await act(async () => api.openFromOutside(id));
     fireEvent.click(await screen.findByRole("button", { name: "What you can do instead" }));
-    await title("Put a file back as it was");
+    await title("Restore a file or folder");
     expect(document.activeElement?.id).toBe("guide-cant");
   });
 
