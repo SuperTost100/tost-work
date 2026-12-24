@@ -33,7 +33,15 @@ Business users expect a Word file they can open, edit and send. Make one with th
    | Analisi | 1 settimana | € 2.400 |
    MD
    )"
+   officecli batch "Proposta Alpi Logistica.docx" <<'JSON'
+   [
+     {"command":"set","path":"/styles/Normal","props":{"spaceBefore":"4pt","spaceAfter":"4pt"}},
+     {"command":"set","path":"/styles/Heading2","props":{"spaceBefore":"14pt","spaceAfter":"4pt"}}
+   ]
+   JSON
    ```
+
+   The `batch` gives the text room, because a new file has no space between paragraphs. If one of its lines fails, none is applied, so name only styles that are there: leave `Heading2` out when there are no `##` headings, and when there are `###` ones, give `Heading3` 10pt before and 3pt after. Leave the whole `batch` out for a page with a layout of its own, such as an invitation or a notice.
 
    Use the quoted heredoc as shown (`<<'MD'`), so apostrophes and symbols in the text need no escaping.
 3. Set the author, which Tost Work gives you in its instructions, and a title:
@@ -42,13 +50,11 @@ Business users expect a Word file they can open, edit and send. Make one with th
    officecli set "Proposta Alpi Logistica.docx" / --prop author="Giulia Rossi" --prop lastModifiedBy="Giulia Rossi" --prop title="Proposta per Alpi Logistica"
    ```
 
-4. Give the text room, because the new file has no space between paragraphs, and set off the header row of each table. `tr[1]` is that row, and each of its cells needs its own line:
+4. Set off the header row of each table. `tr[1]` is that row, and each of its cells needs its own line:
 
    ```bash
    officecli batch "Proposta Alpi Logistica.docx" <<'JSON'
    [
-     {"command":"set","path":"/styles/Normal","props":{"spaceBefore":"4pt","spaceAfter":"4pt"}},
-     {"command":"set","path":"/styles/Heading2","props":{"spaceBefore":"14pt","spaceAfter":"4pt"}},
      {"command":"set","path":"/body/tbl[1]/tr[1]/tc[1]","props":{"bold":"true","fill":"DEEAF6"}},
      {"command":"set","path":"/body/tbl[1]/tr[1]/tc[2]","props":{"bold":"true","fill":"DEEAF6"}},
      {"command":"set","path":"/body/tbl[1]/tr[1]/tc[3]","props":{"bold":"true","fill":"DEEAF6"}}
@@ -56,7 +62,7 @@ Business users expect a Word file they can open, edit and send. Make one with th
    JSON
    ```
 
-   If one line fails, none is applied: name only styles, tables and cells that are there. When there are `###` headings, give `Heading3` 10pt before and 3pt after. Leave this step out for a page with a layout of its own, such as an invitation or a notice.
+   Here too, name only tables and cells that are there. Skip this step for a table that only arranges the page, such as the one an invitation is laid out with.
 5. An address in Markdown stays plain text, and a Markdown link loses its address. For a link that opens, leave the address out of the Markdown and add it at the end of its paragraph, all of them in one `batch`. Use the quoted heredoc here too, also for a single link, so the shell never reads the address:
 
    ```bash

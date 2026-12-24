@@ -58,6 +58,17 @@ describe("Claude Code settings a task's folder brings", () => {
     }
   });
 
+  it("skips the empty files Claude's sandbox keeps there while another task runs a command", async () => {
+    const { home, work } = await layout(["Documents/task/.claude/settings.json"]);
+    for (const file of [".claude/settings.json", ".claude/settings.local.json", ".mcp.json"])
+      await writeFile(join(work, file), "");
+    expect(await claudeFolderSettings(work, home)).toEqual([]);
+    await checkClaudeFolder(work, home);
+    // An empty file next to one with settings doesn't hide it.
+    await writeFile(join(work, ".mcp.json"), "{}");
+    expect(await claudeFolderSettings(work, home)).toEqual([join(work, ".mcp.json")]);
+  });
+
   it("finds local settings in a folder above, such as a repository's top, and MCP servers anywhere above", async () => {
     let { home, work } = await layout(["Documents/.claude/settings.local.json"]);
     expect(await claudeFolderSettings(work, home)).toEqual([join(home, "Documents", ".claude", "settings.local.json")]);
