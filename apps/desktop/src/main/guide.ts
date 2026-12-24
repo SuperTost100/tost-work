@@ -53,7 +53,7 @@ export function guideIndex(articles: string, news: string, there: Set<string>, a
       `- Keys: on this computer ${keys}. Write them that way, such as ${system === "mac" ? "⌘K" : "Ctrl+K"} for \`mod K\`.`,
       `- A line that starts with {mac}, {windows} or {linux} is only for that system. This one is {${system}}.`,
       `- A line that starts with {intermediate}, {advanced} or {expert} is only for people at that level or above. This user is at ${level(settings.level)}.`,
-      "- Figures, and links that start with app:, are for the app's own page. Leave them out.",
+      "- Figures and links are for the app's own page. Leave figures out, and write a link's words without the link.",
       off.length
         ? `- Sections this user doesn't see now: ${off.map((key) => `"${translate(language, SECTION_NAME[key])}"`).join(", ")}. If the answer needs one, say first that it turns on in ${at}.`
         : "",

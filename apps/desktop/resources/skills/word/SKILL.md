@@ -42,7 +42,32 @@ Business users expect a Word file they can open, edit and send. Make one with th
    officecli set "Proposta Alpi Logistica.docx" / --prop author="Giulia Rossi" --prop lastModifiedBy="Giulia Rossi" --prop title="Proposta per Alpi Logistica"
    ```
 
-4. Adjust what Markdown can't express with `set` on the element, for example `--prop align=center`, `--prop pageBreakBefore=true` on a heading that should start a page, or `--prop bold=true` on a run.
+4. Give the text room, because the new file has no space between paragraphs, and set off the header row of each table. `tr[1]` is that row, and each of its cells needs its own line:
+
+   ```bash
+   officecli batch "Proposta Alpi Logistica.docx" <<'JSON'
+   [
+     {"command":"set","path":"/styles/Normal","props":{"spaceBefore":"4pt","spaceAfter":"4pt"}},
+     {"command":"set","path":"/styles/Heading2","props":{"spaceBefore":"14pt","spaceAfter":"4pt"}},
+     {"command":"set","path":"/body/tbl[1]/tr[1]/tc[1]","props":{"bold":"true","fill":"DEEAF6"}},
+     {"command":"set","path":"/body/tbl[1]/tr[1]/tc[2]","props":{"bold":"true","fill":"DEEAF6"}},
+     {"command":"set","path":"/body/tbl[1]/tr[1]/tc[3]","props":{"bold":"true","fill":"DEEAF6"}}
+   ]
+   JSON
+   ```
+
+   If one line fails, none is applied: name only styles, tables and cells that are there. When there are `###` headings, give `Heading3` 10pt before and 3pt after. Leave this step out for a page with a layout of its own, such as an invitation or a notice.
+5. An address in Markdown stays plain text, and a Markdown link loses its address. For a link that opens, leave the address out of the Markdown and add it at the end of its paragraph, all of them in one `batch`. Use the quoted heredoc here too, also for a single link, so the shell never reads the address:
+
+   ```bash
+   officecli batch "Proposta Alpi Logistica.docx" <<'JSON'
+   [
+     {"command":"add","parent":"/body/p[2]","type":"hyperlink","props":{"url":"https://example.com/listino","text":" https://example.com/listino"}}
+   ]
+   JSON
+   ```
+
+6. Adjust what Markdown can't express with `set` on the element, for example `--prop align=center`, `--prop pageBreakBefore=true` on a heading that should start a page, or `--prop bold=true` on a run.
 
 ## Editing a document that already exists
 
@@ -71,6 +96,7 @@ The user's own documents carry their formatting, styles and layout. Keep all of 
 2. `officecli view <file> outline` shows the headings: check that the structure reads well.
 3. `officecli view <file> text` lets you reread the words once for mistakes.
 4. `officecli view <file> issues` lists formatting problems. Ignore "missing first-line indent": that's a convention for other languages.
+5. When the document has links, `officecli query <file> hyperlink` lists each with its address: check that none is missing or wrong.
 
 ## Things to avoid
 

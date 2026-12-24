@@ -122,7 +122,11 @@ describe("a suggested section", () => {
       ask: "Every month?",
       how: "Jobs can start it.",
     });
-    expect(suggestionWords({ ask: "Every month?", how: "It can start by itself." }, "Jobs")).toBeNull();
+    expect(suggestionWords({ ask: "Every month?", how: "It can start by itself." }, "Jobs")).toEqual({
+      ask: "Every month?",
+      how: "Jobs: It can start by itself.",
+    });
+    expect(suggestionWords({ ask: "Every month?", how: " " }, "Jobs")).toBeNull();
     expect(suggestionWords({ ask: "", how: "Jobs can start it." }, "Jobs")).toBeNull();
     expect(suggestionWords({ ask: "Every month?", how: `Jobs ${"a".repeat(200)}` }, "Jobs")).toBeNull();
   });
