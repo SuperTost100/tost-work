@@ -40,7 +40,7 @@ Sono in Documenti, nella cartella Tost Work, dentro Skills, una cartella per ogn
 
 - **Manca il file SKILL.md.** La cartella o lo .zip che hai scelto non è una skill. Se contiene più skill, scegli la cartella di una sola.
 - **È troppo grande.** Una skill può avere fino a 500 file e 50 MB.
-- **Mancano dei file.** I file nascosti e i collegamenti ad altri file non vengono importati.
+- **Mancano dei file.** I file nascosti e i collegamenti ad altri file non vengono importati. Se trascini solo il file SKILL.md, restano fuori anche gli altri file della sua cartella: se alla skill servono, trascina la cartella intera.
 - **Ne hai già una con lo stesso nome.** Restano tutte e due, e quella nuova va in una cartella con un numero.
 
 ## Continua con {#next}

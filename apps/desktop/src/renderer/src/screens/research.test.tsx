@@ -78,6 +78,18 @@ it("shows the plan to change, and starts with it as it reads on the card", async
   expect(screen.queryByRole("article", { name: "Research plan" })).toBeNull();
 });
 
+it("names the week when the plan has no five-hour limit", async () => {
+  const api = createMemoryApi({ name: "Giulia", setupDone: true });
+  vi.spyOn(api.research, "use").mockResolvedValue({ percent: 24, minutes: 10_080 });
+  const { id } = await api.tasks.start({ projectId: null, brief: "Electric vans", research: true });
+  api.emit(id, PLAN);
+  api.emit(id, { type: "done" });
+  render(<Root api={api} />);
+  await screen.findByRole("button", { name: "Start task" });
+  await act(async () => api.openFromOutside(id));
+  expect(await screen.findByText("Used so far this week: 24%")).toBeTruthy();
+});
+
 it("doesn't start without a question", async () => {
   await planned();
   await write(questions()[0] as HTMLElement, "");

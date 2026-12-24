@@ -1,7 +1,7 @@
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Task } from "../shared/model";
 import { EventLog } from "./eventLog";
 
@@ -114,6 +114,31 @@ describe("the events log of a test build", () => {
     const path = file();
     writeFileSync(path, "2026-11-06 10:00:00 started version=0.0.28-dev\n");
     expect(await new EventLog(path, false, () => at).tail(10_000)).toBe("");
+  });
+
+  it("drops the old lines of an earlier test build in a stable one", async () => {
+    const path = file();
+    writeFileSync(path, "2026-10-20 10:00:00 started\n");
+    await new EventLog(path, false, () => at).prune();
+    expect(readFileSync(path, "utf8")).toBe("");
+  });
+
+  it("keeps every line when the file can't be written again, and says so when it can't be read", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    const path = file();
+    const text = "2026-10-20 10:00:00 started\n2026-11-06 10:00:00 started\n";
+    writeFileSync(path, text);
+    mkdirSync(`${path}.tmp`);
+    await new EventLog(path, false, () => at).prune();
+    expect(readFileSync(path, "utf8")).toBe(text);
+    expect(said).toHaveBeenCalledTimes(1);
+    // A folder in its place can't be read. A file that isn't there is nothing to say.
+    await new EventLog(`${path}.tmp`, false, () => at).prune();
+    expect(said).toHaveBeenCalledTimes(2);
+    await new EventLog(`${path}.none`, false, () => at).prune();
+    expect(said).toHaveBeenCalledTimes(2);
+    expect(existsSync(`${path}.none`)).toBe(false);
+    said.mockRestore();
   });
 
   it("writes nothing in a stable build", async () => {

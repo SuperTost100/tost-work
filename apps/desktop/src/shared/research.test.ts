@@ -6,6 +6,7 @@ import {
   autoResearch,
   citedNumbers,
   citedParts,
+  comparable,
   dueAgain,
   goodSources,
   heldResearch,
@@ -217,4 +218,12 @@ test("the report's numbers are found one by one, and a number with no source sta
   expect(citedParts("[2-4].", () => true, true)).toEqual([{ n: 2 }, { text: "-" }, { n: 4 }, { text: "." }]);
   expect(citedParts("[1, 9]", (n) => n === 1, true)).toEqual([{ text: "[" }, { n: 1 }, { text: ", 9]" }]);
   expect(citedParts("No number", () => true)).toEqual([{ text: "No number" }]);
+});
+
+test("a plan's use stands next to the one at the start only for the same limit, not reset since", () => {
+  expect(comparable({ percent: 40, minutes: 300 }, { percent: 24, minutes: 300 })).toBe(true);
+  expect(comparable({ percent: 40, minutes: 300 }, { percent: 24, minutes: 10_080 })).toBe(false);
+  expect(comparable({ percent: 40, minutes: 600 }, { percent: 24, minutes: 300 })).toBe(false);
+  expect(comparable({ percent: 40 }, { percent: 24, minutes: 300 })).toBe(true);
+  expect(comparable({ percent: 3, minutes: 300 }, { percent: 24, minutes: 300 })).toBe(false);
 });

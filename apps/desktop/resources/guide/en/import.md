@@ -40,7 +40,7 @@ They're in Documents, in the Tost Work folder, inside Skills, one folder each. *
 
 - **The SKILL.md file is missing.** The folder or .zip you chose isn't a skill. If it holds several skills, choose the folder of one of them.
 - **It's too big.** A skill can have up to 500 files and 50 MB.
-- **Some files are missing.** Hidden files and links to other files aren't imported.
+- **Some files are missing.** Hidden files and links to other files aren't imported. If you drag in only the SKILL.md file, the other files in its folder stay out too, so drag the whole folder when the skill needs them.
 - **You already have one with the same name.** Both stay, and the new one goes in a folder with a number.
 
 ## Read next {#next}
