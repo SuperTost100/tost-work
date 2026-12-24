@@ -98,11 +98,12 @@ export function debugView(lines: LogLine[]): DebugView {
           id,
           name: str(l.name) ?? "",
           input: l.input,
-          reasoning: thinking.trim(),
+          // The thinking in the log is the main agent's, so a subagent's call leaves it for the main agent's next one.
+          reasoning: parentId ? "" : thinking.trim(),
           ...(parentId ? { parentId } : {}),
           notes: [],
         });
-        thinking = "";
+        if (!parentId) thinking = "";
         break;
       }
       case "tool.end": {

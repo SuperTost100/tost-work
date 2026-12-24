@@ -210,7 +210,10 @@ function startedOn({ handover, ...task }: Task, sessionId: string): Task {
   const takeovers = [...(task.takeovers ?? []), { provider, ...auth, msg: task.messages.length }];
   // How full the other AI's conversation was, and what that one had to be told again, end with it.
   const { context: _full, wordsDue: _due, ...rest } = task;
-  return { ...rest, sessionId, takeovers };
+  if (!rest.research) return { ...rest, sessionId, takeovers };
+  // What a research had used at its start was the first AI's plan.
+  const { usedAtStart: _other, ...research } = rest.research;
+  return { ...rest, sessionId, takeovers, research };
 }
 
 /**

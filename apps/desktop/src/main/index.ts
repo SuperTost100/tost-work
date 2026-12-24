@@ -59,7 +59,7 @@ import { confirmsNotifications, Notifier } from "./notify";
 import { pickAi, usableAis } from "./pickAi";
 import { WindowQuestions } from "./questions";
 import { ResultReports } from "./reportResult";
-import { ResearchDesk } from "./research";
+import { ResearchDesk, shownUse } from "./research";
 import { dataFolders, Reset } from "./reset";
 import { checkSandbox, systemFor } from "./sandbox";
 import { SkillPlaces } from "./skillPlaces";
@@ -705,8 +705,7 @@ app.whenReady().then(async () => {
     runner,
     use: async (provider) => {
       if (process.env.TOST_WORK_ENGINE === "fake") return fakeUse();
-      const window = (await funnel.rateLimits(provider)).primary;
-      return window ? { percent: window.usedPercent, resetsAt: window.resetsAt, minutes: window.windowMinutes } : null;
+      return shownUse(await funnel.rateLimits(provider));
     },
     online: () => net.isOnline(),
     log: (message, detail) => appLog("warn", message, detail),

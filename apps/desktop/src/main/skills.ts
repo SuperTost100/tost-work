@@ -217,8 +217,9 @@ export class SkillFolder {
   }
 
   /**
-   * Brings in a skill made elsewhere: a folder with a SKILL.md, or a .zip of one. It gets a folder of its own here,
-   * numbered when the name is taken, and its `name` follows that folder. Links and hidden files stay behind.
+   * Brings in a skill made elsewhere: a folder with a SKILL.md, a .zip of one, or a SKILL.md on its own, which leaves
+   * the files next to it where they are: it may sit in Downloads. It gets a folder of its own here, numbered when the
+   * name is taken, and its `name` follows that folder. Links and hidden files stay behind.
    */
   import(source: string): Promise<Skill> {
     return this.serial(() => this.importNow(source));
@@ -228,14 +229,22 @@ export class SkillFolder {
     await mkdir(this.root, { recursive: true });
     const staging = join(this.root, `.import-${randomUUID()}`);
     try {
+      const alone = basename(source) === "SKILL.md" && (await lstat(source).catch(() => null))?.isDirectory() !== true;
       if (/\.zip$/i.test(source)) await unzipSkill(source, staging);
       else {
-        const info = await lstat(join(source, "SKILL.md")).catch(() => null);
+        const info = await lstat(alone ? source : join(source, "SKILL.md")).catch(() => null);
         if (!info?.isFile()) throw new UserError("error.noSkillMdFolder");
-        await this.copyFolder(source, staging);
+        if (!alone) await this.copyFolder(source, staging);
+        else {
+          if (info.size > IMPORT_LIMITS.bytes) throw new UserError("error.skillTooBigImport");
+          await mkdir(staging);
+          await copyFile(source, join(staging, "SKILL.md"));
+        }
       }
       const { name } = parseSkill(await readFile(join(staging, "SKILL.md"), "utf8"));
-      const id = await this.freeName(skillName(name || basename(source).replace(/\.zip$/i, "")));
+      const id = await this.freeName(
+        skillName(name || basename(alone ? dirname(source) : source).replace(/\.zip$/i, "")),
+      );
       // Before its folder is there: a place a skill deleted earlier left under this name isn't the new skill's.
       await this.places?.set(id, {});
       await rename(staging, join(this.root, id));

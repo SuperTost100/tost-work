@@ -8,7 +8,7 @@ import type { PlanUse, ResearchPlan } from "../shared/research";
 import type { Engine, RunContext } from "./engine/engine";
 import { FakeEngine, PROPOSAL_SCRIPT } from "./engine/fake";
 import { TaskRunner } from "./engine/runner";
-import { planInput, ResearchDesk } from "./research";
+import { planInput, ResearchDesk, shownUse } from "./research";
 import { Store } from "./store/store";
 import { UserError } from "./userError";
 
@@ -259,6 +259,16 @@ it("reads the plan's use once a minute, and goes ahead without it", async () => 
   use.mockRejectedValueOnce(new Error("no answer"));
   expect(await desk.use(id)).toBeNull();
   expect(log).toHaveBeenCalled();
+});
+
+it("shows the five hours' window, or the week's on a plan without one", () => {
+  const primary = { usedPercent: 22, windowMinutes: 300, resetsAt: until(60) };
+  const secondary = { usedPercent: 24, windowMinutes: 10_080, resetsAt: until(6000) };
+  expect(shownUse({ provider: "claude", primary, secondary })).toMatchObject({ percent: 22, minutes: 300 });
+  expect(shownUse({ provider: "claude", secondary })).toMatchObject({ percent: 24, minutes: 10_080 });
+  // Codex can leave the length out.
+  expect(shownUse({ provider: "codex", secondary: { usedPercent: 24 } })).toMatchObject({ minutes: 10_080 });
+  expect(shownUse({ provider: "claude" })).toBeNull();
 });
 
 it("checks a plan that comes from the window", () => {

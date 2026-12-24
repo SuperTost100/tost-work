@@ -130,9 +130,11 @@ export function useSkillEdits(api: TostWorkApi | undefined, untitled: string) {
 
   // What a closed window left, before anything is kept over it.
   const [restored, setRestored] = useState(false);
+  // Skills waits for it before it opens a skill, and opens one all the same when it can't be read.
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     let alive = true;
-    void api?.skills.unsaved().then((kept) => {
+    const asked = api?.skills.unsaved().then((kept) => {
       if (!alive) return;
       if (kept) {
         const left = JSON.parse(kept) as Edits;
@@ -142,6 +144,7 @@ export function useSkillEdits(api: TostWorkApi | undefined, untitled: string) {
       }
       setRestored(true);
     });
+    void asked?.finally(() => alive && setReady(true));
     return () => {
       alive = false;
     };
@@ -198,6 +201,8 @@ export function useSkillEdits(api: TostWorkApi | undefined, untitled: string) {
   return {
     fresh: state.fresh,
     openId: state.openId,
+    /** Whether what a closed window left is back. */
+    ready,
     openNow: () => now.current.openId,
     /** The similar skill the new one could go into, as it is now, also for work that began before the last change. */
     similarNow: () => now.current.byId[NEW_SKILL]?.from?.similar ?? null,

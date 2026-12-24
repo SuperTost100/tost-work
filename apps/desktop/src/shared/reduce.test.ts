@@ -193,6 +193,13 @@ describe("applyEvent session", () => {
     expect(next).not.toHaveProperty("takeovers");
   });
 
+  it("forgets what the first AI's plan had used when a research goes on with another", () => {
+    const research = { phase: "running", usedAtStart: { percent: 24, minutes: 300 } } as unknown as Task["research"];
+    expect(applyEvent({ ...moved, research }, session, "t").research).toEqual({ phase: "running" });
+    const back = applyEvent({ ...moved, provider: "codex", research }, session, "t");
+    expect(back.research).toEqual(research);
+  });
+
   it("tells the course key from the subscription", () => {
     const next = applyEvent({ ...moved, provider: "codex", auth: "key" }, session, "t");
     expect(next.takeovers).toEqual([{ provider: "codex", auth: "key", msg: 3 }]);
