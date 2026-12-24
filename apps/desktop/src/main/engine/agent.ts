@@ -2554,9 +2554,9 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
 
   /**
    * The files the task owns once the run ends: those it owned before, those found while it ran, and every other file
-   * that's in the folder now and wasn't when the run started, less any that are gone or another task's. Without both listings only the
-   * first two count. Each comes with how it looks now, which the next run compares with, so a change the task made in
-   * this run isn't taken for the user's.
+   * that's in the folder now and wasn't when the run started, less any that are gone or another task's.
+   * Without both listings only the first two count. Each comes with how it looks now, which the next run compares with,
+   * so a change the task made in this run isn't taken for the user's.
    */
   private async ownAtEnd(live: Live, after: Map<string, Listed> | null): Promise<Owned> {
     const { before } = live;
