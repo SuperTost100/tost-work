@@ -57,8 +57,8 @@ function useUnconfinedCard(api: TostWorkApi | undefined): () => Promise<boolean>
 
 /**
  * A run about to start: on an existing task, or on a new one with what it runs on. A pick left out is the one in the
- * settings, as the main process does for a task. `stays` is for a decision on a card, which leaves a change of model
- * waiting for the user's next message.
+ * settings, as the main process does for a task. `stays` is for what leaves a change of model waiting for the user's
+ * next message: a decision on a card, and a summary of the conversation.
  */
 export type RunOn = { taskId: string; stays?: true } | { pick?: ModelPick };
 

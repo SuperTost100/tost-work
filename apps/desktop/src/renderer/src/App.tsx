@@ -1089,13 +1089,13 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
             onStop={() => void api.tasks.stop(task.id).catch(report)}
             onResume={() => void claudeGate({ taskId: task.id }, () => api.tasks.resume(task.id)).catch(report)}
             onSummarise={() =>
-              claudeGate({ taskId: task.id }, () => api.tasks.summarise(task.id)).catch((err: unknown) => {
+              claudeGate({ taskId: task.id, stays: true }, () => api.tasks.summarise(task.id)).catch((err: unknown) => {
                 report(err);
                 return null;
               })
             }
             onRetryShorter={() =>
-              void claudeGate({ taskId: task.id }, () => api.tasks.retryShorter(task.id)).catch(report)
+              void claudeGate({ taskId: task.id, stays: true }, () => api.tasks.retryShorter(task.id)).catch(report)
             }
             onNewTask={() =>
               void api.tasks.continueInNew(task.id).then((next) => {

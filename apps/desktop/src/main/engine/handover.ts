@@ -127,15 +127,23 @@ export function handoverPrompt(task: Task, followUp: string | null): string {
   ].join("\n\n");
 }
 
-/** What a new task takes from the one it carries on from, whose conversation got too long (#168). */
-export function continuation(task: Task): NonNullable<Task["continues"]> {
-  // A quick edit's files are copied into the new one's folder under the same names, so they're named from the folder.
-  const own = (text: string) => (task.projectId === null ? text.replaceAll(join(task.workdir, sep), "") : text);
+/**
+ * What a new task takes from the one it carries on from, whose conversation got too long (#168). A quick edit's files
+ * were copied into the new one's folder: `moved` says where each went, and one that couldn't come isn't named.
+ */
+export function continuation(task: Task, moved: [from: string, to: string][] | null): NonNullable<Task["continues"]> {
+  const places = new Map(moved);
+  // The longest first: a path can begin with another one.
+  const byLength = [...places].sort(([a], [b]) => b.length - a.length);
+  const now = (text: string) =>
+    byLength.reduce((out, [from, to]) => out.replaceAll(from, to), text).replaceAll(join(task.workdir, sep), "");
+  const text = record(entriesOf(task));
+  const made = madeBy(task);
   return {
     task: task.id,
     title: task.title,
-    record: own(record(entriesOf(task))),
-    made: madeBy(task).map(own),
+    record: moved ? now(text) : text,
+    made: moved ? made.flatMap((path) => places.get(path) ?? []) : made,
   };
 }
 

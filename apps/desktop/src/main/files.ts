@@ -189,6 +189,43 @@ export async function copyInto(paths: string[], folder: string): Promise<string[
   return copies;
 }
 
+/** The files a quick edit hands to the task that carries on from it: where each went, and how to take the copies back. */
+export interface Carried {
+  workdir: string;
+  moved: [from: string, to: string][];
+  undo: () => Promise<void>;
+}
+
+/**
+ * Copies what a quick edit made and was given into `workdir`, the folder of the task that carries on from it, so
+ * nothing that happens to the old folder later reaches the new task. What the task made comes first. A file that's
+ * gone, or that leads outside the old folder, stays out.
+ */
+export async function carryFiles(task: Task, workdir: string): Promise<Carried> {
+  const made = task.files.filter((f) => f.role === "made" && f.kind !== "delete").map((f) => f.path);
+  const inFolder = await Promise.all(
+    [...new Set([...made, ...task.attachments])].map((path) =>
+      taskFile(task, path).then(
+        () => path,
+        (err: unknown) => {
+          if (err instanceof UserError || (err as NodeJS.ErrnoException).code === "ENOENT") return null;
+          throw err;
+        },
+      ),
+    ),
+  );
+  const files = await filesThere(inFolder.filter((path) => path !== null));
+  const undo = () => rm(workdir, { recursive: true, force: true });
+  if (files.length) await mkdir(workdir, { recursive: true });
+  try {
+    const copies = await copyInto(files, workdir);
+    return { workdir, moved: files.map((path, i) => [path, copies[i] as string]), undo };
+  } catch (err) {
+    await undo();
+    throw err;
+  }
+}
+
 /** A file dropped or pasted into a message: where it is on disk, or the bytes of one with no place, such as a screenshot. */
 export type Dropped = { path: string } | { name: string; bytes: Uint8Array };
 

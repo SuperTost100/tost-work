@@ -47,7 +47,7 @@ import {
 import { applyEvent, resume, unreviewed } from "../../shared/reduce";
 import { goingOn, mayResearch, newResearch, type Research, researchOpen } from "../../shared/research";
 import { canSummarise, type SummaryOutcome } from "../../shared/summaries";
-import { inside } from "../files";
+import { type Carried, inside } from "../files";
 import type { Guard } from "../guard";
 import type { Copied } from "../moveQuickEdit";
 import type { Store } from "../store/store";
@@ -212,6 +212,8 @@ export class TaskRunner {
   private deciding = new Set<string>();
   /** Tasks with a restore under way, so a double click can't record two copies from one snapshot. */
   private restoring = new Set<string>();
+  /** The tasks whose next one, which carries on from them, is being made: pressed twice, it's made once. */
+  private continuing = new Map<string, Promise<Task>>();
   /** Quick edits being moved into a project, so a double click can't move one twice, and nothing starts meanwhile. */
   private moving = new Set<string>();
   /** The answer each run is writing, so far: a window opened meanwhile picks it up from here. */
@@ -293,7 +295,7 @@ export class TaskRunner {
     return this.engine.choices();
   }
 
-  create(input: NewTask): Task {
+  create(input: NewTask, from: Pick<Task, "continues"> & Partial<Pick<Task, "files">> = {}): Task {
     // A start that was on its way while the project was being removed doesn't get to add a task to it.
     if (input.projectId && this.removing.has(input.projectId)) throw new UserError("error.noProject");
     const at = this.now();
@@ -331,6 +333,7 @@ export class TaskRunner {
       error: null,
       createdAt: at,
       updatedAt: at,
+      ...from,
     };
     this.save(task);
     return task;
@@ -737,9 +740,15 @@ export class TaskRunner {
    * nothing is done for it, and counts as working meanwhile, so nothing else starts on it and Stop ends it.
    */
   async summarise(taskId: string): Promise<SummaryOutcome> {
+    return (await this.shorten(taskId)).outcome;
+  }
+
+  /** `stopped` says whether Stop came, which can be as the summary ended. */
+  private async shorten(taskId: string): Promise<{ outcome: SummaryOutcome; stopped: boolean }> {
     this.refuseHeld();
     const task = this.mustGet(taskId);
     if (this.running.has(taskId)) throw new UserError("error.anyStillWorking");
+    if (this.restoring.has(taskId)) throw new UserError("error.waitRestore");
     if (this.moving.has(taskId)) throw new UserError("error.moving");
     if (!this.engine.summarise || !canSummarise(task)) throw new UserError("error.cantSummarise");
     this.mayRun(task);
@@ -755,7 +764,7 @@ export class TaskRunner {
         this.save({ ...applyEvent(now, event, this.now()), updatedAt: now.updatedAt });
       });
       this.log("info", `Task ${taskId}: the user asked for a summary of its conversation: ${outcome}`);
-      return outcome;
+      return { outcome, stopped: controller.signal.aborted };
     } finally {
       this.running.delete(taskId);
       this.ended.delete(taskId);
@@ -765,49 +774,93 @@ export class TaskRunner {
     }
   }
 
-  /** Tries again a task whose conversation got too long: it's summarised once more, then the AI goes on. */
+  /**
+   * Tries again a task whose conversation got too long: it's summarised once more, then the AI goes on in it. A change
+   * of model waits for the user's next message, because another AI couldn't open the conversation just shortened.
+   */
   async retryShorter(taskId: string): Promise<SummaryOutcome> {
     if (!this.mustGet(taskId).contextFull) throw new UserError("error.cantSummarise");
-    const outcome = await this.summarise(taskId);
+    const { outcome, stopped } = await this.shorten(taskId);
     // The AI would stop at the same point again.
     if (outcome === "nothing") throw new UserError("error.summaryFull");
-    if (outcome === "done") this.launch(taskId, shortenedPrompt(this.mustGet(taskId)));
+    if (outcome !== "done") return outcome;
+    const task = this.mustGet(taskId);
+    if (stopped) {
+      // The conversation is short now, so there's nothing left to try again: the user's next message goes on.
+      const { contextFull: _shorter, ...rest } = task;
+      this.save(applyEvent({ ...rest, error: null }, { type: "stopped" }, this.now()));
+      return "stopped";
+    }
+    this.launch(taskId, shortenedPrompt(task), null);
     return outcome;
   }
 
   /**
    * Makes the task that carries on from this one, whose conversation got too long, saved for later: the same request,
    * for the user to change before it starts, and the files and the record of the conversation, which its first prompt
-   * carries. This one stays as it is. One made before and not started yet comes back instead of a second. `folder` is
-   * where a quick edit's new task works.
+   * carries. This one stays as it is. One made before and not started yet comes back instead of a second. `carry`
+   * copies a quick edit's files into the new task's folder.
    */
-  continueInNew(taskId: string, folder: () => string): Task {
-    const task = this.mustGet(taskId);
-    if (this.running.has(taskId)) throw new UserError("error.anyStillWorking");
-    if (this.moving.has(taskId)) throw new UserError("error.moving");
-    if (task.status === "draft") throw new UserError("error.startFirst");
+  continueInNew(taskId: string, carry: (task: Task) => Promise<Carried>): Promise<Task> {
+    const making = this.continuing.get(taskId) ?? this.makeNext(taskId, carry);
+    this.continuing.set(taskId, making);
+    return making.finally(() => this.continuing.delete(taskId));
+  }
+
+  private async makeNext(taskId: string, carry: (task: Task) => Promise<Carried>): Promise<Task> {
+    const still = () => {
+      if (this.running.has(taskId)) throw new UserError("error.anyStillWorking");
+      if (this.restoring.has(taskId)) throw new UserError("error.waitRestore");
+      if (this.moving.has(taskId)) throw new UserError("error.moving");
+      return this.mustGet(taskId);
+    };
+    const before = still();
+    if (before.status === "draft") throw new UserError("error.startFirst");
     const waiting = this.store.listAllTasks().find((t) => t.status === "draft" && t.continues?.task === taskId);
     if (waiting) return waiting;
-    const project = task.projectId ? this.projectNow(task.projectId) : null;
-    const workdir = project?.folder ?? folder();
-    const made = task.files.filter((f) => f.role === "made" && f.kind !== "delete").map((f) => f.path);
-    // A quick edit works on copies: the ones it changed or made come first, and then what it was given and left alone.
-    const attachments = [...new Set(project ? task.attachments : [...made, ...task.attachments])].slice(0, ATTACH_MAX);
-    const whole = eachMention(task.brief, (path) => mentionText(wholePath(path, slashed(task.workdir))));
-    const next = this.create({
-      projectId: task.projectId,
-      brief: placeMentions(whole, workdir),
-      workdir,
-      attachments,
-      skill: task.skill,
-      research: researchOpen(task),
-    });
-    this.closeSummaryHint(taskId);
-    return this.save({
-      ...next,
-      continues: continuation(task),
-      ...(project ? { files: made.map((path) => ({ path, kind: "update" as const, role: "used" as const })) } : {}),
-    });
+    const carried = before.projectId ? null : await carry(before);
+    try {
+      const task = still();
+      // Moved into a project while its files were copied.
+      if (task.projectId !== before.projectId) throw new UserError("error.moving");
+      return this.saveNext(task, carried);
+    } catch (err) {
+      await carried?.undo();
+      throw err;
+    }
+  }
+
+  private saveNext(old: Task, carried: Carried | null): Task {
+    const workdir = carried?.workdir ?? this.projectNow(old.projectId ?? "").folder;
+    // Each chip names its file by the whole path first, so it still leads there from the new folder.
+    const placed = (text: string) =>
+      placeMentions(
+        eachMention(text, (path) => mentionText(wholePath(path, slashed(old.workdir)))),
+        workdir,
+        carried?.moved,
+      );
+    const task = {
+      ...old,
+      messages: old.messages.map((m) => (m.from === "user" ? { ...m, text: placed(m.text) } : m)),
+    };
+    const continues = continuation(task, carried?.moved ?? null);
+    const next = this.create(
+      {
+        projectId: old.projectId,
+        brief: placed(old.brief),
+        workdir,
+        // A quick edit's are its copies, what it made first. The rest of them are in the folder, and named in the record.
+        attachments: (carried?.moved.map(([, to]) => to) ?? old.attachments).slice(0, ATTACH_MAX),
+        skill: old.skill,
+        research: researchOpen(old),
+      },
+      {
+        continues,
+        ...(carried ? {} : { files: continues.made.map((path) => ({ path, kind: "update", role: "used" })) }),
+      },
+    );
+    this.closeSummaryHint(old.id);
+    return next;
   }
 
   /** The user closed the suggestion to go on in a new task, which comes once per task. */

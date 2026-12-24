@@ -99,6 +99,22 @@ describe("what a task keeps of its conversation's length", () => {
   });
 });
 
+describe("a summary in the same instant as a step", () => {
+  const at = "2026-12-23T10:00:00.000Z";
+  const read: EngineEvent = { type: "activity", kind: "read", target: "a.pdf" };
+  it("keeps the order they came in", () => {
+    let t = applyEvent(task(), read, at);
+    t = applyEvent(t, summarised("codex"), at);
+    t = applyEvent(t, read, at);
+    // The step again, still in that instant, joins its line under the summary.
+    t = applyEvent(t, read, at);
+    expect(t.activity).toHaveLength(2);
+    const msg = t.messages.length;
+    const parts = splitAtSummaries(t.activity ?? [], t.summaries ?? [], msg, msg);
+    expect(parts.map((p) => p.lines.length)).toEqual([1, 1]);
+  });
+});
+
 describe("the suggestion of a new task", () => {
   const three = { summaries: [summary(), summary(), summary()] };
   it("comes after the third summary, once the AI has stopped, until the user closes it", () => {

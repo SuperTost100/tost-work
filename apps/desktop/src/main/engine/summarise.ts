@@ -78,8 +78,11 @@ export interface SummariseWith {
   /** The AI's program can leave out what the folder carries for it. */
   ignore: boolean;
   log: TaskLog;
-  /** Why it failed, in the user's words, when it's a reason with words of its own: no connection, a limit, a sign-in. */
-  known: (err: unknown) => Promise<string | null>;
+  /**
+   * Why it failed, in the user's words, when it's a reason with words of its own: no connection, a limit, a sign-in.
+   * `limits` and `resetAt` are what the AI's program reported of the plan's limits meanwhile.
+   */
+  known: (err: unknown, limits: Set<string>, resetAt: string | undefined) => Promise<string | null>;
 }
 
 /**
@@ -104,11 +107,18 @@ export async function summarise(
   };
   const talk = new ConversationLength(task);
   let reason: string | undefined;
+  const limits = new Set<string>();
+  let resetAt: string | undefined;
   try {
     const stream = startAgain(() => funnel.stream(request), signal);
     for await (const event of stream) {
       log.write(event);
       if (event.type === "compaction" && event.status === "failed") reason = event.reason;
+      if (event.type === "limit") {
+        limits.add(event.detail.trim());
+        if (event.resetAt) resetAt = event.resetAt;
+        else if (event.retryAfterMs !== undefined) resetAt = new Date(Date.now() + event.retryAfterMs).toISOString();
+      }
       for (const heard of talk.heard(event)) tell(heard);
     }
     await stream.result;
@@ -119,7 +129,7 @@ export async function summarise(
     if (signal.aborted) return "stopped";
     if (contextFull(err)) throw new UserError("error.summaryFull");
     if (reason === NOTHING_REASON || (err instanceof Error && NOTHING.test(err.message))) return "nothing";
-    const said = await known(err);
+    const said = await known(err, limits, resetAt);
     if (said !== null) throw new Error(said);
     throw new UserError("error.summaryFailed");
   }

@@ -80,6 +80,13 @@ export function withContext(task: Task, { used, window, model }: Extract<EngineE
   return { ...task, context: { used, model, ...(known ? { window: known } : {}) } };
 }
 
+/**
+ * `at`, or the instant after `than` when it isn't later: a step and a summary can come in the same millisecond, and
+ * their times are what tells which came first.
+ */
+export const laterThan = (at: string, than: string | undefined): string =>
+  !than || at > than ? at : new Date(Date.parse(than) + 1).toISOString();
+
 /** The task after its AI shortened the conversation. */
 export function withSummary(
   task: Task,
@@ -89,7 +96,12 @@ export function withSummary(
   const window = task.context?.model === task.model ? task.context.window : undefined;
   const summaries = [
     ...(task.summaries ?? []),
-    { ...summary, at, msg: task.messages.length, ...(window ? { window } : {}) },
+    {
+      ...summary,
+      at: laterThan(at, task.activity?.at(-1)?.at),
+      msg: task.messages.length,
+      ...(window ? { window } : {}),
+    },
   ];
   if (summary.provider !== "claude") return { ...task, summaries };
   // Claude Code folds the user's messages into the summary, and doesn't say how long the whole conversation is now.

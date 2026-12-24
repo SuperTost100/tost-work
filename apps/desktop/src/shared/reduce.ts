@@ -2,7 +2,7 @@ import { askedAboutApp, guideRead } from "./guideAi";
 import { type EngineEvent, MAX_ACTIVITY, MAX_LINE_IDS, type Task } from "./model";
 import { aiOf } from "./modelChoice";
 import { applyResearch, endedResearch, heldResearch } from "./research";
-import { summarisedSince, withContext, withSummary } from "./summaries";
+import { laterThan, summarisedSince, withContext, withSummary } from "./summaries";
 
 /** Applies one engine event to a task. Pure, so the main process and the tests share it. */
 export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
@@ -77,7 +77,7 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
       const line = {
         kind: event.kind,
         ...(event.target ? { target: event.target } : {}),
-        at,
+        at: laterThan(at, task.summaries?.at(-1)?.at),
         msg,
         ...(event.id ? { ids: [event.id] } : {}),
       };

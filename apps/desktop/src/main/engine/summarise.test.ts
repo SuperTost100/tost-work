@@ -232,6 +232,18 @@ describe("a summary the user asks for", () => {
     expect(String(await failure(coded("cli-failed"), false))).toMatch(/internet/i);
   });
 
+  it("says the plan is at its limit, and when it resets, from what the program reported", async () => {
+    const limit: FunnelEvent = {
+      type: "limit",
+      kind: "quota",
+      detail: "Five hours used up",
+      resetAt: "2026-12-23T18:40:00.000Z",
+    };
+    const failed = setup([limit], coded("429", "Request rejected")).summarise(idle);
+    await expect(failed).rejects.toThrow(/limit/i);
+    await expect(failed).rejects.not.toEqual(new UserError("error.summaryFailed"));
+  });
+
   it("stops when asked, and starts nothing when it was stopped before", async () => {
     const { summarise, inputs } = setup([done]);
     expect((await summarise(idle, AbortSignal.abort())).outcome).toBe("stopped");

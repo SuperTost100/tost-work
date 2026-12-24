@@ -31,7 +31,7 @@ Quando un'attività non riesce diventa **non riuscita**, e in fondo alla convers
 
 Di solito Tost Work va avanti anche in un'attività lunga, perché l'AI [riassume la conversazione](window.md#summary) quando serve. Si ferma se nemmeno così ci sta, e succede soprattutto con un solo file molto grande. Quello che ha fatto finora è salvo, e trovi due pulsanti:
 
-- **Continua in una nuova attività** ne apre una con la tua richiesta nella casella. L'AI riceve anche i messaggi che vi siete scritti e l'elenco dei file fatti finora, e l'attività vecchia resta com'è. Puoi cambiare la richiesta, e poi premi **Avvia**.
+- **Continua in una nuova attività** ne apre una con la tua richiesta nella casella. L'AI riceve anche i messaggi che vi siete scritti e l'elenco dei file fatti finora, e l'attività vecchia resta com'è. Se vi siete scritti molto, riceve la tua prima richiesta e i messaggi più recenti, quindi aggiungi alla richiesta quello che conta ancora dei messaggi in mezzo. Poi premi **Avvia**.
 - **Riprova qui** riassume di nuovo la conversazione e continua nella stessa attività.
 
 Se il problema è un file, conviene dividerlo, oppure chiedere all'AI di leggerne una parte alla volta.

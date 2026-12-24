@@ -1795,8 +1795,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       ...(key ? { apiKey: key.key } : {}),
       ignore,
       log: this.taskLog(task.id, [key?.key]),
-      known: async (err) => {
-        const { error } = await this.failure(err, provider, onAccount, new Set(), undefined, ONCE_WORDS);
+      known: async (err, limits, resetAt) => {
+        const { error } = await this.failure(err, provider, onAccount, limits, resetAt, ONCE_WORDS);
         // Any other failure keeps the CLI's own words there, in English.
         return error === (err instanceof Error ? err.message : String(err)) ? null : error;
       },
