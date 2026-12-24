@@ -32,7 +32,7 @@ export const LINES = {
     "Quale documento prepariamo?",
     "Su quale file vuoi lavorare?",
     "Di cosa hai bisogno?",
-    "Cosa sbrighiamo per prima cosa?",
+    "Cosa sbrighiamo subito?",
     "Che documento c'è da preparare?",
     "Cosa vuoi sistemare adesso?",
     "Quale file apriamo?",
