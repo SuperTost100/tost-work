@@ -808,7 +808,7 @@ export function Skills({
         </span>
         <span className="grow" />
         {/* With no skills of their own yet, the page's own button makes the first one. */}
-        {(mine.length > 0 || fresh) && (
+        {edits.ready && (mine.length > 0 || fresh) && (
           <button type="button" className="btn" style={{ height: 30 }} onClick={() => create()}>
             <Icon name="add" />
             {t("skills.new")}

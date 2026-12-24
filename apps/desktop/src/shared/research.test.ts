@@ -223,5 +223,7 @@ test("the report's numbers are found one by one, and a number with no source sta
 test("a plan's use stands next to the one at the start only for the same limit, not reset since", () => {
   expect(comparable({ percent: 40, minutes: 300 }, { percent: 24, minutes: 300 })).toBe(true);
   expect(comparable({ percent: 40, minutes: 300 }, { percent: 24, minutes: 10_080 })).toBe(false);
+  expect(comparable({ percent: 40, minutes: 600 }, { percent: 24, minutes: 300 })).toBe(false);
+  expect(comparable({ percent: 40 }, { percent: 24, minutes: 300 })).toBe(true);
   expect(comparable({ percent: 3, minutes: 300 }, { percent: 24, minutes: 300 })).toBe(false);
 });

@@ -178,6 +178,30 @@ describe("skills", () => {
     expect(((await screen.findByLabelText("Skill name")) as HTMLInputElement).value).toBe("Reminders");
   });
 
+  it("starts no new skill over the one coming back, also after a skill was dropped on the page", async () => {
+    const api = createMemoryApi({ name: "Giulia", setupDone: true });
+    const view = render(<Root api={api} />);
+    await click("Skills");
+    await click("Write it yourself");
+    fireEvent.change(field("Skill name"), { target: { value: "Reminders" } });
+    await waitFor(async () => expect(await api.skills.unsaved()).toContain("Reminders"));
+    view.unmount();
+    const left = await api.skills.unsaved();
+    let release = (_: string | null) => {};
+    vi.spyOn(api.skills, "unsaved").mockReturnValue(new Promise((resolve) => (release = resolve)));
+    const { container } = render(<Root api={api} />);
+    await click("Skills");
+    const files = [new File(["x"], "minutes.zip")];
+    await act(async () => {
+      fireEvent.drop(container.querySelector(".main") as HTMLElement, { dataTransfer: { types: ["Files"], files } });
+    });
+    await waitFor(async () => expect(await own(api)).toEqual(["minutes"]));
+    expect(screen.queryByRole("button", { name: /^New skill/ })).toBeNull();
+    await act(async () => release(left));
+    await click(/^Reminders/);
+    expect(field("Skill name").value).toBe("Reminders");
+  });
+
   it("brings a saved skill's unsaved changes back in a window opened again", async () => {
     const api = createMemoryApi({ name: "Giulia", setupDone: true });
     await api.skills.create("Brand voice");

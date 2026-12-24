@@ -117,9 +117,9 @@ export interface PlanUse {
 /** Whether a plan's use is of its week. */
 export const ofWeek = (use: PlanUse | null | undefined): boolean => (use?.minutes ?? 0) > 24 * 60;
 
-/** Whether two uses of a plan can stand side by side: of the same limit, and not reset in between. */
+/** Whether two uses of a plan can stand side by side: of the same limit, and not reset in between. No length means five hours. */
 export const comparable = (use: PlanUse, before: PlanUse): boolean =>
-  ofWeek(use) === ofWeek(before) && use.percent >= before.percent;
+  (use.minutes ?? 300) === (before.minutes ?? 300) && use.percent >= before.percent;
 
 /**
  * What the user can do with a research from its cards: give it up, go on with it, have the report from what's there,
