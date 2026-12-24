@@ -1,6 +1,6 @@
 # Change one file with a quick edit
 
-A quick edit is for when you have a single file to fix, such as a letter full of typos, and it isn't worth making a project. The AI works on a copy, so the original stays as it is.
+A quick edit is for when you have a single file to fix, such as a letter full of typos, and it isn't worth making a project. The AI works on a copy, so the original stays as it is, unless you choose to replace it when you save.
 
 1. **Choose the file**
 
@@ -43,7 +43,7 @@ A quick edit is for when you have a single file to fix, such as a letter full of
 ## What it doesn't do {#limits}
 
 - **It doesn't change AI halfway.** You choose the model before you start. To change it later, move the edit to a project.
-- **It doesn't restore a whole folder.** You can put a single file back as it was, and the original was never touched.
+- **It doesn't restore a whole folder.** You can put a single file back as it was, and the AI has only worked on a copy of your original.
 - **No project isn't among the choices.** The **Quick edit** section is off: you turn it on in Settings, under **Level and sections**.
 - **Move to a project can't be pressed.** Wait for the task to stop.
 

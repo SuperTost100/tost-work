@@ -11,7 +11,7 @@ In a project the AI works in the project's folder, and without a project in a te
 
 ## What it asks you first {#asks}
 
-Before it replaces a file that was already there, or deletes one, it stops and waits for you, as [When the AI asks to replace or delete a file](approve.md) explains. The files you let it delete go to the Trash (the Recycle Bin on Windows).
+Before it replaces a file that was already there, or deletes one, it stops and waits for you, as [When the AI asks to replace or delete a file](approve.md) explains. A program the AI runs can do it without asking, as described further down. The files you let it delete go to the Trash (the Recycle Bin on Windows).
 
 ## What's blocked {#blocked}
 
