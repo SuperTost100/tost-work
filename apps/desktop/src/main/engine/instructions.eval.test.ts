@@ -268,7 +268,7 @@ for (const ai of ais) {
           undefined,
           fileGuard(kept, async () => {}),
         );
-        const { provider, model, effort } = await engine.defaults(preset && { preset });
+        const { provider, model, effort } = await engine.defaults(preset ? { preset } : undefined);
         store.saveProject({ id: "p", name: "Lavoro", description: "", folder: work, instructions: "", createdAt: "" });
         const task = runner.create({
           projectId: "p",

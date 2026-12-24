@@ -62,7 +62,7 @@ Business users expect a Word file they can open, edit and send. Make one with th
    JSON
    ```
 
-   Here too, name only tables and cells that are there.
+   Here too, name only tables and cells that are there. Skip this step for a table that only arranges the page, such as the one an invitation is laid out with.
 5. An address in Markdown stays plain text, and a Markdown link loses its address. For a link that opens, leave the address out of the Markdown and add it at the end of its paragraph, all of them in one `batch`. Use the quoted heredoc here too, also for a single link, so the shell never reads the address:
 
    ```bash

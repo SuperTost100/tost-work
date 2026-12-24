@@ -213,7 +213,7 @@ Per il PDF di un file che l'utente ti ha dato, chiama \`make_pdf\` direttamente 
    JSON
    \`\`\`
 
-   Anche qui, nomina solo tabelle e celle che ci sono.
+   Anche qui, nomina solo tabelle e celle che ci sono. Salta questo passaggio per una tabella che serve solo a disporre la pagina, come quella su cui è impaginato un invito.
 5. Un indirizzo scritto in Markdown resta testo semplice, e un link in Markdown perde l'indirizzo. Per un link che si apre, lascia l'indirizzo fuori dal Markdown e aggiungilo alla fine del suo paragrafo, tutti in un solo \`batch\`. Usa anche qui l'heredoc tra apici, pure per un link solo, così la shell non interpreta mai l'indirizzo:
 
    \`\`\`bash
