@@ -15,14 +15,14 @@ beforeEach(() => {
 const openApp = async (level: "beginner" | "intermediate" = "beginner", language: "en" | "it" = "en") => {
   await api.settings.update({ setupDone: true, welcomed: __APP_VERSION__, level, language });
   render(<Root api={api} />);
-  await screen.findByRole("textbox", { name: language === "it" ? "Cosa c'è da fare?" : "What should get done?" });
+  await screen.findByRole("textbox", { name: language === "it" ? "Descrivi cosa ti serve" : "Describe what you need" });
 };
 const press = (action: Parameters<MemoryApi["pressMenu"]>[0]) => act(async () => api.pressMenu(action));
 const openGuide = async (level?: "beginner" | "intermediate", language?: "en" | "it") => {
   await openApp(level, language);
   await press("guide");
 };
-const index = () => screen.getByRole("navigation", { name: "Articles of the guide" });
+const index = () => screen.getByRole("navigation", { name: "Guide articles" });
 const row = (name: string | RegExp) => within(index()).getByRole("button", { name });
 const field = () => screen.getByRole("searchbox", { name: "Search the guide" });
 const title = (name: string) => screen.findByRole("heading", { level: 1, name });
@@ -45,7 +45,7 @@ describe("the guide's page", () => {
     await press("new-project");
     expect(await screen.findByRole("dialog")).toBeTruthy();
     await press("guide");
-    expect(screen.queryByRole("navigation", { name: "Articles of the guide" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Guide articles" })).toBeNull();
   });
 
   it("is in Italian for an Italian user", async () => {
@@ -92,8 +92,8 @@ describe("the guide's page", () => {
   it("draws each of the five figures", async () => {
     await openGuide();
     for (const [article, texts] of [
-      ["Put a file back as it was", ["ferraris-proposal.docx", "The whole folder"]],
-      ["Make a skill", ["Write the skill"]],
+      ["Put a file back as it was", ["ferraris-proposal.docx", "Whole folder"]],
+      ["Make a skill", ["Generate skill"]],
       ["Your first task", ["Mark as checked"]],
     ] as const) {
       fireEvent.click(row(article));
@@ -139,7 +139,7 @@ describe("the guide's search", () => {
   it("with nothing found, asks the AI in a new task without a project, and gives the draft back after", async () => {
     await api.projects.create({ name: "Alpi Logistica", folder: "/Alpi Logistica" });
     await openApp();
-    const box = () => screen.getByRole("textbox", { name: "What should get done?" });
+    const box = () => screen.getByRole("textbox", { name: "Describe what you need" });
     await write(box(), "A draft of mine");
     await press("guide");
     fireEvent.change(field(), { target: { value: "how do I print" } });
@@ -171,24 +171,24 @@ describe("an article about a section that's hidden", () => {
     fireEvent.click(row(`${JOBS} intermediate`));
     await title(JOBS);
     const page = within(document.querySelector(".gread") as HTMLElement);
-    expect(page.getByText("The Jobs section shows from Intermediate up.")).toBeTruthy();
+    expect(page.getByText("Jobs is shown from Intermediate up.")).toBeTruthy();
     for (const b of page.getAllByRole<HTMLButtonElement>("button", { name: "Open Jobs" }))
       expect(b.disabled).toBe(true);
 
     fireEvent.click(page.getByRole("button", { name: "Turn on Jobs" }));
-    await page.findByText("The Jobs section is now in the sidebar.");
+    await page.findByText("Jobs is now in the sidebar.");
     expect((await api.settings.get()).sections).toEqual({ jobs: true });
     expect(row(JOBS)).toBeTruthy();
     expect(document.activeElement).toBe(page.getAllByRole("button", { name: "Open Jobs" })[0]);
 
     fireEvent.click(page.getByRole("button", { name: "Turn it off again" }));
-    await page.findByText("The Jobs section shows from Intermediate up.");
+    await page.findByText("Jobs is shown from Intermediate up.");
     expect((await api.settings.get()).sections).toEqual({});
     expect(document.activeElement).toBe(page.getByRole("button", { name: "Turn on Jobs" }));
 
     fireEvent.click(page.getByRole("button", { name: "Open Level and sections" }));
     await screen.findByRole("heading", { level: 1, name: "Level and sections" });
-    fireEvent.click(screen.getByRole("button", { name: "Back to the article" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to article" }));
     await title(JOBS);
   });
 
@@ -203,7 +203,7 @@ describe("an article about a section that's hidden", () => {
     fireEvent.click(await screen.findByRole("switch", { name: "Jobs" }));
     await waitFor(async () => expect((await api.settings.get()).sections).toEqual({ jobs: false }));
     await press("guide");
-    await screen.findByText("The Jobs section is off.");
+    await screen.findByText("Jobs is turned off.");
     expect(row(`${JOBS} off`)).toBeTruthy();
   });
 
@@ -215,7 +215,7 @@ describe("an article about a section that's hidden", () => {
     fireEvent.click(page.getAllByRole("button", { name: "Open Jobs" })[0] as HTMLElement);
     await screen.findByRole("heading", { level: 1, name: "Jobs" });
     expect(screen.getByText(`Guide: ${JOBS}`)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Back to the article" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to article" }));
     await title(JOBS);
     expect(screen.queryByText(`Guide: ${JOBS}`)).toBeNull();
   });
@@ -227,12 +227,12 @@ describe("an article about a section that's hidden", () => {
     await title("Make a skill");
     const page = within(document.querySelector(".gread") as HTMLElement);
     fireEvent.click(page.getAllByRole("button", { name: "Open Skills" })[0] as HTMLElement);
-    fireEvent.click(await screen.findByRole("button", { name: "How to make a skill" }));
+    fireEvent.click(await screen.findByRole("button", { name: "How to create a skill" }));
     fireEvent.click(row(JOBS));
     await title(JOBS);
     fireEvent.click(within(screen.getByRole("navigation", { name: "Guide" })).getByRole("button", { name: "Skills" }));
     await screen.findByText("Guide: Make a skill");
-    fireEvent.click(screen.getByRole("button", { name: "Back to the article" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to article" }));
     await title("Make a skill");
   });
 });
@@ -254,7 +254,7 @@ describe("the ways into the guide", () => {
   it("lists articles in the sidebar's search, under tasks and projects", async () => {
     await api.projects.create({ name: "Restore the archive", folder: "/Archive" });
     await openApp();
-    const search = screen.getByRole("combobox", { name: "Search tasks, projects and the guide" });
+    const search = screen.getByRole("combobox", { name: "Search tasks, projects, and the guide" });
     await act(async () => write(search, "restore"));
     const options = await waitFor(() => {
       const found = screen.getAllByRole("option");
@@ -271,14 +271,14 @@ describe("the ways into the guide", () => {
     await api.projects.create({ name: "Alpi Logistica", folder: "/Alpi Logistica" });
     await openApp("intermediate");
     fireEvent.click(screen.getByRole("button", { name: "Skills" }));
-    fireEvent.click(await screen.findByRole("button", { name: "How to make a skill" }));
+    fireEvent.click(await screen.findByRole("button", { name: "How to create a skill" }));
     await title("Make a skill");
     // Back to where the link was.
     fireEvent.click(within(screen.getByRole("navigation", { name: "Guide" })).getByRole("button", { name: "Skills" }));
-    await screen.findByRole("button", { name: "How to make a skill" });
+    await screen.findByRole("button", { name: "How to create a skill" });
 
     fireEvent.click(screen.getByRole("button", { name: "Jobs" }));
-    fireEvent.click(await screen.findByRole("button", { name: "How to make your first job" }));
+    fireEvent.click(await screen.findByRole("button", { name: "How to create your first job" }));
     await title("Have a job start by itself");
   });
 
@@ -299,7 +299,7 @@ describe("the ways into the guide", () => {
     const { id } = await api.tasks.start({ projectId: project.id, brief: "Update the prices", attachments: [] });
     await openApp();
     await act(async () => api.openFromOutside(id));
-    fireEvent.click(await screen.findByRole("button", { name: "What you can still do" }));
+    fireEvent.click(await screen.findByRole("button", { name: "What you can do instead" }));
     await title("Put a file back as it was");
     expect(document.activeElement?.id).toBe("guide-cant");
   });

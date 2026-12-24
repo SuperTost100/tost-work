@@ -70,7 +70,7 @@ describe("the project menu: rename", () => {
   it("renames a project in place on its card, from the … button", async () => {
     const { api } = await setup();
     api.pickInProjectMenu("rename");
-    await click("More for Alpi");
+    await click("Options for Alpi");
     const field = screen.getByRole("textbox", { name: "Rename" });
     fireEvent.change(field, { target: { value: "Alpi Logistica" } });
     await act(async () => {
@@ -96,7 +96,7 @@ describe("the project menu: rename", () => {
   it("renames from the project page's header", async () => {
     const { api } = await setup("project");
     api.pickInProjectMenu("rename");
-    await click("More for Alpi");
+    await click("Options for Alpi");
     const field = screen.getByRole("textbox", { name: "Rename" });
     fireEvent.change(field, { target: { value: "Alpi Logistica" } });
     await act(async () => {
@@ -111,7 +111,7 @@ describe("the project menu: description", () => {
   it("writes a description in place on the card, and clears it", async () => {
     const { api } = await setup();
     api.pickInProjectMenu("describe");
-    await click("More for Alpi");
+    await click("Options for Alpi");
     const field = screen.getByRole("textbox", { name: "Description" });
     fireEvent.change(field, { target: { value: "Quotes for the Alpine clients" } });
     await act(async () => {
@@ -120,7 +120,7 @@ describe("the project menu: description", () => {
     expect(await screen.findByText("Quotes for the Alpine clients")).toBeTruthy();
     expect((await api.projects.list())[0]?.description).toBe("Quotes for the Alpine clients");
 
-    await click("More for Alpi");
+    await click("Options for Alpi");
     fireEvent.change(screen.getByRole("textbox", { name: "Description" }), { target: { value: "  " } });
     await act(async () => {
       fireEvent.keyDown(screen.getByRole("textbox", { name: "Description" }), { key: "Enter" });
@@ -132,7 +132,7 @@ describe("the project menu: description", () => {
   it("edits the description from the project page", async () => {
     const { api } = await setup("project");
     api.pickInProjectMenu("describe");
-    await click("More for Alpi");
+    await click("Options for Alpi");
     const field = screen.getByRole("textbox", { name: "Description" });
     fireEvent.change(field, { target: { value: "Alpine quotes" } });
     fireEvent.blur(field);
@@ -150,7 +150,7 @@ describe("the project cards", () => {
     await api.tasks.start({ projectId: project.id, brief: "Write the letter", attachments: [] });
     render(<App userName="Giulia" api={api} settings={settings} />);
     await click("Projects");
-    await screen.findByText(/^Last result: Proposta\.docx, /);
+    await screen.findByText(/^Latest file: Proposta\.docx, /);
     const card = document.querySelector(".pcard") as HTMLElement;
     expect(within(card).getByText("needs you")).toBeTruthy();
     expect(within(card).getByText("2 tasks")).toBeTruthy();
@@ -164,7 +164,7 @@ describe("the project menu: instructions", () => {
   it("edits the instructions from the menu and saves them as Markdown", async () => {
     const { api } = await setup();
     api.pickInProjectMenu("instructions");
-    await click("More for Alpi");
+    await click("Options for Alpi");
     expect(await screen.findByRole("dialog", { name: "Instructions for Alpi" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
     await typeInstructions("<ul><li><p>Write in <strong>Italian</strong>.</p></li></ul>");
@@ -230,7 +230,7 @@ describe("the project menu: show the folder", () => {
       shown.push(id);
     };
     api.pickInProjectMenu("reveal");
-    await click("More for Alpi");
+    await click("Options for Alpi");
     expect(shown).toEqual([project.id]);
   });
 });
@@ -249,10 +249,10 @@ describe("the project menu: remove", () => {
   it("keeps everything when the user doesn't confirm", async () => {
     const { api, project } = await withWork();
     api.pickInProjectMenu("remove");
-    await click("More for Alpi");
+    await click("Options for Alpi");
     const card = await screen.findByRole("alertdialog");
     expect(within(card).getByText('Remove "Alpi" from Tost Work?')).toBeTruthy();
-    expect(within(card).getByText(/The folder and its files stay where they are\./)).toBeTruthy();
+    expect(within(card).getByText(/The folder and all its files stay on your computer\./)).toBeTruthy();
     expect(within(card).getByRole("button", { name: "Remove" }).classList.contains("danger")).toBe(true);
     await answer("Cancel");
     expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -282,7 +282,7 @@ describe("the project menu: remove", () => {
   it("goes Home when the open project is removed", async () => {
     const { api } = await setup("project");
     api.pickInProjectMenu("remove");
-    await click("More for Alpi");
+    await click("Options for Alpi");
     await answer("Remove");
     expect(await screen.findByRole("button", { name: "Start task" })).toBeTruthy();
     expect(await api.projects.list()).toEqual([]);

@@ -32,7 +32,7 @@ const type = async (text: string, inDialog = true) => {
   const field = await waitFor(
     () => {
       const found = screen
-        .getAllByRole("combobox", { name: "Search tasks, projects and the guide" })
+        .getAllByRole("combobox", { name: "Search tasks, projects, and the guide" })
         .find((f) => f.closest(inDialog ? ".search-dlg" : "aside.side"));
       if (!found) throw new Error(`No search field in the ${inDialog ? "dialog" : "sidebar"} yet`);
       return found;
@@ -126,7 +126,7 @@ describe("search", () => {
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Search" }));
     });
-    expect(screen.getByRole("combobox", { name: "Search tasks, projects and the guide" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Search tasks, projects, and the guide" })).toBeTruthy();
   });
 
   it("opens and closes with Ctrl+K, finds projects, and says when nothing matches", async () => {
@@ -138,7 +138,7 @@ describe("search", () => {
     // The projects may still be loading when the app is already on screen.
     await expectOptions((shown) => expect(shown).toEqual([expect.stringContaining("Agriturismo La Collina")]));
     await type("zzz");
-    expect(await screen.findByText("Nothing matches “zzz”.")).toBeTruthy();
+    expect(await screen.findByText('No results for "zzz".')).toBeTruthy();
     await key(window.document.body, { key: "k", ctrlKey: true });
     expect(document.querySelector(".search-dlg")).toBeNull();
   });
@@ -157,13 +157,13 @@ describe("search", () => {
     expect(options()).toEqual([expect.stringContaining("Rossi")]);
     await type("bianchi");
     expect(options()).toEqual([]);
-    expect(screen.queryByText(/Nothing matches/)).toBeNull();
+    expect(screen.queryByText(/No results for/)).toBeNull();
     await key(document.body, { key: "k", ctrlKey: true });
     await key(document.body, { key: "k", ctrlKey: true });
     expect((document.querySelector(".search-dlg input") as HTMLInputElement).value).toBe("");
     await expectOptions((shown) => expect(shown).toHaveLength(2));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
     });
     expect(document.querySelector(".search-dlg")).toBeNull();
   });
@@ -174,7 +174,7 @@ describe("search", () => {
     await openApp(api);
     await key(document.body, { key: "k", ctrlKey: true });
     await type("rossi");
-    expect(screen.getByRole("alert").textContent).toBe("The search didn't work. Try again.");
-    expect(screen.queryByText(/Nothing matches/)).toBeNull();
+    expect(screen.getByRole("alert").textContent).toBe("Search failed. Try again.");
+    expect(screen.queryByText(/No results for/)).toBeNull();
   });
 });

@@ -29,15 +29,15 @@ const started = async (settings: Partial<Settings> = {}) => {
 };
 const toClaude = async () => {
   await click(row());
-  await click(screen.findByRole("menuitem", { name: "Choose the model…" }));
+  await click(screen.findByRole("menuitem", { name: "Choose model…" }));
   await click(choice("Claude Sonnet 5.5"));
   // The full list stays open for the reasoning level.
   await act(async () => {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
   });
-  await waitFor(async () => expect((await row()).textContent).toContain("from your next message"));
+  await waitFor(async () => expect((await row()).textContent).toContain("applies from your next message"));
 };
-const LINE = /^From here (Claude|ChatGPT) answers, with the conversation so far and the files in the folder\.$/;
+const LINE = /^(Claude|ChatGPT) now handles this task, with the conversation so far and the files in the folder\.$/;
 
 describe("changing the model of a started task", () => {
   it("counts from the next message, and the conversation says where the other AI took over", async () => {
@@ -69,8 +69,8 @@ describe("changing the model of a started task", () => {
     await waitFor(() => expect(screen.getAllByText(LINE)).toHaveLength(2));
     const seen = [...document.querySelectorAll(".col > :is(.msg.mine, .turn-note)")].map((el) => el.textContent ?? "");
     const at = (text: string) => seen.findIndex((x) => x.includes(text));
-    expect(at("From here Claude")).toBe(at("Shorter") + 1);
-    expect(at("From here ChatGPT")).toBe(at("Add a table") + 1);
+    expect(at("Claude now handles")).toBe(at("Shorter") + 1);
+    expect(at("ChatGPT now handles")).toBe(at("Add a table") + 1);
     // It stands above the folded steps, so it's read without opening them.
     const last = [...document.querySelectorAll(".turn-note")].at(-1);
     expect(last?.nextElementSibling?.className).toContain("worked");

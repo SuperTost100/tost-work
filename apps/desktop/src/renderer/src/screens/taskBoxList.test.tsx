@@ -101,8 +101,8 @@ describe("the list in the task box", () => {
   it("says when nothing matches, closes at the next space, and Enter there sends nothing", async () => {
     const { start } = await setup();
     await type("chiedi a @zz");
-    expect(list()?.textContent).toContain('No file with "zz" in the folder of Ferraris.');
-    expect(screen.getAllByRole("status").some((s) => s.textContent?.includes('No file with "zz"'))).toBe(true);
+    expect(list()?.textContent).toContain('No file matches "zz" in Ferraris.');
+    expect(screen.getAllByRole("status").some((s) => s.textContent?.includes('No file matches "zz"'))).toBe(true);
     await press("Enter");
     expect(list()).toBeNull();
     expect(start).not.toHaveBeenCalled();
@@ -156,9 +156,9 @@ describe("the list in the task box", () => {
     expect(open).toHaveBeenCalledWith(expect.any(String), `${FOLDER}/note.md`);
     // It counts as one of the task's own files from then on.
     fireEvent.click(await screen.findByRole("button", { name: /We do/ }));
-    await waitFor(() => expect(document.querySelector(".composer [aria-label='Say what to do next']")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector(".composer [aria-label='Ask for a follow-up']")).toBeTruthy());
     await type("@");
-    const own = await screen.findByRole("group", { name: "Of this task" });
+    const own = await screen.findByRole("group", { name: "In this task" });
     expect(
       within(own)
         .getAllByRole("option")
@@ -187,7 +187,7 @@ describe("the list in the task box", () => {
       return all;
     });
     fireEvent.click(await screen.findByRole("button", { name: /We do/ }));
-    await waitFor(() => expect(document.querySelector(".composer [aria-label='Say what to do next']")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector(".composer [aria-label='Ask for a follow-up']")).toBeTruthy());
     await type("/prop");
     await press("Enter");
     const chip = await waitFor(() => {
@@ -216,7 +216,7 @@ describe("the list in the task box", () => {
     const { api } = await setup(false);
     const inFolder = vi.spyOn(api.files, "inFolder");
     await type("@");
-    expect(rows()).toEqual(["Attach files…", "Choose the project…"]);
+    expect(rows()).toEqual(["Attach files…", "Choose project…"]);
     expect(inFolder).not.toHaveBeenCalled();
   });
 
@@ -229,7 +229,7 @@ describe("the list in the task box", () => {
       }),
     );
     await type("@nota s");
-    expect(list()?.textContent).toContain("Reading the folder…");
+    expect(list()?.textContent).toContain("Loading folder…");
     await act(async () => answer());
     expect(rows()).toEqual(["nota spese.xlsx"]);
   });
@@ -243,7 +243,7 @@ describe("the list in the task box", () => {
       }),
     );
     await type("chiedi a @zz domani");
-    expect(list()?.textContent).toContain("Reading the folder…");
+    expect(list()?.textContent).toContain("Loading folder…");
     await act(async () => answer());
     expect(list()).toBeNull();
     await press("Enter");
@@ -261,11 +261,11 @@ describe("the list in the task box", () => {
         await press("Enter");
       };
       await pick();
-      await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Remove deep research" })));
-      expect(screen.queryByRole("button", { name: "Remove deep research" })).toBeNull();
+      await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Turn off deep research" })));
+      expect(screen.queryByRole("button", { name: "Turn off deep research" })).toBeNull();
       await pick();
       await type("Electric vans");
-      await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Prepare the research plan" })));
+      await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Prepare research plan" })));
       expect(start).toHaveBeenCalledWith(expect.objectContaining({ brief: "Electric vans", research: true }));
     },
   );
@@ -282,8 +282,8 @@ describe("the list in the task box", () => {
       await press("Enter");
       await type("Electric vans");
       await act(async () => api.pressMenu("guide"));
-      await button("Ask the AI, which reads the guide");
-      expect(screen.queryByRole("button", { name: "Remove deep research" })).toBeNull();
+      await button("Ask the AI (uses the guide)");
+      expect(screen.queryByRole("button", { name: "Turn off deep research" })).toBeNull();
       if (what === "sends it") {
         // The user goes elsewhere before it has started.
         const now = api.tasks.start;
@@ -297,7 +297,7 @@ describe("the list in the task box", () => {
         expect(start.mock.calls[0]?.[0]).not.toHaveProperty("research");
       } else await button("Skills");
       await button(/^New task/);
-      await button("Prepare the research plan");
+      await button("Prepare research plan");
       expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ brief: "Electric vans", research: true }));
     },
   );
@@ -306,14 +306,16 @@ describe("the list in the task box", () => {
     await setup();
     const { el } = await box();
     expect(el.getAttribute("role")).toBe("textbox");
-    expect(el.getAttribute("aria-label")).toBe("What should get done?");
-    expect(document.querySelector(".md-placeholder")?.textContent).toBe("Type / to use a skill, @ to point to a file");
+    expect(el.getAttribute("aria-label")).toBe("Describe what you need");
+    expect(document.querySelector(".md-placeholder")?.textContent).toBe(
+      "Type / for skills and actions, @ to reference a file",
+    );
     await type("/");
     expect(el.getAttribute("role")).toBe("combobox");
     expect(el.getAttribute("aria-controls")).toBe(list()?.id);
     await press("ArrowUp");
     const lit = document.getElementById(el.getAttribute("aria-activedescendant") ?? "");
-    expect(lit?.textContent).toBe("Choose the model…");
+    expect(lit?.textContent).toBe("Choose model…");
     expect(lit?.getAttribute("aria-selected")).toBe("true");
     await press("Escape");
     expect(el.getAttribute("role")).toBe("textbox");

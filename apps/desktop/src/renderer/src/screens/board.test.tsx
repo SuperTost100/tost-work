@@ -69,9 +69,9 @@ describe("the board", () => {
 
     const needsYou = await group("Needs you");
     expect(within(needsYou).getByRole("button", { name: "Proposal for Alpi" })).toBeTruthy();
-    expect(within(needsYou).getByText("Asks you: Who pays the insurance?")).toBeTruthy();
-    expect(within(needsYou).getByText("The task wants to replace contracts.xlsx")).toBeTruthy();
-    expect(within(await group("Drafts")).getByText("Brief written, not started")).toBeTruthy();
+    expect(within(needsYou).getByText("Asks: Who pays the insurance?")).toBeTruthy();
+    expect(within(needsYou).getByText("This task wants to replace contracts.xlsx")).toBeTruthy();
+    expect(within(await group("Drafts")).getByText("Saved, not started")).toBeTruthy();
     const done = await group("Done in the last 7 days");
     expect(within(done).getByText("to check")).toBeTruthy();
     // In the line under the name, and in the Files column, which only a wide list shows.
@@ -79,7 +79,7 @@ describe("the board", () => {
     // Each row names its project.
     expect(within(done).getByText("Proposals")).toBeTruthy();
 
-    const filters = screen.getByRole("radiogroup", { name: "Show" });
+    const filters = screen.getByRole("radiogroup", { name: "Filter" });
     expect(within(filters).getByRole("radio", { name: "Needs you 2" })).toBeTruthy();
     await click(within(filters).getByRole("radio", { name: "To check 1" }));
     expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
@@ -94,7 +94,7 @@ describe("the board", () => {
     await api.projects.create({ name: "Proposals", folder: "/home/giulia/Proposals" });
     const start = vi.spyOn(api.tasks, "start");
     render(<Root api={api} />);
-    const box = await screen.findByRole("textbox", { name: "What should get done?" });
+    const box = await screen.findByRole("textbox", { name: "Describe what you need" });
     await write(box, "Draft the newsletter");
     await click(button("Save for later"));
 
@@ -113,7 +113,7 @@ describe("the board", () => {
     await openBoard(api);
     await click(button("New"));
     const dialog = await screen.findByRole("dialog");
-    await write(within(dialog).getByLabelText("What should get done"), "Rewrite About");
+    await write(within(dialog).getByLabelText("Request"), "Rewrite About");
     fireEvent.change(within(dialog).getByLabelText("Project"), { target: { value: "p2" } });
     await click(within(dialog).getByRole("button", { name: "Save for later" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -137,7 +137,7 @@ describe("the board", () => {
     await openBoard(api);
     const needsYou = await group("Needs you");
     expect(within(needsYou).getByText(/contracts\.xlsx/)).toBeTruthy();
-    expect(within(needsYou).queryByRole("button", { name: "Allow overwrite" })).toBeNull();
+    expect(within(needsYou).queryByRole("button", { name: "Replace file" })).toBeNull();
     expect(within(needsYou).queryByRole("button", { name: "Don't save" })).toBeNull();
     await click(row("Supplier contracts summary"));
     const panel = await screen.findByRole("complementary", { name: "Supplier contracts summary" });
@@ -172,7 +172,7 @@ describe("the board", () => {
     const panel = await screen.findByRole("complementary", { name: "Proposal for Alpi" });
     expect(within(panel).getByText("Which sections?")).toBeTruthy();
     expect(within(panel).queryByRole("button", { name: "Calendar" })).toBeNull();
-    expect(within(panel).getByRole("button", { name: "Answer in the task" })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: "Reply in task" })).toBeTruthy();
   });
 
   it("answers an approval from the side panel too", async () => {
@@ -182,7 +182,7 @@ describe("the board", () => {
     await click(row("Supplier contracts summary"));
     const panel = await screen.findByRole("complementary", { name: "Supplier contracts summary" });
     expect(within(panel).getByText(/contracts\.xlsx/)).toBeTruthy();
-    await click(within(panel).getByRole("button", { name: "Allow overwrite" }));
+    await click(within(panel).getByRole("button", { name: "Replace file" }));
     expect(decide).toHaveBeenCalledWith(ids.approving, "allow");
   });
 
@@ -221,7 +221,7 @@ describe("the board", () => {
     await click(ferraris);
     const again = await screen.findByRole("complementary", { name: "Proposal for Ferraris" });
     await click(within(again).getByRole("button", { name: "Open task" }));
-    expect(await screen.findByText("Check it against your brief")).toBeTruthy();
+    expect(await screen.findByText("Check against your request")).toBeTruthy();
   });
 
   it("marks finished work checked from the side panel, which clears its to-check tag", async () => {
@@ -232,7 +232,7 @@ describe("the board", () => {
     await click(within(panel).getByRole("button", { name: "Mark as checked" }));
     expect((await api.tasks.get(ids.finished))?.reviewedAt).toBeTruthy();
     await waitFor(() => expect(inBoard().queryByText("to check")).toBeNull());
-    const filters = screen.getByRole("radiogroup", { name: "Show" });
+    const filters = screen.getByRole("radiogroup", { name: "Filter" });
     expect(within(filters).getByRole("radio", { name: "To check" })).toBeTruthy();
     // Nothing left to mark.
     expect(within(panel).queryByRole("button", { name: "Mark as checked" })).toBeNull();
@@ -307,7 +307,7 @@ describe("the finished task screen", () => {
     const { api, ids } = await seeded();
     render(<Root api={api} />);
     await openRecent(/Proposal for Ferraris/);
-    expect(await screen.findByText("Check it against your brief")).toBeTruthy();
+    expect(await screen.findByText("Check against your request")).toBeTruthy();
     expect((await api.tasks.get(ids.finished))?.reviewedAt).toBeUndefined();
     const top = document.querySelector(".main .top") as HTMLElement;
     expect(within(top).getByText("to check")).toBeTruthy();
@@ -321,8 +321,8 @@ describe("the finished task screen", () => {
     const { api, ids } = await seeded();
     render(<Root api={api} />);
     await openRecent(/Write three case studies/);
-    expect(await screen.findByText("Saved for later. Nothing has run yet.")).toBeTruthy();
-    expect(screen.queryByRole("textbox", { name: "Say what to do next" })).toBeNull();
+    expect(await screen.findByText("Saved for later. Not started yet.")).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Ask for a follow-up" })).toBeNull();
     await click(button("Start"));
     expect(await screen.findByText("Who pays the insurance?")).toBeTruthy();
     expect((await api.tasks.get(ids.later))?.status).toBe("needs-you");
@@ -349,13 +349,13 @@ describe("the task menu on the board", () => {
     await waitFor(() => expect(inBoard().queryByText("to check")).toBeNull());
 
     api.pickInMenu("unreview");
-    await click(inBoard().getByRole("button", { name: "More for Proposal for Ferraris" }));
+    await click(inBoard().getByRole("button", { name: "Options for Proposal for Ferraris" }));
     await waitFor(async () => expect((await api.tasks.get(ids.finished))?.reviewedAt).toBeUndefined());
     expect(await inBoard().findByText("to check")).toBeTruthy();
 
     // Start goes to the task, as its Start button does.
     api.pickInMenu("start");
-    await click(inBoard().getByRole("button", { name: "More for Write three case studies" }));
+    await click(inBoard().getByRole("button", { name: "Options for Write three case studies" }));
     expect(menu).toHaveBeenLastCalledWith(ids.later);
     expect(await screen.findByText("Who pays the insurance?")).toBeTruthy();
     expect((await api.tasks.get(ids.later))?.status).toBe("needs-you");
@@ -365,13 +365,13 @@ describe("the task menu on the board", () => {
     const { api, ids } = await seeded();
     await api.settings.update({ boardView: "columns" });
     await openBoard(api);
-    const card = within(await group("To check")).getByRole("button", { name: "More for Proposal for Ferraris" });
+    const card = within(await group("To check")).getByRole("button", { name: "Options for Proposal for Ferraris" });
     expect(card).toBeTruthy();
 
     await click(inBoard().getByRole("button", { name: "Write three case studies" }));
     const panel = await screen.findByRole("complementary", { name: "Write three case studies" });
     api.pickInMenu("delete");
-    await click(within(panel).getByRole("button", { name: "More for Write three case studies" }));
+    await click(within(panel).getByRole("button", { name: "Options for Write three case studies" }));
     await confirm("Cancel");
     expect(await api.tasks.get(ids.later)).toBeTruthy();
     await act(async () => {
@@ -387,7 +387,7 @@ describe("the task menu on the board", () => {
     const { api, ids } = await seeded();
     await openBoard(api);
     api.pickInMenu("rename");
-    await click(inBoard().getByRole("button", { name: "More for Write three case studies" }));
+    await click(inBoard().getByRole("button", { name: "Options for Write three case studies" }));
     const field = within(await group("Drafts")).getByRole("textbox", { name: "Rename" });
     await write(field, "Case studies");
     await act(async () => {
@@ -398,7 +398,7 @@ describe("the task menu on the board", () => {
 
     await click(row("Case studies"));
     const panel = await screen.findByRole("complementary", { name: "Case studies" });
-    await click(within(panel).getByRole("button", { name: "More for Case studies" }));
+    await click(within(panel).getByRole("button", { name: "Options for Case studies" }));
     const inPanel = within(panel).getByRole("textbox", { name: "Rename" });
     await write(inPanel, "Three case studies");
     // Escape keeps the old name, and leaves the panel open.
@@ -433,7 +433,7 @@ describe("a task saved for later, opened", () => {
     render(<Root api={api} />);
     await openRecent(/Write three case studies/);
 
-    const box = await screen.findByRole("textbox", { name: "What should get done?" });
+    const box = await screen.findByRole("textbox", { name: "Describe what you need" });
     await waitFor(() => expect(textOf(box)).toBe("Write three case studies"));
     expect(screen.getByRole("button", { name: "Remove notes.txt" })).toBeTruthy();
     const saveChanges = screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement;
@@ -465,7 +465,7 @@ describe("a task saved for later, opened", () => {
     const saved = await api.tasks.saveForLater({ projectId: "p1", brief: "Write three case studies" });
     render(<Root api={api} />);
     await openRecent(/Write three case studies/);
-    const box = await screen.findByRole("textbox", { name: "What should get done?" });
+    const box = await screen.findByRole("textbox", { name: "Describe what you need" });
     await write(box, "Write one case study, for Alpi");
     await click(button("Start"));
 
@@ -507,7 +507,7 @@ describe("the home's Drafts", () => {
     render(<Root api={api} />);
     const todo = await screen.findByRole("region", { name: "Drafts" });
     await click(within(todo).getByRole("button", { name: /^Write three case studies/ }));
-    expect(await screen.findByText("Saved for later. Nothing has run yet.")).toBeTruthy();
+    expect(await screen.findByText("Saved for later. Not started yet.")).toBeTruthy();
   });
 });
 
@@ -516,13 +516,13 @@ describe("the message after saving for later", () => {
     const api = createMemoryApi(intermediate);
     await api.projects.create({ name: "Proposals", folder: "/home/giulia/Proposals" });
     render(<Root api={api} />);
-    const box = await screen.findByRole("textbox", { name: "What should get done?" });
+    const box = await screen.findByRole("textbox", { name: "Describe what you need" });
     await write(box, "Draft the newsletter");
     await click(button("Save for later"));
     const status = document.querySelector(".toasts [role=status]") as HTMLElement;
     expect(within(status).getByText("Saved to Drafts")).toBeTruthy();
     await click(within(status).getByRole("button", { name: "Open" }));
-    expect(await screen.findByText("Saved for later. Nothing has run yet.")).toBeTruthy();
+    expect(await screen.findByText("Saved for later. Not started yet.")).toBeTruthy();
     expect(within(status).queryByText("Saved to Drafts")).toBeNull();
   });
 
@@ -532,7 +532,7 @@ describe("the message after saving for later", () => {
     await openBoard(api);
     await click(button("New"));
     const dialog = await screen.findByRole("dialog");
-    await write(within(dialog).getByLabelText("What should get done"), "Rewrite About");
+    await write(within(dialog).getByLabelText("Request"), "Rewrite About");
     await click(within(dialog).getByRole("button", { name: "Save for later" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await screen.findByText("Saved to Drafts")).toBeTruthy();
@@ -677,8 +677,8 @@ describe("a running task's line", () => {
     board("columns");
     const column = await group("Running");
     expect(within(column).getByText("working")).toBeTruthy();
-    expect(within(column).queryByText("Working on it")).toBeNull();
-    expect(within(column).getByText("writing · 2 of 3")).toBeTruthy();
+    expect(within(column).queryByText("Working")).toBeNull();
+    expect(within(column).getByText("working · 2 of 3")).toBeTruthy();
     expect(within(column).getByText("Write the quote")).toBeTruthy();
     expect(within(column).queryByText(/Step 2 of 3/)).toBeNull();
   });
@@ -686,7 +686,7 @@ describe("a running task's line", () => {
   it("in the list, where the group has no tag, still says it's working and which step", async () => {
     board("list");
     const running = await group("Running");
-    expect(within(running).getByText("Working on it")).toBeTruthy();
+    expect(within(running).getByText("Working")).toBeTruthy();
     expect(within(running).getByText("Step 2 of 3 · Write the quote")).toBeTruthy();
   });
 });
@@ -775,7 +775,7 @@ describe("the list's wide columns", () => {
     // A task that didn't finish keeps its one line, which says what went wrong.
     const failed = await rowOf("Failed");
     expect(failed.querySelector(".s-says")).toBeNull();
-    expect(failed.querySelector(".s-line")?.textContent).toBe("Something went wrong: No network");
+    expect(failed.querySelector(".s-line")?.textContent).toBe("Error: No network");
   });
 
   it("says which skill and AI made the task, and nothing for one saved for later", async () => {

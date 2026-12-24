@@ -34,12 +34,14 @@ describe("the model picker under the task box", () => {
   it("offers the three choices at Beginner, with the middle one picked", async () => {
     await open();
     const fast = await choice(/Fast/);
-    expect(fast.textContent).toContain("Answers quickly. For simple jobs: an email, a summary, a correction.");
+    expect(fast.textContent).toContain(
+      "Quick replies for straightforward tasks such as emails, summaries, and light edits.",
+    );
     expect((await choice(/Balanced/)).getAttribute("aria-checked")).toBe("true");
     expect(fast.getAttribute("aria-checked")).toBe("false");
     const thorough = await choice(/Thorough/);
-    expect(thorough.textContent).toContain("It uses up your subscription's limits sooner.");
-    expect(screen.getByRole("menuitem", { name: "Choose the model…" })).toBeTruthy();
+    expect(thorough.textContent).toContain("Uses your plan's limits faster.");
+    expect(screen.getByRole("menuitem", { name: "Choose model…" })).toBeTruthy();
   });
 
   // Everyone sees which AI does the work, so people learn the models.
@@ -79,7 +81,7 @@ describe("the model picker under the task box", () => {
 
   it("opens the full list at Expert, and a model from it can switch the AI for the task", async () => {
     const api = await open({ level: "expert" });
-    await click(screen.getByRole("menuitem", { name: "Choose the model…" }));
+    await click(screen.getByRole("menuitem", { name: "Choose model…" }));
     // The signed-in AIs are sections, each with its models.
     expect(await screen.findByText("ChatGPT")).toBeTruthy();
     expect(screen.getByText("Claude")).toBeTruthy();
@@ -108,7 +110,7 @@ describe("the model picker under the task box", () => {
   // Reasoning at the maximum is for Expert. The others keep "Very high", the highest level below it.
   it.each(["beginner", "intermediate", "advanced"] as const)("offers no Maximum reasoning at %s", async (level) => {
     await open({ level });
-    await click(screen.getByRole("menuitem", { name: "Choose the model…" }));
+    await click(screen.getByRole("menuitem", { name: "Choose model…" }));
     await screen.findByText("ChatGPT");
     expect(
       screen
@@ -121,7 +123,7 @@ describe("the model picker under the task box", () => {
 
   it("offers Maximum reasoning at Expert", async () => {
     await open({ level: "expert" });
-    await click(screen.getByRole("menuitem", { name: "Choose the model…" }));
+    await click(screen.getByRole("menuitem", { name: "Choose model…" }));
     await screen.findByText("ChatGPT");
     expect(screen.getByRole("menuitemradio", { name: "Maximum" })).toBeTruthy();
   });
@@ -156,7 +158,7 @@ describe("the model picker under the task box", () => {
     render(<Root api={api} />);
     expect((await picker(/AI for this task/)).textContent).toBe("Claude Opus 5.5 · Very high");
     await click(screen.getByRole("button", { name: /AI for this task/ }));
-    await click(await screen.findByRole("menuitem", { name: "Choose the model…" }));
+    await click(await screen.findByRole("menuitem", { name: "Choose model…" }));
     expect(screen.queryByRole("menuitemradio", { name: "Maximum" })).toBeNull();
   });
 
@@ -186,7 +188,7 @@ describe("the model picker under the task box", () => {
     api.models.choices = async () => choices;
     render(<Root api={api} />);
     await click(picker(/AI for this task|AI per questa attività/));
-    await click(screen.getByRole("menuitem", { name: "Choose the model…" }));
+    await click(screen.getByRole("menuitem", { name: "Choose model…" }));
     await screen.findByText("ChatGPT");
     const names = screen.getAllByRole("menuitemradio").map((r) => r.textContent);
     // GPT-6 Sol is older than GPT-6.1 Sol but it's the pick, so it stays; GPT-5.6 Sol goes.
@@ -196,8 +198,8 @@ describe("the model picker under the task box", () => {
 
   it("goes back from the full list to the three choices", async () => {
     await open();
-    await click(screen.getByRole("menuitem", { name: "Choose the model…" }));
-    await click(await screen.findByRole("menuitem", { name: "Back to the three choices" }));
+    await click(screen.getByRole("menuitem", { name: "Choose model…" }));
+    await click(await screen.findByRole("menuitem", { name: "Back to presets" }));
     expect(await choice(/Fast/)).toBeTruthy();
   });
 
@@ -239,9 +241,9 @@ describe("the model picker under the task box", () => {
 
   it("speaks Italian", async () => {
     await open({ language: "it" });
-    expect((await choice(/Veloce/)).textContent).toContain("Risponde in fretta.");
-    expect((await choice(/Approfondito/)).textContent).toContain("Consuma prima i limiti del tuo abbonamento.");
-    expect(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Scegli il modello…" })).toBeTruthy();
+    expect((await choice(/Veloce/)).textContent).toContain("Risposte rapide");
+    expect((await choice(/Approfondito/)).textContent).toContain("Consuma più in fretta i limiti del tuo piano.");
+    expect(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Scegli modello…" })).toBeTruthy();
   });
 
   it("keeps the latest pick when an earlier save answers after it", async () => {
@@ -321,7 +323,7 @@ describe("the model picker under the task box", () => {
       await waitFor(() => expect(calls).toBeGreaterThanOrEqual(2));
       await act(async () => {});
       expect((await choice(/Fast/)).textContent).toContain("GPT-6 Luna · medium");
-      expect(screen.getByRole("menuitem", { name: "Choose the model…" })).toBeTruthy();
+      expect(screen.getByRole("menuitem", { name: "Choose model…" })).toBeTruthy();
     });
   });
 });

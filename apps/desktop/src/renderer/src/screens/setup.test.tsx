@@ -35,8 +35,8 @@ describe("first-run setup", () => {
 
     // About you is optional: empty, the button skips.
     expect(screen.getByRole("button", { name: "Skip for now" })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("What you do"), { target: { value: " I sell olive oil " } });
-    fireEvent.change(screen.getByLabelText("What else the AI should know"), {
+    fireEvent.change(screen.getByLabelText("Your role"), { target: { value: " I sell olive oil " } });
+    fireEvent.change(screen.getByLabelText("Additional context for the AI"), {
       target: { value: "Clients are in Japan" },
     });
     await click("Next");
@@ -48,10 +48,10 @@ describe("first-run setup", () => {
     await click("Next");
 
     // Notifications start on; Advanced has jobs, so starting at login is asked too.
-    const notifications = screen.getByRole("switch", { name: /Tell me when a task needs me/ });
+    const notifications = screen.getByRole("switch", { name: /Notify me when a task needs me/ });
     expect(notifications.getAttribute("aria-checked")).toBe("true");
     await act(async () => {
-      fireEvent.click(screen.getByRole("switch", { name: "Open Tost Work when you log in" }));
+      fireEvent.click(screen.getByRole("switch", { name: "Open Tost Work at login" }));
     });
     await click("Next");
 
@@ -85,8 +85,8 @@ describe("first-run setup", () => {
     await click("Next");
     await click("Skip for now");
     await click("Next");
-    expect(await screen.findByRole("switch", { name: /Tell me when a task needs me/ })).toBeTruthy();
-    expect(screen.queryByRole("switch", { name: "Open Tost Work when you log in" })).toBeNull();
+    expect(await screen.findByRole("switch", { name: /Notify me when a task needs me/ })).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: "Open Tost Work at login" })).toBeNull();
   });
 
   it("doesn't ask about starting at login in a profile other than the default one", async () => {
@@ -99,14 +99,14 @@ describe("first-run setup", () => {
       fireEvent.click(screen.getByLabelText(/Advanced/));
     });
     await click("Next");
-    expect(await screen.findByRole("switch", { name: /Tell me when a task needs me/ })).toBeTruthy();
-    expect(screen.queryByRole("switch", { name: "Open Tost Work when you log in" })).toBeNull();
+    expect(await screen.findByRole("switch", { name: /Notify me when a task needs me/ })).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: "Open Tost Work at login" })).toBeNull();
   });
 
   it("says how much room is left once the notes near their limit", async () => {
     render(<Root api={createMemoryApi({ name: "Giulia" })} />);
     await click("Next");
-    const notes = screen.getByLabelText("What else the AI should know");
+    const notes = screen.getByLabelText("Additional context for the AI");
     fireEvent.change(notes, { target: { value: "x".repeat(3000) } });
     expect(screen.queryByText(/of 4,000 characters/)).toBeNull();
     fireEvent.change(notes, { target: { value: "x".repeat(3700) } });
@@ -116,7 +116,7 @@ describe("first-run setup", () => {
   it("writes the count the Italian way when the app is in Italian", async () => {
     render(<Root api={createMemoryApi({ name: "Giulia", language: "it" })} />);
     await click("Avanti");
-    fireEvent.change(screen.getByLabelText("Cos'altro deve sapere l'AI"), { target: { value: "x".repeat(3700) } });
+    fireEvent.change(screen.getByLabelText("Altre indicazioni per l'AI"), { target: { value: "x".repeat(3700) } });
     // Italian groups thousands only from five digits, so 3700 has no separator where English writes 3,700.
     expect(screen.getByText(/^3700 caratteri su 4000\./)).toBeTruthy();
   });
@@ -130,7 +130,7 @@ describe("first-run setup", () => {
     await click("Next");
     fireEvent.change(await screen.findByLabelText("API key"), { target: { value: "hello" } });
     await click("Use key");
-    expect(screen.getByRole("alert").textContent).toMatch(/isn't an OpenAI or Anthropic API key/);
+    expect(screen.getByRole("alert").textContent).toMatch(/Not a valid OpenAI or Anthropic API key/);
 
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: " sk-ant-api03-abcdefghijklmnopWXYZ " } });
     await click("Use key");
@@ -160,14 +160,14 @@ describe("first-run setup", () => {
     await click("Next");
     expect(
       await screen.findByText(
-        "Codex isn't installed yet. Tost Work downloads it from OpenAI, with OpenAI's own installer.",
+        "Codex is not installed yet. Tost Work downloads it from OpenAI using OpenAI's official installer.",
       ),
     ).toBeTruthy();
     // Claude is there in this test, so the Anthropic wording is checked in its own test below.
     expect(screen.getByRole("button", { name: "Skip for now" })).toBeTruthy();
 
     await click("Install Codex");
-    expect(await screen.findByText(/There's no internet connection/)).toBeTruthy();
+    expect(await screen.findByText(/No internet connection/)).toBeTruthy();
     // The terminal command is there as a way out once the button has failed.
     expect(screen.getByText(/chatgpt\.com\/codex\/install\.sh/)).toBeTruthy();
 
@@ -183,18 +183,18 @@ describe("first-run setup", () => {
         language: "en" as const,
         next: "Next",
         skip: "Skip for now",
-        codex: "Codex isn't installed yet. Tost Work downloads it from OpenAI, with OpenAI's own installer.",
+        codex: "Codex is not installed yet. Tost Work downloads it from OpenAI using OpenAI's official installer.",
         claude:
-          "Claude Code isn't installed yet. Tost Work downloads it from Anthropic, with Anthropic's own installer.",
+          "Claude Code is not installed yet. Tost Work downloads it from Anthropic using Anthropic's official installer.",
       },
       {
         language: "it" as const,
         next: "Avanti",
         skip: "Salta per ora",
         codex:
-          "Codex non è ancora installato. Tost Work lo scarica da OpenAI, con il programma di installazione di OpenAI.",
+          "Codex non è ancora installato. Tost Work lo scarica da OpenAI usando il programma di installazione ufficiale di OpenAI.",
         claude:
-          "Claude Code non è ancora installato. Tost Work lo scarica da Anthropic, con il programma di installazione di Anthropic.",
+          "Claude Code non è ancora installato. Tost Work lo scarica da Anthropic usando il programma di installazione ufficiale di Anthropic.",
       },
     ];
     for (const c of cases) {
@@ -217,7 +217,8 @@ describe("first-run setup", () => {
         language: "en" as const,
         next: "Next",
         skip: "Skip for now",
-        sends: /A task sends your request and the files it reads to the AI you connect, OpenAI or Anthropic\./,
+        sends:
+          /Running a task sends your request and the files it reads to your connected provider \(OpenAI or Anthropic\)\./,
         link: "Privacy notice",
         close: "Close",
       },
@@ -225,7 +226,8 @@ describe("first-run setup", () => {
         language: "it" as const,
         next: "Avanti",
         skip: "Salta per ora",
-        sends: /Un'attività invia la tua richiesta e i file che legge all'AI che colleghi, OpenAI o Anthropic\./,
+        sends:
+          /Avviare un'attività invia la tua richiesta e i file che legge al fornitore collegato \(OpenAI o Anthropic\)\./,
         link: "Informativa privacy",
         close: "Chiudi",
       },
@@ -271,7 +273,7 @@ describe("first-run setup", () => {
     const busy = await screen.findByRole("button", { name: "Installing…" });
     expect(busy.hasAttribute("disabled")).toBe(true);
     expect(busy.getAttribute("aria-busy")).toBe("true");
-    expect(screen.getByText("Installing Codex. It takes a minute or two.")).toBeTruthy();
+    expect(screen.getByText("Installing Codex. This takes a minute or two.")).toBeTruthy();
     fireEvent.click(busy);
     expect(tries).toBe(1);
 
@@ -287,7 +289,7 @@ describe("first-run setup", () => {
     await act(async () => {
       fireEvent.change(language, { target: { value: "it" } });
     });
-    expect(await screen.findByText("Ti diamo il benvenuto in Tost Work.")).toBeTruthy();
+    expect(await screen.findByText("Benvenuto in Tost Work")).toBeTruthy();
   });
 
   it("opens the app directly once setup is done", async () => {
@@ -309,7 +311,7 @@ describe("first-run setup", () => {
     await click("Next");
     await click("Next");
     await click("Sign in to ChatGPT");
-    expect(await screen.findByText("Finish signing in on the page that opened.")).toBeTruthy();
+    expect(await screen.findByText("Complete sign-in on the browser page that opened.")).toBeTruthy();
     await click("Back");
     expect(cancelled.sort()).toEqual(["claude", "codex"]);
   });
