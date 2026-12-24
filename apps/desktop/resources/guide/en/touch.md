@@ -1,43 +1,43 @@
 # What the AI can touch on your computer
 
-In a project the AI works in the project's folder, and without a project in a temporary folder. Tost Work checks what it does while it works, but can't prevent everything. Here is what's blocked and what isn't.
+Inside a project, the AI works in that project's folder; outside a project, it works in a temporary folder. Tost Work monitors what the AI does while it runs, though it cannot block everything. Here is what is restricted and what is not.
 
 ## What it does without asking {#free}
 
-- It reads the folder's files, the attachments and the skills.
-- It makes new files, and changes the ones it has just made in the same task.
-- It runs commands, for example to write a Word document or do a calculation.
-- It searches the web and opens pages.
+- Reads files in the folder, your attachments, and active skills.
+- Creates new files and edits files it created during the same task.
+- Runs commands, for example to build a Word document or run calculations.
+- Searches the web and opens web pages.
 
 ## What it asks you first {#asks}
 
-Before it replaces a file that was already there, or deletes one, it stops and waits for you, as [When the AI asks to replace or delete a file](approve.md) explains. A program the AI runs can do it without asking, as described further down. The files you let it delete go to the Trash (the Recycle Bin on Windows).
+Before replacing an existing file or deleting any file, the AI pauses and waits for your approval, as explained in [When the AI asks to replace or delete a file](approve.md). A program or script the AI runs can still bypass that prompt, as noted below. Any file you allow the AI to delete moves to the Trash (the Recycle Bin on Windows).
 
-## What's blocked {#blocked}
+## What is blocked {#blocked}
 
-- **Writing outside the folder.** Commands run in a sandbox, a protected space that lets them write only in the task's folder and in the computer's temporary folders. Claude on Windows is the exception.
-- **Deleting files with a command.** Tost Work refuses the commands it recognises, and the AI has to go through the card.
+- **Writing outside the folder.** Commands run inside a sandbox, a restricted environment that only allows writes in the task folder and system temporary folders. Claude on Windows is the one exception.
+- **Deleting files with a command.** Tost Work blocks the delete commands it recognises, forcing the AI to ask through the confirmation card instead.
 
-## What isn't blocked {#open}
+## What is not blocked {#open}
 
-- **Reading elsewhere.** The AI is told to read only the folder, the attachments and the skills. That's an instruction, not a block, because the sandbox is there to stop writing outside. A command could therefore read another file on the computer.
-- **Changing a file with a program.** A program or script the AI runs can change or delete a file in the folder without the card appearing, and then the deleted file doesn't go through the Trash. Often you get it back by [putting the folder back as it was](restore.md#folder).
-- **Being tricked.** A document or a web page can hold instructions written on purpose for the AI. Be careful with files from people you don't know.
+- **Reading files elsewhere.** The AI is instructed to read only the folder, attachments, and skills. That is an instruction rather than a hard block, because the sandbox is designed to prevent writing outside the folder. A command could still read another file on your computer.
+- **Changing a file through a program.** A program or script that the AI runs can edit or delete a file in the folder without triggering the confirmation card, and in that case a deleted file does not go to the Trash. You can often get it back by [restoring the whole folder](restore.md#folder).
+- **Prompt injection from untrusted content.** A document or web page can contain hidden instructions meant to trick the AI. Be cautious with files from people you do not know.
 
-> **Tip:** keep a backup of the folders that matter, and give each project a folder that holds only what it needs.
+> **Tip:** Keep a backup of important folders, and give each project a folder that contains only the files it needs.
 
-## What changes from one system to another {#systems}
+## What differs by operating system {#systems}
 
-For ChatGPT the limit on writing holds on Mac, Windows and Linux. For Claude it holds on Mac and Linux, but not on Windows.
+For ChatGPT, the write restriction works on Mac, Windows, and Linux. For Claude, it works on Mac and Linux, but not on Windows.
 
-{windows} Anthropic hasn't turned on the protection that keeps Claude's commands from writing outside the folder yet. When it edits files itself, Claude works only there and asks before it changes or deletes one. The other commands it runs could change a file without asking, also elsewhere on your PC. For delicate documents, use ChatGPT.
+{windows} Anthropic has not yet enabled the sandbox that keeps Claude's commands from writing outside the folder. When Claude edits files directly, it works only in the folder and asks before replacing or deleting a file, but other commands it runs could change files anywhere on your PC without asking. Use ChatGPT for sensitive documents.
 
-{linux} The sandbox needs bubblewrap, and for Claude socat too. The package for Debian and Ubuntu installs them by itself. With the AppImage, if something is missing tasks don't start and Tost Work shows the commands to run.
+{linux} The sandbox requires bubblewrap, and Claude also needs socat. The Debian and Ubuntu package installs them automatically. With the AppImage, if anything is missing, tasks will not start and Tost Work shows the terminal commands to run.
 
-{mac} The sandbox is part of the system, so you don't have to install anything.
+{mac} The sandbox is built into macOS, so you do not need to install anything.
 
 ## Read next {#next}
 
 - [When the AI asks to replace or delete a file](approve.md)
-- [Put a file back as it was](restore.md)
+- [Restore a file or folder](restore.md)
 - [What is sent to the AI](sent.md)
