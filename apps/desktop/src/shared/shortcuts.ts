@@ -2,8 +2,8 @@ import type { MessageKey } from "./i18n";
 
 /**
  * One shortcut: its keys with a space between them, the ones held down first, in the order a Mac writes them. `mod` is
- * ⌘ on a Mac and Ctrl elsewhere; `shift`, `ctrl`, `enter`, `esc`, `space`, `up` and `down` are written as the computer
- * in use writes them; any other key is written as it is here.
+ * ⌘ on a Mac and Ctrl elsewhere; `shift`, `ctrl`, `enter`, `tab`, `esc`, `space`, `up` and `down` are written as the
+ * computer in use writes them; any other key is written as it is here.
  */
 export type Combo = string;
 
@@ -64,6 +64,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { label: "shortcuts.newLine", keys: "shift enter" },
       { label: "shortcuts.slash", keys: "/" },
       { label: "shortcuts.mention", keys: "@" },
+      { label: "shortcuts.take", keys: "enter", more: { join: "or", keys: "tab" } },
       { label: "editor.bold", keys: "mod B" },
       { label: "editor.italic", keys: "mod I" },
       { label: "editor.bullets", note: "shortcuts.lineStart", keys: "- space" },
