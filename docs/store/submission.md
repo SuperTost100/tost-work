@@ -7,13 +7,13 @@ The steps to send the first Store submission of Tost Work, for a private audienc
 
 ## The build to submit
 
-The build is 0.3.0-alpha, made from `main` at `1b57f55`:
+The build is 0.3.0-alpha, made from `main` at `1c4b826`:
 
 | What | Value |
 | --- | --- |
 | Tost Work version | `0.3.0-alpha` |
 | Store version in the package | `1.0.300.0` (from `node apps/desktop/scripts/store-version.mjs 0.3.0-alpha`, which prints `1.0.300`, and the Store adds the last `.0`) |
-| Package file | `Tost Work 1.0.300.appx`, in the artifact [`tost-work-store-0.3.0-alpha-1b57f55`](https://github.com/SuperTost100/tost-work/actions/runs/51651668519/artifacts/17794552424) of the Package workflow's "Microsoft Store package" job. GitHub keeps it until 2027-01-07 at 19:22 UTC and asks for a sign-in to download it. Once it has expired, run the Package workflow on the tag `v0.3.0-alpha`, which points at `1b57f55` (`gh workflow run package.yml --ref v0.3.0-alpha`): a run on `main` would build a later commit |
+| Package file | `Tost Work 1.0.300.appx`, in the artifact [`tost-work-store-0.3.0-alpha-1c4b826`](https://github.com/SuperTost100/tost-work/actions/runs/51844314971/artifacts/17870189530) of the Package workflow's "Microsoft Store package" job. GitHub keeps it until 2027-01-08 at 20:37 UTC and asks for a sign-in to download it. Once it has expired, run the Package workflow on the tag `v0.3.0-alpha`, which points at `1c4b826` (`gh workflow run package.yml --ref v0.3.0-alpha`): a run on `main` would build a later commit |
 
 The package is the unsigned `.appx` the CI job uploads, not the test-signed copy it installs. Microsoft signs it: "Your MSIX and AppX packages don't have to be signed with a certificate rooted in a trusted certificate authority when submitting to the Microsoft Store" ([package requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements)).
 
