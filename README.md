@@ -36,7 +36,7 @@ Tost Work is free and open source, with no account, server or telemetry of its o
 
 **Work in a project folder.** Pick an existing folder, say what you need, and point to files with `@`. The AI makes Word, Excel, PowerPoint and PDF files, asks up to 16 questions with ready answers, and lets you switch between Claude and ChatGPT mid-task if both are connected.
 
-**Run deep research.** Type `/` for a research report. The AI proposes a plan you approve first, reads web pages and writes a Word or PDF report where source numbers link to their sources, with uncertain points below. It uses more of your plan than a normal task.
+**Run deep research.** Click the globe button beside `+` to start. The AI proposes a plan you approve first, reads web pages and writes a Word or PDF report where source numbers link to their sources, with uncertain points below. It uses more of your plan than a normal task.
 
 **Check and restore changes.** Every task previews the files made or changed and checks them against your request. Tost Work asks before the AI replaces or deletes an existing file (see [Limits](#limits)), sends deleted files to Trash, and restores one file or the whole folder, with undo.
 

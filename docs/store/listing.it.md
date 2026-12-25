@@ -18,7 +18,7 @@ Lavora sui documenti nelle tue cartelle con ChatGPT o Claude. Scegli un progetto
 
 ## Description
 
-Limit 10,000 characters. This one is 7,213.
+Limit 10,000 characters. This one is 7,269.
 
 ```text
 Tost Work richiede un abbonamento a ChatGPT o a Claude, oppure una chiave API di OpenAI o di Anthropic. Le attività vengono eseguite sul tuo PC da Codex CLI di OpenAI o da Claude Code di Anthropic. Se non sono ancora installati, quando colleghi il tuo account Tost Work ti propone di installarli con gli installer ufficiali di OpenAI e di Anthropic.
@@ -31,7 +31,7 @@ LAVORA IN UN PROGETTO
 Un progetto è una cartella che usi già sul PC, ad esempio quella dei preventivi ai clienti. Scrivi cosa ti serve, allega i documenti e digita "@" per richiamare un file o "/" per scegliere una skill o un'azione. L'AI lavora in quella cartella e legge anche gli allegati, le tue skill e le istruzioni incluse per Word, Excel, PowerPoint, PDF ed email, che si trovano fuori dalla cartella. Con ChatGPT la sandbox impedisce ai comandi di scrivere fuori dalla cartella del progetto, anche se possono comunque leggere file altrove: l'AI ha l'istruzione di non farlo, ma non c'è un blocco tecnico. Su Windows i comandi di Claude possono sia leggere sia scrivere altrove, e Tost Work te lo segnala prima che tu colleghi Claude (vedi Prima di iniziare). L'AI crea file Word, Excel, PowerPoint e PDF dove servono, risponde nella conversazione se hai fatto una domanda e ti permette di passare da Claude a ChatGPT (o viceversa) a metà attività, se li hai collegati entrambi.
 
 RICERCA APPROFONDITA
-Digita "/" nella casella dell'attività e scegli Ricerca approfondita quando ti serve un report basato su più fonti web. Prima l'AI propone un piano di ricerca che approvi tu, poi legge le pagine web e scrive un report in Word o in PDF in cui i numeri nel testo rimandano alle fonti originali. Sotto il report compaiono i punti rimasti incerti. Una ricerca approfondita consuma più quota del tuo piano rispetto a un'attività normale.
+Clicca sul pulsante con il globo accanto a "+" nella casella dell'attività (oppure digita "/" e scegli Ricerca approfondita) quando ti serve un report basato su più fonti web. Prima l'AI propone un piano di ricerca che approvi tu, poi legge le pagine web e scrive un report in Word o in PDF in cui i numeri nel testo rimandano alle fonti originali. Sotto il report compaiono i punti rimasti incerti. Una ricerca approfondita consuma più quota del tuo piano rispetto a un'attività normale.
 
 RISPONDI ALLE DOMANDE
 Quando l'AI ha bisogno di una scelta, ti pone fino a 16 domande in una volta sola, ognuna con opzioni pronte e spazio per una tua risposta, e riparte appena rispondi.
@@ -69,11 +69,11 @@ Tost Work non è realizzata né approvata da OpenAI o da Anthropic. ChatGPT, Cod
 
 ## What's new in this version
 
-Limit 1,500 characters. **Leave it empty for the first submission**, as in English. Ready for a later submission of 0.3.0-alpha. This one is 903.
+Limit 1,500 characters. **Leave it empty for the first submission**, as in English. Ready for a later submission of 0.3.0-alpha. This one is 913.
 
 ```text
 Novità nella 0.3.0 alpha:
-- Ricerca approfondita: digita "/" per preparare un piano di ricerca, approvalo e ottieni un report Word o PDF in cui i numeri rimandano alle fonti, con i punti incerti elencati sotto.
+- Ricerca approfondita: clicca sul globo accanto a "+" per un piano di ricerca, approvalo e ottieni un report Word o PDF in cui i numeri rimandano alle fonti, con i punti incerti elencati sotto.
 - Guida integrata: 27 articoli brevi disponibili offline dal menu Aiuto (o con F1), e puoi chiedere all'AI in qualsiasi attività come usare Tost Work.
 - Ripristino dell'intera cartella: riporta una cartella di progetto allo stato precedente al tuo ultimo messaggio, e puoi annullare il ripristino se serve.
 - Skill da un'attività finita: trasforma un'attività completata e le tue correzioni in una skill riutilizzabile.

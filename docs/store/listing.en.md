@@ -18,7 +18,7 @@ Work on the documents in your folders with ChatGPT or Claude. Pick a project fol
 
 ## Description
 
-Limit 10,000 characters. This one is 6,230.
+Limit 10,000 characters. This one is 6,269.
 
 ```text
 Tost Work needs a ChatGPT or Claude subscription, or an OpenAI or Anthropic API key. It carries out tasks through OpenAI's Codex CLI or Anthropic's Claude Code, which run on your PC. If they aren't installed yet, Tost Work offers to install them with OpenAI's and Anthropic's own installers when you connect your account.
@@ -31,7 +31,7 @@ WORK IN A PROJECT
 A project is a folder you already use, such as client proposals. Write what you need, attach files, and type "@" to point to a file or "/" to pick a skill or action. The AI works in that folder, and it also reads your attachments, your skills and the built-in instructions for Word, Excel, PowerPoint, PDF and email, which live outside the folder. With ChatGPT, the sandbox stops commands from writing outside the folder, though they can still read files elsewhere: the AI is told not to, but nothing blocks it. On Windows, Claude's commands can both read and write elsewhere, and Tost Work warns you before you connect Claude (see Before you start). It saves Word, Excel, PowerPoint and PDF files where they fit, answers in the chat when you asked a question, and lets you switch between Claude and ChatGPT in the middle of a task if both are connected.
 
 RUN DEEP RESEARCH
-Type "/" in the message box and pick Deep research when you need a written report from web sources. The AI first proposes a research plan for you to approve, then reads web pages and writes a Word or PDF report where source numbers link to their sources. Uncertain points are listed below the report. Deep research uses more of your plan than a normal task.
+Click the globe button beside "+" in the message box (or type "/" and pick Deep research) when you need a written report from web sources. The AI first proposes a research plan for you to approve, then reads web pages and writes a Word or PDF report where source numbers link to their sources. Uncertain points are listed below the report. Deep research uses more of your plan than a normal task.
 
 ANSWER ITS QUESTIONS
 When the AI needs a decision, it asks up to 16 questions at once, each with ready answers and room for your own, and keeps going once you reply.
@@ -69,11 +69,11 @@ Tost Work isn't made or endorsed by OpenAI or Anthropic. ChatGPT, Codex, Claude 
 
 ## What's new in this version
 
-Limit 1,500 characters. **Leave it empty for the first submission**: Microsoft says "If this is the first time you're submitting your app, leave this field blank." Use this text, updated, from the second submission on (ready for 0.3.0-alpha). This one is 787.
+Limit 1,500 characters. **Leave it empty for the first submission**: Microsoft says "If this is the first time you're submitting your app, leave this field blank." Use this text, updated, from the second submission on (ready for 0.3.0-alpha). This one is 812.
 
 ```text
 What's new in 0.3.0 alpha:
-- Deep research: type "/" to start a research plan, approve it, and get a Word or PDF report where source numbers link to their sources, with uncertain points listed below.
+- Deep research: click the globe button beside "+" to start a research plan, approve it, and get a Word or PDF report where source numbers link to their sources, with uncertain points listed below.
 - Built-in guide: 27 short offline articles under the Help menu (or F1), plus you can ask the AI inside any task how Tost Work works.
 - Restore the whole folder: roll a project folder back to how it was before your last message, with undo.
 - Create a skill from a finished task: turn a completed task and your corrections into a reusable skill.
