@@ -7,13 +7,13 @@ The steps to send the first Store submission of Tost Work, for a private audienc
 
 ## The build to submit
 
-The build is 0.1.0-alpha, made from `main` at `0230547`:
+The build is 0.3.0-alpha, made from `main` at `1c4b826`:
 
 | What | Value |
 | --- | --- |
-| Tost Work version | `0.1.0-alpha` |
-| Store version in the package | `1.0.100.0` (from `node apps/desktop/scripts/store-version.mjs 0.1.0-alpha`, which prints `1.0.100`, and the Store adds the last `.0`) |
-| Package file | `Tost Work 1.0.100.appx`, in the artifact [`tost-work-store-0.1.0-alpha-0230547`](https://github.com/SuperTost100/tost-work/actions/runs/49346664117/artifacts/16787977894) of the Package workflow's "Microsoft Store package" job. GitHub keeps it until 2026-12-28 at 17:23 UTC and asks for a sign-in to download it. Once it has expired, run the Package workflow on the tag `v0.1.0-alpha`, which points at `0230547` (`gh workflow run package.yml --ref v0.1.0-alpha`): a run on `main` would build a later commit |
+| Tost Work version | `0.3.0-alpha` |
+| Store version in the package | `1.0.300.0` (from `node apps/desktop/scripts/store-version.mjs 0.3.0-alpha`, which prints `1.0.300`, and the Store adds the last `.0`) |
+| Package file | `Tost Work 1.0.300.appx`, in the artifact [`tost-work-store-0.3.0-alpha-1c4b826`](https://github.com/SuperTost100/tost-work/actions/runs/51844314971/artifacts/17870189530) of the Package workflow's "Microsoft Store package" job. GitHub keeps it until 2027-01-08 at 20:37 UTC and asks for a sign-in to download it. Once it has expired, run the Package workflow on the tag `v0.3.0-alpha`, which points at `1c4b826` (`gh workflow run package.yml --ref v0.3.0-alpha`): a run on `main` would build a later commit |
 
 The package is the unsigned `.appx` the CI job uploads, not the test-signed copy it installs. Microsoft signs it: "Your MSIX and AppX packages don't have to be signed with a certificate rooted in a trusted certificate authority when submitting to the Microsoft Store" ([package requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements)).
 
@@ -52,7 +52,7 @@ Source: [set pricing and availability](https://learn.microsoft.com/en-us/windows
 2. Under **Markets**, leave **All possible markets**. **Tost to confirm:** with a private audience only your testers can get the app, so the markets matter only at the public release. Before then, it's worth leaving out the countries where neither OpenAI nor Anthropic offers its service, since the app does nothing there.
 3. Under **Visibility** > **Audience**, select **Private audience**.
 4. Select the group `Tost Work testers`.
-5. Leave **Make this product public on** unticked. You'll make it public with a new submission at 0.1.0-alpha.
+5. Leave **Make this product public on** unticked. You'll make it public with a later submission.
 6. Under **Discoverability**, leave **Make this product available and discoverable in the Store**. With a private audience it applies only to the people in the group.
 7. Copy the private link that Partner Center shows for the private audience and keep it for the testers. It's also on the **App identity** page, under "URL if your app is only visible to certain people (requires authentication)".
 8. Under **Pricing** > **Base price**, select **Free**.
@@ -61,7 +61,7 @@ Source: [set pricing and availability](https://learn.microsoft.com/en-us/windows
 11. Select **Save draft**.
 
 > [!WARNING]
-> Never send a submission with **Public audience** before 0.1.0-alpha. Microsoft: "If you submit a product with this option set to **Public audience**, you can't choose **Private audience** in a later submission."
+> Send this first submission with **Private audience**. Microsoft: "If you submit a product with this option set to **Public audience**, you can't choose **Private audience** in a later submission."
 
 What the testers need to know: they open the private link while signed in to the Microsoft Store with the account you listed, on Windows 10 version 2004 (10.0.19041.0) or later, or Windows 11, on a 64-bit Intel or AMD PC. Reviews they write are visible to you only and never published, even after the app goes public. Microsoft suggests a feedback channel other than Feedback Hub, where everyone can read; the app's own Settings > Report a problem works.
 
@@ -172,4 +172,4 @@ Source: [the app certification process](https://learn.microsoft.com/en-us/window
 5. **Publishing.** Microsoft signs the package with its own certificate. The status changes to **In the Store**, and the listing appears "within 15 minutes" on average, to the people in the group only.
 6. **IARC email.** IARC sends a rating certificate once the app is published.
 
-Updates for the testers are new submissions with a higher package version, through the same group. Moving to a public audience at 0.1.0-alpha is a new submission with **Public audience**, which "may go through an additional certification process".
+Updates for the testers are new submissions with a higher package version, through the same group. Moving to a public audience is a new submission with **Public audience**, which "may go through an additional certification process".

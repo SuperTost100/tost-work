@@ -1,6 +1,6 @@
 # Store listing: Italian (Italy)
 
-The texts for the **Italian (Italy)** Store listing in Partner Center, with the same fields and limits as [listing.en.md](listing.en.md). The texts are in Italian and use the app's own words: attività, progetto, skill, lavori pianificati, bacheca.
+The texts for the **Italian (Italy)** Store listing in Partner Center, with the same fields and limits as [listing.en.md](listing.en.md). The texts are in Italian and use the app's own words: attività, progetto, ricerca approfondita, skill, lavori pianificati, bacheca.
 
 The description starts with the programs the app depends on (policy 10.2.4) and the live generative AI (policy 11.16), as the English one does.
 
@@ -10,69 +10,76 @@ Comes from the package and the reserved name: **Tost Work**.
 
 ## Short description
 
-Limit 1,000 characters, and Microsoft advises under 270. This one is 215.
+Limit 1,000 characters, and Microsoft advises under 270. This one is 213.
 
 ```text
-Un'app desktop per fare il lavoro di tutti i giorni con l'AI, sui tuoi file. Scegli la cartella di un progetto e scrivi cosa ti serve: l'AI lo fa lì, chiede quando ha un dubbio e ti mostra ogni file che ha cambiato.
+Lavora sui documenti nelle tue cartelle con ChatGPT o Claude. Scegli un progetto per ottenere file Word, Excel, PowerPoint e PDF, avvia una ricerca approfondita per un report Word o PDF, e controlla ogni modifica.
 ```
 
 ## Description
 
-Limit 10,000 characters. This one is about 5,300.
+Limit 10,000 characters. This one is 7,269.
 
 ```text
-Tost Work richiede un abbonamento a ChatGPT o a Claude, oppure una chiave API di OpenAI o di Anthropic. Il lavoro lo svolgono Codex CLI di OpenAI o Claude Code di Anthropic, che girano sul tuo PC. Se non sono installati, quando colleghi il tuo account Tost Work propone di installarli con gli installer ufficiali di OpenAI e di Anthropic.
+Tost Work richiede un abbonamento a ChatGPT o a Claude, oppure una chiave API di OpenAI o di Anthropic. Le attività vengono eseguite sul tuo PC da Codex CLI di OpenAI o da Claude Code di Anthropic. Se non sono ancora installati, quando colleghi il tuo account Tost Work ti propone di installarli con gli installer ufficiali di OpenAI e di Anthropic.
 
-Tost Work usa l'AI generativa in tempo reale. Le risposte e i file prodotti da un'attività sono scritti da ChatGPT o da Claude mentre l'attività è in corso e possono contenere errori, perciò controllali prima di usarli. Se un risultato è offensivo o dannoso, "Segnala questo risultato" sotto l'attività invia una segnalazione a OpenAI o ad Anthropic.
+Tost Work usa l'AI generativa in tempo reale. Le risposte e i file di un'attività vengono scritti da ChatGPT o da Claude durante l'esecuzione e possono contenere errori, quindi ricontrollali prima di usarli. Se un risultato è offensivo o dannoso, "Segnala questo risultato" sotto l'attività ti permette di segnalarlo a OpenAI o ad Anthropic.
 
-ChatGPT e Claude sanno già lavorare davvero su documenti, fogli di calcolo e presentazioni, ma le loro modalità di lavoro cambiano spesso e ti chiedono di ragionare come un programmatore. Tost Work porta quel lavoro in una semplice app desktop: ogni attività si svolge dentro la cartella di un progetto, il risultato è un file Word, Excel o PowerPoint che puoi aprire, e Tost Work ti chiede il permesso prima che l'AI sostituisca o elimini un file che avevi già.
+ChatGPT e Claude sanno già produrre documenti Word, fogli Excel, presentazioni PowerPoint e PDF, ma gli strumenti per farli lavorare sui file del computer sono pensati per programmatori e cambiano spesso. Tost Work raccoglie questo lavoro in un'app desktop organizzata attorno alle tue cartelle, con anteprime dei file, una guida integrata e conferme prima di sostituire o eliminare un file che avevi già.
 
 LAVORA IN UN PROGETTO
-Un progetto è una cartella che usi già, per esempio quella delle proposte ai clienti. Scrivi cosa ti serve e allega i file. L'AI lavora in quella cartella e, per fare il lavoro, legge anche gli allegati, le tue skill e le guide incluse. I comandi di ChatGPT restano confinati nella cartella. Su Windows quelli di Claude no, e Tost Work te lo segnala prima che tu colleghi Claude (vedi Prima di iniziare). Salva file Word, Excel, PowerPoint e PDF quando servono, e risponde nella chat quando le hai fatto una domanda.
+Un progetto è una cartella che usi già sul PC, ad esempio quella dei preventivi ai clienti. Scrivi cosa ti serve, allega i documenti e digita "@" per richiamare un file o "/" per scegliere una skill o un'azione. L'AI lavora in quella cartella e legge anche gli allegati, le tue skill e le istruzioni incluse per Word, Excel, PowerPoint, PDF ed email, che si trovano fuori dalla cartella. Con ChatGPT la sandbox impedisce ai comandi di scrivere fuori dalla cartella del progetto, anche se possono comunque leggere file altrove: l'AI ha l'istruzione di non farlo, ma non c'è un blocco tecnico. Su Windows i comandi di Claude possono sia leggere sia scrivere altrove, e Tost Work te lo segnala prima che tu colleghi Claude (vedi Prima di iniziare). L'AI crea file Word, Excel, PowerPoint e PDF dove servono, risponde nella conversazione se hai fatto una domanda e ti permette di passare da Claude a ChatGPT (o viceversa) a metà attività, se li hai collegati entrambi.
 
-RISPONDI ALLE SUE DOMANDE
-Quando l'AI deve prendere una decisione, ti fa fino a 16 domande alla volta, ciascuna con risposte pronte e spazio per la tua, e riprende il lavoro appena rispondi.
+RICERCA APPROFONDITA
+Clicca sul pulsante con il globo accanto a "+" nella casella dell'attività (oppure digita "/" e scegli Ricerca approfondita) quando ti serve un report basato su più fonti web. Prima l'AI propone un piano di ricerca che approvi tu, poi legge le pagine web e scrive un report in Word o in PDF in cui i numeri nel testo rimandano alle fonti originali. Sotto il report compaiono i punti rimasti incerti. Una ricerca approfondita consuma più quota del tuo piano rispetto a un'attività normale.
 
-CONTROLLA COSA È CAMBIATO
-Ogni attività finisce con i file che ha creato o modificato, l'anteprima di ognuno e un controllo rispetto a quello che avevi chiesto. Prima che l'AI sostituisca o elimini un file che avevi già, Tost Work te lo chiede e conserva la versione precedente, che puoi ripristinare con un clic. I file eliminati finiscono nel Cestino. Questo vale per le modifiche ai file fatte dall'AI e per i comandi che Tost Work sa leggere. Uno script che calcola i nomi dei file mentre gira può modificare un file senza chiedere, e in quel caso Tost Work potrebbe non avere una versione precedente da ripristinare.
+RISPONDI ALLE DOMANDE
+Quando l'AI ha bisogno di una scelta, ti pone fino a 16 domande in una volta sola, ognuna con opzioni pronte e spazio per una tua risposta, e riparte appena rispondi.
+
+CONTROLLA E RIPRISTINA LE MODIFICHE
+Al termine di ogni attività trovi i file creati o modificati, l'anteprima di ciascuno e un controllo rispetto alla tua richiesta. Prima che l'AI sostituisca o elimini un file esistente, Tost Work chiede conferma e conserva la versione precedente, così puoi ripristinarla con un clic. Puoi anche riportare l'intera cartella del progetto allo stato precedente al tuo ultimo messaggio, spostando nel Cestino i file appena creati, e annullare il ripristino se cambi idea (non è disponibile se la cartella supera i 2 GB, contiene troppi file o lo spazio su disco è poco). I file eliminati vanno nel Cestino. Le conferme coprono le modifiche ai file fatte dall'AI e i comandi che Tost Work sa leggere: uno script che calcola i nomi dei file mentre gira può modificare un file senza chiedere, e in quel caso di solito Tost Work ha comunque una copia, ma non sempre.
 
 MODIFICA VELOCE DI UN FILE
-Trascina un file e scrivi cosa cambiare. Il lavoro avviene in una cartella temporanea e sei tu a scegliere dove salvare il risultato.
+Trascina un solo file in Modifica veloce e scrivi cosa cambiare. Il lavoro avviene in una cartella temporanea, così puoi scegliere dove salvare il risultato oppure spostare l'attività in un progetto se il lavoro cresce.
 
-INSEGNALE IL TUO MODO DI LAVORARE
-Le skill sono istruzioni scritte che l'AI segue, per esempio come la tua azienda scrive i preventivi. Puoi scriverle in un editor con la formattazione, importarle da una cartella o da un file .zip, oppure partire dalle guide incluse per Word, Excel, PowerPoint, PDF ed email. Ogni skill conserva le sue versioni.
+SALVA LE TUE REGOLE COME SKILL
+Le skill sono istruzioni scritte che l'AI segue nei lavori ripetitivi, come lo stile dei tuoi preventivi. Puoi scriverle in un editor con formattazione, importare una cartella o un file .zip, trasformare un'attività finita in una nuova skill (o aggiornare una skill simile) oppure partire dalle istruzioni incluse per Word, Excel, PowerPoint, PDF ed email. Ogni skill conserva le proprie versioni.
 
-LAVORI PIANIFICATI
-I lavori pianificati eseguono una richiesta a orari fissi, per esempio un riepilogo settimanale dei file nuovi. Tost Work resta nell'area di notifica perché partano in orario, e un'esecuzione saltata mentre il PC era spento parte una volta sola quando lo riaccendi.
+LAVORI PIANIFICATI E BACHECA
+I lavori pianificati avviano una richiesta secondo un calendario, per esempio un riepilogo settimanale dei file nuovi. Tost Work resta nell'area di notifica per eseguirli in orario, e un'esecuzione saltata a PC spento parte una volta sola quando lo riaccendi. La Bacheca raccoglie tutte le attività per stato: quelle che aspettano te, quelle in corso, le bozze salvate per dopo e quelle finite.
 
-TUTTO IN UNA BACHECA
-La bacheca elenca tutte le attività: quelle che aspettano te, quelle in corso, quelle salvate per dopo e quelle finite.
-
-SCEGLI QUANTO VEDERE
-Durante la configurazione Tost Work ti chiede come usi l'AI oggi, da Principiante a Esperto, e mostra le sezioni adatte. Ogni sezione si può attivare o disattivare nelle Impostazioni. Ogni attività indica quale modello usa, e puoi scegliere Veloce, Equilibrato o Approfondito, oppure un modello preciso.
+SCEGLI IL LIVELLO E CONSULTA LA GUIDA
+Durante la configurazione indichi come usi l'AI oggi, da Principiante a Esperto, e l'app mostra le sezioni adatte, tutte attivabili o disattivabili dalle Impostazioni. Ogni attività indica il modello usato e ti lascia scegliere Veloce, Equilibrato, Approfondito o un modello preciso. La guida integrata contiene 27 articoli brevi che funzionano anche offline dal menu Aiuto o premendo F1, e puoi chiedere all'AI dentro qualsiasi attività come funziona Tost Work.
 
 I TUOI DATI
-Tost Work non ha account, non ha un server suo e non raccoglie dati di utilizzo. Progetti, attività e impostazioni restano sul tuo PC, e le chiavi API sono cifrate con l'archivio sicuro di Windows. Quando avvii un'attività, la tua richiesta, gli allegati e i file che l'AI legge vengono inviati a OpenAI o ad Anthropic, secondo le loro informative privacy e le impostazioni del tuo account. Le attività consumano i limiti del tuo abbonamento o il credito della tua chiave. Tost Work invece è gratuita e open source (licenza MIT).
+Tost Work non ha un account suo, non usa un proprio server e non raccoglie telemetria. Progetti, attività e impostazioni restano sul tuo PC, e le chiavi API sono cifrate con l'archivio sicuro di Windows. Quando avvii un'attività, la richiesta, gli allegati, i file letti dall'AI, le skill seguite e le note di "Su di te" vengono inviati a OpenAI o ad Anthropic, secondo le loro informative privacy e le impostazioni del tuo account, e la Ricerca approfondita apre anche pagine web. "Segnala un problema" e "Invia feedback" aprono una segnalazione pubblica su GitHub nel browser. Le attività scalano i limiti del tuo abbonamento o il credito della tua chiave. Tost Work è gratuita e open source (licenza MIT).
 
 PRIMA DI INIZIARE
-- Windows 10 versione 2004 o successiva, oppure Windows 11, su un PC Intel o AMD a 64 bit.
-- Una connessione a internet mentre un'attività è in corso.
-- Su Windows, Claude Code non limita ancora i suoi comandi alla cartella dell'attività, quindi potrebbero leggere o scrivere altrove sul PC. Tost Work te lo spiega prima che tu colleghi Claude. I comandi di ChatGPT restano nella cartella.
+- Windows 10 versione 2004 o successiva, oppure Windows 11, su PC Intel o AMD a 64 bit.
+- Una connessione a internet mentre un'attività è in corso (la guida integrata funziona offline).
+- Con ChatGPT la sandbox impedisce ai comandi di scrivere fuori dalla cartella dell'attività, anche se possono comunque leggere file altrove sul PC. Su Windows Claude Code non ha ancora questa sandbox, quindi i suoi comandi possono sia leggere sia scrivere altrove, e Tost Work ti avvisa prima che tu colleghi Claude.
 
 DISINSTALLAZIONE
-Disinstallando Tost Work restano la sua cartella dei dati, %APPDATA%\Tost Work, e Codex o Claude Code se li ha installati. Per eliminare tutto, esci dagli account nelle Impostazioni, disinstalla l'app, poi elimina quella cartella e disinstalla Codex o Claude Code come indicano OpenAI e Anthropic.
+Disinstallando Tost Work restano sul PC la sua cartella dei dati (%APPDATA%\Tost Work), le eventuali skill salvate in Documenti\Tost Work e Codex o Claude Code se li ha installati Tost Work. Per rimuovere tutto, esci dagli account nelle Impostazioni prima di disinstallare l'app, poi elimina quelle cartelle e disinstalla Codex o Claude Code seguendo le indicazioni di OpenAI e Anthropic.
 
-Tost Work è in italiano e in inglese, con tema chiaro e scuro. È ancora in fase di test, quindi alcune cose possono cambiare da una versione all'altra.
+Tost Work è disponibile in italiano e in inglese, con tema chiaro e scuro. È una versione alpha, quindi possono esserci bug e alcune funzioni possono cambiare da una versione all'altra.
 
 Tost Work non è realizzata né approvata da OpenAI o da Anthropic. ChatGPT, Codex, Claude e Claude Code sono marchi dei rispettivi titolari.
 ```
 
 ## What's new in this version
 
-Limit 1,500 characters. **Leave it empty for the first submission**, as in English.
+Limit 1,500 characters. **Leave it empty for the first submission**, as in English. Ready for a later submission of 0.3.0-alpha. This one is 913.
 
 ```text
-La prima versione nel Microsoft Store, per un piccolo gruppo di tester. Tost Work è ancora in fase di test: se qualcosa non funziona, segnalalo da Impostazioni > Segnala un problema.
+Novità nella 0.3.0 alpha:
+- Ricerca approfondita: clicca sul globo accanto a "+" per un piano di ricerca, approvalo e ottieni un report Word o PDF in cui i numeri rimandano alle fonti, con i punti incerti elencati sotto.
+- Guida integrata: 27 articoli brevi disponibili offline dal menu Aiuto (o con F1), e puoi chiedere all'AI in qualsiasi attività come usare Tost Work.
+- Ripristino dell'intera cartella: riporta una cartella di progetto allo stato precedente al tuo ultimo messaggio, e puoi annullare il ripristino se serve.
+- Skill da un'attività finita: trasforma un'attività completata e le tue correzioni in una skill riutilizzabile.
+- Puoi cambiare tra Claude e ChatGPT a metà attività se li hai collegati entrambi, usare "/" per skill e azioni e "@" per i file, e spostare una Modifica veloce in un progetto.
+
+Tost Work è ancora in alpha: segnala eventuali problemi da Impostazioni > Segnala un problema.
 ```
 
 ## Product features
@@ -80,20 +87,22 @@ La prima versione nel Microsoft Store, per un piccolo gruppo di tester. Tost Wor
 Up to 20, at most 200 characters each.
 
 ```text
-Lavora nella cartella di progetto che scegli, dove l'AI crea e modifica i tuoi file
-File Word, Excel, PowerPoint e PDF che puoi aprire
-Domande con risposte pronte quando l'AI deve decidere qualcosa
-L'anteprima di ogni file creato o modificato
-Un controllo di ogni risultato rispetto a quello che hai chiesto
-Chiede prima di sostituire o eliminare un file che avevi già e conserva la versione precedente. I comandi che nascondono i nomi dei file possono saltare il controllo.
-Modifica veloce: trascina un file e scrivi cosa cambiare
-Skill: le tue istruzioni, più le guide incluse per i file Office e le email
-Lavori pianificati, come un riepilogo settimanale
-Una bacheca con tutte le attività e quelle che aspettano te
-Usa il tuo abbonamento a ChatGPT o Claude, o una chiave API di OpenAI o Anthropic
+Lavora nella cartella di progetto che scegli, con file Word, Excel, PowerPoint e PDF pronti da aprire
+Ricerca approfondita: approvi il piano e ottieni un report Word o PDF con fonti collegate e punti incerti sotto
+Fino a 16 domande alla volta con risposte pronte quando l'AI deve decidere un dettaglio
+Anteprima di ogni file creato o modificato e controllo rispetto alla richiesta iniziale
+Chiede prima di sostituire o eliminare un file che avevi già e conserva la versione precedente (gli script che calcolano i nomi dei file possono saltare il controllo)
+Ripristina un singolo file oppure l'intera cartella di progetto allo stato prima dell'ultimo messaggio, con annulla
+Modifica veloce: trascina un file, lavora in una cartella temporanea e salvalo o spostalo in un progetto
+Skill: scrivi istruzioni, importa una cartella o uno .zip, creane una da un'attività finita o parti dalle istruzioni incluse
+Cambia tra Claude e ChatGPT a metà attività quando li hai collegati entrambi
+Digita "/" per scegliere una skill o un'azione e "@" per indicare un file del progetto
+Guida integrata di 27 articoli brevi disponibili offline, e l'AI risponde alle domande su come usare Tost Work
+Lavori pianificati, come un riepilogo settimanale, e una Bacheca che raccoglie tutte le attività per stato
+Livelli da Principiante a Esperto, con Veloce, Equilibrato, Approfondito o un modello preciso
+Usa il tuo abbonamento a ChatGPT o Claude, oppure una chiave API di OpenAI o Anthropic
 Segnala un risultato dell'AI a OpenAI o ad Anthropic direttamente dall'attività
-In italiano e in inglese, con tema chiaro e scuro
-Nessun account e nessuna raccolta di dati di utilizzo
+In italiano e in inglese, tema chiaro e scuro, senza account né telemetria
 ```
 
 ## Screenshots
@@ -102,12 +111,12 @@ Upload under **Desktop**, in this order, from `screenshots/it/`. Same size and s
 
 | File | Caption |
 | --- | --- |
-| `01-home.png` | La home: scrivi cosa ti serve, scegli il progetto e vedi cosa ti aspetta. |
-| `02-task-working.png` | Un'attività in corso: i passi e cosa sta leggendo e scrivendo l'AI. |
-| `03-task-question.png` | Quando l'AI deve decidere qualcosa, te lo chiede con risposte pronte. |
-| `04-task-done.png` | Un'attività finita: i file, l'anteprima e il controllo rispetto alla richiesta. |
-| `05-replace-file.png` | Prima di sostituire un file, Tost Work chiede e ne conserva una copia. |
-| `06-skills.png` | Le skill: le tue istruzioni, accanto alle guide incluse. |
+| `01-home.png` | Home: descrivi cosa ti serve, scegli la cartella del progetto e vedi cosa ti aspetta. |
+| `02-task-working.png` | Un'attività in corso: segui ogni passaggio e vedi quali file l'AI legge e scrive. |
+| `03-task-question.png` | Quando l'AI deve scegliere un dettaglio, fa domande con risposte pronte e spazio per le tue. |
+| `04-task-done.png` | Un'attività finita: i file creati, le anteprime e il controllo rispetto alla tua richiesta. |
+| `05-replace-file.png` | Prima di sostituire un file esistente, Tost Work chiede conferma e conserva la versione precedente. |
+| `06-skills.png` | Skill: le tue regole riutilizzabili accanto alle istruzioni incluse per file Office ed email. |
 
 ## Keywords
 
@@ -119,8 +128,8 @@ documenti
 fogli di calcolo
 presentazioni
 lavoro d'ufficio
-proposte
 preventivi
+report
 ```
 
 ## Copyright and trademark info
