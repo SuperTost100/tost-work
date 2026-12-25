@@ -84,6 +84,7 @@ import {
   litItem,
   mentionPlugins,
   type OpenList,
+  takesWithTab,
   writeMentions,
 } from "./taskBoxText";
 import { wordLists } from "./wordLists";
@@ -928,7 +929,7 @@ export function MarkdownEditor({
           },
         }),
     );
-    // Up and Down move through the slash menu, Enter picks, Escape closes it and leaves the text as typed.
+    // Up and Down move through the slash menu, Enter and Tab pick, Escape closes it and leaves the text as typed.
     const slashKeys = (view: EditorView, event: KeyboardEvent): boolean => {
       const open = slashKey.getState(view.state);
       if (!open || event.isComposing) return false;
@@ -939,7 +940,7 @@ export function MarkdownEditor({
         return true;
       }
       const chosen = blocks[open.active];
-      if (event.key === "Enter" && chosen) {
+      if ((event.key === "Enter" || takesWithTab(event)) && chosen) {
         turnInto(view, chosen.block);
         return true;
       }

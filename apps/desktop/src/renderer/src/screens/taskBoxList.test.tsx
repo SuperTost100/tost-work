@@ -119,6 +119,26 @@ describe("the list in the task box", () => {
     expect(await text()).toBe("@listino 29 ");
   });
 
+  it("takes the item lit with Tab too, and leaves Tab alone when there's nothing to take", async () => {
+    await setup();
+    await type("/deep");
+    await press("Tab", { shiftKey: true });
+    expect(list()).not.toBeNull();
+    await press("Tab");
+    expect(list()).toBeNull();
+    expect(await text()).toBe("");
+    expect(screen.getByTitle("Deep research for this message")).toBeTruthy();
+    await type("Update @listino");
+    await waitFor(() => expect(rows()).toEqual(["listino 2027.xlsx"]));
+    await press("Tab");
+    expect(await text()).toContain("listino 2027.xlsx");
+    // Without a list, or with one that found nothing, Tab moves on to the next control as anywhere else.
+    const { el } = await box();
+    expect(fireEvent.keyDown(el, { key: "Tab" })).toBe(true);
+    await type("@zzz");
+    expect(fireEvent.keyDown(el, { key: "Tab" })).toBe(true);
+  });
+
   it("puts a file in the text as a chip with the arrows and Enter, sends it named in full, and Undo takes it back", async () => {
     const { start } = await setup();
     await type("Aggiorna @");
