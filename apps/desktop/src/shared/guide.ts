@@ -102,7 +102,7 @@ interface Line {
   text: string;
 }
 
-const KEY_NAME = /^(?:mod|shift|ctrl|enter|esc|space|up|down|F\d{1,2}|1\.|\S)$/;
+const KEY_NAME = /^(?:mod|shift|ctrl|enter|tab|esc|space|up|down|F\d{1,2}|1\.|\S)$/;
 const HEADING = /^(#{1,6})\s+(.*?)\s*(?:\{#([a-z0-9-]+)\})?$/;
 const ITEM = /^(\d+\.|-) +(?=\S)/;
 const FIGURE = /^!\[([^\]]+)\]\(figure:([a-z0-9-]+)\)$/;

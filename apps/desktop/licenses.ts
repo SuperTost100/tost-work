@@ -90,8 +90,9 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
 
 /**
- * Installed packages that declare MIT but ship no licence file, so the text comes from their repository's LICENSE.
- * Keyed by name and version: a new version has to be checked again, and goes from here when it ships its own file.
+ * Installed packages that declare MIT but ship no licence file, so the text comes from their repository's LICENSE, or
+ * from the licence and copyright they state elsewhere. Keyed by name and version: a new version has to be checked again,
+ * and goes from here when it ships its own file.
  */
 const MISSING_TEXT: Record<string, LicenseText> = {
   "cli-funnel@1.2.0": {
@@ -107,6 +108,11 @@ const MISSING_TEXT: Record<string, LicenseText> = {
   "isarray@1.0.0": {
     file: "LICENSE (github.com/juliangruber/isarray)",
     text: mit("2013 Julian Gruber <julian@juliangruber.com>"),
+  },
+  // Milkdown's, through its reader of front matter. The copyright line is the one in the Readme it ships.
+  "format@0.2.2": {
+    file: "LICENSE (MIT, from Readme.md)",
+    text: mit("2010 - 2014 Sami Samhuri sami@samhuri.net"),
   },
 };
 

@@ -277,6 +277,31 @@ it("gives up the plan, and the box is an ordinary one again", async () => {
   expect((await api.tasks.get(id))?.research?.phase).toBe("cancelled");
 });
 
+it("offers a research beside + in a task, not while the AI works, and not once the task has one", async () => {
+  const api = createMemoryApi({ name: "Giulia", setupDone: true });
+  const { id } = await api.tasks.start({ projectId: null, brief: "Say hello" });
+  await api.tasks.answer(id, ["We do"]);
+  // Runs again, and stays running until the test ends it.
+  await api.tasks.retryShorter(id);
+  render(<Root api={api} />);
+  await screen.findByRole("button", { name: "Start task" });
+  await act(async () => api.openFromOutside(id));
+  await screen.findByRole("button", { name: "Send" });
+  const button = () => screen.queryByRole<HTMLButtonElement>("button", { name: "Deep research" });
+  expect(button()?.disabled).toBe(true);
+  await emit(api, id, { type: "done" });
+  expect(button()?.disabled).toBe(false);
+  const followUp = vi.spyOn(api.tasks, "followUp");
+  await click("Deep research");
+  await write(screen.getByRole("textbox"), "Electric vans");
+  await click("Prepare research plan");
+  await waitFor(() => expect(followUp).toHaveBeenCalledOnce());
+  expect(followUp.mock.calls[0]).toContain(true);
+  await emit(api, id, PLAN, { type: "done" });
+  await screen.findByRole("article", { name: "Research plan" });
+  expect(button()).toBeNull();
+});
+
 it("offers only the long conversation's two ways on when the research's conversation got too long", async () => {
   const { api, id } = await started();
   await emit(api, id, ...FOUND, { type: "failed", error: "Too long", contextFull: { said: "context window" } });

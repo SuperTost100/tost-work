@@ -1,6 +1,6 @@
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { messageHtml, messagePlain } from "@/components/AgentMessage";
-import { type Attachments, Composer } from "@/components/Composer";
+import { type Attachments, type BoxResearch, Composer } from "@/components/Composer";
 import { GuideHelp } from "@/components/GuideHelp";
 import { TaskTag } from "@/components/TaskTag";
 import type { BoxOffers } from "@/lib/boxList";
@@ -70,8 +70,8 @@ export function Project({
   skillPicker?: React.ReactNode;
   /** What "/" and "@" list in the box. */
   offers?: BoxOffers;
-  /** The task about to start is a deep research (#124). */
-  research?: { onRemove: () => void } | null;
+  /** Deep research for the task about to start: its button, or its chip once it's on (#124). */
+  research?: BoxResearch | null;
   /** The row with the AI the project's new tasks start on. */
   projectAi?: React.ReactNode;
   /** Whether the project's folder is there. Missing in a window without the app behind it. */

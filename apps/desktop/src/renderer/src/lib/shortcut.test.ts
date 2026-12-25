@@ -10,6 +10,7 @@ describe("keyCaps", () => {
     expect(caps("shift mod N", true)).toBe("⇧ ⌘ N");
     expect(caps("ctrl mod F", true)).toBe("⌃ ⌘ F");
     expect(caps("mod enter", true)).toBe("⌘ ↩");
+    expect(caps("tab", true)).toBe("tab");
   });
 
   it("writes them as Windows and Linux do, Ctrl first, in the interface's language", () => {
@@ -17,6 +18,7 @@ describe("keyCaps", () => {
     expect(caps("shift mod N", false, "it")).toBe("Ctrl Maiusc N");
     expect(caps("mod enter", false, "it")).toBe("Ctrl Invio");
     expect(caps("1. space", false, "it")).toBe("1. Spazio");
+    expect(caps("tab", false, "it")).toBe("Tab");
   });
 });
 
