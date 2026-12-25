@@ -174,8 +174,15 @@ export function chooseItem(view: EditorView, item: BoxItem): void {
 }
 
 /**
- * The keys while the list is open: Up and Down move, Enter takes the item, or just closes a list that has none, and
- * Escape closes it. Enter never sends from here, with Ctrl or ⌘ neither.
+ * Tab alone, which takes the item lit in the "/" and "@" lists as Enter does. With Shift or another key it goes on
+ * moving the focus.
+ */
+export const takesWithTab = (event: KeyboardEvent): boolean =>
+  event.key === "Tab" && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey;
+
+/**
+ * The keys while the list is open: Up and Down move, Enter and Tab take the item, and Escape closes it. In a list that
+ * has none, Enter just closes it and Tab moves the focus. Enter never sends from here, with Ctrl or ⌘ neither.
  */
 export function listKeys(view: EditorView, event: KeyboardEvent, source: BoxSource | undefined): boolean {
   const open = listKey.getState(view.state);
@@ -193,6 +200,11 @@ export function listKeys(view: EditorView, event: KeyboardEvent, source: BoxSour
     if (item) chooseItem(view, item);
     else closeList(view);
     return true;
+  }
+  if (takesWithTab(event)) {
+    const item = litItem(items, open.active);
+    if (item) chooseItem(view, item);
+    return item !== undefined;
   }
   if (event.key === "Escape") {
     // Only the list closes, not something the box is in.

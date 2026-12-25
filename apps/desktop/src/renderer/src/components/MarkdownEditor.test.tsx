@@ -351,14 +351,14 @@ describe("MarkdownEditor", () => {
     expect(matches("Numbered list", "umb")).toBe(false);
   });
 
-  it("turns the line into a heading with Enter, taking out the slash and what follows it", async () => {
+  it.each(["Enter", "Tab"])("turns the line into a heading with %s, taking out the slash and the rest", async (key) => {
     const seen: string[] = [];
     const editor = createRef<Editor>();
     render(<MarkdownEditor value="Plan" label="Steps" editorRef={editor} onChange={(m) => seen.push(m)} />);
     const box = await started("Steps");
     await caretAt(editor.current, "Plan");
     await type(editor.current, "/he");
-    await press(box, "Enter");
+    await press(box, key);
     expect(seen.at(-1)).toBe("## Plan");
     expect(screen.queryByRole("listbox")).toBeNull();
   });
