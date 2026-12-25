@@ -16,7 +16,7 @@ Usa `@` quando la cartella contiene file con nomi simili o vuoi che l'AI parta d
 
 3. **Seleziona il file**
 
-   Spostati con `up down` e premi `enter`, oppure clicca sul file. Il riferimento viene inserito nel testo. Premi `esc` per chiudere il menu senza perdere ciò che hai digitato.
+   Spostati con `up down` e premi `enter` o `tab`, oppure clicca sul file. Il riferimento viene inserito nel testo. Premi `esc` per chiudere il menu senza perdere ciò che hai digitato.
 
 L'AI legge il file direttamente dove si trova, senza farne una copia. Nel messaggio inviato puoi cliccare sul nome per aprirlo.
 
@@ -25,7 +25,7 @@ L'AI legge il file direttamente dove si trova, senza farne una copia. Nel messag
 Digitando `/` vedi prima **Le tue skill** e poi le **Azioni**:
 
 - Selezionando una skill l'AI la applica in questa attività; scegli **Automatica** per lasciare di nuovo la scelta all'AI (vedi [Scegliere la skill per un'attività](pickskill.md)).
-- **Ricerca approfondita…** avvia una ricerca su più fonti (sul web, nei tuoi file o in entrambi) e scrive un report (vedi [Avviare una ricerca approfondita](research.md)).
+- **Ricerca approfondita…** equivale al pulsante con il globo accanto a **+**: avvia una ricerca su più fonti (sul web, nei tuoi file o in entrambi) e scrive un report (vedi [Avviare una ricerca approfondita](research.md)).
 - **Allega file…** equivale al pulsante **+**.
 - **Scegli progetto…** e **Scegli modello…** aprono i menu sotto la casella; in un'attività già avviata trovi **Cambia modello…**.
 - **Crea una skill da questa attività** compare quando l'attività si è fermata.

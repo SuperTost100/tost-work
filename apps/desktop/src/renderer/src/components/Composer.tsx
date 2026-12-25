@@ -75,6 +75,9 @@ export function acceptDroppedFiles(doc: Document): void {
   });
 }
 
+/** Deep research in a box (#124): the button that turns it on, or, once the message asks for it, how to take it off. */
+export type BoxResearch = { onAdd: () => void; disabled?: boolean } | { onRemove: () => void };
+
 /** For a box without attachments, one list for every drawing. */
 const NO_FILES: string[] = [];
 
@@ -138,8 +141,8 @@ export function Composer({
   hint?: string;
   /** The skill chosen for the next message, as a chip, where no button under the box shows it. */
   skill?: { title: string; onRemove: () => void } | null;
-  /** The message asks for a deep research (#124): its chip, and how to take it off. */
-  research?: { onRemove: () => void } | null;
+  /** Shown as a button beside "+", or as a chip once it's on. Without it the box has neither. */
+  research?: BoxResearch | null;
 }) {
   const t = useT();
   const tooLong = value.length > BRIEF_MAX;
@@ -189,9 +192,16 @@ export function Composer({
     take.current(files);
   };
   const { source, onOpened } = useBoxList(t, offers, attach?.onAdd, attach?.files ?? NO_FILES);
+  const researching = research && "onRemove" in research ? research : null;
+  const root = useRef<HTMLDivElement>(null);
+  // The button and the chip take each other's place, so the one just pressed is gone: the keyboard goes to the text.
+  const toText = (run: () => void) => () => {
+    run();
+    root.current?.querySelector<HTMLElement>('.md-editor.brief [contenteditable="true"]')?.focus();
+  };
   const classes = ["composer", className, over && "dropping"].filter(Boolean).join(" ");
   return (
-    <div className={classes} {...drop}>
+    <div className={classes} ref={root} {...drop}>
       {children}
       {plain ? (
         <textarea
@@ -221,7 +231,7 @@ export function Composer({
             value={value}
             onChange={onChange}
             label={label}
-            placeholder={research ? t("research.ask") : (hint ?? (offers && t(boxHint(offers))))}
+            placeholder={researching ? t("research.ask") : (hint ?? (offers && t(boxHint(offers))))}
             list={source}
             onListOpened={onOpened}
             readOnly={disabled}
@@ -243,8 +253,20 @@ export function Composer({
         >
           <Icon name="add" />
         </button>
+        {research && "onAdd" in research && (
+          <button
+            type="button"
+            className="iconbtn"
+            title={t("research.name")}
+            aria-label={t("research.name")}
+            disabled={disabled || research.disabled}
+            onClick={toText(research.onAdd)}
+          >
+            <Icon name="world-2" />
+          </button>
+        )}
         <span className="atts">
-          {research && (
+          {researching && (
             <span className="attached skill-chip" title={t("research.chip")}>
               <Icon name="world-2" />
               <span className="truncate">{t("research.name")}</span>
@@ -253,7 +275,7 @@ export function Composer({
                 className="x"
                 title={t("research.off")}
                 aria-label={t("research.off")}
-                onClick={research.onRemove}
+                onClick={toText(researching.onRemove)}
               >
                 <Icon name="close" />
               </button>
@@ -303,8 +325,8 @@ export function Composer({
           type="button"
           className="send"
           // The box no longer says it in its own text, so the button does: a message waits until the AI stops.
-          title={sendOff ? label : withShortcut(research ? t("research.prepare") : sendLabel, "Enter")}
-          aria-label={research ? t("research.prepare") : sendLabel}
+          title={sendOff ? label : withShortcut(researching ? t("research.prepare") : sendLabel, "Enter")}
+          aria-label={researching ? t("research.prepare") : sendLabel}
           disabled={!canSend}
           onClick={onSubmit}
         >

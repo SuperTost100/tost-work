@@ -271,7 +271,7 @@ describe("the list in the task box", () => {
   });
 
   it.each(["beginner", "expert"] as const)(
-    "starts a deep research at %s, only from here, and takes it back",
+    "starts a deep research at %s from the list, and takes it back",
     async (level) => {
       const { start } = await setup(true, { level });
       expect(screen.queryByText("Deep research")).toBeNull();
@@ -289,6 +289,26 @@ describe("the list in the task box", () => {
       expect(start).toHaveBeenCalledWith(expect.objectContaining({ brief: "Electric vans", research: true }));
     },
   );
+
+  it("turns deep research on and off from the button beside +, and goes on in the text each time", async () => {
+    const { start } = await setup(true);
+    const press = async (name: string) =>
+      act(async () => {
+        const button = screen.getByRole("button", { name });
+        button.focus();
+        fireEvent.click(button);
+      });
+    await press("Deep research");
+    expect(screen.getByTitle("Deep research for this message")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Deep research" })).toBeNull();
+    expect(document.activeElement).toBe((await box()).el);
+    await press("Turn off deep research");
+    expect(document.activeElement).toBe((await box()).el);
+    await press("Deep research");
+    await type("Electric vans");
+    await press("Prepare research plan");
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ brief: "Electric vans", research: true }));
+  });
 
   it.each(["leaves it", "sends it"])(
     "keeps the research picked for a draft out of a question from the guide, when the user %s",

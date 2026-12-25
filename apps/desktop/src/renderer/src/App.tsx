@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type Attachments, attachments } from "@/components/Composer";
+import { type Attachments, attachments, type BoxResearch } from "@/components/Composer";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { GuideContext } from "@/components/GuideHelp";
 import { focusTaskBox } from "@/components/MarkdownEditor";
@@ -552,7 +552,9 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     const here = only.filter((s) => s.only?.length === 1).length;
     return here ? `${yours} · ${t("project.skillsOnlyHere", { n: String(here) })}` : yours;
   };
-  const researchChip = newResearch ? { onRemove: () => setNewResearch(false) } : null;
+  const boxResearch: BoxResearch = newResearch
+    ? { onRemove: () => setNewResearch(false) }
+    : { onAdd: () => setNewResearch(true) };
   // The button for the next task's skill shows once the user has a skill of their own, at every level the Skills section
   // is on at.
   const ownSkills = skillsOn && hasOwnSkill(skills) ? skills : undefined;
@@ -968,7 +970,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         modelPicker={pickerFor(homeProjectId)}
         skillPicker={skillPickerFor(homeProjectId)}
         offers={newTaskOffers(homeProjectId, [menuAction(t, "project"), menuAction(t, "model")])}
-        research={researchChip}
+        research={boxResearch}
       />
     );
   } else if (route.name === "projects") {
@@ -1041,7 +1043,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         modelPicker={pickerFor(project.id)}
         skillPicker={skillPickerFor(project.id)}
         offers={newTaskOffers(project.id, [menuAction(t, "model")])}
-        research={researchChip}
+        research={boxResearch}
         folderThere={api ? () => api.projects.folderThere(project.id) : undefined}
         onChooseFolder={() => chooseFolder(project.id)}
         skillsSummary={skillsSummary(project.id)}

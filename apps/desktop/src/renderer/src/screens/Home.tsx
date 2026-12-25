@@ -1,6 +1,6 @@
 import { useContext, useState } from "react";
 import { approvalTitle } from "@/components/Approval";
-import { type Attachments, Composer } from "@/components/Composer";
+import { type Attachments, type BoxResearch, Composer } from "@/components/Composer";
 import { ProjectPicker } from "@/components/ProjectPicker";
 import type { BoxOffers } from "@/lib/boxList";
 import { Icon } from "@/lib/Icon";
@@ -51,8 +51,8 @@ export function Home({
   skillPicker?: React.ReactNode;
   /** What "/" and "@" list in the box. */
   offers?: BoxOffers;
-  /** The task about to start is a deep research (#124). */
-  research?: { onRemove: () => void } | null;
+  /** Deep research for the task about to start: its button, or its chip once it's on (#124). */
+  research?: BoxResearch | null;
   /** Whether "No project" (a quick edit) is on offer. */
   allowNoProject?: boolean;
   now?: Date;

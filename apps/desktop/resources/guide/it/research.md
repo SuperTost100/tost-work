@@ -4,9 +4,9 @@ Con la ricerca approfondita l'AI cerca sul web da più angolazioni, apre e legge
 
 ## Impostare la ricerca {#ask}
 
-1. **Digita / nella casella di testo**
+1. **Clicca sul pulsante con il globo accanto a +**
 
-   Funziona sia in **Nuova attività** sia in un'attività già aperta. Seleziona **Ricerca approfondita…** dall'elenco.
+   Nella casella di testo di **Nuova attività**, di un progetto o di un'attività già aperta, clicca sul pulsante con il globo accanto a **+** (oppure digita `/` e seleziona **Ricerca approfondita…**). Al posto del pulsante compare l'etichetta **Ricerca approfondita**, e cliccando **×** la disattivi. Dentro un'attività, il pulsante è in grigio mentre l'AI sta lavorando e non compare se l'attività ha già una ricerca.
 
    [Apri Nuova attività](app:home)
 

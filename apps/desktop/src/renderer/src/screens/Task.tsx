@@ -2066,7 +2066,9 @@ export function Task({
                             ? { onRemove: () => setAsResearch(false) }
                             : task.research?.phase === "plan" && !planning && !live
                               ? { onRemove: () => void onResearch(() => api.research.act(task.id, "cancel")) }
-                              : null
+                              : mayResearch(task)
+                                ? { onAdd: () => setAsResearch(true), disabled: live }
+                                : null
                         }
                         sendLabel={t("composer.send")}
                         sendOff={live || task.summarising}
@@ -2242,7 +2244,7 @@ function DraftEditor({
             ...offers(projectId, given, setSkill),
             first: research ? [] : [researchAction(t, () => setResearch(true))],
           }}
-          research={research ? { onRemove: () => setResearch(false) } : null}
+          research={research ? { onRemove: () => setResearch(false) } : { onAdd: () => setResearch(true) }}
           attach={attach(files, setFiles)}
           sendLabel={t("board.start")}
           onSaveLater={() => void save()}

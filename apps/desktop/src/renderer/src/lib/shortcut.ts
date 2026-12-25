@@ -19,6 +19,7 @@ export function keyCaps(combo: Combo, mac: boolean, t: (key: MessageKey) => stri
     shift: mac ? "⇧" : t("shortcuts.shift"),
     enter: mac ? "↩" : t("task.keyEnter"),
     esc: mac ? "esc" : "Esc",
+    tab: mac ? "tab" : "Tab",
     space: t("task.keySpace"),
     up: "↑",
     down: "↓",

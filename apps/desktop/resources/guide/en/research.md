@@ -4,9 +4,9 @@ Deep research has the AI search the web from multiple angles, open and read the 
 
 ## Start a research request {#ask}
 
-1. **Type / in the task input**
+1. **Click the globe button beside +**
 
-   Works in **New task** and in an existing task. Select **Deep research…** from the menu.
+   In the text box of **New task**, a project, or an existing task, click the globe button beside **+** (or type `/` and select **Deep research…**). A **Deep research** chip takes its place, and clicking **×** turns it off. Inside a task, the button is greyed out while the AI is working, and it is not shown if the task already has a research.
 
    [Open New task](app:home)
 
