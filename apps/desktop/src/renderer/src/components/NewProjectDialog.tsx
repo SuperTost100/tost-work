@@ -66,8 +66,10 @@ export function NewProjectDialog({
             <span className="row">
               {/* Cut at its start when long, so the folder's own name shows, and whole in the tooltip. */}
               {folder ? (
-                <span className="fld-path cut" title={folder}>
-                  <span dir="ltr">{folder}</span>
+                <span className="fld-path cut">
+                  <span dir="ltr" title={folder}>
+                    {folder}
+                  </span>
                 </span>
               ) : (
                 <span className="fld-path t3">{t("dialog.noFolder")}</span>
