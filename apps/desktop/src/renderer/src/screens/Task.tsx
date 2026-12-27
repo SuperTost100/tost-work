@@ -2140,8 +2140,10 @@ export function Task({
                       <span className="k">{t("task.savesTo")}</span>
                       {/* The task's own folder: a task that ran keeps it when its project gets another one. */}
                       {project ? (
-                        <span className="v path" title={task.workdir}>
-                          <span dir="ltr">{task.workdir}</span>
+                        <span className="v path">
+                          <span dir="ltr" title={task.workdir}>
+                            {task.workdir}
+                          </span>
                         </span>
                       ) : (
                         <span className="v">{t("task.tempFolder")}</span>

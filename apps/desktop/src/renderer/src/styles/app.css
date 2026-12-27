@@ -1136,8 +1136,10 @@ textarea {
   flex-wrap: wrap;
   gap: 6px;
 }
+/* A chip shortens its name rather than run under the buttons beside it in a narrow box. */
 .attached {
-  max-width: 240px;
+  min-width: 0;
+  max-width: min(240px, 100%);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2183,7 +2185,8 @@ textarea {
   padding: 4px 6px;
   border-radius: 6px;
 }
-/* A path cut at its start, so the last folder's name always shows. The path inside still reads left to right. */
+/* A path cut at its start, so the last folder's name always shows. The path inside still reads left to right, and holds
+   the tooltip, which takes its direction from the element it's on. */
 .setrow .v.path {
   direction: rtl;
   text-align: left;
@@ -3139,7 +3142,7 @@ label.opt input {
 }
 .proj {
   display: grid;
-  grid-template-columns: 1fr 300px;
+  grid-template-columns: minmax(0, 1fr) 300px;
   gap: 48px;
   max-width: 1080px;
   padding: 32px 40px 64px;
@@ -3149,6 +3152,19 @@ label.opt input {
     grid-template-columns: minmax(0, 1fr);
     gap: 28px;
     padding-inline: 28px;
+  }
+}
+/* Beside the side column the box gets too narrow for its chips and its buttons in one row, so the chips go above. */
+@container (700px < width <= 880px) {
+  .proj .composer .in {
+    flex-wrap: wrap;
+  }
+  .proj .composer .atts:not(:empty) {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .proj .composer .atts:not(:empty) + * {
+    margin-left: auto;
   }
 }
 .proj h1 {
