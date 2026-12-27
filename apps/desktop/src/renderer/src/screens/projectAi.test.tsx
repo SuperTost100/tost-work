@@ -187,6 +187,23 @@ describe("the project's AI for new tasks", () => {
     expect(task).toMatchObject({ model: "gpt-6.1-terra", choice: "balanced" });
   });
 
+  it("stays on the project's AI when only its model is gone", async () => {
+    const { api } = await setup({ pick: { ai: "claude", model: "claude-opus-4-1", effort: "high" } });
+    expect(await rowText()).toEqual([
+      "Claude Opus 4.1 · high",
+      "Unavailable right now: new tasks will use Claude Sonnet 5.6",
+    ]);
+    await start("Prepare the 2027 price list");
+    const [task] = await api.tasks.list();
+    expect(task).toMatchObject({ provider: "claude", model: "claude-sonnet-5-6" });
+  });
+
+  it("names what stands in for the app's own pick when that model is gone", async () => {
+    await setup({ settings: { modelPick: { ai: "claude", model: "claude-opus-4-1", effort: "high" } } });
+    await click(row());
+    expect((await choice(/Follow the app/)).textContent).toContain("Currently: Claude Sonnet 5.6 · high");
+  });
+
   it("reads in Italian", async () => {
     await setup({ settings: { language: "it" }, pick: { preset: "fast" } });
     const el = await row();

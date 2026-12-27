@@ -124,13 +124,17 @@ function withEffort(model: ModelOption, wanted: string): Resolved {
   return { model, effort: nearestEffort(wanted, model.efforts) ?? model.defaultEffort ?? model.efforts[0] ?? wanted };
 }
 
+/** Claude's default model, or the newest Sonnet of a Claude Code that doesn't list it. */
+const defaultSonnet = (models: ModelOption[]): ModelOption | undefined =>
+  models.find((m) => m.id === CLAUDE_MODEL) ?? newestOf(CLAUDE_MODEL, models);
+
 /**
  * What a new task runs on when nothing is chosen: Codex's first listed model, or Claude's Sonnet, at the model's own
  * default level, else medium. Null when the AI lists no models.
  */
 export function providerDefault(provider: AgentProvider, models: ModelOption[]): Resolved | null {
   // Codex lists its recommended model first. Claude's list starts with the largest model, so it's picked by name.
-  const model = (provider === "claude" && models.find((m) => m.id === CLAUDE_MODEL)) || models[0];
+  const model = (provider === "claude" && defaultSonnet(models)) || models[0];
   if (!model) return null;
   const medium = model.efforts.includes("medium") ? "medium" : undefined;
   return { model, effort: model.defaultEffort ?? medium ?? model.efforts[0] ?? "medium" };
@@ -155,10 +159,7 @@ export function resolvePreset(preset: Preset, provider: AgentProvider, models: M
   const sameFamily = newestOf(want.model, models);
   if (sameFamily) return withEffort(sameFamily, want.effort);
   // Without any Opus, the thorough choice is Sonnet thinking harder: the default one, or the newest Sonnet on offer.
-  const sonnet =
-    preset === "thorough" &&
-    provider === "claude" &&
-    (models.find((m) => m.id === CLAUDE_MODEL) ?? newestOf(CLAUDE_MODEL, models));
+  const sonnet = preset === "thorough" && provider === "claude" && defaultSonnet(models);
   if (sonnet) return withEffort(sonnet, "xhigh");
   const quicker = PRESETS[PRESETS.indexOf(preset) - 1];
   const below = quicker ? resolvePreset(quicker, provider, models) : providerDefault(provider, models);
@@ -173,8 +174,9 @@ export interface Picked extends Resolved {
 
 /**
  * What a pick runs on. A model picked from the full list runs on the AI it was picked on, at the nearest level that
- * model offers. A choice of the three, or a pick whose AI or model is no longer on offer, runs on the default AI as the
- * middle choice. Null when the default AI lists no models.
+ * model offers. When only the model is no longer on offer, the middle choice of that same AI stands in, so the user's
+ * files don't go to another company's AI because of a changed list. A choice of the three runs on the default AI, and
+ * so does a pick whose AI is gone, as the middle choice. Null when the default AI lists no models.
  */
 export function pickOn(pick: ModelPick, choices: ModelChoices): Picked | null {
   if ("ai" in pick) {
@@ -187,6 +189,8 @@ export function pickOn(pick: ModelPick, choices: ModelChoices): Picked | null {
         model,
         effort: nearestEffort(pick.effort, model.efforts) ?? model.defaultEffort ?? pick.effort,
       };
+    const standIn = list && resolvePreset("balanced", list.provider, list.models);
+    if (standIn) return { ai: list.ai, provider: list.provider, ...standIn };
   }
   const list = choices.lists.find((l) => l.ai === choices.ai);
   const resolved = list && resolvePreset("preset" in pick ? pick.preset : "balanced", list.provider, list.models);

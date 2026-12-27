@@ -725,12 +725,12 @@ describe("AgentEngine", () => {
       model: "claude-opus-5-5",
       effort: "max",
     });
-    // A model that's no longer listed falls back to the middle choice.
+    // A model that's no longer listed falls back to the middle choice of the same AI, never to another company's.
     expect(await engine.defaults({ ai: "claude", model: "claude-opus-4-1", effort: "max" })).toMatchObject({
-      provider: "codex",
-      model: "gpt-6.1-terra",
+      provider: "claude",
+      model: expect.stringContaining("sonnet"),
     });
-    // So does a pick on a course key that was removed.
+    // A pick on a course key that was removed falls back to the default AI's.
     expect(await engine.defaults({ ai: "key", model: "gpt-6.1-sol", effort: "high" })).toMatchObject({
       provider: "codex",
       model: "gpt-6.1-terra",

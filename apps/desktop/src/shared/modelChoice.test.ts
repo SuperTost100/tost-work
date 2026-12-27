@@ -92,6 +92,9 @@ describe("the three choices", () => {
     const noHaiku = claude.filter((m) => m.id !== "claude-haiku-5-5");
     const fast = resolvePreset("fast", "claude", noHaiku);
     expect(fast?.model.id).toBe("claude-sonnet-5-6");
+    // A Claude Code without 5.6 gives its newest Sonnet.
+    const older = [model("claude-opus-5-5"), model("claude-sonnet-5"), model("claude-sonnet-5-5")];
+    expect(resolvePreset("fast", "claude", older)?.model.id).toBe("claude-sonnet-5-5");
   });
 
   it("gives each choice a different model or level on a ChatGPT Go plan, which lacks GPT-6.1 Terra and Sol", () => {
@@ -255,9 +258,19 @@ describe("pickOn", () => {
     expect(lower?.effort).toBe("low");
   });
 
-  it("stands the middle choice in for a model or AI that's gone", () => {
-    const gone = pickOn({ ai: "claude", model: "claude-opus-4-1", effort: "high" }, choices);
-    expect(gone?.model.id).toBe("gpt-6.1-terra");
+  it("stands the middle choice in for a model that's gone, on the AI it was picked on", () => {
+    const gone = pickOn({ ai: "claude", model: "claude-opus-4-1", effort: "max" }, choices);
+    expect([gone?.ai, gone?.provider, gone?.model.id, gone?.effort]).toEqual([
+      "claude",
+      "claude",
+      "claude-sonnet-5-6",
+      "high",
+    ]);
+  });
+
+  it("runs on the default AI's middle choice when the picked AI is gone or lists no models", () => {
+    const empty = { ...choices, lists: choices.lists.map((l) => (l.ai === "claude" ? { ...l, models: [] } : l)) };
+    expect(pickOn({ ai: "claude", model: "claude-opus-4-1", effort: "high" }, empty)?.ai).toBe("chatgpt");
     const noAi = pickOn({ ai: "key", model: "gpt-6.1-terra", effort: "high" }, choices);
     expect([noAi?.ai, noAi?.effort]).toEqual(["chatgpt", "medium"]);
   });

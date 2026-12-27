@@ -69,8 +69,8 @@ function useChoices(api: TostWorkApi, level: Level, eager = true) {
 
 /**
  * How a pick reads: the choice's name, or the model's for one picked from the full list, and the line behind it. An
- * explicit pick that no longer runs as picked (its AI signed out, its model gone) is `stale`: it starts on the default
- * AI's middle choice, so `choice` and `line` say that.
+ * explicit pick that no longer runs as picked is `stale`. With its AI signed out it starts on the default AI's middle
+ * choice, and reads as that choice. With only its model gone it stays on its AI, and reads as the model that stands in.
  */
 function usePickText(choices: ModelChoices | null, level: Level) {
   const t = useT();
@@ -85,7 +85,7 @@ function usePickText(choices: ModelChoices | null, level: Level) {
     const current = choices && pickOn(pick, choices);
     const stale =
       !("preset" in pick) && current !== null && (current.ai !== pick.ai || current.model.id !== pick.model);
-    if ("preset" in pick || stale) {
+    if ("preset" in pick || (stale && current.ai !== pick.ai)) {
       const preset = "preset" in pick ? pick.preset : "balanced";
       return { current, stale, preset, name: t(`model.${preset}`), effort: null };
     }
@@ -142,8 +142,8 @@ export function ModelPicker({
     return line && `${line.model} · ${lower(line.effort)}`;
   };
 
-  // An explicit pick that no longer runs as picked starts on the default AI's middle choice, so the button says that
-  // rather than the old model: the user sees where the task's text will go.
+  // An explicit pick that no longer runs as picked shows what it starts on instead, rather than the old model: the user
+  // sees where the task's text will go.
   const shown = read(pick);
   const name = shown.name;
   const label = shown.preset ? (
@@ -345,8 +345,8 @@ const APP = "app";
 /**
  * The project's row "AI for new tasks", which opens the task box's menu with "Same as the rest of the app" first. That
  * item is the default, and says what it runs on now. An AI chosen here that isn't on offer any more (signed out, the
- * course key removed, the model gone) shows in the row with the middle choice new tasks start on instead, as the main
- * process falls back.
+ * course key removed, the model gone) shows in the row with what new tasks start on instead, as the main process falls
+ * back.
  */
 export function ProjectAi({
   api,
@@ -387,8 +387,8 @@ export function ProjectAi({
   const app = read(appPick);
   // "Balanced · GPT-6.1 Terra": the choice and its model, without the level, as in the mockup.
   const appModel = app.preset && presetLine(app.preset)?.model;
-  const now = app.preset ? (appModel ? `${app.name} · ${appModel}` : app.name) : textOf(appPick);
-  const stale = pick ? read(pick).stale : false;
+  const now = app.preset ? (appModel ? `${app.name} · ${appModel}` : app.name) : `${app.name} · ${lower(app.effort)}`;
+  const picked = pick && read(pick);
 
   return (
     <Menu.Root
@@ -406,7 +406,7 @@ export function ProjectAi({
         <span className="grow">
           <span className="k">{t("project.ai")}</span>
           <span className="v">{pick ? textOf(pick) : t("project.aiApp")}</span>
-          {stale && <span className="v gone">{t("project.aiGone", { choice: t("model.balanced") })}</span>}
+          {picked?.stale && <span className="v gone">{t("project.aiGone", { choice: picked.name })}</span>}
         </span>
         <span className="act">{t("project.aiChange")}</span>
       </Menu.Trigger>

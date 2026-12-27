@@ -277,10 +277,22 @@ describe("the model picker under the task box", () => {
     const api = createMemoryApi({
       name: "Giulia",
       setupDone: true,
-      modelPick: { ai: "claude", model: "claude-opus-4-1", effort: "max" },
+      modelPick: { ai: "key", model: "gpt-6.2-sol", effort: "high" },
     });
     render(<Root api={api} />);
     await waitFor(() => expect(screen.getByRole("button", { name: /AI for this task/ }).textContent).toBe("Balanced"));
+  });
+
+  it("names the model that stands in when only the picked model is gone, because its AI isn't the default", async () => {
+    const api = createMemoryApi({
+      name: "Giulia",
+      setupDone: true,
+      modelPick: { ai: "claude", model: "claude-opus-4-1", effort: "max" },
+    });
+    render(<Root api={api} />);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /AI for this task/ }).textContent).toBe("Claude Sonnet 5.6 · High"),
+    );
   });
 
   describe("while the lists are loading, and when a call fails", () => {
