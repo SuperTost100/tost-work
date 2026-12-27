@@ -30,7 +30,7 @@ const started = async (settings: Partial<Settings> = {}) => {
 const toClaude = async () => {
   await click(row());
   await click(screen.findByRole("menuitem", { name: "Choose model…" }));
-  await click(choice("Claude Sonnet 5.5"));
+  await click(choice("Claude Sonnet 5.6"));
   // The full list stays open for the reasoning level.
   await act(async () => {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
@@ -49,7 +49,7 @@ describe("changing the model of a started task", () => {
 
     await click(button(/We do/));
     expect((await screen.findByText(LINE)).textContent).toContain("Claude");
-    expect((await row()).textContent).toBe("CustomClaude Sonnet 5.5 · mediumChange");
+    expect((await row()).textContent).toBe("CustomClaude Sonnet 5.6 · mediumChange");
   });
 
   it("puts each line under the message that brought the other AI", async () => {
@@ -58,7 +58,7 @@ describe("changing the model of a started task", () => {
     const [task] = await api.tasks.list();
     const id = task?.id ?? "";
     for (const [ai, model, text] of [
-      ["claude", "claude-sonnet-5-5", "Shorter"],
+      ["claude", "claude-sonnet-5-6", "Shorter"],
       ["chatgpt", "gpt-6.2-sol", "Add a table"],
     ] as const) {
       await act(async () => {

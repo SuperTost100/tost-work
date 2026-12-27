@@ -821,6 +821,20 @@ describe("AgentEngine", () => {
     expect((await within(failing.choices())).lists.map((l) => l.ai)).toEqual(["chatgpt"]);
   });
 
+  it("offers only the models the CLI lists, unless it lists none", async () => {
+    const efforts = [{ id: "high" }];
+    const old = { id: "claude-sonnet-5-5", efforts, source: "cli" };
+    // One the CLI leaves out, such as a model the user's organisation has switched off.
+    const known = { id: "claude-sonnet-5-6", efforts, source: "manifest" };
+    const engineWith = (models: unknown[]) => {
+      const { funnel } = fakeFunnel(async () => ({ text: "" }));
+      (funnel as { models: unknown }).models = async () => models;
+      return new AgentEngine(funnel, () => "it", { ai: async () => "claude" });
+    };
+    expect((await engineWith([old, known]).defaults()).model).toBe("claude-sonnet-5-5");
+    expect((await engineWith([known]).defaults()).model).toBe("claude-sonnet-5-6");
+  });
+
   it("runs on the course key through the agent its vendor needs, and stops when the key is gone", async () => {
     const { funnel, inputs } = fakeFunnel(async () => ({ text: "Done." }));
     const efforts = [{ id: "medium" }];

@@ -74,7 +74,8 @@ export const limitChoices = (choices: ModelChoices, level: Level): ModelChoices 
 /**
  * What each choice runs on (Tost's decision, #196). Balanced on ChatGPT ran at high in 0.0.24-dev and went back to
  * medium in 0.0.25-dev: high barely reasoned more, and the early stops came from the instructions. Thorough on ChatGPT
- * ran on GPT-6.1 Sol up to 0.0.36-dev, and on GPT-6.2 Sol since 0.0.37-dev.
+ * ran on GPT-6.1 Sol up to 0.0.36-dev, and on GPT-6.2 Sol since 0.0.37-dev. On Claude, Balanced ran on Sonnet 5.5 and
+ * Thorough on Opus 5.5 before 0.3.0-alpha; a Claude Code too old for 5.6 doesn't list it, and they still run there.
  */
 export const PRESET_MODELS: Record<Preset, Record<AgentProvider, { model: string; effort: string }>> = {
   fast: {
@@ -83,11 +84,11 @@ export const PRESET_MODELS: Record<Preset, Record<AgentProvider, { model: string
   },
   balanced: {
     codex: { model: "gpt-6.1-terra", effort: "medium" },
-    claude: { model: "claude-sonnet-5-5", effort: "high" },
+    claude: { model: "claude-sonnet-5-6", effort: "high" },
   },
   thorough: {
     codex: { model: "gpt-6.2-sol", effort: "high" },
-    claude: { model: "claude-opus-5-5", effort: "high" },
+    claude: { model: "claude-opus-5-6", effort: "high" },
   },
 };
 
@@ -95,7 +96,7 @@ export const PRESET_MODELS: Record<Preset, Record<AgentProvider, { model: string
  * Claude's default model, and the stand-in for Opus. Sonnet rather than Opus, because a Pro plan's limits run out
  * quickly on Opus and most office work doesn't need it.
  */
-export const CLAUDE_MODEL = "claude-sonnet-5-5";
+export const CLAUDE_MODEL = "claude-sonnet-5-6";
 
 export interface Resolved {
   model: ModelOption;
@@ -219,9 +220,9 @@ export const SAMPLE_CHOICES: ModelChoices = (() => {
         ai: "claude",
         provider: "claude",
         models: [
-          model("claude-sonnet-5-5", "Claude Sonnet 5.5"),
+          model("claude-sonnet-5-6", "Claude Sonnet 5.6"),
           model("claude-haiku-5-5", "Claude Haiku 5.5"),
-          model("claude-opus-5-5", "Claude Opus 5.5"),
+          model("claude-opus-5-6", "Claude Opus 5.6"),
         ],
       },
     ],
@@ -397,8 +398,14 @@ export function choiceFromModel(model: string, effort: string): Choice {
 
 /** What a choice ran on before it changed, so older tasks still show the choice they were started on. */
 const EARLIER_MODELS: Partial<Record<Preset, { model: string; effort: string }[]>> = {
-  balanced: [{ model: "gpt-6.1-terra", effort: "high" }],
-  thorough: [{ model: "gpt-6.1-sol", effort: "high" }],
+  balanced: [
+    { model: "gpt-6.1-terra", effort: "high" },
+    { model: "claude-sonnet-5-5", effort: "high" },
+  ],
+  thorough: [
+    { model: "gpt-6.1-sol", effort: "high" },
+    { model: "claude-opus-5-5", effort: "high" },
+  ],
 };
 
 /**

@@ -1224,7 +1224,11 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   }
 
   private async modelsOf(provider: AgentProvider): Promise<ModelOption[]> {
-    const models = await this.funnel.models(provider);
+    const listed = await this.funnel.models(provider);
+    // cli-funnel adds the models it knows of after the ones the CLI lists. An organisation can switch a model off, and
+    // then only the CLI's own list leaves it out.
+    const live = listed.filter((m) => m.source === "cli");
+    const models = live.length > 0 ? live : listed;
     // The one place a model's levels are read, so the picker and the run both follow the user's level.
     return limitModels(
       models.map((m) => ({

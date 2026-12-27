@@ -35,10 +35,12 @@ const codex = [
   model("gpt-6-luna"),
 ];
 const claude = [
+  model("claude-opus-5-6"),
   model("claude-fable-5-2"),
+  model("claude-sonnet-5-6"),
+  model("claude-haiku-5-5"),
   model("claude-opus-5-5"),
   model("claude-sonnet-5-5"),
-  model("claude-haiku-5-5"),
   model("claude-fable-5-1"),
 ];
 
@@ -52,8 +54,8 @@ describe("the three choices", () => {
     expect(run("balanced", "codex")).toBe("gpt-6.1-terra medium");
     expect(run("thorough", "codex")).toBe("gpt-6.2-sol high");
     expect(run("fast", "claude")).toBe("claude-haiku-5-5 medium");
-    expect(run("balanced", "claude")).toBe("claude-sonnet-5-5 high");
-    expect(run("thorough", "claude")).toBe("claude-opus-5-5 high");
+    expect(run("balanced", "claude")).toBe("claude-sonnet-5-6 high");
+    expect(run("thorough", "claude")).toBe("claude-opus-5-6 high");
   });
 
   it("runs Thorough on the newest Sol on offer when Codex doesn't list GPT-6.2 Sol, as an older Codex doesn't", () => {
@@ -63,9 +65,9 @@ describe("the three choices", () => {
   });
 
   it("falls back to Sonnet at xhigh when Opus isn't offered, as on a plan without it", () => {
-    const withoutOpus = claude.filter((m) => m.id !== "claude-opus-5-5");
+    const withoutOpus = claude.filter((m) => !m.id.startsWith("claude-opus-"));
     const found = resolvePreset("thorough", "claude", withoutOpus);
-    expect([found?.model.id, found?.effort]).toEqual(["claude-sonnet-5-5", "xhigh"]);
+    expect([found?.model.id, found?.effort]).toEqual(["claude-sonnet-5-6", "xhigh"]);
   });
 
   it("uses the nearest level Sonnet offers when it has no xhigh", () => {
@@ -89,7 +91,7 @@ describe("the three choices", () => {
     // Claude's default is Sonnet by name, not the largest model first in the list.
     const noHaiku = claude.filter((m) => m.id !== "claude-haiku-5-5");
     const fast = resolvePreset("fast", "claude", noHaiku);
-    expect(fast?.model.id).toBe("claude-sonnet-5-5");
+    expect(fast?.model.id).toBe("claude-sonnet-5-6");
   });
 
   it("gives each choice a different model or level on a ChatGPT Go plan, which lacks GPT-6.1 Terra and Sol", () => {
@@ -129,17 +131,27 @@ describe("the three choices", () => {
   });
 
   it("takes another Opus before Sonnet when the named Opus isn't offered", () => {
-    const list = [model("claude-opus-5-6"), model("claude-sonnet-5-5"), model("claude-haiku-5-5")];
+    const list = [model("claude-opus-5-7"), model("claude-sonnet-5-6"), model("claude-haiku-5-5")];
     const found = resolvePreset("thorough", "claude", list);
-    expect([found?.model.id, found?.effort]).toEqual(["claude-opus-5-6", "high"]);
+    expect([found?.model.id, found?.effort]).toEqual(["claude-opus-5-7", "high"]);
+  });
+
+  it("stays on Sonnet 5.5 and Opus 5.5 with a Claude Code too old to list 5.6", () => {
+    const older = claude.filter((m) => !m.id.endsWith("-5-6"));
+    const run = (preset: "balanced" | "thorough") => {
+      const found = resolvePreset(preset, "claude", older);
+      return `${found?.model.id} ${found?.effort}`;
+    };
+    expect(run("balanced")).toBe("claude-sonnet-5-5 high");
+    expect(run("thorough")).toBe("claude-opus-5-5 high");
   });
 
   it("keeps the thorough choice apart from the balanced one on a newer Sonnet alone", () => {
-    const list = [model("claude-sonnet-5-6"), model("claude-haiku-5-5")];
+    const list = [model("claude-sonnet-5-7"), model("claude-haiku-5-5")];
     const balanced = resolvePreset("balanced", "claude", list);
     const thorough = resolvePreset("thorough", "claude", list);
-    expect([balanced?.model.id, balanced?.effort]).toEqual(["claude-sonnet-5-6", "high"]);
-    expect([thorough?.model.id, thorough?.effort]).toEqual(["claude-sonnet-5-6", "xhigh"]);
+    expect([balanced?.model.id, balanced?.effort]).toEqual(["claude-sonnet-5-7", "high"]);
+    expect([thorough?.model.id, thorough?.effort]).toEqual(["claude-sonnet-5-7", "xhigh"]);
   });
 
   it("gives nothing when the AI lists no models", () => {
@@ -256,7 +268,7 @@ describe("pickOn", () => {
         resolvePreset(preset, "codex", SAMPLE_CHOICES.lists[0]?.models ?? [])?.model.id,
       );
     }
-    expect(SAMPLE_CHOICES.lists[1]?.models.map((m) => m.id)).toContain("claude-opus-5-5");
+    expect(SAMPLE_CHOICES.lists[1]?.models.map((m) => m.id)).toContain("claude-opus-5-6");
   });
 });
 
@@ -293,16 +305,18 @@ describe("the newest model of each family", () => {
     named("gpt-6-luna", "GPT-6-Luna"),
     named("gpt-5.6-luna", "GPT-5.6-Luna"),
   ];
-  // The list cli-funnel 0.9.1 gives.
+  // What Claude Code 2.1.358 lists, in its order.
   const claudeList = [
+    named("claude-opus-5-6", "Claude Opus 5.6"),
     named("claude-fable-5-2", "Claude Fable 5.2"),
-    named("claude-fable-5-1", "Claude Fable 5.1"),
-    named("claude-opus-5-5", "Claude Opus 5.5"),
-    named("claude-opus-4-6", "Claude Opus 4.6"),
-    named("claude-sonnet-5-5", "Claude Sonnet 5.5"),
-    named("claude-sonnet-5", "Claude Sonnet 5"),
+    named("claude-sonnet-5-6", "Claude Sonnet 5.6"),
     named("claude-haiku-5-5", "Claude Haiku 5.5"),
+    named("claude-opus-5-5", "Claude Opus 5.5"),
+    named("claude-sonnet-5-5", "Claude Sonnet 5.5"),
+    named("claude-fable-5-1", "Claude Fable 5.1"),
     named("claude-haiku-4-5-20251001", "Claude Haiku 4.5"),
+    named("claude-sonnet-5", "Claude Sonnet 5"),
+    named("claude-opus-4-6", "Claude Opus 4.6"),
   ];
   const names = (list: ModelOption[]) => list.map((m) => modelName(m));
 
@@ -310,11 +324,11 @@ describe("the newest model of each family", () => {
     expect(names(newestOfEachFamily(codexList))).toEqual(["GPT-6.1 Sol", "GPT-6 Astra", "GPT-6.1 Terra", "GPT-6 Luna"]);
   });
 
-  it("keeps Fable 5.2, Opus 5.5, Sonnet 5.5 and Haiku 5.5", () => {
+  it("keeps Opus 5.6, Fable 5.2, Sonnet 5.6 and Haiku 5.5", () => {
     expect(names(newestOfEachFamily(claudeList))).toEqual([
+      "Claude Opus 5.6",
       "Claude Fable 5.2",
-      "Claude Opus 5.5",
-      "Claude Sonnet 5.5",
+      "Claude Sonnet 5.6",
       "Claude Haiku 5.5",
     ]);
   });
@@ -367,6 +381,8 @@ describe("a model's name from its id", () => {
 describe("choiceFromModel", () => {
   it("names the choice a task ran on, also for tasks saved before the choice changed", () => {
     expect(choiceFromModel("gpt-6.1-terra", "medium")).toBe("balanced");
+    expect(choiceFromModel("claude-sonnet-5-5", "high")).toBe("balanced");
+    expect(choiceFromModel("claude-opus-5-5", "high")).toBe("thorough");
     // Balanced ran at high in 0.0.24-dev only.
     expect(choiceFromModel("gpt-6.1-terra", "high")).toBe("balanced");
     expect(choiceFromModel("gpt-6.1-terra", "low")).toBe("custom");
@@ -382,17 +398,17 @@ describe("a started task's pick", () => {
     expect(choicesOn("claude", SAMPLE_CHOICES)).toMatchObject({ ai: "claude", provider: "claude" });
     expect(pickExactly({ preset: "balanced" }, "claude", SAMPLE_CHOICES)).toEqual({
       provider: "claude",
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       effort: "high",
       choice: "balanced",
     });
   });
 
   it("puts a model from the full list on its own AI, at the nearest level the app offers", () => {
-    const pick = { ai: "claude", model: "claude-opus-5-5", effort: "max" } as const;
+    const pick = { ai: "claude", model: "claude-opus-5-6", effort: "max" } as const;
     expect(pickExactly(pick, "chatgpt", limitChoices(SAMPLE_CHOICES, "beginner"))).toEqual({
       provider: "claude",
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       effort: "xhigh",
       choice: "custom",
     });

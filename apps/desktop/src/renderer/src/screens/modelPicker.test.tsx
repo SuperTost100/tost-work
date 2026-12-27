@@ -86,7 +86,7 @@ describe("the model picker under the task box", () => {
     expect(await screen.findByText("ChatGPT")).toBeTruthy();
     expect(screen.getByText("Claude")).toBeTruthy();
     expect(screen.getByRole("menuitemradio", { name: "GPT-6.1 Terra" }).getAttribute("aria-checked")).toBe("true");
-    await click(screen.getByRole("menuitemradio", { name: "Claude Sonnet 5.5" }));
+    await click(screen.getByRole("menuitemradio", { name: "Claude Sonnet 5.6" }));
     // The reasoning level offers the five usual levels, and leaves out exotic ones.
     const efforts = screen.getAllByRole("menuitemradio").map((r) => r.textContent);
     expect(efforts.slice(-5)).toEqual(["Low", "Medium", "High", "Very high", "Maximum"]);
@@ -94,17 +94,17 @@ describe("the model picker under the task box", () => {
     await waitFor(async () =>
       expect((await api.settings.get()).modelPick).toEqual({
         ai: "claude",
-        model: "claude-sonnet-5-5",
+        model: "claude-sonnet-5-6",
         effort: "max",
       }),
     );
     // Esc closes the menu; the button shows the model and level.
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-    expect((await picker(/AI for this task/)).textContent).toBe("Claude Sonnet 5.5 · Maximum");
+    expect((await picker(/AI for this task/)).textContent).toBe("Claude Sonnet 5.6 · Maximum");
     await start("Write a proposal for Alpi Logistica");
     const [task] = await api.tasks.list();
-    expect(task).toMatchObject({ provider: "claude", model: "claude-sonnet-5-5", effort: "max", choice: "custom" });
+    expect(task).toMatchObject({ provider: "claude", model: "claude-sonnet-5-6", effort: "max", choice: "custom" });
   });
 
   // Reasoning at the maximum is for Expert. The others keep "Very high", the highest level below it.
@@ -135,13 +135,13 @@ describe("the model picker under the task box", () => {
         name: "Giulia",
         setupDone: true,
         level,
-        modelPick: { ai: "claude", model: "claude-opus-5-5", effort: "max" },
+        modelPick: { ai: "claude", model: "claude-opus-5-6", effort: "max" },
       });
       render(<Root api={api} />);
-      expect((await picker(/AI for this task/)).textContent).toBe("Claude Opus 5.5 · Very high");
+      expect((await picker(/AI for this task/)).textContent).toBe("Claude Opus 5.6 · Very high");
       await start("Write a proposal for Alpi Logistica");
       const [task] = await api.tasks.list();
-      expect(task).toMatchObject({ provider: "claude", model: "claude-opus-5-5", effort: "xhigh", choice: "custom" });
+      expect(task).toMatchObject({ provider: "claude", model: "claude-opus-5-6", effort: "xhigh", choice: "custom" });
     },
   );
 
@@ -152,11 +152,11 @@ describe("the model picker under the task box", () => {
       name: "Giulia",
       setupDone: true,
       level: "advanced",
-      modelPick: { ai: "claude", model: "claude-opus-5-5", effort: "max" },
+      modelPick: { ai: "claude", model: "claude-opus-5-6", effort: "max" },
     });
     api.models.choices = () => new Promise(() => {});
     render(<Root api={api} />);
-    expect((await picker(/AI for this task/)).textContent).toBe("Claude Opus 5.5 · Very high");
+    expect((await picker(/AI for this task/)).textContent).toBe("Claude Opus 5.6 · Very high");
     await click(screen.getByRole("button", { name: /AI for this task/ }));
     await click(await screen.findByRole("menuitem", { name: "Choose model…" }));
     expect(screen.queryByRole("menuitemradio", { name: "Maximum" })).toBeNull();
