@@ -13,7 +13,7 @@ import { SkillWriter } from "./skillWriter";
 
 /*
  * Skills written from varied descriptions on the real Codex and Claude Code, on what the app writes them with
- * (Thorough: GPT-6.2 Sol high, Opus 5.5 high), to compare the instructions in resources/skill-writer.md before and
+ * (Thorough: GPT-6.2 Sol high, Opus 5.6 high), to compare the instructions in resources/skill-writer.md before and
  * after a change (#161). Each run spends real usage, so it runs only when asked:
  *
  *   TOST_WORK_EVAL=<label> TOST_WORK_EVAL_OUT=<folder> [TOST_WORK_EVAL_AI=chatgpt|claude] [TOST_WORK_EVAL_RUNS=2]

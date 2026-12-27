@@ -725,12 +725,12 @@ describe("AgentEngine", () => {
       model: "claude-opus-5-5",
       effort: "max",
     });
-    // A model that's no longer listed falls back to the middle choice.
+    // A model that's no longer listed falls back to the middle choice of the same AI, never to another company's.
     expect(await engine.defaults({ ai: "claude", model: "claude-opus-4-1", effort: "max" })).toMatchObject({
-      provider: "codex",
-      model: "gpt-6.1-terra",
+      provider: "claude",
+      model: expect.stringContaining("sonnet"),
     });
-    // So does a pick on a course key that was removed.
+    // A pick on a course key that was removed falls back to the default AI's.
     expect(await engine.defaults({ ai: "key", model: "gpt-6.1-sol", effort: "high" })).toMatchObject({
       provider: "codex",
       model: "gpt-6.1-terra",
@@ -819,6 +819,20 @@ describe("AgentEngine", () => {
       return models;
     });
     expect((await within(failing.choices())).lists.map((l) => l.ai)).toEqual(["chatgpt"]);
+  });
+
+  it("offers only the models the CLI lists, unless it lists none", async () => {
+    const efforts = [{ id: "high" }];
+    const old = { id: "claude-sonnet-5-5", efforts, source: "cli" };
+    // One the CLI leaves out, such as a model the user's organisation has switched off.
+    const known = { id: "claude-sonnet-5-6", efforts, source: "manifest" };
+    const engineWith = (models: unknown[]) => {
+      const { funnel } = fakeFunnel(async () => ({ text: "" }));
+      (funnel as { models: unknown }).models = async () => models;
+      return new AgentEngine(funnel, () => "it", { ai: async () => "claude" });
+    };
+    expect((await engineWith([old, known]).defaults()).model).toBe("claude-sonnet-5-5");
+    expect((await engineWith([known]).defaults()).model).toBe("claude-sonnet-5-6");
   });
 
   it("runs on the course key through the agent its vendor needs, and stops when the key is gone", async () => {

@@ -193,7 +193,7 @@ const missing = (over: Partial<SandboxReadiness> = {}): SandboxReadiness => ({
 const ready: SandboxReadiness = { ready: true, missing: [], distro: null, appArmorRestrictsUserns: null };
 
 describe("a run on Claude on Windows before the user has said yes", () => {
-  const CLAUDE = { ai: "claude" as const, model: "claude-sonnet-5-5", effort: "high" };
+  const CLAUDE = { ai: "claude" as const, model: "claude-sonnet-5-6", effort: "high" };
   /** Set up and connected, on Windows, without having pressed Continue on the card: a sign-in from before. */
   const connected = (modelPick: ModelPick = CLAUDE) => {
     const api = createMemoryApi({ name: "Giulia", setupDone: true, modelPick });

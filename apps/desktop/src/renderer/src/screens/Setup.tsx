@@ -278,7 +278,14 @@ export function Setup({
               <fieldset className="fld">
                 <legend>{t("dialog.folder")}</legend>
                 <span className="row">
-                  <span className={folder ? "fld-path" : "fld-path t3"}>{folder ?? t("dialog.noFolder")}</span>
+                  {/* Cut at its start when long, so the folder's own name shows, and whole in the tooltip. */}
+                  {folder ? (
+                    <span className="fld-path cut" title={folder}>
+                      <span dir="ltr">{folder}</span>
+                    </span>
+                  ) : (
+                    <span className="fld-path t3">{t("dialog.noFolder")}</span>
+                  )}
                   <button type="button" className="btn" onClick={() => void chooseFolder()}>
                     {t("dialog.chooseFolder")}
                   </button>

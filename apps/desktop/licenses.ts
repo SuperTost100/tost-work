@@ -95,10 +95,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  * and goes from here when it ships its own file.
  */
 const MISSING_TEXT: Record<string, LicenseText> = {
-  "cli-funnel@1.2.0": {
-    file: "LICENSE (github.com/SuperTost100/cli-funnel)",
-    text: mit("2026 cli-funnel contributors"),
-  },
   // electron-updater's (#149). Its repository has no LICENSE either, so this is the MIT text its package.json declares,
   // with the author it names and the year of its first release.
   "lazy-val@1.0.5": {

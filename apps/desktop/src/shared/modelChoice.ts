@@ -74,7 +74,8 @@ export const limitChoices = (choices: ModelChoices, level: Level): ModelChoices 
 /**
  * What each choice runs on (Tost's decision, #196). Balanced on ChatGPT ran at high in 0.0.24-dev and went back to
  * medium in 0.0.25-dev: high barely reasoned more, and the early stops came from the instructions. Thorough on ChatGPT
- * ran on GPT-6.1 Sol up to 0.0.36-dev, and on GPT-6.2 Sol since 0.0.37-dev.
+ * ran on GPT-6.1 Sol up to 0.0.36-dev, and on GPT-6.2 Sol since 0.0.37-dev. On Claude, Balanced ran on Sonnet 5.5 and
+ * Thorough on Opus 5.5 before 0.3.0-alpha; a Claude Code too old for 5.6 doesn't list it, and they still run there.
  */
 export const PRESET_MODELS: Record<Preset, Record<AgentProvider, { model: string; effort: string }>> = {
   fast: {
@@ -83,11 +84,11 @@ export const PRESET_MODELS: Record<Preset, Record<AgentProvider, { model: string
   },
   balanced: {
     codex: { model: "gpt-6.1-terra", effort: "medium" },
-    claude: { model: "claude-sonnet-5-5", effort: "high" },
+    claude: { model: "claude-sonnet-5-6", effort: "high" },
   },
   thorough: {
     codex: { model: "gpt-6.2-sol", effort: "high" },
-    claude: { model: "claude-opus-5-5", effort: "high" },
+    claude: { model: "claude-opus-5-6", effort: "high" },
   },
 };
 
@@ -95,7 +96,7 @@ export const PRESET_MODELS: Record<Preset, Record<AgentProvider, { model: string
  * Claude's default model, and the stand-in for Opus. Sonnet rather than Opus, because a Pro plan's limits run out
  * quickly on Opus and most office work doesn't need it.
  */
-export const CLAUDE_MODEL = "claude-sonnet-5-5";
+export const CLAUDE_MODEL = "claude-sonnet-5-6";
 
 export interface Resolved {
   model: ModelOption;
@@ -123,13 +124,17 @@ function withEffort(model: ModelOption, wanted: string): Resolved {
   return { model, effort: nearestEffort(wanted, model.efforts) ?? model.defaultEffort ?? model.efforts[0] ?? wanted };
 }
 
+/** Claude's default model, or the newest Sonnet of a Claude Code that doesn't list it. */
+const defaultSonnet = (models: ModelOption[]): ModelOption | undefined =>
+  models.find((m) => m.id === CLAUDE_MODEL) ?? newestOf(CLAUDE_MODEL, models);
+
 /**
  * What a new task runs on when nothing is chosen: Codex's first listed model, or Claude's Sonnet, at the model's own
  * default level, else medium. Null when the AI lists no models.
  */
 export function providerDefault(provider: AgentProvider, models: ModelOption[]): Resolved | null {
   // Codex lists its recommended model first. Claude's list starts with the largest model, so it's picked by name.
-  const model = (provider === "claude" && models.find((m) => m.id === CLAUDE_MODEL)) || models[0];
+  const model = (provider === "claude" && defaultSonnet(models)) || models[0];
   if (!model) return null;
   const medium = model.efforts.includes("medium") ? "medium" : undefined;
   return { model, effort: model.defaultEffort ?? medium ?? model.efforts[0] ?? "medium" };
@@ -154,10 +159,7 @@ export function resolvePreset(preset: Preset, provider: AgentProvider, models: M
   const sameFamily = newestOf(want.model, models);
   if (sameFamily) return withEffort(sameFamily, want.effort);
   // Without any Opus, the thorough choice is Sonnet thinking harder: the default one, or the newest Sonnet on offer.
-  const sonnet =
-    preset === "thorough" &&
-    provider === "claude" &&
-    (models.find((m) => m.id === CLAUDE_MODEL) ?? newestOf(CLAUDE_MODEL, models));
+  const sonnet = preset === "thorough" && provider === "claude" && defaultSonnet(models);
   if (sonnet) return withEffort(sonnet, "xhigh");
   const quicker = PRESETS[PRESETS.indexOf(preset) - 1];
   const below = quicker ? resolvePreset(quicker, provider, models) : providerDefault(provider, models);
@@ -172,8 +174,9 @@ export interface Picked extends Resolved {
 
 /**
  * What a pick runs on. A model picked from the full list runs on the AI it was picked on, at the nearest level that
- * model offers. A choice of the three, or a pick whose AI or model is no longer on offer, runs on the default AI as the
- * middle choice. Null when the default AI lists no models.
+ * model offers. When only the model is no longer on offer, the middle choice of that same AI stands in, so the user's
+ * files don't go to another company's AI because of a changed list. A choice of the three runs on the default AI, and
+ * so does a pick whose AI is gone, as the middle choice. Null when the default AI lists no models.
  */
 export function pickOn(pick: ModelPick, choices: ModelChoices): Picked | null {
   if ("ai" in pick) {
@@ -186,6 +189,8 @@ export function pickOn(pick: ModelPick, choices: ModelChoices): Picked | null {
         model,
         effort: nearestEffort(pick.effort, model.efforts) ?? model.defaultEffort ?? pick.effort,
       };
+    const standIn = list && resolvePreset("balanced", list.provider, list.models);
+    if (standIn) return { ai: list.ai, provider: list.provider, ...standIn };
   }
   const list = choices.lists.find((l) => l.ai === choices.ai);
   const resolved = list && resolvePreset("preset" in pick ? pick.preset : "balanced", list.provider, list.models);
@@ -219,9 +224,9 @@ export const SAMPLE_CHOICES: ModelChoices = (() => {
         ai: "claude",
         provider: "claude",
         models: [
-          model("claude-sonnet-5-5", "Claude Sonnet 5.5"),
+          model("claude-sonnet-5-6", "Claude Sonnet 5.6"),
           model("claude-haiku-5-5", "Claude Haiku 5.5"),
-          model("claude-opus-5-5", "Claude Opus 5.5"),
+          model("claude-opus-5-6", "Claude Opus 5.6"),
         ],
       },
     ],
@@ -397,8 +402,14 @@ export function choiceFromModel(model: string, effort: string): Choice {
 
 /** What a choice ran on before it changed, so older tasks still show the choice they were started on. */
 const EARLIER_MODELS: Partial<Record<Preset, { model: string; effort: string }[]>> = {
-  balanced: [{ model: "gpt-6.1-terra", effort: "high" }],
-  thorough: [{ model: "gpt-6.1-sol", effort: "high" }],
+  balanced: [
+    { model: "gpt-6.1-terra", effort: "high" },
+    { model: "claude-sonnet-5-5", effort: "high" },
+  ],
+  thorough: [
+    { model: "gpt-6.1-sol", effort: "high" },
+    { model: "claude-opus-5-5", effort: "high" },
+  ],
 };
 
 /**

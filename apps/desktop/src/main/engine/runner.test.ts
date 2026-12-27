@@ -1709,7 +1709,7 @@ describe("TaskRunner when the user decides while the run is still ending", () =>
 });
 
 describe("changing what a started task runs on", () => {
-  const CLAUDE: ModelPick = { ai: "claude", model: "claude-sonnet-5-5", effort: "high" };
+  const CLAUDE: ModelPick = { ai: "claude", model: "claude-sonnet-5-6", effort: "high" };
   const CHATGPT: ModelPick = { ai: "chatgpt", model: "gpt-6.1-terra", effort: "medium" };
   /** What each run got, and how it should go. */
   type Run = { task: Task; followUp: string | null };
@@ -1799,7 +1799,7 @@ describe("changing what a started task runs on", () => {
     expect(runs[1]?.task.sessionId).toBeUndefined();
     expect(runs[1]?.task).toMatchObject({
       provider: "claude",
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       choice: "custom",
       handover: { provider: "codex", model: "gpt-6.1-terra", sessionId: "s1" },
     });
@@ -1846,7 +1846,7 @@ describe("changing what a started task runs on", () => {
       first.store.close();
 
       const second = rig(undefined, new Store(file));
-      expect(second.get(id).next).toMatchObject({ provider: "claude", model: "claude-sonnet-5-5" });
+      expect(second.get(id).next).toMatchObject({ provider: "claude", model: "claude-sonnet-5-6" });
       await second.say(id, "Shorter");
       expect(second.runs[0]?.task).toMatchObject({ provider: "claude", handover: { sessionId: "s1" } });
       second.store.close();

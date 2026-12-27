@@ -5788,9 +5788,16 @@ button.item {
   font-weight: 700;
   letter-spacing: -0.01em;
 }
+/* A fieldset grows to its longest line on its own, and so does a grid cell: a long folder path pushed "Choose folder"
+   out of the dialog. */
 .fld {
   display: grid;
   gap: 6px;
+  min-width: 0;
+}
+.fld > .row,
+.fld > .input {
+  min-width: 0;
 }
 .fld > span:first-child {
   font-size: 13px;
@@ -5808,6 +5815,10 @@ button.item {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.fld-path.cut {
+  direction: rtl;
+  text-align: left;
 }
 .fld-error {
   color: var(--need);

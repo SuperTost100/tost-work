@@ -95,15 +95,15 @@ describe("the project's AI for new tasks", () => {
   });
 
   it("starts a task from Home on the AI of the project picked there", async () => {
-    const { api, project } = await setup({ pick: { ai: "claude", model: "claude-opus-5-5", effort: "high" } });
+    const { api, project } = await setup({ pick: { ai: "claude", model: "claude-opus-5-6", effort: "high" } });
     await click(button(/^(New task|Nuova attività)$/));
-    expect((await button(/AI for this task/)).textContent).toBe("Claude Opus 5.5 · High");
+    expect((await button(/AI for this task/)).textContent).toBe("Claude Opus 5.6 · High");
     await start("Write the 2027 transport contract");
     const [task] = await api.tasks.list();
     expect(task).toMatchObject({
       projectId: project.id,
       provider: "claude",
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       choice: "custom",
     });
   });
@@ -163,14 +163,14 @@ describe("the project's AI for new tasks", () => {
     await click(row());
     await click(screen.getByRole("menuitem", { name: "Choose model…" }));
     expect(await screen.findByRole("menuitem", { name: "Back to choices" })).toBeTruthy();
-    await click(choice("Claude Sonnet 5.5"));
+    await click(choice("Claude Sonnet 5.6"));
     await click(choice("Very high"));
     await waitFor(async () =>
-      expect(await projectPick(api, project.id)).toEqual({ ai: "claude", model: "claude-sonnet-5-5", effort: "xhigh" }),
+      expect(await projectPick(api, project.id)).toEqual({ ai: "claude", model: "claude-sonnet-5-6", effort: "xhigh" }),
     );
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-    expect(await rowText()).toEqual(["Claude Sonnet 5.5 · very high"]);
+    expect(await rowText()).toEqual(["Claude Sonnet 5.6 · very high"]);
     await click(row());
     await click(choice(/Follow the app/));
     await waitFor(async () => expect(await projectPick(api, project.id)).toBeUndefined());
@@ -185,6 +185,23 @@ describe("the project's AI for new tasks", () => {
     await start("Prepare the 2027 price list");
     const [task] = await api.tasks.list();
     expect(task).toMatchObject({ model: "gpt-6.1-terra", choice: "balanced" });
+  });
+
+  it("stays on the project's AI when only its model is gone", async () => {
+    const { api } = await setup({ pick: { ai: "claude", model: "claude-opus-4-1", effort: "high" } });
+    expect(await rowText()).toEqual([
+      "Claude Opus 4.1 · high",
+      "Unavailable right now: new tasks will use Claude Sonnet 5.6",
+    ]);
+    await start("Prepare the 2027 price list");
+    const [task] = await api.tasks.list();
+    expect(task).toMatchObject({ provider: "claude", model: "claude-sonnet-5-6" });
+  });
+
+  it("names what stands in for the app's own pick when that model is gone", async () => {
+    await setup({ settings: { modelPick: { ai: "claude", model: "claude-opus-4-1", effort: "high" } } });
+    await click(row());
+    expect((await choice(/Follow the app/)).textContent).toContain("Currently: Claude Sonnet 5.6 · high");
   });
 
   it("reads in Italian", async () => {
