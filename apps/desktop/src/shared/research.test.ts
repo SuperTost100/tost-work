@@ -12,12 +12,17 @@ import {
   heldResearch,
   mayOpen,
   newResearch,
+  type PassageCheck,
   pageKey,
+  passagesOf,
   plainText,
   planFrom,
   type Research,
   type ResearchChange,
+  type Source,
+  serves,
   startedResearch,
+  trustOf,
   unresolvedNumbers,
   wasOpened,
   webAddress,
@@ -33,7 +38,10 @@ const running = (questions = ["Prices", "Range"], depth: "quick" | "normal" = "n
 };
 const all = (research: Research, ...changes: ResearchChange[]) =>
   changes.reduce((r, change) => applyResearch(r, change, AT), research);
-const page = (url: string, more: Partial<{ quote: string; question: number }> = {}): ResearchChange => ({
+const page = (
+  url: string,
+  more: Partial<{ quote: string; question: number; check: PassageCheck }> = {},
+): ResearchChange => ({
   kind: "source",
   source: { url, title: "A page", quote: "A passage", ...more },
 });
@@ -87,7 +95,26 @@ test("the same page is one source however its address is written", () => {
   expect(pageKey("https://example.org/a?b=1")).not.toBe(pageKey("https://example.org/a?b=2"));
   const r = all(running(), page("https://www.example.org/a/"), page("https://example.org/a#x", { quote: "Longer" }));
   expect(r.sources).toHaveLength(1);
-  expect(r.sources[0]).toMatchObject({ n: 1, quote: "Longer" });
+  expect(r.sources[0]).toMatchObject({ n: 1, quote: "A passage", more: [{ quote: "Longer" }] });
+});
+
+test("a source keeps each passage it was used for, and a corrected one takes the wrong one's place", () => {
+  const url = "https://example.org/a";
+  const r = all(
+    running(),
+    page(url, { quote: "Price: 46,200 euros", question: 1, check: "found" }),
+    page(url, { quote: "Range about 300 km", question: 2, check: "missing" }),
+  );
+  expect(r.sources[0]?.more).toHaveLength(1);
+  expect(trustOf(r, r.sources[0] as Source)).toBe("missing");
+  const right = all(r, page(url, { quote: "Range: 298 km", question: 2, check: "found" }));
+  expect(passagesOf(right.sources[0] as Source).map((p) => p.quote)).toEqual(["Price: 46,200 euros", "Range: 298 km"]);
+  expect(trustOf(right, right.sources[0] as Source)).toBe("found");
+  // The same words again add nothing.
+  expect(all(right, page(url, { quote: "Range: 298 km", question: 2, check: "found" }))).toBe(right);
+  expect([1, 2, 3].map((n) => serves(right.sources[0] as Source, n))).toEqual([true, true, false]);
+  const many = all(r, ...Array.from({ length: 20 }, (_, i) => page(url, { quote: `Fact number ${i}` })));
+  expect(passagesOf(many.sources[0] as Source)).toHaveLength(8);
 });
 
 test("a plan needs a question and a place, and keeps what the AI left out", () => {

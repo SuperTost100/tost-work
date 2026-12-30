@@ -5,10 +5,13 @@ import {
   type Depth,
   goodSources,
   MAX_SOURCES,
+  passagesOf,
   type Research,
+  type ResearchLeft,
   type ResearchPlan,
   type ResearchPlanInput,
   type Source,
+  type SourceTrust,
   siteOf,
 } from "../../shared/research";
 import { fill } from "./instructions";
@@ -52,6 +55,13 @@ const SEARCHES: Record<Depth, string> = {
   thorough: "eight or more searches, and a second round on what the first one left open",
 };
 
+/** How long the report may be before its list of sources. */
+const LENGTH: Record<Depth, string> = {
+  quick: "Keep it to two or three pages before the sources.",
+  normal: "Keep it to four to six pages before the sources.",
+  thorough: "Keep it to ten pages before the sources, and shorter if that says it all.",
+};
+
 /** How much of a source's passage goes back to an AI that carries on, so a long list leaves it room to work. */
 const PASSAGE = 300;
 
@@ -77,8 +87,14 @@ const sourceText = (s: Source): string =>
     ? `[${s.n}] discarded, don't use or open: ${quoted(s.url ?? "")}`
     : [
         `[${s.n}] ${quoted(s.title)} | ${quoted(s.url ?? s.path ?? "")} | read ${s.at.slice(0, 10)}`,
-        ...(s.quote ? [`    passage: ${quoted(s.quote.slice(0, PASSAGE))}`] : []),
-        ...(s.says ? [`    the report uses it for: ${quoted(s.says.slice(0, PASSAGE))}`] : []),
+        ...passagesOf(s).flatMap((p) => [
+          ...(p.quote
+            ? [
+                `    passage${p.check === "missing" ? " (not on the page word for word)" : ""}: ${quoted(p.quote.slice(0, PASSAGE))}`,
+              ]
+            : []),
+          ...(p.says ? [`    the report uses it for: ${quoted(p.says.slice(0, PASSAGE))}`] : []),
+        ]),
       ].join("\n");
 
 /** What the research has so far, for an AI that carries it on: in the same conversation, or in the other AI's place. */
@@ -113,7 +129,7 @@ export function researchPart(research: Research | undefined, language: Language)
       : fill(PART.Planning, { start });
   if (!plan) return null;
   if (research.phase === "ended") return `${PART["After the report"]}\n\n${planText(plan)}\n\n${foundText(research)}`;
-  const report = fill(PART["The report"], { format: FORMAT[plan.format] });
+  const report = fill(PART["The report"], { format: FORMAT[plan.format], length: LENGTH[plan.depth] });
   const begun = research.sources.length > 0 || research.found.some((f) => f.status !== "waiting");
   const known = `${planText(plan)}\n\n${foundText(research)}`;
   if (research.wrapUp) return `${PART["Writing with what's there"]}\n\n${report}\n\n${known}`;
@@ -139,13 +155,31 @@ export const WIDEN_NOTE =
 export const WRAP_UP_NOTE =
   "Note from Tost Work: the user stopped the research and asked for the report with what's there.";
 
-/** A source as the AI hears it back: its number, and what to do when the app never saw its page opened. */
-export const sourceNote = (source: Source, opened: boolean): string =>
-  `Source ${source.n}. ${
-    opened
-      ? `Cite it as [${source.n}].`
-      : `Tost Work has no record of you opening ${siteOf(source.url ?? "")}'s page at that address. Open it and check the passage before you cite it as [${source.n}]: the user sees which sources weren't opened.`
-  }`;
+/** How a note that Tost Work itself starts a run with begins, unlike a message of the user's. */
+const LEFT_NOTE = "Note from Tost Work: your turn ended and the research isn't finished.";
+
+/** What a run that ended too early still has to do. It goes on in the same conversation. */
+export const leftNote = (left: ResearchLeft, research: Research): string => {
+  const open = research.found.flatMap((f, i) => (f.status === "done" ? [] : [i + 1])).join(", ");
+  return {
+    sources: `${LEFT_NOTE} It has no source yet. Search again with broader words, other languages and neighbouring subjects, open the pages and call add_source. If a page won't open, use another: official sites, trade press and price lists often say the same thing. Then write the report.`,
+    questions: `${LEFT_NOTE} These questions of the plan have no answer yet: ${open}. Work on them, or call update_question with what you looked for and didn't find, and then write the report.`,
+    report: `${LEFT_NOTE} The report isn't there: write it from the sources you have, then call report_file.`,
+  }[left];
+};
+
+/** A source as the AI hears it back: its number, and what to do about a passage that isn't on its page. */
+export function sourceNote(source: Source, trust: SourceTrust): string {
+  const { n } = source;
+  const site = siteOf(source.url ?? "");
+  const cite = `Cite it as [${n}].`;
+  if (trust === "found" && source.url) return `Source ${n}. Tost Work found the passage on the page. ${cite}`;
+  if (trust === "missing")
+    return `Source ${n}. Tost Work read ${site}'s page, and the passage isn't on it as you wrote it. Open the page again, copy the sentence exactly as it stands and call add_source again with it. If the page doesn't say it, correct what you took from it. Then cite it as [${n}]: the user sees which passages weren't found.`;
+  if (trust === "unopened")
+    return `Source ${n}. Tost Work couldn't read ${site}'s page itself and has no record of you opening it. If you only saw it in a list of results, open it and check the passage. If you did read it, go on. ${cite}`;
+  return `Source ${n}. ${cite}`;
+}
 
 /**
  * How many sources are left, and the questions still without one. A research that wasn't told used all its sources on
@@ -154,7 +188,7 @@ export const sourceNote = (source: Source, opened: boolean): string =>
 export function sourcesLeft(research: Research): string {
   const good = goodSources(research);
   const served = new Set([
-    ...good.map((s) => s.question),
+    ...good.flatMap((s) => passagesOf(s).map((p) => p.question)),
     ...research.found.flatMap((f, i) => (f.sources.length ? [i + 1] : [])),
   ]);
   const without = research.found.flatMap((f, i) => (f.status === "done" || served.has(i + 1) ? [] : [i + 1]));

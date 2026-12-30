@@ -29,24 +29,29 @@ import {
   mayOpen,
   ofWeek,
   PLAN_QUESTIONS_MAX,
-  type PlanUse,
+  type PlanNow,
+  passagesOf,
   planFrom,
   planOpen,
   REPORT_FORMATS,
-  RESEARCH_USE,
   type ReportFormat,
   type Research,
   type ResearchAction,
   type ResearchPlan,
   type Source,
+  type SourceTrust,
+  serves,
   siteOf,
-  wasOpened,
+  trustOf,
+  type UseRange,
 } from "../../../shared/research";
 
 const FORMAT_NAME: Record<ReportFormat, string> = { word: "Word", pdf: "PDF" };
-/** How long after the last key the plan is saved, and how often the plan's use is read while a research runs. */
+/** How long after the last key the plan is saved. */
 const SAVE_AFTER = 400;
-const USE_EVERY = 5 * 60_000;
+/** How often the plan's use is read: while the user looks at the card, since other tasks use it too, and in a run. */
+const USE_ON_CARD = 60_000;
+const USE_IN_RUN = 5 * 60_000;
 /** Sources listed before the rest fold under a button. */
 const SOURCES_FIRST = 8;
 
@@ -86,10 +91,10 @@ const connection = {
   get: () => navigator.onLine,
 };
 
-/** How much of the AI's plan is used now, read once and then every few minutes while `watch` is set. */
-function usePlanUse(api: TostWorkApi, task: Task, watch: boolean): PlanUse | null {
+/** How much of the AI's plan is used now, read once and then again `every` so many milliseconds, when given. */
+function usePlanUse(api: TostWorkApi, task: Task, every: number | null): PlanNow | null {
   // Of which AI it is: after a change of AI, the last one's no longer shows.
-  const [read, setRead] = useState<{ on: AgentProvider; use: PlanUse | null } | null>(null);
+  const [read, setRead] = useState<{ on: AgentProvider; use: PlanNow | null } | null>(null);
   const on = task.next?.provider ?? task.provider ?? "codex";
   useEffect(() => {
     let alive = true;
@@ -100,12 +105,12 @@ function usePlanUse(api: TostWorkApi, task: Task, watch: boolean): PlanUse | nul
         () => alive && setRead(null),
       );
     ask();
-    const again = watch ? setInterval(ask, USE_EVERY) : undefined;
+    const again = every ? setInterval(ask, every) : undefined;
     return () => {
       alive = false;
       clearInterval(again);
     };
-  }, [api, task.id, on, watch]);
+  }, [api, task.id, on, every]);
   return read?.on === on ? read.use : null;
 }
 
@@ -222,6 +227,11 @@ function Warning({ title, children }: { title: string; children?: ReactNode }) {
   );
 }
 
+/** The share of the limit from which the card warns that it may run out, when nobody knows what a research takes. */
+const TIGHT = 85;
+/** "5-9%", or "5%" when that's all there is to go by. */
+const part = ({ low, high }: UseRange): string => (low === high ? `${low}%` : `${low}–${high}%`);
+
 /** The plan, before the research spends anything: the user changes it here, or writes what to change in the box. */
 export function ResearchPlanCard({
   api,
@@ -236,7 +246,7 @@ export function ResearchPlanCard({
 }) {
   const t = useT();
   const when = useWhen();
-  const use = usePlanUse(api, task, false);
+  const use = usePlanUse(api, task, USE_ON_CARD);
   const online = useSyncExternalStore(connection.subscribe, connection.get);
   const list = useRef<HTMLOListElement>(null);
   // The question to put the cursor in once it's drawn: a new one, or the one next to a question taken out.
@@ -256,9 +266,9 @@ export function ResearchPlanCard({
   const run = task.next ?? task;
   const provider: AgentProvider = run.provider ?? "codex";
   const ai = AI_NAME[provider];
-  // Measured on the five hours, so it says nothing about a week.
-  const range = ofWeek(use) ? undefined : RESEARCH_USE[provider][plan.depth];
+  const range = use?.takes?.[plan.depth];
   const hours = String(Math.round((use?.minutes ?? 300) / 60));
+  const tight = !!use && use.percent + (range?.high ?? 0) >= (range ? 100 : TIGHT);
   const hasFiles = project !== null || task.attachments.length > 0;
   return (
     <article className="dr-plan" aria-label={t("research.plan")}>
@@ -355,7 +365,11 @@ export function ResearchPlanCard({
           {run.auth === "key"
             ? t("research.use.key")
             : range
-              ? t("research.use.range", { low: String(range.low), high: String(range.high), hours, ai })
+              ? t(`research.use.${range.own ? "own" : "range"}${ofWeek(use) ? "Week" : ""}`, {
+                  part: part(range),
+                  hours,
+                  ai,
+                })
               : t("research.use.unknown", { ai })}
         </p>
         {use && (
@@ -380,13 +394,23 @@ export function ResearchPlanCard({
               {range && (
                 <span className="lo">
                   <i />
-                  {t("research.use.this", { low: String(range.low), high: String(range.high) })}
+                  {t("research.use.this", { part: part(range) })}
                 </span>
               )}
               {use.resetsAt && <span>{t("research.use.resets", { when: when(use.resetsAt) })}</span>}
+              {use.week && <span>{t("research.use.nowWeek", { n: String(Math.round(use.week.percent)) })}</span>}
             </div>
+            <p>
+              {t("research.use.all", { ai })}{" "}
+              {use.others
+                ? use.others === 1
+                  ? t("research.use.others.one")
+                  : t("research.use.others", { n: String(use.others) })
+                : null}
+            </p>
           </div>
         )}
+        {tight && <Warning title={t("research.use.tight")}>{t("research.use.tight.sub")}</Warning>}
       </Section>
       <Section title={t("research.report")}>
         <Pick
@@ -539,7 +563,7 @@ function Questions({ research, live, reading }: { research: Research; live: bool
           key={id}
           question={research.plan?.questions[i] ?? ""}
           finding={finding}
-          sources={good.filter((s) => s.question === i + 1 || finding.sources.includes(s.n)).length}
+          sources={good.filter((s) => serves(s, i + 1) || finding.sources.includes(s.n)).length}
           live={live}
           reading={reading}
         />
@@ -554,7 +578,7 @@ export function ResearchRunView({ api, task, reading }: { api: TostWorkApi; task
   const [open, setOpen] = useState(false);
   const { research } = task;
   const live = task.status === "running";
-  const use = usePlanUse(api, task, live);
+  const use = usePlanUse(api, task, live ? USE_IN_RUN : null);
   if (!research?.plan || (research.phase !== "running" && research.phase !== "ended")) return null;
   const { plan, hold, usedAtStart } = research;
   const total = research.found.length;
@@ -805,9 +829,12 @@ export function ResearchChecks({ research, follows }: { research: Research; foll
   if (research.phase !== "ended") return null;
   const doubts = research.found.flatMap((f, i) => (f.doubt ? [{ i, doubt: f.doubt, sources: f.sources }] : []));
   const bad = research.sources.filter((s) => s.discarded !== undefined).map((s) => s.n);
-  const unopened = goodSources(research)
-    .filter((s) => !wasOpened(research, s))
-    .map((s) => s.n);
+  const trusted = (trust: SourceTrust) =>
+    goodSources(research)
+      .filter((s) => trustOf(research, s) === trust)
+      .map((s) => s.n);
+  const unopened = trusted("unopened");
+  const missing = trusted("missing");
   const wrong = research.unresolved ?? [];
   const row = (key: string, text: string, sub: string, numbers: number[] = []) => (
     <div className="chk" key={key}>
@@ -819,10 +846,10 @@ export function ResearchChecks({ research, follows }: { research: Research; foll
       <span />
     </div>
   );
-  if (!doubts.length && !bad.length && !unopened.length && !wrong.length) return null;
+  if (!doubts.length && !bad.length && !unopened.length && !missing.length && !wrong.length) return null;
   return (
     <>
-      {!follows && (bad.length > 0 || unopened.length > 0 || wrong.length > 0) && (
+      {!follows && (bad.length > 0 || unopened.length > 0 || missing.length > 0 || wrong.length > 0) && (
         <div className="grp-k">{t("research.check")}</div>
       )}
       {bad.length > 0 &&
@@ -831,6 +858,15 @@ export function ResearchChecks({ research, follows }: { research: Research; foll
           bad.length === 1 ? t("research.check.bad.one") : t("research.check.bad", { n: String(bad.length) }),
           t(bad.length === 1 ? "research.check.bad.sub" : "research.check.bad.subs"),
           bad,
+        )}
+      {missing.length > 0 &&
+        row(
+          "missing",
+          missing.length === 1
+            ? t("research.check.missing.one")
+            : t("research.check.missing", { n: String(missing.length) }),
+          t("research.check.missing.sub"),
+          missing,
         )}
       {unopened.length > 0 &&
         row(
@@ -853,7 +889,7 @@ function SourceRow({ research, source }: { research: Research; source: Source })
   const t = useT();
   const cites = useContext(CitesContext);
   const bad = source.discarded !== undefined;
-  const opened = bad || wasOpened(research, source);
+  const trust = bad ? null : trustOf(research, source);
   const place = source.url ? siteOf(source.url) : source.path && fileName(source.path);
   return (
     <button
@@ -865,8 +901,17 @@ function SourceRow({ research, source }: { research: Research; source: Source })
       <span className="cite">{source.n}</span>
       <span className="grow">
         <span className="nm truncate">{source.title}</span>
-        <span className="sb truncate">{bad ? `${t("research.bad.one")} · ${place}` : place}</span>
-        {!opened && <span className="sb need">{t("research.notOpened")}</span>}
+        <span className="sb truncate">
+          {bad ? `${t("research.bad.one")} · ${place}` : place}
+          {trust === "found" && source.url && (
+            <>
+              <Icon name="check" className="ok" />
+              <span className="sr-only">{t("research.found")}</span>
+            </>
+          )}
+        </span>
+        {trust === "unopened" && <span className="sb need">{t("research.notOpened")}</span>}
+        {trust === "missing" && <span className="sb need">{t("research.notFound")}</span>}
       </span>
     </button>
   );
@@ -928,7 +973,9 @@ function SourceCard({
   const t = useT();
   const lang = useContext(LanguageContext);
   const [copied, setCopied] = useState(false);
-  const { url, path, quote, says, discarded } = source;
+  const { url, path, discarded } = source;
+  const passages = passagesOf(source).filter((p) => p.quote);
+  const quote = passages.map((p) => p.quote).join("\n\n");
   const at = new Date(source.at);
   const now = new Date();
   const read = t("research.source.read", {
@@ -954,23 +1001,39 @@ function SourceCard({
           {t("research.source.bad")}
         </p>
       )}
-      {!bad && !wasOpened(research, source) && (
+      {!bad && trustOf(research, source) === "unopened" && (
         <p className="k">
           <Icon name="alert" />
           {t("research.source.unopened")}
         </p>
       )}
-      {(bad ? discarded : quote) && (
+      {bad && discarded && (
         <>
-          <h5>{t(bad ? "research.source.said" : path ? "research.source.inFile" : "research.source.passage")}</h5>
-          <blockquote>{bad ? discarded : quote}</blockquote>
+          <h5>{t("research.source.said")}</h5>
+          <blockquote>{discarded}</blockquote>
         </>
       )}
-      {says && !bad && (
-        <>
-          <h5>{t("research.source.says")}</h5>
-          <p>{says}</p>
-        </>
+      {!bad && (
+        <div className="passages">
+          {passages.map((p) => (
+            <section key={p.quote}>
+              <h5>{t(path ? "research.source.inFile" : "research.source.passage")}</h5>
+              <blockquote>{p.quote}</blockquote>
+              {url && p.check && (
+                <p className={p.check === "missing" ? "v need" : p.check === "found" ? "v ok" : "v"}>
+                  <Icon name={p.check === "found" ? "check" : "alert"} />
+                  {t(`research.passage.${p.check}`)}
+                </p>
+              )}
+              {p.says && (
+                <>
+                  <h5>{t("research.source.says")}</h5>
+                  <p>{p.says}</p>
+                </>
+              )}
+            </section>
+          ))}
+        </div>
       )}
       {bad && <p className="did">{t("research.check.bad.sub")}</p>}
       {!bad && url && !mayOpen(url) && <p className="did">{t("research.source.http")}</p>}

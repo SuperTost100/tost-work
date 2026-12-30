@@ -90,6 +90,7 @@ import {
   projectPart,
 } from "./instructions";
 import { type Listed, listFolder, namedByUser, pathKey, sameStamp, stampOf, takesLong, untilStop } from "./listing";
+import { PageCheck, type PageFetch } from "./pageCheck";
 import { CLAUDE_HELPER_TOOLS, CLAUDE_WEB_TOOLS, PLAN_FIRST, ResearchRun, writesInCode } from "./research";
 import { researchPart } from "./researchText";
 import { type AppLog, OVERWRITE_NOTE, withFiles } from "./runner";
@@ -1043,6 +1044,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   private ai: () => Promise<AiId>;
   private courseKey: () => { key: string; vendor: KeyVendor } | null;
   private online: () => boolean;
+  private pages: PageFetch | null;
   private usable: () => Promise<AiId[]>;
   private skills: () => Promise<Skill[]>;
   private guidesOff: (projectId: string | null) => Promise<string[]>;
@@ -1077,6 +1079,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       courseKey?: () => { key: string; vendor: KeyVendor } | null;
       /** Whether the computer has a network connection, so a task without one fails at once with a clear reason. */
       online?: () => boolean;
+      /** Opens a page a deep research cites, to look for the passage in it. Without it no passage is looked for. */
+      pages?: PageFetch;
       /** The AIs a task could run on right now: the ones signed in, and the course key when there is one. */
       usable?: () => Promise<AiId[]>;
       /** The user's skills, with where each is on, read for each run so a skill saved or switched off a moment ago counts. */
@@ -1155,6 +1159,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     this.ai = options.ai ?? (async () => "chatgpt");
     this.courseKey = options.courseKey ?? (() => null);
     this.online = options.online ?? (() => true);
+    this.pages = options.pages ?? null;
     this.usable = options.usable ?? (async () => []);
     this.skills = options.skills ?? (async () => []);
     this.guidesOff = options.guidesOff ?? (async () => []);
@@ -1366,7 +1371,13 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const sections = trial || task.jobId || task.suggestion ? [] : this.sectionsFor(task);
     const research =
       !trial && task.research && task.research.phase !== "cancelled"
-        ? new ResearchRun(task.research, workdir, (change) => channel.push({ type: "research", change }))
+        ? new ResearchRun(
+            task.research,
+            workdir,
+            (change) => channel.push({ type: "research", change }),
+            this.pages && new PageCheck(this.pages, signal),
+            this.language(),
+          )
         : null;
     const session = tools.open(task.id, sections, !!research);
     const release = () => {
@@ -1408,10 +1419,11 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     });
     // The folder as it is before the CLI starts, so no file the run makes is in it, with how each file looked, for the
     // check at the run's end. A cloud or network folder can take minutes to list, and the run starts that much later,
-    // so past two seconds the task says what it's doing.
+    // so past two seconds the task says what it's doing. A run that only prepares a research's plan may change nothing,
+    // so it doesn't wait: the user is looking at the screen for the card.
     const since = Date.now();
-    const listing = listFolder(workdir, log, signal);
-    if (await takesLong(listing)) yield { type: "activity", kind: "folder" };
+    const listing = research?.planning ? null : listFolder(workdir, log, signal);
+    if (listing && (await takesLong(listing))) yield { type: "activity", kind: "folder" };
     const before = await listing;
     const theirs =
       before &&
@@ -2034,6 +2046,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     if (!this.documents) throw new Error("This build of Tost Work can't make PDFs");
     const source = await realpath(fromFolder(live.workdir, path));
     if (!inside(await realpath(live.workdir), source)) throw new UserError("error.fileOutside");
+    // The PDF of a report carries its sources too, whichever of the two the AI does first.
+    await live.research?.addSources(source);
     const target = await freeName(dirname(source), `${basename(source, extname(source))}.pdf`);
     await this.documents.makePdf(source, target);
     live.made.add(target);

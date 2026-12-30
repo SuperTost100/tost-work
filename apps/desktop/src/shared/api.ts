@@ -20,7 +20,7 @@ import type {
   Task,
 } from "./model";
 import type { ModelChoices, ModelPick } from "./modelChoice";
-import type { PlanUse, ResearchAction, ResearchPlan } from "./research";
+import type { PlanNow, ResearchAction, ResearchPlan } from "./research";
 import type { SandboxReadiness } from "./sandbox";
 import type { SkillByAi, Trial, TrialInput, WritingProgress } from "./skillAi";
 import type { SkillFromTask, SkillUpdate, SkillUpdateInput } from "./skillFromTask";
@@ -464,7 +464,7 @@ export interface TostWorkApi {
     /** What a button of the research's cards does. */
     act(id: string, action: ResearchAction): Promise<Task>;
     /** How much of the AI's plan is used now. Null on the course key, and when it can't be read. */
-    use(id: string): Promise<PlanUse | null>;
+    use(id: string): Promise<PlanNow | null>;
   };
   files: {
     /** Opens the system file picker. Resolves to the chosen paths, empty when the user cancels. */

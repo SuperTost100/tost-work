@@ -191,6 +191,11 @@
   font-size: 13px;
   color: var(--t3);
 }
+.dr-use p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--t3);
+}
 .dr-use .key span {
   display: inline-flex;
   align-items: center;
@@ -517,6 +522,13 @@ button.cite.on,
 .src.bad .sb {
   color: var(--need);
 }
+.src .sb .ic.ok {
+  width: 13px;
+  height: 13px;
+  margin-left: 4px;
+  vertical-align: -2px;
+  color: var(--done);
+}
 .src.bad .nm {
   color: var(--t2);
   text-decoration: line-through;
@@ -579,6 +591,32 @@ button.cite.on,
 }
 .cite-pop p {
   margin: 0;
+}
+.cite-pop .passages section + section {
+  margin-top: 14px;
+  padding-top: 2px;
+  border-top: 1px solid var(--line);
+}
+/* Whether Tost Work found the excerpt on the page. */
+.cite-pop .v {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--t3);
+}
+.cite-pop .v.ok {
+  color: var(--done);
+}
+.cite-pop .v.need {
+  color: var(--need);
+}
+.cite-pop .v .ic {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
 }
 .cite-pop .did {
   margin-top: 10px;

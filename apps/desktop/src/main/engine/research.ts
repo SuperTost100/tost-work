@@ -1,4 +1,4 @@
-import { readFile, realpath, stat } from "node:fs/promises";
+import { readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, extname, resolve } from "node:path";
 import type { ApprovalRequest, FunnelEvent } from "cli-funnel";
 import JSZip from "jszip";
@@ -17,6 +17,9 @@ import {
 import { inside } from "../files";
 import type { ResearchCall } from "../mcp/research";
 import { onlyReads } from "./commands";
+import type { PageCheck } from "./pageCheck";
+import { looseFigures, looseNote } from "./reportFigures";
+import { withSources } from "./reportSources";
 import { sourceNote, sourcesLeft } from "./researchText";
 
 /** The tools of both CLIs that reach the web. Codex's own search has two forms, and only `web.run` passes its hook. */
@@ -54,9 +57,17 @@ export function privateAddress(address: string): boolean {
   if (host.includes(":") || !host.includes(".")) return true;
   if (/\.(?:local|localhost|internal|lan|home|corp|intranet|arpa)$/.test(host)) return true;
   // URL writes every form of an IPv4 address (hex, a single number) as four numbers.
-  const [a = -1, b = -1] = /^\d+\.\d+\.\d+\.\d+$/.test(host) ? host.split(".").map(Number) : [];
+  return /^\d+\.\d+\.\d+\.\d+$/.test(host) && privateIp(host);
+}
+
+/** Whether a number a name leads to is this computer's or its network's. */
+export function privateIp(ip: string): boolean {
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)?.[1];
+  // Only 2000::/3 is the internet's; ::ffff: written in hex, local and link addresses are all outside it.
+  if (ip.includes(":") && !mapped) return !/^[23][0-9a-f]{3}:/i.test(ip);
+  const [a = -1, b = -1] = (mapped ?? ip).split(".").map(Number);
   return (
-    a === 0 ||
+    a <= 0 ||
     a === 10 ||
     a === 127 ||
     a >= 224 ||
@@ -95,13 +106,35 @@ const OWN_FILES_ONLY =
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 
-/** The text of a Word document, enough to find the numbers in it. Null when it can't be read. */
+interface CodexLine {
+  method?: unknown;
+  params?: { item?: { type?: unknown; action?: { type?: unknown; url?: unknown } | null; results?: unknown } };
+}
+
+/** The names Codex gives to pages it opened, against the ones a search only listed. */
+const OPENED_REF = /^turn\d+(?:view|click|open|fetch|find|screenshot)\d+$/;
+
+/**
+ * The text of a Word document, enough to find the numbers in it: a line for each paragraph and each row of a table,
+ * since a figure and its source are often in two cells. Null when it can't be read.
+ */
 export async function wordText(path: string): Promise<string | null> {
   if ((await stat(path)).size > 50 * 1024 * 1024) return null;
   const xml = await (await JSZip.loadAsync(await readFile(path))).file("word/document.xml")?.async("string");
   if (xml === undefined) return null;
   // A number can be cut across runs, as when only part of it is formatted, so they're joined without a space.
-  return [...xml.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<\/w:p>/g)].map((m) => m[1] ?? "\n").join("");
+  let row = false;
+  let text = "";
+  for (const [tag, words] of xml.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:tr[\s>]|<\/w:(?:p|tc|tr)>/g)) {
+    if (words !== undefined) text += words;
+    else if (tag.startsWith("<w:tr")) row = true;
+    else if (tag === "</w:tr>") {
+      row = false;
+      text += "\n";
+    } else if (tag === "</w:tc>") text += " | ";
+    else text += row ? " " : "\n";
+  }
+  return text;
 }
 
 /**
@@ -115,11 +148,17 @@ export class ResearchRun {
   private refs = new Map<string, string>();
   /** The Word files this run reported. */
   private reports = new Set<string>();
+  /** The ones whose figures the AI was asked to go through. */
+  private checked = new Set<string>();
 
   constructor(
     private research: Research,
     private workdir: string,
     private push: (change: ResearchChange) => void,
+    /** Reads the pages cited, to look for the passages in them. Without it nothing says whether they're there. */
+    private pages: Pick<PageCheck, "look"> | null = null,
+    /** The app's language, for a list of sources whose heading the AI left out. */
+    private language: "it" | "en" = "en",
     private now: () => string = () => new Date().toISOString(),
   ) {}
 
@@ -191,24 +230,36 @@ export class ResearchRun {
   }
 
   /**
-   * A line Codex's CLI printed. cli-funnel 1.1.0 passes on a web search without what it did, which Codex says only as
-   * the search ends, so it's read here.
+   * A line Codex's CLI printed, as text or already read, depending on cli-funnel's version. cli-funnel passes on a web
+   * search without what it did, which Codex says only as the search ends, so it's read here.
+   *
+   * One call can search and open several pages at once, and its `action` then names only one of them or none ("other",
+   * or an opened page without its address). What it really opened is in its results, whose names say where each comes
+   * from: "turn0search3" was listed by a search, "turn1view0" is a page it opened.
    * shortcut: reads the CLI's own lines; use the event's fields once cli-funnel has them.
    */
   private codexLine(data: unknown): void {
-    if (typeof data !== "string" || !data.includes('"webSearch"') || !data.includes("item/completed")) return;
-    let item: { type?: unknown; action?: { type?: unknown; url?: unknown } | null; results?: unknown } | undefined;
-    try {
-      item = (JSON.parse(data) as { params?: { item?: typeof item } }).params?.item;
-    } catch {
-      // Not a whole message, so there's nothing to learn from it.
-      return;
+    let line = data as CodexLine;
+    if (typeof data === "string") {
+      if (!data.includes('"webSearch"') || !data.includes("item/completed")) return;
+      try {
+        line = JSON.parse(data) as CodexLine;
+      } catch {
+        // Not a whole message, so there's nothing to learn from it.
+        return;
+      }
     }
+    const item = line?.method === "item/completed" ? line.params?.item : undefined;
     if (item?.type !== "webSearch") return;
-    for (const result of Array.isArray(item.results) ? (item.results as Record<string, unknown>[]) : [])
-      if (typeof result?.ref_id === "string" && webAddress(result.url) !== null)
-        this.refs.set(result.ref_id, String(result.url));
-    if (item.action?.type === "openPage" || item.action?.type === "findInPage") this.opened(strings([item.action.url]));
+    const seen: string[] = [];
+    for (const result of Array.isArray(item.results) ? (item.results as Record<string, unknown>[]) : []) {
+      if (typeof result?.ref_id !== "string" || webAddress(result.url) === null) continue;
+      this.refs.set(result.ref_id, String(result.url));
+      if (OPENED_REF.test(result.ref_id)) seen.push(String(result.url));
+    }
+    if (item.action?.type === "openPage" || item.action?.type === "findInPage")
+      seen.push(...strings([item.action.url]));
+    this.opened(seen);
   }
 
   private opened(urls: string[]): void {
@@ -266,11 +317,13 @@ export class ResearchRun {
       return `You discarded that page (number ${before.n}), so it can't be a source. Use another.`;
     if (!before && !roomForSource(this.research))
       return `The research has all the ${MAX_SOURCES[this.research.plan?.depth ?? "normal"]} sources its depth allows. Write the report from them.`;
-    this.change({ kind: "source", source: { ...rest, ...of } });
+    const check = of.url && this.pages ? await this.pages.look(of.url, given.quote) : undefined;
+    this.change({ kind: "source", source: { ...rest, ...of, ...(check ? { check } : {}) } });
     const source = sourceFor(this.research, of);
-    return source
-      ? `${sourceNote(source, wasOpened(this.research, source))}${sourcesLeft(this.research)}`
-      : "That source couldn't be kept.";
+    // The page was discarded, or the last place taken, while it was being read.
+    if (!source || source.discarded !== undefined) return "That source couldn't be kept.";
+    const opened = wasOpened(this.research, source) ? "opened" : "unopened";
+    return `${sourceNote(source, check && check !== "unread" ? check : opened)}${sourcesLeft(this.research)}`;
   }
 
   /** The whole path of a file in the task's folder, or null: a source can't point anywhere else on the computer. */
@@ -285,20 +338,43 @@ export class ResearchRun {
     }
   }
 
-  /** The numbers in a Word report that lead to no source. None for another kind of file, or one that can't be read. */
+  /** The numbers in a Word report that lead to no source. None in one that can't be read. */
   private async unresolvedIn(path: string): Promise<number[]> {
-    const text = await wordText(path).catch(() => null);
-    return text === null ? [] : unresolvedNumbers(this.research, text);
+    return unresolvedNumbers(this.research, (await wordText(path).catch(() => null)) ?? "");
   }
 
   /** Checks a file the AI reports as made. Resolves with what it has to fix, or null. */
   async checkReport(path: string): Promise<string | null> {
     if (this.planning || extname(path).toLowerCase() !== ".docx") return null;
     this.reports.add(path);
-    const numbers = await this.unresolvedIn(path);
-    return numbers.length
-      ? `The report cites ${numbers.join(", ")}, and no source of this research has ${numbers.length === 1 ? "that number" : "those numbers"}. Correct the report, then report the file again.`
-      : null;
+    const text = (await wordText(path).catch(() => null)) ?? "";
+    const numbers = unresolvedNumbers(this.research, text);
+    // Once: what's left then is the AI's own reckoning, or the same amount in other words.
+    const loose = this.checked.has(path) ? [] : looseFigures(this.research, text);
+    this.checked.add(path);
+    const notes = [
+      ...(numbers.length
+        ? [
+            `The report cites ${numbers.join(", ")}, and no source of this research has ${numbers.length === 1 ? "that number" : "those numbers"}. Correct the report, then report the file again.`,
+          ]
+        : []),
+      ...(loose.length ? [looseNote(loose)] : []),
+    ];
+    if (notes.length) return notes.join("\n\n");
+    return this.addSources(path);
+  }
+
+  /** Writes the list of sources at the end of a report. Resolves with what the AI has to do when it couldn't. */
+  async addSources(path: string): Promise<string | null> {
+    if (this.planning || extname(path).toLowerCase() !== ".docx") return null;
+    try {
+      const file = await withSources(await readFile(path), this.research, this.language);
+      if (file) await writeFile(path, file);
+      return null;
+    } catch {
+      // Open in Word on Windows, or a file this can't read: the report still needs its sources.
+      return "Tost Work couldn't write the list of sources into that file. Write it yourself at the end: number, title, site, the date you read it and the whole address as a link, one source for each paragraph.";
+    }
   }
 
   /** At the run's end, the numbers still wrong in what it wrote go on the task, for the user to see. */

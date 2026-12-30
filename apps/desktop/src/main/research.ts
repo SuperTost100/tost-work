@@ -4,16 +4,18 @@ import { aiOf, resolvePreset } from "../shared/modelChoice";
 import { applyEvent } from "../shared/reduce";
 import {
   autoResearch,
+  comparable,
   dueAgain,
   endedResearch,
   goingOn,
-  type PlanUse,
+  type PlanNow,
   planFrom,
   RESEARCH_ACTIONS,
   type Research,
   type ResearchAction,
   type ResearchPlan,
   startedResearch,
+  takesOf,
 } from "../shared/research";
 import { GO_ON_NOTE, START_NOTE, WIDEN_NOTE, WRAP_UP_NOTE } from "./engine/researchText";
 import type { TaskRunner } from "./engine/runner";
@@ -25,11 +27,26 @@ const USE_FRESH = 60_000;
 /** How long the start waits for it. The research goes ahead without. */
 const USE_WAIT = 4_000;
 
-/** The use to show: the five hours' window, or the week's on a plan that has no other. */
-export function shownUse({ primary, secondary }: RateLimits): PlanUse | null {
+/** How long after its end a research's use can still be told from what came after. */
+const MEASURE_WITHIN = 5 * 60_000;
+
+/** Whether a task runs on the AI's sign-in, and so on its plan. */
+const onPlan = (task: Task, provider: AgentProvider): boolean =>
+  task.auth !== "key" && (task.provider ?? "codex") === provider;
+
+/** The use to show: the five hours' window with the week's beside it, or the week's on a plan that has no other. */
+export function shownUse({ plan, primary, secondary }: RateLimits): PlanNow | null {
   // The second is the week's, also when its length isn't given.
   const window = primary ?? (secondary && { ...secondary, windowMinutes: secondary.windowMinutes ?? 7 * 24 * 60 });
-  return window ? { percent: window.usedPercent, resetsAt: window.resetsAt, minutes: window.windowMinutes } : null;
+  if (!window) return null;
+  const week = primary && secondary ? { percent: secondary.usedPercent, resetsAt: secondary.resetsAt } : null;
+  return {
+    percent: window.usedPercent,
+    resetsAt: window.resetsAt,
+    minutes: window.windowMinutes,
+    ...(plan ? { plan } : {}),
+    ...(week ? { week } : {}),
+  };
 }
 
 /** A plan as the window sends it, checked again here because IPC is a trust boundary. */
@@ -53,17 +70,17 @@ const reportOnly = (research: Research | undefined): boolean => !!research?.hold
 
 /** What the user does with a deep research (#124), and the ones that start again by themselves. */
 export class ResearchDesk {
-  private uses = new Map<AgentProvider, { at: number; use: Promise<PlanUse | null> }>();
+  private uses = new Map<AgentProvider, { at: number; use: Promise<PlanNow | null> }>();
 
   constructor(
     private deps: {
-      store: Pick<Store, "getTask" | "listHeldResearch">;
+      store: Pick<Store, "getTask" | "listAllTasks" | "listHeldResearch" | "listEndedResearch" | "listWorking">;
       runner: Pick<
         TaskRunner,
         "runResearch" | "saveResearch" | "isRunning" | "choices" | "setModel" | "modelSettled" | "stop"
       >;
       /** How much of the plan's short window is used now, read from the AI's program. */
-      use: (provider: AgentProvider) => Promise<PlanUse | null>;
+      use: (provider: AgentProvider) => Promise<PlanNow | null>;
       online: () => boolean;
       log: (message: string, detail?: unknown) => void;
       now?: () => Date;
@@ -73,12 +90,26 @@ export class ResearchDesk {
   private now = (): Date => this.deps.now?.() ?? new Date();
 
   /** The use of the plan a task runs on, or null on the course key, which has no plan, and when it can't be read. */
-  async use(taskId: string): Promise<PlanUse | null> {
-    const task = this.deps.store.getTask(taskId);
+  async use(taskId: string): Promise<PlanNow | null> {
+    const { store } = this.deps;
+    const task = store.getTask(taskId);
     // What it will run on, when the user changed it.
     const on = task?.next ?? task;
     if (!on || on.auth === "key") return null;
     const provider = on.provider ?? "codex";
+    const now = await this.read(provider);
+    if (!now) return null;
+    const others = store.listWorking().filter((t) => t.id !== taskId && onPlan(t, provider)).length;
+    const own = store.listEndedResearch(true).filter((t) => onPlan(t, provider));
+    const takes = takesOf(
+      now,
+      provider,
+      own.flatMap((t) => t.research ?? []),
+    );
+    return { ...now, ...(others ? { others } : {}), takes };
+  }
+
+  private read(provider: AgentProvider): Promise<PlanNow | null> {
     const now = this.now().getTime();
     const known = this.uses.get(provider);
     if (known && now - known.at < USE_FRESH) return known.use;
@@ -114,7 +145,8 @@ export class ResearchDesk {
         if (research.phase !== "plan") throw new UserError("error.researchStarted");
         // The plan as it is now: the user may have changed it on the card since.
         const started = startedResearch(research, research.plan ?? plan, this.now().toISOString());
-        return { ...started, ...(use ? { usedAtStart: use } : {}) };
+        const { percent, resetsAt, minutes } = use ?? {};
+        return { ...started, ...(percent === undefined ? {} : { usedAtStart: { percent, resetsAt, minutes } }) };
       },
       change,
     );
@@ -174,6 +206,7 @@ export class ResearchDesk {
    * that came due while Tost Work was closed starts at the first look after it opens.
    */
   tick(): void {
+    void this.measure();
     for (const task of this.deps.store.listHeldResearch()) {
       if (!dueAgain(task, this.now(), this.deps.online()) || this.deps.runner.isRunning(task.id)) continue;
       const wrapUp = reportOnly(task.research);
@@ -186,6 +219,45 @@ export class ResearchDesk {
         // Its files may be on the way back: the next look tries again.
         this.deps.log(`Task ${task.id}: its research couldn't start again`, err);
       }
+    }
+  }
+
+  private measuring = false;
+
+  /**
+   * Notes on each research that just ended what it took of the plan, for the next one's estimate. The use is the whole
+   * account's, so one that another task worked beside isn't counted, nor one whose limit was reset on the way.
+   */
+  private async measure(): Promise<void> {
+    if (this.measuring) return;
+    this.measuring = true;
+    const { store, runner, log } = this.deps;
+    try {
+      const ended = store.listEndedResearch(false);
+      for (const task of ended) {
+        const { research } = task;
+        if (!research || research.took !== undefined || runner.isRunning(task.id)) continue;
+        const { usedAtStart: before, startedAt = "", endedAt = "" } = research;
+        const provider = task.provider ?? "codex";
+        const since = this.now().getTime() - Date.parse(endedAt);
+        // A first reading can be from before its end.
+        if (since < USE_FRESH && this.uses.has(provider)) this.uses.delete(provider);
+        const now = before && since < MEASURE_WITHIN && onPlan(task, provider) ? await this.read(provider) : null;
+        const beside = store
+          .listAllTasks()
+          .some((t) => t.id !== task.id && onPlan(t, provider) && t.updatedAt > startedAt && t.createdAt < endedAt);
+        const took =
+          now && before && !beside && !research.hold && comparable(now, before)
+            ? { percent: now.percent - before.percent, plan: now.plan, minutes: now.minutes }
+            : null;
+        // Another run of it may have started while the use was being read.
+        if (!runner.isRunning(task.id))
+          runner.saveResearch(task.id, (t) => ({ ...t, research: { ...t.research, took } }));
+      }
+    } catch (err) {
+      log("Couldn't note what a research took of the plan", err);
+    } finally {
+      this.measuring = false;
     }
   }
 }

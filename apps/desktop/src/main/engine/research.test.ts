@@ -5,7 +5,14 @@ import { join } from "node:path";
 import type { ApprovalRequest, FunnelEvent } from "cli-funnel";
 import JSZip from "jszip";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { newResearch, planFrom, type Research, type ResearchChange, startedResearch } from "../../shared/research";
+import {
+  newResearch,
+  type PassageCheck,
+  planFrom,
+  type Research,
+  type ResearchChange,
+  startedResearch,
+} from "../../shared/research";
 import { privateAddress, ResearchRun, usesNetwork, wordText, writesInCode } from "./research";
 import { researchPart } from "./researchText";
 
@@ -122,6 +129,46 @@ it("learns which pages Codex opened from its search and from its web tool", asyn
     "https://example.org/c",
     "https://example.org/b",
   ]);
+});
+
+it("counts as opened what Codex's results show it opened, in the shape cli-funnel 1.3 passes on", async () => {
+  const { run, pushed } = start();
+  const line = (item: unknown) => see({ type: "raw", data: { method: "item/completed", params: { item } } });
+  // Copied from Codex 0.180: a search, then two pages opened in one call whose action names neither.
+  run.saw(
+    line({
+      type: "webSearch",
+      action: { type: "search", query: null, queries: ["corsi AI prezzi", "formazione AI costi"] },
+      results: [{ type: "text_result", ref_id: "turn0search3", url: "https://example.org/listed" }],
+    }),
+  );
+  run.saw(
+    line({
+      type: "webSearch",
+      action: { type: "other" },
+      results: [
+        { type: "text_result", ref_id: "turn1view0", url: "https://example.org/a", snippet: "Total lines: 120" },
+        { type: "text_result", ref_id: "turn1view1", url: "https://example.org/b", snippet: "Total lines: 80" },
+      ],
+    }),
+  );
+  run.saw(line({ type: "webSearch", action: { type: "findInPage", url: null, pattern: "euro" }, results: null }));
+  expect(pushed.map((c) => c.kind === "opened" && c.url)).toEqual(["https://example.org/a", "https://example.org/b"]);
+});
+
+it("looks for each passage on its page, and tells the AI what to do about one that isn't there", async () => {
+  const answers: PassageCheck[] = ["missing", "found", "unread"];
+  const pushed: ResearchChange[] = [];
+  const run = new ResearchRun(running, folder, (c) => pushed.push(c), {
+    look: async () => answers.shift() ?? "unread",
+  });
+  expect(await run.call(source("https://example.org/a"))).toContain("the passage isn't on it as you wrote it");
+  const again = source("https://example.org/a");
+  again.source.quote = "46,200 euros plus VAT";
+  expect(await run.call(again)).toContain("found the passage on the page. Cite it as [1]");
+  // A page that couldn't be read never blocks the source.
+  expect(await run.call(source("https://example.org/b"))).toContain("Cite it as [2]");
+  expect(pushed.map((c) => c.kind === "source" && c.source.check)).toEqual(["missing", "found", "unread"]);
 });
 
 it("keeps a page that gives orders out of the sources for good, with what it said", async () => {

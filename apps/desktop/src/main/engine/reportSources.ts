@@ -1,0 +1,135 @@
+import { basename } from "node:path";
+import JSZip from "jszip";
+import {
+  citedNumbers,
+  goodSources,
+  passagesOf,
+  type Research,
+  type Source,
+  siteOf,
+  trustOf,
+} from "../../shared/research";
+
+/*
+ * The list of sources at the end of a deep research's report (#124), written by Tost Work and not by the AI: every
+ * source the report cites, once, with its real address and the words it was used for. Each number in the text leads to
+ * its place in the list. Done again on a report that was changed, it replaces the list it wrote before.
+ */
+
+const MARK = "tw_src_";
+/** Bookmark ids only have to differ from the document's own, which count up from 0. */
+const MARK_ID = 9_000_000;
+const REL = "rTwSource";
+const RELS = "word/_rels/document.xml.rels";
+const R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+/** Passages under one source, and how much of each: enough to recognise it on the page. */
+const PASSAGES = 3;
+const PASSAGE_MAX = 260;
+
+const WORDS = {
+  it: { heading: "Fonti", read: "letto il", check: "passaggio da ricontrollare sulla pagina", locale: "it-IT" },
+  en: { heading: "Sources", read: "read on", check: "passage to check on the page", locale: "en-GB" },
+};
+
+const xml = (text: string): string =>
+  text
+    // Characters XML can't hold would make Word refuse the whole file.
+    .replace(/[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+const run = (text: string, props = ""): string =>
+  `<w:r>${props && `<w:rPr>${props}</w:rPr>`}<w:t xml:space="preserve">${xml(text)}</w:t></w:r>`;
+const SMALL = '<w:color w:val="595959"/><w:sz w:val="18"/><w:szCs w:val="18"/>';
+const LINK = '<w:color w:val="0563C1"/><w:sz w:val="18"/><w:szCs w:val="18"/><w:u w:val="single"/>';
+
+const PARAGRAPH = /<w:p[ >](?:(?!<\/w:p>)[\s\S])*<\/w:p>/g;
+const wordsOf = (part: string): string =>
+  [...part.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join("");
+
+/** The document without the list an earlier call wrote. The links in the text stay: they lead to the new list too. */
+const without = (doc: string): string => doc.replace(PARAGRAPH, (p) => (p.includes(`w:name="${MARK}`) ? "" : p));
+
+/** Makes each number that cites a listed source lead to it. A number cut across runs stays plain text. */
+function linked(doc: string, listed: Set<number>): string {
+  // What's already in a link is matched first and left alone.
+  const parts =
+    /<w:hyperlink[ >][\s\S]*?<\/w:hyperlink>|<w:r(?:\s[^>]*)?>(<w:rPr>(?:(?!<\/w:rPr>)[\s\S])*<\/w:rPr>)?<w:t(?:\s[^>]*)?>([^<]*)<\/w:t><\/w:r>/g;
+  return doc.replace(parts, (whole, props: string | undefined, text: string | undefined) => {
+    if (!text || !/\[\d/.test(text)) return whole;
+    const plain = (t: string) => (t ? `<w:r>${props ?? ""}<w:t xml:space="preserve">${t}</w:t></w:r>` : "");
+    let out = "";
+    let last = 0;
+    for (const cite of text.matchAll(/\[\d{1,3}(?:\s*[,;–-]\s*\d{1,3})*\]/g))
+      for (const n of cite[0].matchAll(/\d+/g)) {
+        if (!listed.has(Number(n[0]))) continue;
+        const at = cite.index + n.index;
+        out += `${plain(text.slice(last, at))}<w:hyperlink w:anchor="${MARK}${Number(n[0])}" w:history="1">${plain(n[0])}</w:hyperlink>`;
+        last = at + n[0].length;
+      }
+    return last ? out + plain(text.slice(last)) : whole;
+  });
+}
+
+function entry(research: Research, source: Source, words: (typeof WORDS)["it"]): string {
+  const { n, title, url, path } = source;
+  const read = `${words.read} ${new Date(source.at).toLocaleDateString(words.locale, { day: "numeric", month: "long", year: "numeric" })}`;
+  const trust = trustOf(research, source);
+  const place = [
+    url ? siteOf(url) : path && basename(path),
+    read,
+    ...(trust === "missing" || trust === "unopened" ? [words.check] : []),
+  ];
+  const passages = passagesOf(source).flatMap(({ quote }) => (quote ? [quote] : []));
+  const cut = (text: string) => (text.length > PASSAGE_MAX ? `${text.slice(0, PASSAGE_MAX).trimEnd()}…` : text);
+  const lines = [
+    run(place.filter(Boolean).join(" · "), SMALL),
+    ...(url ? [`<w:hyperlink r:id="${REL}${n}" w:history="1" xmlns:r="${R}">${run(url, LINK)}</w:hyperlink>`] : []),
+    ...passages.slice(0, PASSAGES).map((quote) => run(`“${cut(quote)}”`, `<w:i/><w:iCs/>${SMALL}`)),
+  ];
+  return `<w:p><w:pPr><w:keepLines/><w:spacing w:before="0" w:after="140"/><w:ind w:left="567" w:hanging="567"/></w:pPr><w:bookmarkStart w:id="${MARK_ID + n}" w:name="${MARK}${n}"/><w:bookmarkEnd w:id="${MARK_ID + n}"/>${run(`[${n}]`)}<w:r><w:tab/></w:r>${run(title, "<w:b/><w:bCs/>")}${lines.map((line) => `<w:r><w:br/></w:r>${line}`).join("")}</w:p>`;
+}
+
+/**
+ * The report with its list of sources, or null when there's nothing to do: it cites none, or the AI wrote a list of its
+ * own. The report ends with the list's heading, in its own language. One that doesn't gets it in the app's.
+ */
+export async function withSources(file: Uint8Array, research: Research, language: "it" | "en"): Promise<Buffer | null> {
+  const zip = await JSZip.loadAsync(file);
+  const given = await zip.file("word/document.xml")?.async("string");
+  if (given === undefined) return null;
+  const doc = without(given);
+  const paragraphs = [...doc.matchAll(PARAGRAPH)].map((p) => wordsOf(p[0]).trim());
+  const cited = new Set(citedNumbers(paragraphs.join("\n")));
+  const listed = goodSources(research)
+    .filter((s) => cited.has(s.n))
+    .sort((a, b) => a.n - b.n);
+  if (!listed.length || paragraphs.some((p) => /^\[?\d{1,3}[\]).].*https?:\/\//.test(p))) return null;
+  const last = paragraphs.findLast(Boolean) ?? "";
+  const headed = last.length <= 60 && !/[.!?:;\]]$/.test(last);
+  const words = WORDS[headed ? (/\bfonti\b/i.test(last) ? "it" : "en") : language];
+  // The last heading's own style, so the list's looks like the others.
+  const style = [...doc.matchAll(/<w:pStyle w:val="(Heading1|Titolo1|Heading 1)"\/>/g)].at(-1)?.[1];
+  const heading = headed
+    ? ""
+    : `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ""}<w:keepNext/></w:pPr>${run(words.heading, style ? "" : '<w:b/><w:sz w:val="28"/>')}</w:p>`;
+  const list = listed.map((s) => entry(research, s, words)).join("");
+  // The section's settings are the body's last child, and what comes after them isn't valid.
+  const end = /<w:sectPr(?:(?!<w:sectPr)[\s\S])*<\/w:body>|<w:sectPr[^>]*\/>\s*<\/w:body>|<\/w:body>/.exec(doc)?.index;
+  if (end === undefined) return null;
+  const body = linked(doc.slice(0, end), new Set(listed.map((s) => s.n)));
+  zip.file("word/document.xml", body + heading + list + doc.slice(end));
+  const rels =
+    (await zip.file(RELS)?.async("string")) ??
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+  const links = listed.flatMap(({ n, url }) =>
+    url ? [`<Relationship Id="${REL}${n}" Type="${R}/hyperlink" Target="${xml(url)}" TargetMode="External"/>`] : [],
+  );
+  const others = rels
+    .replace(new RegExp(`<Relationship [^>]*Id="${REL}\\d+"[^>]*/>`, "g"), "")
+    .replace(/<Relationships([^>]*)\/>/, "<Relationships$1></Relationships>");
+  zip.file(RELS, others.replace("</Relationships>", `${links.join("")}</Relationships>`));
+  return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+}

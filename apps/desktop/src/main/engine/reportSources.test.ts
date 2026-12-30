@@ -1,0 +1,96 @@
+/** @vitest-environment node */
+
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import JSZip from "jszip";
+import { expect, it } from "vitest";
+import { applyResearch, newResearch, planFrom, type ResearchChange, startedResearch } from "../../shared/research";
+import { withSources } from "./reportSources";
+import { wordText } from "./research";
+
+const AT = "2026-12-30T10:00:00.000Z";
+const plan = planFrom({ questions: ["Prices"] });
+if (!plan) throw new Error("no plan");
+const source = (url: string, title: string, quote: string): ResearchChange => ({
+  kind: "source",
+  source: { url, title, quote, check: "found" },
+});
+const research = [
+  source("https://example.org/a?x=1&y=2", 'Listino "A" & figli', "Costa 1.250 euro"),
+  source("https://example.org/b", "Bando", "Copre il 70%"),
+  source("https://example.org/c", "Mai citata", "Altro"),
+].reduce((r, change) => applyResearch(r, change, AT), startedResearch({ ...newResearch(), plan }, plan, AT));
+
+const p = (text: string, style = "") =>
+  `<w:p>${style && `<w:pPr><w:pStyle w:val="${style}" /></w:pPr>`}<w:r><w:rPr><w:b /></w:rPr><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
+async function docx(body: string): Promise<Buffer> {
+  const zip = new JSZip();
+  zip.file(
+    "word/document.xml",
+    `<w:document><w:body>${body}<w:sectPr><w:pgSz w:w="1" /></w:sectPr></w:body></w:document>`,
+  );
+  zip.file(
+    "word/_rels/document.xml.rels",
+    '<Relationships xmlns="x"><Relationship Id="rId1" Target="styles.xml"/></Relationships>',
+  );
+  return zip.generateAsync({ type: "nodebuffer" });
+}
+async function read(file: Buffer) {
+  const zip = await JSZip.loadAsync(file);
+  const part = async (name: string) => (await zip.file(name)?.async("string")) ?? "";
+  const dir = await mkdtemp(join(tmpdir(), "tw-sources-"));
+  try {
+    await writeFile(join(dir, "r.docx"), file);
+    return {
+      doc: await part("word/document.xml"),
+      rels: await part("word/_rels/document.xml.rels"),
+      text: (await wordText(join(dir, "r.docx"))) ?? "",
+    };
+  } finally {
+    await rm(dir, { recursive: true });
+  }
+}
+
+it("lists the sources a report cites under its heading, and links each number to its place", async () => {
+  const file = await withSources(
+    await docx(p("Costa 1.250 euro [1, 2] e poco altro [9].") + p("Fonti", "Heading1")),
+    research,
+    "en",
+  );
+  const { doc, rels, text } = await read(file as Buffer);
+  expect(text).toContain("Fonti\n[1]Listino");
+  expect(text).toContain("example.org · letto il 30 dicembre 2026");
+  expect(text).toContain("“Costa 1.250 euro”");
+  expect(text).not.toContain("Mai citata");
+  expect(text.startsWith("Costa 1.250 euro [1, 2] e poco altro [9].")).toBe(true);
+  expect(doc.match(/w:anchor="tw_src_\d"/g)).toEqual(['w:anchor="tw_src_1"', 'w:anchor="tw_src_2"']);
+  expect(rels).toContain('Target="https://example.org/a?x=1&amp;y=2" TargetMode="External"');
+  expect(rels).toContain('Id="rId1"');
+  // The section's settings stay the last thing in the body.
+  expect(doc).toMatch(/<\/w:p><w:sectPr><w:pgSz w:w="1" \/><\/w:sectPr><\/w:body>/);
+});
+
+it("replaces its own list when the report changed", async () => {
+  const first = (await withSources(await docx(p("Uno [1].") + p("Sources", "Heading1")), research, "it")) as Buffer;
+  const zip = await JSZip.loadAsync(first);
+  const doc = (await zip.file("word/document.xml")?.async("string")) ?? "";
+  zip.file("word/document.xml", doc.replace("<w:body>", `<w:body>${p("Due [2].")}`));
+  const again = await read(
+    (await withSources(await zip.generateAsync({ type: "nodebuffer" }), research, "it")) as Buffer,
+  );
+  expect(again.text.match(/Listino/g)).toHaveLength(1);
+  expect(again.text.match(/Sources/g)).toHaveLength(1);
+  expect(again.text).toContain("[2]Bando");
+  expect(again.rels.match(/rTwSource/g)).toHaveLength(2);
+  expect(again.doc.match(/w:anchor="tw_src_1"/g)).toHaveLength(1);
+});
+
+it("adds a heading when there's none, and leaves alone a report that needs no list", async () => {
+  const bare = await read((await withSources(await docx(p("Costa 1.250 euro [1].")), research, "it")) as Buffer);
+  expect(bare.text).toContain("[1].\nFonti\n[1]Listino");
+  expect(await withSources(await docx(p("Niente fonti.")), research, "it")).toBeNull();
+  expect(
+    await withSources(await docx(p("Uno [1].") + p("[1] Listino, https://example.org/a")), research, "it"),
+  ).toBeNull();
+});

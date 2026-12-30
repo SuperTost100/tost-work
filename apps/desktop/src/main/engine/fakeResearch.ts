@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import { copyFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { ActivityKind, EngineEvent, Review } from "../../shared/model";
-import { citedNumbers, type PlanUse, type ResearchChange, siteOf } from "../../shared/research";
+import { citedNumbers, type PlanNow, type ResearchChange, siteOf } from "../../shared/research";
 import { freeName } from "../files";
 import type { RunContext } from "./engine";
 import { wordText } from "./research";
@@ -230,8 +230,10 @@ const REVIEW: Record<Lang, Review> = {
 const RESETS_IN = 3 * 60_000;
 
 /** A sample of the plan's use, which only the real AIs can say. */
-export const fakeUse = (): PlanUse => ({
+export const fakeUse = (): PlanNow => ({
   percent: 22,
+  plan: "sample",
+  week: { percent: 41, resetsAt: new Date(Date.now() + 4 * 24 * 60 * 60_000).toISOString() },
   minutes: 300,
   resetsAt: new Date(Date.now() + 2.5 * 60 * 60_000).toISOString(),
 });

@@ -45,7 +45,7 @@ import {
   sameRun,
 } from "../../shared/modelChoice";
 import { applyEvent, resume, unreviewed } from "../../shared/reduce";
-import { goingOn, mayResearch, newResearch, type Research, researchOpen } from "../../shared/research";
+import { goingOn, mayResearch, newResearch, type Research, researchLeft, researchOpen } from "../../shared/research";
 import { canSummarise, type SummaryOutcome } from "../../shared/summaries";
 import { type Carried, inside } from "../files";
 import type { Guard } from "../guard";
@@ -56,6 +56,7 @@ import { noteText } from "./activity";
 import type { Engine } from "./engine";
 import { continuation, shortenedPrompt } from "./handover";
 import { folderThere, sameAsCopies, takesLong, untilStop } from "./listing";
+import { leftNote } from "./researchText";
 import { byCommand, byRival, overlap, type Snapshots, Watch, type Work } from "./snapshots";
 
 /**
@@ -443,6 +444,8 @@ export class TaskRunner {
         // A stopped task shows as stopped at once, and its folder is looked at after.
         if (sent.type === "done" || sent.type === "failed")
           settled = await this.settleFolder(taskId, watch, controller.signal);
+        // A research that ended its turn halfway goes on by itself. What it said then isn't the answer.
+        if (sent.type === "message" || sent.type === "done") this.finishResearch(taskId);
         // A reply already waits for the next run, so this run's end isn't the task's: it stays running.
         if (sent.type === "done" && this.queued.has(taskId)) continue;
         // The user answered or decided while the agent was still writing its last words. Those words were written
@@ -718,6 +721,18 @@ export class TaskRunner {
     else this.launch(taskId, prompt, change);
   }
 
+  /** Has a deep research whose turn is ending with work left do another run, unless a reply already starts one. */
+  private finishResearch(taskId: string): void {
+    if (this.queued.has(taskId)) return;
+    const task = this.mustGet(taskId);
+    const left = researchLeft(task);
+    if (!left || !task.research) return;
+    const { research } = task;
+    this.save({ ...task, research: { ...research, retries: (research.retries ?? 0) + 1 } });
+    this.log("info", `Task ${taskId}: its research goes on, without ${left} so far`);
+    this.queued.set(taskId, { prompt: leftNote(left, research), change: null });
+  }
+
   /**
    * Carries on with a task that stopped when Tost Work closed. With a conversation to go back to, the agent is told why
    * it stopped; without one, the brief runs again from the start. A run the sandbox check stopped never reached its AI,
@@ -901,7 +916,10 @@ export class TaskRunner {
   ): Task {
     const task = this.mayRunAgain(taskId);
     if (!task.research) throw new UserError("error.noResearch");
-    this.save({ ...task, research: change(task.research), updatedAt: this.now() });
+    const at = this.now();
+    // The plan waited for the user, or the research for its limit: neither was work.
+    const waited = [...(task.waited ?? []), { from: task.updatedAt, to: at }];
+    this.save({ ...task, research: change(task.research), waited, updatedAt: at });
     this.launch(taskId, prompt, to);
     return this.mustGet(taskId);
   }
@@ -1212,7 +1230,10 @@ export class TaskRunner {
    */
   private async copyFolder(taskId: string, watch: Watch, signal: AbortSignal): Promise<boolean> {
     const { snapshots } = this;
-    if (!snapshots || this.mustGet(taskId).projectId === null) return true;
+    const { projectId, research, folder: copied } = this.mustGet(taskId);
+    if (!snapshots || projectId === null) return true;
+    // Only preparing a research's plan changes nothing, and the user waits for the card: the copy comes with the start.
+    if (research?.phase === "plan" && !copied) return true;
     // What the last run or restore left unsettled comes first, and so does a restore in the same folder.
     const busy = [...this.restoringFolders.values()].filter((r) => overlap(r.folder, watch.work.folder));
     const before = Promise.all([this.settleLeft(taskId), ...busy.map((r) => r.done)]);

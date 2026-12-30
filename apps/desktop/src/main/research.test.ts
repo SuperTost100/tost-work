@@ -39,16 +39,32 @@ function setup(run: (ctx: RunContext) => AsyncIterable<EngineEvent>, store = new
   return { store, runner, desk, contexts, state, log, use, get, settled, planned };
 }
 
-/** Proposes a plan, then finds one source and ends as `ends` says, once for each run after the start. */
+const SOURCE: EngineEvent = {
+  type: "research",
+  change: { kind: "source", source: { url: "https://example.org/a", title: "Prices", quote: "46,200 euros" } },
+};
+const answered = (question: number): EngineEvent => ({
+  type: "research",
+  change: { kind: "question", question, status: "done", text: "Dearer" },
+});
+const REPORT: EngineEvent = { type: "file", change: { path: "/tmp/p/Report.docx", kind: "add", role: "made" } };
+
+/**
+ * Proposes a plan, then finds one source and ends as `ends` says, once for each run after the start. One that ends well
+ * answers the questions and writes the report.
+ */
 const script = (...ends: EngineEvent[]) =>
   async function* ({ task }: RunContext): AsyncIterable<EngineEvent> {
     if (task.research?.phase === "plan") {
       yield { type: "research", change: { kind: "plan", plan: PLAN } };
       return yield { type: "done" };
     }
-    const source = { url: "https://example.org/a", title: "Prices", quote: "46,200 euros" };
-    yield { type: "research", change: { kind: "source", source } };
-    yield ends.shift() ?? { type: "done" };
+    yield SOURCE;
+    const end = ends.shift();
+    if (end) return yield end;
+    for (const i of task.research?.found.keys() ?? []) yield answered(i + 1);
+    yield REPORT;
+    yield { type: "done" };
   };
 const limit = (time?: string): EngineEvent => ({ type: "failed", error: "Limit", hold: { why: "limit", until: time } });
 
@@ -120,6 +136,70 @@ it("keeps what it found at the limit, and starts again by itself at the reset on
   expect(contexts).toHaveLength(3);
   expect(contexts[2]?.task.research?.sources).toHaveLength(1);
   expect(get(id)).toMatchObject({ status: "done", research: { phase: "ended" } });
+});
+
+it("goes on by itself when the AI ends its turn halfway, and keeps its early goodbye out of the answers", async () => {
+  const early: EngineEvent[][] = [
+    [SOURCE, { type: "message", text: "I couldn't open the pages." }],
+    [answered(1), { type: "message", text: "Done, the report comes next." }],
+    [REPORT, { type: "message", text: "The report is there." }],
+  ];
+  const { desk, contexts, get, settled, planned } = setup(async function* (ctx) {
+    if (ctx.task.research?.phase === "plan") return yield* script()(ctx);
+    yield* early.shift() ?? [];
+    yield { type: "done" };
+  });
+  const id = await planned();
+  await desk.start(id, PLAN);
+  await vi.waitFor(() => expect(get(id).status).toBe("done"));
+  await settled(id);
+  expect(contexts.slice(2).map((c) => c.followUp)).toEqual([
+    expect.stringContaining("no answer yet: 1."),
+    expect.stringContaining("The report isn't there"),
+  ]);
+  expect(
+    get(id)
+      .messages.filter((m) => m.from === "agent")
+      .map((m) => m.text),
+  ).toEqual(["The report is there."]);
+  expect(get(id).research).toMatchObject({ phase: "ended" });
+  expect(get(id).research?.retries).toBeUndefined();
+});
+
+it("tries twice more when nothing was found, then ends", async () => {
+  const { desk, contexts, get, planned } = setup(async function* (ctx) {
+    if (ctx.task.research?.phase === "plan") yield* script()(ctx);
+    else yield { type: "done" };
+  });
+  const id = await planned();
+  await desk.start(id, PLAN);
+  await vi.waitFor(() => expect(get(id).status).toBe("done"));
+  expect(contexts).toHaveLength(4);
+  expect(contexts[3]?.followUp).toContain("no source yet");
+  expect(get(id).research).toMatchObject({ phase: "ended", sources: [] });
+});
+
+it("lets the user's own words end a research", async () => {
+  const { desk, runner, contexts, get, settled, planned } = setup(async function* (ctx) {
+    if (ctx.task.research?.phase === "plan") yield* script()(ctx);
+    else yield contexts.length === 2 ? { type: "stopped" } : { type: "done" };
+  });
+  const id = await planned();
+  await desk.start(id, PLAN);
+  await settled(id);
+  runner.followUp(id, "Forget it, only tell me the price");
+  await runner.start(id, "Forget it, only tell me the price");
+  expect(contexts).toHaveLength(3);
+  expect(get(id)).toMatchObject({ status: "done", research: { phase: "ended" } });
+});
+
+it("doesn't count the time the plan waited as work", async () => {
+  const { desk, get, settled, planned } = setup(script());
+  const id = await planned();
+  const from = get(id).updatedAt;
+  await desk.start(id, PLAN);
+  expect(get(id).waited).toEqual([{ from, to: expect.any(String) }]);
+  await settled(id);
 });
 
 it("goes on with the other AI, from what was found", async () => {

@@ -1,0 +1,61 @@
+/** @vitest-environment node */
+import { expect, it, vi } from "vitest";
+import { hasPassage, PageCheck, type PageFetch, pageLetters } from "./pageCheck";
+
+const html = (body: string) => `<html><head><style>p{}</style></head><body>${body}</body></html>`;
+const filler = `<p>${"Corso di formazione per le aziende del territorio. ".repeat(20)}</p>`;
+const page = (body: string, type = "text/html; charset=utf-8", status = 200) =>
+  new Response(body, { status, headers: { "content-type": type } });
+
+function check(pages: Record<string, () => Response>, ips: Record<string, string> = {}) {
+  const fetch = vi.fn(async (url: string) => pages[url]?.() ?? page("", "text/html", 404));
+  const net: PageFetch = { fetch, resolve: async (host) => [ips[host] ?? "93.184.216.34"] };
+  return { fetch, check: new PageCheck(net, new AbortController().signal) };
+}
+
+it("finds a passage however the page writes it", () => {
+  const read = pageLetters(
+    html(`<p>Il costo &egrave; di <b>1.250&nbsp;&euro;</b> + IVA,<br>per “una” giornata&#8217;s work</p><!-- no 900 -->
+      <script>self.data={"text":"Durata: 16 ore \\u003cb\\u003eonline\\u003c/b\\u003e per l\\u0027azienda"}</script>`),
+  );
+  for (const quote of [
+    'Il costo è di 1.250 € + IVA, per "una" giornata',
+    "Il costo e' di 1.250 […] per una giornata",
+    "Durata: 16 ore online per l'azienda",
+  ])
+    expect(hasPassage(read, quote), quote).toBe(true);
+  for (const quote of ["Il costo è di 1.350 € + IVA", "Il costo è di 1.250 … per due giornate intere", "no 900 no 900"])
+    expect(hasPassage(read, quote), quote).toBe(false);
+  // Too short to tell anything.
+  expect(hasPassage(read, "€")).toBeNull();
+});
+
+it("reads a page once, follows redirects, and says when it can't tell", async () => {
+  const { check: pages, fetch } = check({
+    "https://example.org/a": () => page(html(`${filler}<p>Prezzo: 890 euro a persona</p>`)),
+    "https://example.org/old": () => new Response(null, { status: 301, headers: { location: "/a" } }),
+    "https://example.org/pdf": () => page("%PDF-1.7", "application/pdf"),
+    "https://example.org/login": () => page(html("<p>Accedi</p>")),
+    "https://example.org/latin": () =>
+      new Response(Buffer.from(html(`${filler}<p>Perché costa di più: città</p>`), "latin1"), {
+        headers: { "content-type": "text/html; charset=iso-8859-1" },
+      }),
+  });
+  expect(await pages.look("https://example.org/a#prezzi", "Prezzo: 890 euro a persona")).toBe("found");
+  expect(await pages.look("https://example.org/a", "Prezzo: 990 euro a persona")).toBe("missing");
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(await pages.look("https://example.org/old", "Prezzo: 890 euro")).toBe("found");
+  expect(await pages.look("https://example.org/latin", "Perché costa di più: città")).toBe("found");
+  for (const name of ["pdf", "login", "gone"])
+    expect(await pages.look(`https://example.org/${name}`, "Prezzo: 890 euro"), name).toBe("unread");
+});
+
+it("never opens an address on the user's own network, not even through a redirect or a public name", async () => {
+  const { check: pages, fetch } = check(
+    { "https://example.org/": () => new Response(null, { status: 302, headers: { location: "http://192.168.1.1/" } }) },
+    { "router.example": "10.0.0.1" },
+  );
+  for (const url of ["http://localhost/", "https://router.example/", "https://example.org/"])
+    expect(await pages.look(url, "Prezzo: 890 euro"), url).toBe("unread");
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual(["https://example.org/"]);
+});
