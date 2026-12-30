@@ -15,8 +15,9 @@ const LEFT_OUT_MOST = 8;
 
 /** The same amount always as the same text: no thousands marks, a dot before the decimals, no zeros at their end. */
 export function figureKey(written: string): string {
-  const cut = /[.,](\d{1,2}|\d{4,})$/.exec(written);
-  const whole = (cut ? written.slice(0, cut.index) : written).replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+  // After a lone zero the mark is always the decimals': 0,250 is a quarter, not two hundred and fifty.
+  const cut = /^0[.,](\d+)$/.exec(written) ?? /[.,](\d{1,2}|\d{4,})$/.exec(written);
+  const whole = (cut?.[1] ? written.slice(0, -cut[1].length) : written).replace(/\D/g, "").replace(/^0+(?=\d)/, "");
   const decimals = (cut?.[1] ?? "").replace(/0+$/, "");
   return decimals ? `${whole}.${decimals}` : whole;
 }
@@ -48,8 +49,8 @@ export function looseFigures(research: Research, text: string): LooseFigure[] {
   );
   const loose: LooseFigure[] = [];
   for (const line of text.split("\n")) {
-    // The list of sources at the end: its figures are the numbers, the dates and the addresses.
-    if (/^\s*\[?\d{1,3}[\]).]\s/.test(line) || /https?:\/\//.test(line)) continue;
+    // A list of sources the AI wrote itself: its figures are the numbers, the dates and the addresses.
+    if (/^\s*\[\d{1,3}\]\s/.test(line) || /https?:\/\//.test(line)) continue;
     for (const sentence of line.split(/(?<=[.!?\]])\s+(?=\p{Lu})/u)) {
       const sources = citedNumbers(sentence).filter((n) => known.has(n));
       if (!sources.length) continue;

@@ -25,6 +25,7 @@ import {
   type ResearchPlan,
   researchLeft,
   type Source,
+  sentBack,
   serves,
   startedResearch,
   takesOf,
@@ -374,7 +375,16 @@ test("writes up what there is after three tries that found nothing new", () => {
   const report = { path: "/w/Report.docx", kind: "add" as const, role: "made" as const };
   const left = (retries: number, r = research, files: (typeof report)[] = []) =>
     researchLeft({ research: { ...r, retries }, messages: [], files, question: null, approval: null });
-  expect([0, 2, 3, 4].map((n) => left(n))).toEqual(["questions", "questions", "report", null]);
+  expect([0, 2, 3].map((n) => left(n))).toEqual(["questions", "questions", "report"]);
+  // Tries can also be used up by a connection that comes and goes: the report is still asked for, once.
+  expect(left(4)).toBe("report");
+  const asked = sentBack({ ...research, retries: 4 }, "report");
+  expect(left(5, asked)).toBeNull();
+  // A question opened and closed again as it was isn't something new.
+  const status = (r: typeof research, to: "working" | "done") =>
+    applyResearch(r, { kind: "question", question: 1, status: to, text: "Dearer" }, AT);
+  const answered = { ...status(research, "done"), retries: 2 };
+  expect(status(status(answered, "working"), "done").retries).toBe(2);
   expect(left(3, begun)).toBeNull();
   // A report written on the last try is read back like any other, once.
   expect([3, 4].map((n) => left(n, research, [report]))).toEqual(["review", "review"]);

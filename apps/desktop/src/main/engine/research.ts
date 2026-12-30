@@ -23,7 +23,7 @@ import type { ResearchCall } from "../mcp/research";
 import { onlyReads } from "./commands";
 import type { PageCheck } from "./pageCheck";
 import { looseFigures, looseNote, readBack } from "./reportFigures";
-import { withSources } from "./reportSources";
+import { without, withSources } from "./reportSources";
 import { nextStep, notYet, sourceNote, sourcesLeft } from "./researchText";
 
 /** The tools of both CLIs that reach the web. Codex's own search has two forms, and only `web.run` passes its hook. */
@@ -130,16 +130,19 @@ const OPENED_REF = /^turn\d+(?:view|click|open|fetch|find|screenshot)\d+$/;
 
 /**
  * The text of a Word document, enough to find the numbers in it: a line for each paragraph and each row of a table,
- * since a figure and its source are often in two cells. Null when it can't be read.
+ * since a figure and its source are often in two cells. The list of sources Tost Work wrote is left out unless
+ * `whole`: it repeats the pages' own words, numbers in brackets included. Null when it can't be read.
  */
-export async function wordText(path: string): Promise<string | null> {
+export async function wordText(path: string, whole = false): Promise<string | null> {
   if ((await stat(path)).size > 50 * 1024 * 1024) return null;
   const xml = await (await JSZip.loadAsync(await readFile(path))).file("word/document.xml")?.async("string");
   if (xml === undefined) return null;
   // A number can be cut across runs, as when only part of it is formatted, so they're joined without a space.
   let row = false;
   let text = "";
-  for (const [tag, words] of xml.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:tr[\s>]|<\/w:(?:p|tc|tr)>/g)) {
+  for (const [tag, words] of (whole ? xml : without(xml)).matchAll(
+    /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:tr[\s>]|<\/w:(?:p|tc|tr)>/g,
+  )) {
     if (words !== undefined) text += words;
     else if (tag.startsWith("<w:tr")) row = true;
     else if (tag === "</w:tr>") {
@@ -453,14 +456,25 @@ export class ResearchRun {
     try {
       const own = await this.owns(path);
       if (own === false) return null;
-      if (own === null) return WRITE_SOURCES;
       const file = await withSources(await readFile(path), this.research, this.language);
-      if (file) await writeFile(path, file);
+      if (!file) return null;
+      if (own === null) return WRITE_SOURCES;
+      await writeFile(path, file);
       return null;
     } catch {
       // Open in Word on Windows, or a file this can't read: the report still needs its sources.
       return WRITE_SOURCES;
     }
+  }
+
+  private told = new Set<string>();
+
+  /** What the AI has to do before a PDF is made of a report, or null. It hears it once, so a PDF can always be made. */
+  async beforePdf(path: string): Promise<string | null> {
+    const missing = await this.addSources(path);
+    if (!missing || this.told.has(path)) return null;
+    this.told.add(path);
+    return `${missing} Then make the PDF again: it isn't made yet, because it would have no sources.`;
   }
 
   /**

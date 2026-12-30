@@ -65,7 +65,7 @@ function listsSource(text: string, listed: Source[]): boolean {
 }
 
 /** The document without the list an earlier call wrote. The links in the text stay: they lead to the new list too. */
-const without = (doc: string): string => doc.replace(PARAGRAPH, (p) => (p.includes(`w:name="${MARK}`) ? "" : p));
+export const without = (doc: string): string => doc.replace(PARAGRAPH, (p) => (p.includes(`w:name="${MARK}`) ? "" : p));
 
 const TABLE = /<w:tbl>(?:(?!<w:tbl>)[\s\S])*?<\/w:tbl>/g;
 const ROW = /<w:tr(?:\s[^>]*)?>(?:\s*<w:tblPrEx>[\s\S]*?<\/w:tblPrEx>)?(?:\s*<w:trPr\s*\/>|\s*(<w:trPr>))?/g;
@@ -171,7 +171,9 @@ export async function withSources(file: Uint8Array, research: Research, language
   const listed = goodSources(research)
     .filter((s) => cited.has(s.n))
     .sort((a, b) => a.n - b.n);
-  if (!listed.length || paragraphs.some((p) => listsSource(p, listed))) return null;
+  // Nothing to list any more, or a list of the AI's own: the one written before goes.
+  if (!listed.length || paragraphs.some((p) => listsSource(p, listed)))
+    return doc === given ? null : written(zip, doc, []);
   const last = [...doc.matchAll(PARAGRAPH)].findLast((p) => wordsOf(p[0]).trim())?.[0] ?? "";
   const title = wordsOf(last).trim();
   const headed = HEADED.test(last) || LIST_NAME.test(title);
@@ -180,13 +182,18 @@ export async function withSources(file: Uint8Array, research: Research, language
   const style = [...doc.matchAll(/<w:pStyle w:val="(Heading1|Titolo1|Heading 1)"\/>/g)].at(-1)?.[1];
   const heading = headed
     ? ""
-    : `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ""}<w:keepNext/></w:pPr>${run(words.heading, style ? "" : '<w:b/><w:sz w:val="28"/>')}</w:p>`;
+    : `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ""}<w:keepNext/></w:pPr><w:bookmarkStart w:id="${MARK_ID}" w:name="${MARK}0"/><w:bookmarkEnd w:id="${MARK_ID}"/>${run(words.heading, style ? "" : '<w:b/><w:sz w:val="28"/>')}</w:p>`;
   const list = listed.map((s) => entry(research, s, words)).join("");
   // The section's settings are the body's last child, and what comes after them isn't valid.
   const end = /<w:sectPr(?:(?!<w:sectPr)[\s\S])*<\/w:body>|<w:sectPr[^>]*\/>\s*<\/w:body>|<\/w:body>/.exec(doc)?.index;
   if (end === undefined) return null;
   const body = linked(doc.slice(0, end).replace(TABLE, tidied), new Set(listed.map((s) => s.n)));
-  zip.file("word/document.xml", body + heading + list + doc.slice(end));
+  return written(zip, body + heading + list + doc.slice(end), listed);
+}
+
+/** The file with a new text, and the addresses its list links to. */
+async function written(zip: JSZip, xmlText: string, listed: Source[]): Promise<Buffer> {
+  zip.file("word/document.xml", xmlText);
   const rels =
     (await zip.file(RELS)?.async("string")) ??
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
@@ -196,6 +203,9 @@ export async function withSources(file: Uint8Array, research: Research, language
   const others = rels
     .replace(new RegExp(`<Relationship [^>]*Id="${REL}\\d+"[^>]*/>`, "g"), "")
     .replace(/<Relationships([^>]*)\/>/, "<Relationships$1></Relationships>");
-  zip.file(RELS, others.replace("</Relationships>", `${links.join("")}</Relationships>`));
+  zip.file(
+    RELS,
+    others.replace("</Relationships>", () => `${links.join("")}</Relationships>`),
+  );
   return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 }

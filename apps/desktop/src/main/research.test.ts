@@ -185,6 +185,42 @@ it("has a deeper report reviewed in a run of its own, once, and shows only the a
   expect(get(id).research?.reviewed).toBeUndefined();
 });
 
+it("still has the report reviewed when the connection was gone as the review began", async () => {
+  let runs = 0;
+  const { desk, contexts, state, get, settled, planned } = setup(async function* (ctx) {
+    if (ctx.task.research?.phase === "plan") return yield* script()(ctx);
+    runs += 1;
+    if (runs === 2) return yield { type: "failed", error: "Offline", hold: { why: "offline" } };
+    yield { type: "session", sessionId: "s1" };
+    yield* [SOURCE, answered(1), REPORT];
+    yield { type: "done" };
+  });
+  const id = await planned();
+  await desk.start(id, { ...PLAN, depth: "normal" });
+  await vi.waitFor(() => expect(get(id).status).toBe("failed"));
+  await settled(id);
+  state.now = new Date(Date.now() + 5 * 60_000);
+  desk.tick();
+  await vi.waitFor(() => expect(get(id).status).toBe("done"));
+  await settled(id);
+  expect(contexts).toHaveLength(4);
+  expect(contexts[3]?.followUp).toContain("The report is written");
+});
+
+it("doesn't go on after Stop, even when it comes as a run ends", async () => {
+  const { desk, runner, contexts, get, settled, planned } = setup(async function* (ctx) {
+    if (ctx.task.research?.phase === "plan") return yield* script()(ctx);
+    yield SOURCE;
+    runner.stop(ctx.task.id);
+    yield { type: "done" };
+  });
+  const id = await planned();
+  await desk.start(id, PLAN);
+  await settled(id);
+  expect(contexts).toHaveLength(2);
+  expect(get(id)).toMatchObject({ status: "stopped", research: { phase: "running" } });
+});
+
 it("tries three times more when nothing was found, then ends", async () => {
   const { desk, contexts, get, planned } = setup(async function* (ctx) {
     if (ctx.task.research?.phase === "plan") yield* script()(ctx);
@@ -490,6 +526,7 @@ it("notes what a research took once it ends, and estimates the next one from it"
 it.each([
   ["is still working", { status: "running", createdAt: until(-5), updatedAt: until(-1) }],
   ["worked and finished meanwhile", { createdAt: until(-60), updatedAt: until(-5) }],
+  ["started after its end, before the plan was read", { createdAt: until(-1), updatedAt: until(-1) }],
 ] as const)("notes nothing when another task on the same plan %s", async (_how, more) => {
   const { store, desk, use, get } = setup(script());
   use.mockResolvedValue(LATER);
@@ -506,7 +543,7 @@ it("counts as beside only a task that used the same plan while the research ran"
   saved(store, "claude", { status: "running", provider: "claude" });
   saved(store, "key", { status: "running", auth: "key" });
   saved(store, "before", { createdAt: until(-60), updatedAt: until(-30) });
-  saved(store, "after", { createdAt: until(-1), updatedAt: until(-1) });
+  saved(store, "draft", { status: "draft", createdAt: until(-5), updatedAt: until(-5) });
   desk.tick();
   await vi.waitFor(() => expect(get("research").research?.took).toEqual(NOTED));
 });

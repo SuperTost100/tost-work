@@ -1782,6 +1782,10 @@ describe("AgentEngine with the document tools", () => {
       expect(second).toContain("- Sign with the full name.");
       expect(second).not.toContain("- Alphabetical.");
       expect(await send("One more", "lists", "letters")).toBe("One more");
+      // Named again in a message, the first counts as the last chosen, and the AI hears it once.
+      const again = await send("Lists again", "letters", "lists");
+      expect(again).toMatch(/follow the one named last here, .*: "Title of letters", "Title of lists"\.$/);
+      expect(await send("One more", "letters", "lists")).toBe("One more");
       expect(await send("Without lists", "letters")).toContain(
         'you don\'t have to follow these skills the user had chosen: "lists"',
       );

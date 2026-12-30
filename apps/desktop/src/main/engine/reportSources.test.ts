@@ -45,7 +45,7 @@ async function read(file: Buffer) {
     return {
       doc: await part("word/document.xml"),
       rels: await part("word/_rels/document.xml.rels"),
-      text: (await wordText(join(dir, "r.docx"))) ?? "",
+      text: (await wordText(join(dir, "r.docx"), true)) ?? "",
     };
   } finally {
     await rm(dir, { recursive: true });
@@ -84,6 +84,28 @@ it("replaces its own list when the report changed", async () => {
   expect(again.text).toContain("[2]Bando");
   expect(again.rels.match(/rTwSource/g)).toHaveLength(2);
   expect(again.doc.match(/w:anchor="tw_src_1"/g)).toHaveLength(1);
+});
+
+it("takes its list and its heading away when the report cites nothing any more", async () => {
+  const file = (await withSources(await docx(p("Uno [1].")), research, "it")) as Buffer;
+  const zip = await JSZip.loadAsync(file);
+  const doc = (await zip.file("word/document.xml")?.async("string")) ?? "";
+  zip.file("word/document.xml", doc.replace(/<w:p><w:r>.*?<\/w:p>/, p("Niente.")));
+  const after = await read(
+    (await withSources(await zip.generateAsync({ type: "nodebuffer" }), research, "it")) as Buffer,
+  );
+  expect(after.text).toBe("Niente.\n");
+  expect(after.rels).not.toContain("rTwSource");
+});
+
+it("keeps an address with signs that mean something in a replacement", async () => {
+  const odd = applyResearch(
+    research,
+    { kind: "source", source: { url: "https://example.org/?q=$&x=$$1", title: "Prezzi", quote: "Costa 9 euro" } },
+    AT,
+  );
+  const { rels } = await read((await withSources(await docx(p("Quattro [4].")), odd, "it")) as Buffer);
+  expect(rels).toContain('Target="https://example.org/?q=$&amp;x=$$1" TargetMode="External"/></Relationships>');
 });
 
 it("says a file's name once, and leaves out a passage that's part of another", async () => {

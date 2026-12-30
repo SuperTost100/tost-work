@@ -22,6 +22,7 @@ it("reads an amount the same however it's written", () => {
     ["2.400,5", "2,400.50"],
     ["12,5", "12.50"],
     ["1.250.000", "1,250,000"],
+    ["0,250", "0.25"],
   ] as const)
     expect(figureKey(a), a).toBe(figureKey(b));
   expect(figureKey("12,5")).not.toBe(figureKey("125"));
@@ -38,7 +39,9 @@ it("finds the figures that aren't in the passages of the sources beside them", (
 it("leaves out what isn't a claim: small counts, years, dates, sentences with no source and the list of sources", () => {
   expect(loose("Tra i 3 corsi del 2026, letti il 30 dicembre 2026, nessuno [1].")).toEqual([]);
   expect(loose("La mia stima è di 990 euro.")).toEqual([]);
-  expect(loose("[1] Listino 777, example.org, letto il 30 dicembre 2026\n1. Listino 778 [1]")).toEqual([]);
+  expect(loose("[1] Listino 777, example.org, letto il 30 dicembre 2026")).toEqual([]);
+  // A finding with a number in front is still one.
+  expect(loose("1. Costa 1.350 euro [1].")).toEqual(["1.350"]);
 });
 
 it("names the passages whose figures the report leaves out, only for the sources it cites", () => {

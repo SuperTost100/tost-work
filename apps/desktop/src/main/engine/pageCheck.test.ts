@@ -26,6 +26,12 @@ it("finds a passage however the page writes it", () => {
     expect(hasPassage(read, quote), quote).toBe(true);
   for (const quote of ["Il costo è di 1.350 € + IVA", "Il costo è di 1.250 … per due giornate intere", "no 900 no 900"])
     expect(hasPassage(read, quote), quote).toBe(false);
+  // A decimal mark says which amount it is, also when it's in a tag of its own.
+  const price = pageLetters("<p>Prezzo: 1<sup>,50</sup> euro al pezzo, 2.400 euro l'anno e 12,5 kg</p>");
+  for (const quote of ["Prezzo: 1,50 euro al pezzo", "2,400 euro l'anno", "Prezzo: 1,50 euro … 12,5 kg"])
+    expect(hasPassage(price, quote), quote).toBe(true);
+  for (const quote of ["Prezzo: 15,0 euro al pezzo", "Prezzo: 1,50 euro … 999 euro"])
+    expect(hasPassage(price, quote), quote).toBe(false);
   // Too short to tell anything.
   expect(hasPassage(read, "€")).toBeNull();
 });

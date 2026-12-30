@@ -353,6 +353,12 @@ it.each([
 it("shows the week's use beside the five hours'", async () => {
   await cardWith({ percent: 20, minutes: 300, week: { percent: 47 } });
   expect(screen.getByText(t("research.use.nowWeek", { n: "47" }))).toBeTruthy();
+  expect(screen.queryByText(t("research.use.tight"))).toBeNull();
+});
+
+it("warns when the week's use is nearly over, though there's room in the five hours", async () => {
+  await cardWith({ percent: 20, minutes: 300, week: { percent: 96 }, takes: { normal: { low: 6, high: 11 } } });
+  expect(screen.getByText(t("research.use.tight"))).toBeTruthy();
 });
 
 it.each([

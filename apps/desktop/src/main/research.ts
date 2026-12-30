@@ -14,10 +14,12 @@ import {
   type Research,
   type ResearchAction,
   type ResearchPlan,
+  researchLeft,
+  sentBack,
   startedResearch,
   takesOf,
 } from "../shared/research";
-import { GO_ON_NOTE, START_NOTE, WIDEN_NOTE, WRAP_UP_NOTE } from "./engine/researchText";
+import { GO_ON_NOTE, leftNote, START_NOTE, WIDEN_NOTE, WRAP_UP_NOTE } from "./engine/researchText";
 import type { TaskRunner } from "./engine/runner";
 import type { Store } from "./store/store";
 import { UserError } from "./userError";
@@ -29,6 +31,9 @@ const USE_WAIT = 4_000;
 
 /** How long after its end a research's use can still be told from what came after. */
 const MEASURE_WITHIN = 5 * 60_000;
+
+/** Whether only the review of its report is left, which the AI never heard of: the connection was gone when it was due. */
+const reviewDue = (task: Task): boolean => researchLeft(task) === "review";
 
 /** Whether a task runs on the AI's sign-in, and so on its plan. */
 const onPlan = (task: Task, provider: AgentProvider): boolean =>
@@ -176,8 +181,15 @@ export class ResearchDesk {
     if (action === "otherAi") await this.toOtherAi(taskId);
     const change = await runner.modelSettled(taskId);
     const wrapUp = action === "writeNow" || reportOnly(this.deps.store.getTask(taskId)?.research);
+    const task = this.deps.store.getTask(taskId);
+    const review = !wrapUp && action !== "widen" && action !== "filesOnly" && !!task && reviewDue(task);
     const note = wrapUp ? WRAP_UP_NOTE : action === "widen" ? WIDEN_NOTE : GO_ON_NOTE;
-    return runner.runResearch(taskId, note, (research) => this.again(research, action, wrapUp), change);
+    return runner.runResearch(
+      taskId,
+      review ? leftNote("review", task.research as Research) : note,
+      (research) => this.again(review ? sentBack(research, "review") : research, action, wrapUp),
+      change,
+    );
   }
 
   /** The research as another run of it begins. */
@@ -211,8 +223,10 @@ export class ResearchDesk {
       if (!dueAgain(task, this.now(), this.deps.online()) || this.deps.runner.isRunning(task.id)) continue;
       const wrapUp = reportOnly(task.research);
       try {
-        this.deps.runner.runResearch(task.id, wrapUp ? WRAP_UP_NOTE : GO_ON_NOTE, (research) => ({
-          ...goingOn(research, wrapUp),
+        const review = !wrapUp && reviewDue(task);
+        const note = review ? leftNote("review", task.research as Research) : wrapUp ? WRAP_UP_NOTE : GO_ON_NOTE;
+        this.deps.runner.runResearch(task.id, note, (research) => ({
+          ...goingOn(review ? sentBack(research, "review") : research, wrapUp),
           retries: (research.retries ?? 0) + 1,
         }));
       } catch (err) {
@@ -245,7 +259,7 @@ export class ResearchDesk {
         const now = before && since < MEASURE_WITHIN && onPlan(task, provider) ? await this.read(provider) : null;
         const beside = store
           .listAllTasks()
-          .some((t) => t.id !== task.id && onPlan(t, provider) && t.updatedAt > startedAt && t.createdAt < endedAt);
+          .some((t) => t.id !== task.id && t.status !== "draft" && onPlan(t, provider) && t.updatedAt > startedAt);
         const took =
           now && before && !beside && !research.hold && comparable(now, before)
             ? { percent: now.percent - before.percent, plan: now.plan, minutes: now.minutes }

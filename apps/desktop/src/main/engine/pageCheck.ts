@@ -23,12 +23,17 @@ const TEXT_MIN = 400;
 /** A shorter piece of a passage could be anywhere, so it proves nothing. */
 const PIECE_MIN = 10;
 
-/** Letters and digits only, without accents or case: tags, quotes, dashes and spaces differ between a page and a copy. */
+/**
+ * Letters and digits only, without accents or case: tags, quotes, dashes and spaces differ between a page and a copy.
+ * A decimal mark stays, as "_", so 1.50 isn't 15.0. One before three digits goes, since that's how thousands are cut.
+ */
 export const letters = (text: string): string =>
   text
     .normalize("NFKD")
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, "");
+    .replaceAll("_", " ")
+    .replace(/(\d)\s?[.,]\s?(?=(?:\d{1,2}|\d{4,})(?!\d))/g, "$1_")
+    .replace(/[^\p{L}\p{N}_]+/gu, "");
 
 const decoded = (html: string): string =>
   html
@@ -105,19 +110,21 @@ export function pageLetters(html: string): { shown: string; data: string } {
   return { shown: letters(decoded(shown.join(" "))), data: letters(decoded(tagless(data))) };
 }
 
-/** The pieces of a passage between the marks that say words were left out. */
+/** The pieces of a passage between the marks that say words were left out. A short one counts for the number in it. */
 export const pieces = (quote: string): string[] =>
   quote
     .split(/\s*(?:\[\s*(?:\.{3}|…)\s*\]|\(\s*(?:\.{3}|…)\s*\)|\.{3}|…)\s*/)
     .map(letters)
-    .filter((piece) => piece.length >= PIECE_MIN);
+    .filter((piece) => piece.length >= PIECE_MIN || /\d/.test(piece));
 
 type Page = ReturnType<typeof pageLetters>;
 
 /** Whether a page has the passage, in every piece of it. Null when the passage is too short to look for. */
 export function hasPassage(page: Page, quote: string): boolean | null {
   const parts = pieces(quote);
-  const looked = parts.length ? parts : [letters(quote)].filter((piece) => piece.length >= 4);
+  const looked = parts.some((piece) => piece.length >= PIECE_MIN)
+    ? parts
+    : [letters(quote)].filter((piece) => piece.length >= 4);
   if (!looked.length) return null;
   return looked.every((piece) => page.shown.includes(piece) || page.data.includes(piece));
 }

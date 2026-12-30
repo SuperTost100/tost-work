@@ -90,6 +90,7 @@ import {
   movedNote,
   projectNote,
   projectPart,
+  skillsOrderNote,
 } from "./instructions";
 import { type Listed, listFolder, namedByUser, pathKey, sameStamp, stampOf, takesLong, untilStop } from "./listing";
 import { PageCheck, type PageFetch } from "./pageCheck";
@@ -1523,10 +1524,15 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const toldBefore = resumed ? (task.skillsTold ?? []) : [];
     const toTell = chosen.filter((s) => !toldBefore.some((t) => t.id === s.id && t.updatedAt === s.updatedAt));
     const dropped = toldBefore.filter(({ id }) => !!listed && (!wanted.includes(id) || lost.includes(id)));
-    const skillsTold = [
+    const told = [
       ...toldBefore.filter((t) => !dropped.includes(t) && !toTell.some((s) => s.id === t.id)),
       ...toTell.map(({ id, updatedAt }) => ({ id, updatedAt })),
     ];
+    // In the order the choices count in: a skill named again in a later message comes last.
+    const place = (id: string) => wanted.indexOf(id);
+    const skillsTold = told.toSorted((a, b) => place(a.id) - place(b.id));
+    const known = (list: typeof told) => list.map((s) => s.id).filter((id) => toldBefore.some((t) => t.id === id));
+    const reordered = known(skillsTold).join("\n") !== known(told).join("\n");
     const newlyTold = JSON.stringify(skillsTold) !== JSON.stringify(task.skillsTold ?? []);
     const toDrop = dropped.map(({ id }) => id).filter((id) => !off.some((s) => s.id === id));
     // The CLAUDE.md and AGENTS.md of a project's folder, read again for each run so an edit shows in the next one.
@@ -1611,6 +1617,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       // A move's note has the whole instructions, the skills' included, and the note above names those switched off.
       ...(toDrop.length && !movedNow.length ? [droppedSkillsNote(toDrop)] : []),
       ...(resumed && toTell.length && !movedNow.length ? [chosenSkillsNote(toTell)] : []),
+      ...(reordered && !movedNow.length ? [skillsOrderNote(chosen)] : []),
       ...(tellProject && !movedNow.length ? [projectNote(ofProject)] : []),
       ...(resumed && fewerQuestions !== !!task.fewerQuestions ? [fewerQuestionsNote(fewerQuestions)] : []),
       ...(resumed && guide && !task.guideTold && !movedNow.length ? [guideNote(guide.index)] : []),
@@ -2070,7 +2077,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const source = await realpath(fromFolder(live.workdir, path));
     if (!inside(await realpath(live.workdir), source)) throw new UserError("error.fileOutside");
     // The PDF of a report carries its sources too, whichever of the two the AI does first.
-    await live.research?.addSources(source);
+    const missing = await live.research?.beforePdf(source);
+    if (missing) return missing;
     const target = await freeName(dirname(source), `${basename(source, extname(source))}.pdf`);
     await this.documents.makePdf(source, target);
     live.made.add(target);

@@ -268,7 +268,9 @@ export function ResearchPlanCard({
   const ai = AI_NAME[provider];
   const range = use?.takes?.[plan.depth];
   const hours = String(Math.round((use?.minutes ?? 300) / 60));
-  const tight = !!use && use.percent + (range?.high ?? 0) >= (range ? 100 : TIGHT);
+  // What a research takes is known only for the short limit, so the week's counts by itself.
+  const tight =
+    !!use && (use.percent + (range?.high ?? 0) >= (range ? 100 : TIGHT) || (use.week?.percent ?? 0) >= TIGHT);
   const hasFiles = project !== null || task.attachments.length > 0;
   return (
     <article className="dr-plan" aria-label={t("research.plan")}>

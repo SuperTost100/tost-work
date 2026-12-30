@@ -45,7 +45,15 @@ import {
   sameRun,
 } from "../../shared/modelChoice";
 import { applyEvent, resume, unreviewed } from "../../shared/reduce";
-import { goingOn, mayResearch, newResearch, type Research, researchLeft, researchOpen } from "../../shared/research";
+import {
+  goingOn,
+  mayResearch,
+  newResearch,
+  type Research,
+  researchLeft,
+  researchOpen,
+  sentBack,
+} from "../../shared/research";
 import { placeSkills } from "../../shared/skillChip";
 import { canSummarise, type SummaryOutcome } from "../../shared/summaries";
 import { type Carried, inside } from "../files";
@@ -133,6 +141,8 @@ export const OVERWRITE_NOTE: Record<Decision, (files: string) => string> = {
 /** What the agent hears when a task resumes after Tost Work closed during its turn. */
 /** The task's files with a message's added, each once. */
 const joined = (had: string[], more: string[]) => [...new Set([...had, ...more])];
+/** The skills chosen so far with a message's. The last one named wins, so one named again moves to the end. */
+const chosenAlso = (had: string[], more: string[]) => [...had.filter((id) => !more.includes(id)), ...more];
 
 /** The user's message to the agent, with the files they attached to it. Files sent alone come with a note saying so. */
 export function withFiles(text: string, files: string[]): string {
@@ -372,6 +382,8 @@ export class TaskRunner {
     const watch = new Watch(workdir);
     // Whether what the run changed in the folder is worked out.
     let settled = true;
+    // Whether the AI got the message.
+    let reached = false;
     try {
       this.refuseHeld();
       this.mayRun(task);
@@ -428,6 +440,7 @@ export class TaskRunner {
           })
         : [];
       for await (const sent of events) {
+        if (sent.type === "session" || sent.type === "done") reached = true;
         for (const u of carried.splice(0)) u.next = false;
         // From here the AI has the message, and the note in front of it. A run that fails before that tells no one.
         if ((sent.type === "session" || sent.type === "done") && this.mustGet(taskId).folderBackUntold) {
@@ -442,14 +455,22 @@ export class TaskRunner {
         if (sent.type === "done" || sent.type === "failed")
           settled = await this.settleFolder(taskId, watch, controller.signal);
         // A research that ended its turn halfway goes on by itself. What it said then isn't the answer.
-        if (sent.type === "message" || sent.type === "done") this.finishResearch(taskId);
+        // After Stop nothing goes on.
+        const { aborted } = controller.signal;
+        if ((sent.type === "message" || sent.type === "done") && !aborted) this.finishResearch(taskId);
         // A reply already waits for the next run, so this run's end isn't the task's: it stays running.
         if (sent.type === "done" && this.queued.has(taskId)) continue;
         // The user answered or decided while the agent was still writing its last words. Those words were written
         // before the reply, as a card is put up: shown as the answer, they would come after the user's decision and
         // read as the reply to it. They go into the activity as a note, and the next run's answer follows.
         const note = sent.type === "message" && this.queued.has(taskId) ? noteText(sent.text) : null;
-        const event: EngineEvent = note ? { type: "activity", kind: "note", target: note } : sent;
+        // Stop came while the end was being worked out: a research with work left is stopped, not finished.
+        const cut = sent.type === "done" && aborted && researchLeft(this.mustGet(taskId)) !== null;
+        const event: EngineEvent = note
+          ? { type: "activity", kind: "note", target: note }
+          : cut
+            ? { type: "stopped" }
+            : sent;
         // Words as they're written go straight to the window: saving the task for each would be a write per word.
         if (event.type === "text") {
           this.drafts.set(taskId, this.draft(taskId) + event.text);
@@ -523,6 +544,11 @@ export class TaskRunner {
       this.drafts.delete(taskId);
       this.ended.delete(taskId);
       release();
+    }
+    // A review the AI never heard of, as when the connection was gone, is still to be done.
+    if (!reached && task.status === "failed" && task.research?.reviewed) {
+      const { reviewed: _unheard, ...research } = task.research;
+      task = this.save({ ...task, research });
     }
     this.log(
       task.status === "failed" ? "error" : "info",
@@ -735,8 +761,7 @@ export class TaskRunner {
     const left = researchLeft(task);
     if (!left || !task.research) return;
     const { research } = task;
-    const step = left === "review" ? { reviewed: true } : { retries: (research.retries ?? 0) + 1 };
-    this.save({ ...task, research: { ...research, ...step } });
+    this.save({ ...task, research: sentBack(research, left) });
     this.log("info", `Task ${taskId}: its research goes on, for its ${left}`);
     this.queued.set(taskId, { prompt: leftNote(left, research), change: null });
   }
@@ -960,7 +985,7 @@ export class TaskRunner {
       // been looked at yet either.
       ...unreviewed(task),
       ...(research ? { research } : {}),
-      ...(skills.length ? { skills: joined(task.skills ?? [], skills) } : {}),
+      ...(skills.length ? { skills: chosenAlso(task.skills ?? [], skills) } : {}),
       review: null,
       error: null,
       attachments: joined(task.attachments, files),

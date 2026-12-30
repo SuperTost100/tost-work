@@ -138,6 +138,8 @@ export interface Research {
   retries?: number;
   /** The AI was sent back to its report, to read it as the person who asked. */
   reviewed?: boolean;
+  /** The AI was asked for the report alone, with what's there, after the tries that found nothing new. */
+  lastTry?: boolean;
   /** How much of the plan's short window was used when the research started. */
   usedAtStart?: PlanUse;
   /** What it took of the plan's limit from start to end, or null when it couldn't be told. Missing until it's looked at. */
@@ -358,6 +360,12 @@ export const answeredCount = (research: Research): number => research.found.filt
 export const roomForSource = (research: Research): boolean =>
   goodSources(research).length < MAX_SOURCES[research.plan?.depth ?? "normal"];
 
+/** The research once it found something new: the tries that found nothing count from there. */
+function triedAfresh(research: Research): Research {
+  const { retries: _retries, lastTry: _lastTry, ...rest } = research;
+  return rest;
+}
+
 /**
  * Applies one change to a research. Pure, and the one place where what the AI says is cut to size, so nothing it sends
  * reaches the task otherwise. A change that doesn't fit is left out: a plan after the start, a question the plan
@@ -387,8 +395,11 @@ export function applyResearch(research: Research, change: ResearchChange, at: st
       };
       // The same again, as a run that starts over sends it, is no progress.
       if (JSON.stringify(finding) === JSON.stringify(before)) return research;
-      const { retries: _again, ...rest } = research;
-      return { ...rest, found: research.found.map((f, j) => (j === i ? finding : f)) };
+      const found = research.found.map((f, j) => (j === i ? finding : f));
+      // A question opened and closed again with the same answer is no progress either: it would go on for ever.
+      if (JSON.stringify({ ...finding, status: "" }) === JSON.stringify({ ...before, status: "" }))
+        return { ...research, found };
+      return { ...triedAfresh(research), found };
     }
     case "source": {
       if (!started) return research;
@@ -415,7 +426,7 @@ export function applyResearch(research: Research, change: ResearchChange, at: st
         at: before?.at ?? at,
       };
       if (JSON.stringify(source) === JSON.stringify(before)) return research;
-      const { retries: _again, ...rest } = research;
+      const rest = triedAfresh(research);
       return {
         ...rest,
         sources: before ? research.sources.map((s) => (s.n === before.n ? source : s)) : [...research.sources, source],
@@ -546,7 +557,7 @@ export function goingOn(research: Research, wrapUp = false): Research {
 /** The research once a run finished its turn with nothing left to wait for. */
 export function endedResearch(research: Research, at: string): Research {
   if (research.phase !== "running") return research;
-  const { hold: _hold, wrapUp: _wrapUp, retries: _retries, reviewed: _reviewed, ...rest } = research;
+  const { hold: _hold, wrapUp: _wrapUp, reviewed: _reviewed, ...rest } = triedAfresh(research);
   return { ...rest, phase: "ended", endedAt: at };
 }
 
@@ -585,11 +596,18 @@ export function researchLeft(
   // The last try is for the report alone, so the user gets what was found.
   if (tries >= LEFT_MAX) {
     if (!goodSources(research).length) return null;
-    return reported ? review : tries === LEFT_MAX ? "report" : null;
+    return reported ? review : research.lastTry ? null : "report";
   }
   if (!goodSources(research).length) return research.wrapUp || reported || !research.plan?.web ? null : "sources";
   if (!research.wrapUp && research.found.some((f) => f.status !== "done")) return "questions";
   return reported ? review : "report";
+}
+
+/** The research as the AI is sent back to it, for what `left` says. */
+export function sentBack(research: Research, left: ResearchLeft): Research {
+  if (left === "review") return { ...research, reviewed: true };
+  const retries = (research.retries ?? 0) + 1;
+  return { ...research, retries, ...(retries > LEFT_MAX ? { lastTry: true } : {}) };
 }
 
 /** Lets a research on hold start again by itself, or takes that back. */

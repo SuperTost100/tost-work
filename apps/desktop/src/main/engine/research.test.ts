@@ -342,6 +342,24 @@ it("tells a command that goes to the network from one that doesn't", () => {
     expect(usesNetwork(command), command).toBe(false);
 });
 
+it("asks for the list of sources before a PDF is made when it can't write it, once", async () => {
+  const run = new ResearchRun(
+    running,
+    folder,
+    () => {},
+    null,
+    "it",
+    undefined,
+    async () => null,
+  );
+  await run.call(source("https://example.org/a"));
+  const path = await docx("Unsure.docx", "Dearer [1].");
+  expect(await run.beforePdf(path)).toContain("Then make the PDF again");
+  expect(await run.beforePdf(path)).toBeNull();
+  // With a list of the AI's own there's nothing to write.
+  expect(await run.beforePdf(await docx("Listed.docx", "[1] Prices, https://example.org/a"))).toBeNull();
+});
+
 it("finds the report's numbers that lead nowhere, while the AI can fix them and at the end", async () => {
   const { run, pushed } = start({ ...running, found: running.found.map((f) => ({ ...f, status: "done" as const })) });
   await run.call(source("https://example.org/a"));
@@ -356,9 +374,11 @@ it("finds the report's numbers that lead nowhere, while the AI can fix them and 
   // The AI was asked to go over this one and never reported it again: its list is there all the same.
   const left = await docx("Left.docx", "Dearer [1]. Range falls [7].");
   expect(await run.checkReport(left)).toContain("cites 7");
-  expect(await wordText(left)).not.toContain("example.org");
+  expect(await wordText(left, true)).not.toContain("example.org");
   await run.checkAtEnd();
-  expect(await wordText(left)).toContain("https://example.org/a");
+  expect(await wordText(left, true)).toContain("https://example.org/a");
+  // What the list repeats of the pages isn't the report's.
+  expect(await wordText(left)).not.toContain("example.org");
   // Something else it made isn't a report to check.
   expect(await run.checkReport(join(folder, "costs.csv"))).toBeNull();
 });
