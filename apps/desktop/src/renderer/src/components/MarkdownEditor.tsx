@@ -635,6 +635,7 @@ export function MarkdownEditor({
   readOnly = false,
   label,
   placeholder,
+  placeholderRoom,
   editorRef,
   onRawLines,
   keepRaw = false,
@@ -653,6 +654,8 @@ export function MarkdownEditor({
   readOnly?: boolean;
   label: string;
   placeholder?: string;
+  /** Another placeholder that can take this one's place: the box is as tall as the taller of the two needs. */
+  placeholderRoom?: string;
   /** The editor, once it's made: for the toolbar and for tests. */
   editorRef?: RefObject<Editor | null>;
   /** How many lines hold what the formatted view can't show, once the editor has the text and after each change. */
@@ -1270,7 +1273,8 @@ export function MarkdownEditor({
         )}
         {empty && !readOnly && (
           <span className="md-placeholder" aria-hidden="true">
-            {placeholder}
+            <span>{placeholder}</span>
+            {placeholderRoom && <span className="md-placeholder-room">{placeholderRoom}</span>}
             {!brief && <span className="md-placeholder-hint">{t("editor.slashHint")}</span>}
           </span>
         )}

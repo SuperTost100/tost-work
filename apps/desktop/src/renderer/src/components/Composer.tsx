@@ -200,6 +200,7 @@ export function Composer({
   const { source, onOpened } = useBoxList(t, offers, attach?.onAdd, attach?.files ?? NO_FILES, skillsIn(value));
   // The message being written is what the research is about.
   const researching = !!research?.on && !research.disabled;
+  const [asks, usual] = [t("research.ask"), offers && t(boxHint(offers))];
   const root = useRef<HTMLDivElement>(null);
   const toggleResearch = (e: MouseEvent) => {
     research?.onToggle();
@@ -239,7 +240,9 @@ export function Composer({
             value={value}
             onChange={onChange}
             label={label}
-            placeholder={hint ?? (researching ? t("research.ask") : offers && t(boxHint(offers)))}
+            placeholder={hint ?? (researching ? asks : usual)}
+            // With the other text's lines kept free too, the button for deep research stays where it is when it's clicked.
+            placeholderRoom={hint || !research ? undefined : researching ? usual : asks}
             list={source}
             onListOpened={onOpened}
             readOnly={disabled}

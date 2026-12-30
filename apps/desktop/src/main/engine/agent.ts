@@ -56,6 +56,7 @@ import { freeName, inside } from "../files";
 import type { GuideForAi } from "../guide";
 import type { ResearchCall } from "../mcp/research";
 import type { HookAnswer, SectionToSuggest, ToolHandler } from "../mcp/server";
+import { namesake } from "../pdf-page";
 import { CliTooOld, Offline, SandboxNotReady, UserError } from "../userError";
 import { type ActivityLine, activitiesOf, noteText } from "./activity";
 import { gateRequest, hookCall, opensShell, pathsFor } from "./codexGate";
@@ -2069,7 +2070,11 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     return research ? research.call(call) : "This task isn't a deep research.";
   }
 
-  /** Makes a PDF next to an Office file in the task's folder, under a free name, and adds it to the task. */
+  /**
+   * Makes a PDF next to an Office file in the task's folder, and adds it to the task. It takes the place of the one the
+   * task made of the same file before, so a correction leaves no old copy behind. A PDF of the user's, or of another
+   * Office file with the same name, stays, and the new one gets a free name.
+   */
   async makePdf(taskId: string, path: string): Promise<string> {
     const live = this.mustLive(taskId);
     if (live.listOnly) return LIST_ONLY;
@@ -2080,12 +2085,25 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     // The PDF of a report carries its sources too, whichever of the two the AI does first.
     const missing = await live.research?.beforePdf(source);
     if (missing) return missing;
-    const target = await freeName(dirname(source), `${basename(source, extname(source))}.pdf`);
-    await this.documents.makePdf(source, target);
+    const folder = dirname(source);
+    const name = `${basename(source, extname(source))}.pdf`;
+    const wanted = join(folder, name);
+    const again = !(await namesake(source)) && (await this.mayChange(live, wanted));
+    const free = await freeName(folder, name);
+    await this.documents.makePdf(source, free);
+    // A PDF open in another program can't be replaced on Windows: the new one then keeps its free name.
+    const replaced =
+      again &&
+      free !== wanted &&
+      (await rename(free, wanted).then(
+        () => true,
+        () => false,
+      ));
+    const target = replaced ? wanted : free;
     live.made.add(target);
     live.own.add(target);
-    live.channel.push({ type: "file", change: { path: target, kind: "add", role: "made" } });
-    return `Made ${target}. Tell the user where it is.`;
+    live.channel.push({ type: "file", change: { path: target, kind: replaced ? "update" : "add", role: "made" } });
+    return `Made ${target}${replaced ? ", in place of the one you had made" : ""}. Tell the user where it is.`;
   }
 
   async review(taskId: string, review: Review): Promise<void> {
@@ -2549,7 +2567,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       if (!stamp || live.startOwn.has(path) || live.made.has(path) || live.trashed.has(path)) continue;
       const now = after.get(key);
       if (now?.stamp && sameStamp(stamp, now.stamp)) continue;
-      if (await live.byAnother?.(path, live.since)) continue;
+      if (await live.byAnother?.(path, live.since, was.changedAt)) continue;
       live.channel.push({
         type: "file",
         change: { path, kind: now ? "update" : "delete", role: "made" },

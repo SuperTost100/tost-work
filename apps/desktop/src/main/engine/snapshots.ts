@@ -188,10 +188,13 @@ function claim(work: Work, path: string, at: number, gone: boolean): Claim {
 
 /**
  * Whether a file that changed after `since` is another run's work: one of `rivals` named it since then, or the user let
- * it replace the file, or it changed while only a rival's command ran. The rival has the file's earlier version.
+ * it replace the file, or it changed while only a rival's command ran. The rival has the file's earlier version. A file
+ * that a rival's command had last changed when this run began, at `was`, is one the rival is working on: what happens
+ * to it while both run commands is the rival's too, and so is its going, as with a program's temporary file.
  */
-export async function byRival(work: Work, rivals: Work[], path: string, since: number): Promise<boolean> {
+export async function byRival(work: Work, rivals: Work[], path: string, since: number, was?: number): Promise<boolean> {
   if (!rivals.length) return false;
+  if (was !== undefined && rivals.some((r) => inWindow(r, was))) return true;
   const key = pathKey(path);
   if (rivals.some((r) => [...r.named].some(([named, at]) => at >= since && pathKey(named) === key))) return true;
   const now = await lstat(path).catch(() => null);

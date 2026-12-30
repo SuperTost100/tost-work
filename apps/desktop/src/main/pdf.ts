@@ -14,7 +14,7 @@ import carlitoBoldItalic from "../renderer/src/assets/fonts/Carlito-BoldItalic.t
 import carlitoItalic from "../renderer/src/assets/fonts/Carlito-Italic.ttf?asset";
 import carlitoRegular from "../renderer/src/assets/fonts/Carlito-Regular.ttf?asset";
 
-import { officeKind, pageSize, printable } from "./pdf-page";
+import { type Edges, officeKind, pageSize, printable, TAKE_EDGES } from "./pdf-page";
 import { UserError } from "./userError";
 
 const run = promisify(execFile);
@@ -71,7 +71,9 @@ export async function makePdf(officecli: string, env: NodeJS.ProcessEnv, source:
     try {
       await win.loadFile(page);
       await win.webContents.executeJavaScript("document.fonts.ready.then(() => true)");
+      const edges: Edges | null = kind === "docx" ? await win.webContents.executeJavaScript(TAKE_EDGES) : null;
       const pdf = await win.webContents.printToPDF({
+        ...(edges ? { displayHeaderFooter: true, ...edges } : {}),
         pageSize: pageSize(html, kind),
         margins:
           kind === "xlsx" ? { top: 0.5, bottom: 0.5, left: 0.5, right: 0.5 } : { top: 0, bottom: 0, left: 0, right: 0 },

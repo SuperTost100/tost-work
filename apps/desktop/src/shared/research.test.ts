@@ -122,6 +122,9 @@ test("a source keeps each passage it was used for, and a corrected one takes the
   expect(all(right, page(url, { quote: "Range: 298 km", question: 2, check: "found" }))).toBe(right);
   const again = all(right, page(url, { quote: "Range: 298 km", question: 2, check: "unread" }));
   expect(trustOf(again, again.sources[0] as Source)).toBe("found");
+  // One passage found doesn't vouch for another that couldn't be checked.
+  const half = all(right, page(url, { quote: "Battery: 60 kWh", question: 2, check: "unread" }));
+  expect(trustOf(half, half.sources[0] as Source)).toBe("opened");
   expect([1, 2, 3].map((n) => serves(right.sources[0] as Source, n))).toEqual([true, true, false]);
   const many = all(r, ...Array.from({ length: 20 }, (_, i) => page(url, { quote: `Fact number ${i}` })));
   expect(passagesOf(many.sources[0] as Source)).toHaveLength(8);

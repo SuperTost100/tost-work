@@ -271,7 +271,7 @@ describe("the list in the task box", () => {
       await press(1);
       expect(button.getAttribute("aria-pressed")).toBe(String(on));
       expect(button.title).toBe(on ? "Turn off deep research" : "Deep research");
-      expect(document.querySelector(".md-placeholder")?.textContent).toBe(
+      expect(document.querySelector(".md-placeholder > span")?.textContent).toBe(
         on ? "What do you want to research?" : "Type / for skills and actions, @ to reference a file",
       );
       expect(document.activeElement).toBe(el);
@@ -340,7 +340,7 @@ describe("the list in the task box", () => {
     const { el } = await box();
     expect(el.getAttribute("role")).toBe("textbox");
     expect(el.getAttribute("aria-label")).toBe("Describe what you need");
-    expect(document.querySelector(".md-placeholder")?.textContent).toBe(
+    expect(document.querySelector(".md-placeholder > span")?.textContent).toBe(
       "Type / for skills and actions, @ to reference a file",
     );
     await type("/");

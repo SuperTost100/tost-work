@@ -163,7 +163,7 @@ function toolsFor(session: Session, handler: ToolHandler): McpServer {
     "make_pdf",
     {
       description:
-        "Make a PDF of a Word, Excel or PowerPoint file in the task's folder. Tost Work saves it next to the file, with the same name, adds it to the task and returns its path.",
+        "Make a PDF of a Word, Excel or PowerPoint file in the task's folder. Tost Work saves it next to the file, with the same name, adds it to the task and returns its path. Made again after a change to the file, it takes the place of the one you made before.",
       inputSchema: { path: filePath },
     },
     async ({ path }) => text(await handler.makePdf(taskId, path)),

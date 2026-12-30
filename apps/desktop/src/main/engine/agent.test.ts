@@ -1,7 +1,7 @@
 /** @vitest-environment node */
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { ApprovalRequest, FunnelEvent, RunRequest } from "cli-funnel";
 import JSZip from "jszip";
 import { describe, expect, it, vi } from "vitest";
@@ -1269,6 +1269,41 @@ describe("AgentEngine with the document tools", () => {
     expect(made).toEqual([[join(await realpath(work), "Proposta.docx"), target]]);
     expect(reply).toContain(target);
     expect(seen).toContainEqual({ type: "file", change: { path: target, kind: "add", role: "made" } });
+  });
+
+  it("puts a PDF made again in the place of the one it made, and leaves the user's and another file's alone", async () => {
+    const work = await realpath(await mkdtemp(join(tmpdir(), "tw-pdf-again-")));
+    for (const name of ["Report.docx", "Costi.docx", "Costi.xlsx", "Offerta.docx"])
+      await writeFile(join(work, name), "x");
+    await writeFile(join(work, "Offerta.pdf"), "the user's");
+    let version = 0;
+    const replies: string[] = [];
+    const { funnel } = fakeFunnel(async () => {
+      for (const name of ["Report.docx", "Report.docx", "Costi.docx", "Costi.xlsx", "Offerta.docx"])
+        replies.push(await engine.makePdf("t1", name));
+      return { text: "" };
+    });
+    const engine = new AgentEngine(funnel, () => "it", {
+      ...PASSES,
+      documents: { ...documents, makePdf: (_source, target) => writeFile(target, `v${++version}`, { flag: "wx" }) },
+    });
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    const changes: unknown[] = [];
+    const signal = new AbortController().signal;
+    for await (const e of engine.run({
+      task: task({ workdir: work }),
+      project: null,
+      workdir: work,
+      followUp: null,
+      signal,
+    }))
+      if (e.type === "file") changes.push([basename(e.change.path), e.change.kind]);
+    const pdfs = (await readdir(work)).filter((n) => n.endsWith(".pdf")).sort();
+    expect(pdfs).toEqual(["Costi (2).pdf", "Costi.pdf", "Offerta (2).pdf", "Offerta.pdf", "Report.pdf"]);
+    expect(await readFile(join(work, "Report.pdf"), "utf8")).toBe("v2");
+    expect(await readFile(join(work, "Offerta.pdf"), "utf8")).toBe("the user's");
+    expect(replies[1]).toContain("in place of the one you had made");
+    expect(changes).toContainEqual(["Report.pdf", "update"]);
   });
 
   it("gives a task only the skills on in its project, for Codex and Claude alike, and names the guides off there", async () => {

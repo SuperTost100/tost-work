@@ -426,8 +426,8 @@ export class TaskRunner {
         if (task.folderBackUntold && followUp !== null)
           followUp = `${FOLDER_RESTORED_NOTE(task.folderBackUntold)}\n\n${followUp}`;
       }
-      const byAnother = (path: string, since: number) =>
-        byRival(watch.work, this.rivals(taskId, watch.work), path, since);
+      const byAnother = (path: string, since: number, was?: number) =>
+        byRival(watch.work, this.rivals(taskId, watch.work), path, since, was);
       const byOwnCommand = () => byCommand(watch.work, this.rivals(taskId, watch.work));
       const events = copied
         ? this.engine.run({

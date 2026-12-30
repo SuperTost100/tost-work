@@ -100,7 +100,7 @@ Non eseguire \`officecli view <file> issues\` su una cartella di lavoro: può bl
 
 1. Crea prima il contenuto come file Office adatto, seguendo la guida Word, Excel o PowerPoint: un documento come \`.docx\`, una tabella come \`.xlsx\`, delle slide come \`.pptx\`.
 2. Controlla quel file come dice la sua guida, perché il PDF mostra esattamente ciò che contiene.
-3. Chiama \`make_pdf\` con il percorso completo del file. Tost Work salva il PDF accanto al file, con lo stesso nome, e ti dice il suo percorso. Se esiste già un PDF con quel nome, il nuovo riceve un numero invece di sostituirlo.
+3. Chiama \`make_pdf\` con il percorso completo del file. Tost Work salva il PDF accanto al file, con lo stesso nome, e ti dice il suo percorso. Se modifichi il file, chiama di nuovo \`make_pdf\`: il nuovo PDF prende il posto di quello che avevi creato. Un PDF dell'utente con quel nome resta dov'è, e il tuo riceve un numero.
 4. Di' all'utente dov'è il PDF. Lascia lì anche il file Office: è la copia che può ancora modificare.
 
 Per il PDF di un file che l'utente ti ha dato, chiama \`make_pdf\` direttamente su quel file.
