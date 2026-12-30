@@ -1,22 +1,10 @@
-import { readdir } from "node:fs/promises";
-import { basename, dirname, extname } from "node:path";
+import { extname } from "node:path";
 
 export type OfficeKind = "docx" | "xlsx" | "pptx";
 
 export function officeKind(path: string): OfficeKind | null {
   const ext = extname(path).slice(1).toLowerCase();
   return ext === "docx" || ext === "xlsx" || ext === "pptx" ? ext : null;
-}
-
-/**
- * Whether a PDF with this file's name could come from another Office file next to it: one with the same name, such as a
- * report and its workbook, or one without the number at the end, whose second PDF gets it.
- */
-export async function namesake(path: string): Promise<boolean> {
-  const stem = (name: string) => name.slice(0, name.length - extname(name).length).toLowerCase();
-  const name = basename(path);
-  const names = [stem(name), stem(name).replace(/ \(\d+\)$/, "")];
-  return (await readdir(dirname(path))).some((n) => n !== name && officeKind(n) && names.includes(stem(n)));
 }
 
 /** On the print page while Chromium draws the Word file's header and footer, so they aren't drawn twice. */

@@ -405,6 +405,11 @@ export interface Task {
    */
   ownSeen?: Record<string, FileStamp>;
   /**
+   * The PDF Tost Work last made for the task of each Office file, by the Office file's path. The next one takes its
+   * place while it's still in `own`. Missing when there are none.
+   */
+  pdfs?: Record<string, string>;
+  /**
    * Files of the user's the task changed or deleted in a way Tost Work couldn't see coming, so it kept no earlier
    * version of them. Missing when there are none.
    */
@@ -588,6 +593,7 @@ export type EngineEvent =
   | { type: "kept"; copy: KeptCopy; kind: "update" | "delete" }
   /** Every file Tost Work knows the task made, with how each looked, as a run starts and ends: they replace the task's `own`. */
   | { type: "own"; paths: string[]; seen: Record<string, FileStamp> }
+  | { type: "pdf"; source: string; path: string }
   | { type: "question"; question: Question }
   /** The agent stopped waiting for this question or approval, so it comes off the task. */
   | { type: "withdrawn"; id: string }

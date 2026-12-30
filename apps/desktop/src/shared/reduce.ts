@@ -127,6 +127,11 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
       );
       return { ...next, own: event.paths, ownSeen: event.seen, files };
     }
+    case "pdf": {
+      // A PDF comes from one file: one that took the name of an earlier PDF is no longer the other file's.
+      const others = Object.entries(task.pdfs ?? {}).filter(([, path]) => path !== event.path);
+      return { ...next, pdfs: { ...Object.fromEntries(others), [event.source]: event.path } };
+    }
     case "question":
       return { ...next, status: "needs-you", question: event.question };
     case "withdrawn":

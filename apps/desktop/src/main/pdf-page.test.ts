@@ -1,10 +1,7 @@
 /** @vitest-environment jsdom */
-import { mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { NO_SCRIPTS, namesake, officeKind, pageSize, printable, TAKE_EDGES, takeEdges } from "./pdf-page";
+import { NO_SCRIPTS, officeKind, pageSize, printable, TAKE_EDGES, takeEdges } from "./pdf-page";
 
 // Excerpts of the HTML OfficeCLI 1.0.158 writes for each kind of file.
 const DOCX = `<html><head><style>.page{}</style></head><body><div class="page-wrapper"><div class="page" data-page="1" style="width:595.3pt;min-height:841.9pt;padding:72pt 90pt 72pt 90pt;"></div></div><script>scale()</script></body></html>`;
@@ -37,16 +34,6 @@ describe("PDF pages", () => {
     expect(page).toContain("box-decoration-break: clone");
     expect(page).toMatch(/h6 \{ break-after: avoid/);
     expect(page).toContain(".page-body > a:empty { position: absolute; }");
-  });
-
-  it("knows when two Office files would have one PDF", async () => {
-    const work = await mkdtemp(join(tmpdir(), "tw-pdf-page-"));
-    for (const name of ["Offerta.docx", "Offerta.pdf", "Offerta.txt", "Costi.docx", "costi.XLSX"])
-      await writeFile(join(work, name), "x");
-    expect(await namesake(join(work, "Offerta.docx"))).toBe(false);
-    expect(await namesake(join(work, "Costi.docx"))).toBe(true);
-    // The second PDF of Offerta.docx is "Offerta (2).pdf".
-    expect(await namesake(join(work, "Offerta (2).docx"))).toBe(true);
   });
 
   it("keeps the doctype first, so the page isn't drawn in quirks mode", () => {

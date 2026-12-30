@@ -56,7 +56,6 @@ import { freeName, inside } from "../files";
 import type { GuideForAi } from "../guide";
 import type { ResearchCall } from "../mcp/research";
 import type { HookAnswer, SectionToSuggest, ToolHandler } from "../mcp/server";
-import { namesake } from "../pdf-page";
 import { CliTooOld, Offline, SandboxNotReady, UserError } from "../userError";
 import { type ActivityLine, activitiesOf, noteText } from "./activity";
 import { gateRequest, hookCall, opensShell, pathsFor } from "./codexGate";
@@ -314,6 +313,12 @@ export function skillsOffNote(off: SkillOff[]): string {
 }
 
 /** The files a task owns, and how each looked when its last run ended. */
+/** A PDF the task made of an Office file, and how it left it. */
+interface MadePdf {
+  path: string;
+  stamp: FileStamp | null;
+}
+
 interface Owned {
   paths: string[];
   seen: Record<string, FileStamp>;
@@ -559,7 +564,7 @@ interface Live {
    */
   made: Set<string>;
   /** The PDF this run made of each Office file, and how it left it. */
-  pdfs: Map<string, { path: string; stamp: FileStamp | null }>;
+  pdfs: Map<string, MadePdf>;
   /**
    * Files the user let the task replace in this run, whose copy is kept, by `pathKey`, so another case of the name on a
    * Mac or Windows disk is the same file. Deleting one in a patch is refused.
@@ -1450,7 +1455,11 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       workdir,
       task,
       made,
-      pdfs: new Map(),
+      pdfs: new Map(
+        Object.entries(task.pdfs ?? {}).flatMap(([source, path]): [string, MadePdf][] =>
+          own.has(path) ? [[source, { path, stamp: earlier.seen[path] ?? null }]] : [],
+        ),
+      ),
       replacing,
       own,
       before,
@@ -2091,12 +2100,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     if (missing) return missing;
     const folder = dirname(source);
     const name = `${basename(source, extname(source))}.pdf`;
-    // The one this run made of the file, a numbered one too, or the task's own from an earlier run, as when it goes
-    // over a report.
-    const last = live.pdfs.get(source);
-    const wanted = last?.path ?? join(folder, name);
-    const earlier = !last && live.startOwn.has(wanted) && !(await namesake(source));
-    const stamp = last ? last.stamp : earlier ? live.task.ownSeen?.[wanted] : undefined;
+    // The one the task made of the same file, in this run or, as when it goes over a report, in an earlier one.
+    const { path: wanted, stamp } = live.pdfs.get(source) ?? { path: join(folder, name), stamp: null };
     const free = await freeName(folder, name);
     await this.documents.makePdf(source, free);
     // One the user saved since stays, and one open in another program can't be replaced on Windows: the new one
@@ -2114,7 +2119,9 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
         () => false,
       ));
     const target = replaced ? wanted : free;
+    for (const [other, { path }] of live.pdfs) if (path === target) live.pdfs.delete(other);
     live.pdfs.set(source, { path: target, stamp: await stampOf(target) });
+    live.channel.push({ type: "pdf", source, path: target });
     live.made.add(target);
     live.own.add(target);
     live.channel.push({ type: "file", change: { path: target, kind: replaced ? "update" : "add", role: "made" } });
