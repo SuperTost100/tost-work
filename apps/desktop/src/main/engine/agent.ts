@@ -312,13 +312,13 @@ export function skillsOffNote(off: SkillOff[]): string {
   ].join("\n");
 }
 
-/** The files a task owns, and how each looked when its last run ended. */
 /** A PDF the task made of an Office file, and how it left it. */
 interface MadePdf {
   path: string;
   stamp: FileStamp | null;
 }
 
+/** The files a task owns, and how each looked when its last run ended. */
 interface Owned {
   paths: string[];
   seen: Record<string, FileStamp>;
@@ -563,7 +563,7 @@ interface Live {
    * this run, whose copy is kept.
    */
   made: Set<string>;
-  /** The PDF this run made of each Office file, and how it left it. */
+  /** The PDF the task last made of each Office file, by the Office file's path. */
   pdfs: Map<string, MadePdf>;
   /**
    * Files the user let the task replace in this run, whose copy is kept, by `pathKey`, so another case of the name on a
