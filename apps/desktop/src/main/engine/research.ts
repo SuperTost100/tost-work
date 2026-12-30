@@ -22,7 +22,7 @@ import { inside } from "../files";
 import type { ResearchCall } from "../mcp/research";
 import { onlyReads } from "./commands";
 import type { PageCheck } from "./pageCheck";
-import { looseFigures, looseNote } from "./reportFigures";
+import { looseFigures, looseNote, readBack } from "./reportFigures";
 import { withSources } from "./reportSources";
 import { nextStep, notYet, sourceNote, sourcesLeft } from "./researchText";
 
@@ -119,6 +119,8 @@ interface CodexLine {
 
 /** How many times in one run the app sends the AI back to a question it wants to close too early. */
 const BACK_MAX = 4;
+/** A Word file with less text than this is a note or a table of the AI's own, not the report. */
+const REPORT_MIN = 1500;
 
 /** The addresses in what Claude's search answers, whose links are written as JSON. */
 const LISTED = /"url"\s*:\s*"(https?:[^"\\\s]+)"/g;
@@ -149,6 +151,11 @@ export async function wordText(path: string): Promise<string | null> {
   return text;
 }
 
+const hasTable = async (path: string): Promise<boolean> =>
+  /<w:tbl[ >]/.test(
+    (await (await JSZip.loadAsync(await readFile(path))).file("word/document.xml")?.async("string")) ?? "",
+  );
+
 /**
  * One run of a deep research (#124): what it may do, what it opened and what it found. It keeps its own copy of the
  * task's research by the same function that changes the task's, so a tool can answer at once with a source's number.
@@ -168,6 +175,8 @@ export class ResearchRun {
   private checked = new Set<string>();
   /** The AI was told that its report came before the answers. */
   private early = false;
+  /** It was asked to read its report as the person who wanted it. */
+  private readBack = false;
 
   constructor(
     private research: Research,
@@ -416,7 +425,10 @@ export class ResearchRun {
     // Once: what's left then is the AI's own reckoning, or the same amount in other words.
     const loose = this.checked.has(path) ? [] : looseFigures(this.research, text);
     this.checked.add(path);
+    const reads = phase === "running" && !this.readBack && text.length >= REPORT_MIN;
+    if (reads) this.readBack = true;
     const notes = [
+      ...(reads ? [readBack(this.research, text, await hasTable(path))] : []),
       ...(numbers.length
         ? [
             `The report cites ${numbers.join(", ")}, and no source of this research has ${numbers.length === 1 ? "that number" : "those numbers"}. Correct the report, then report the file again.`,

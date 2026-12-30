@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { applyResearch, newResearch, planFrom, startedResearch } from "../../shared/research";
-import { figureKey, looseFigures } from "./reportFigures";
+import { figureKey, leftOut, looseFigures, readBack } from "./reportFigures";
 
 const AT = "2026-12-30T10:00:00.000Z";
 const plan = planFrom({ questions: ["Prices"] });
@@ -39,4 +39,23 @@ it("leaves out what isn't a claim: small counts, years, dates, sentences with no
   expect(loose("Tra i 3 corsi del 2026, letti il 30 dicembre 2026, nessuno [1].")).toEqual([]);
   expect(loose("La mia stima è di 990 euro.")).toEqual([]);
   expect(loose("[1] Listino 777, example.org, letto il 30 dicembre 2026\n1. Listino 778 [1]")).toEqual([]);
+});
+
+it("names the passages whose figures the report leaves out, only for the sources it cites", () => {
+  expect(leftOut(research, "Il corso costa 1.250 euro e dura 16 ore [1].")).toEqual([]);
+  expect(leftOut(research, "Il corso dura 16 ore [1].")).toEqual([expect.stringContaining("1.250,00")]);
+  const rule = applyResearch(
+    research,
+    { kind: "source", source: { url: "https://example.org/rule", title: "Rule", quote: "Labels from 12 August 2028" } },
+    AT,
+  );
+  expect(leftOut(rule, "New labels will be needed later [3].")).toEqual(['[3] "Labels from 12 August 2028"']);
+});
+
+it("asks for the answers themselves, and for a table only when there's none", () => {
+  const web = { ...research, plan: { ...plan, web: true } };
+  expect(readBack(web, "Dura 16 ore [1].", false)).toMatch(/open the page.*There's no table.*1\.250,00/s);
+  expect(readBack(web, "Costa 1.250 euro per 16 ore [1].", true)).not.toMatch(/no table|You kept/);
+  expect(readBack({ ...web, wrapUp: true }, "", true)).not.toContain("open the page");
+  expect(readBack({ ...web, plan: { ...plan, web: false } }, "", true)).toContain("open the file");
 });

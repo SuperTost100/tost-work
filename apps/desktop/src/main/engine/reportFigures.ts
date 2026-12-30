@@ -10,6 +10,8 @@ import { citedNumbers, goodSources, passagesOf, type Research } from "../../shar
 const FIGURE = /\d+(?:[.,'’\u00a0\u202f ]\d{3}(?!\d))*(?:[.,]\d+)?/g;
 const DATE_AFTER = /^(?:º|°|st|nd|rd|th)?\.?\s+(?:de\s+)?\p{L}+\.?\s+(?:de\s+)?(?:19|20)\d\d/u;
 const MOST = 12;
+const YEAR = /^20\d\d$/;
+const LEFT_OUT_MOST = 8;
 
 /** The same amount always as the same text: no thousands marks, a dot before the decimals, no zeros at their end. */
 export function figureKey(written: string): string {
@@ -64,6 +66,52 @@ export function looseFigures(research: Research, text: string): LooseFigure[] {
     }
   }
   return loose;
+}
+
+/** Passages the AI kept for the figures and dates in them, which its report left out. */
+export function leftOut(research: Research, text: string): string[] {
+  const cited = new Set(citedNumbers(text));
+  const said = new Set(figuresIn(text).map((f) => f.key));
+  const out: string[] = [];
+  for (const source of goodSources(research).filter((s) => cited.has(s.n)))
+    for (const { quote } of passagesOf(source)) {
+      const missing = figuresIn(quote).filter((f) => (tells(quote, f) || YEAR.test(f.written)) && !said.has(f.key));
+      const at = missing[0]?.index;
+      if (at === undefined) continue;
+      const near = quote.slice(Math.max(0, at - 80), at + 120).trim();
+      out.push(`[${source.n}] "${near}"`);
+      if (out.length >= LEFT_OUT_MOST) return out;
+    }
+  return out;
+}
+
+/**
+ * What the AI hears once before its report counts as done: to read it as the person who asked. Without it a report can
+ * tell its reader to look up the very date or limit they asked for.
+ */
+export function readBack(research: Research, text: string, hasTable: boolean): string {
+  const { plan, wrapUp } = research;
+  const look = wrapUp
+    ? "say plainly that it wasn't found"
+    : plan?.web
+      ? "open the page that has it and write what it says"
+      : "open the file that has it and write what it says";
+  const facts = leftOut(research, text);
+  return [
+    "Read the report once more as the person who asked for it, and put right what you find. Tost Work asks this once.",
+    `- Take the request apart: what it asks to know, one thing at a time, such as how much, by when, which one and what to do. Each needs its answer in the report itself, with the amount, the date, the limit or the name, and the first page gives the ones that matter most. Where the report tells the reader to check, confirm or watch something that a law, an office or a seller has published, ${look}. Leave to the reader only what depends on facts about them that you don't have, and say which.`,
+    ...(hasTable
+      ? []
+      : [
+          "- There's no table. When the request is about prices, offers, dates, limits or duties, put one right after the answer: a line for each, with the figure or date, what it covers or asks for, who it's for and the source's number. Dates go in order.",
+        ]),
+    ...(facts.length
+      ? [
+          `- You kept these passages for a figure or a date that the report doesn't give. Put in the ones the reader needs, and leave the others:\n${facts.map((f) => `  - ${f}`).join("\n")}`,
+        ]
+      : []),
+    "Then report the file again.",
+  ].join("\n");
 }
 
 /** What the AI hears about them, once for each report. */
