@@ -1,6 +1,6 @@
 # Informativa privacy
 
-Ultimo aggiornamento: 24 dicembre 2026
+Ultimo aggiornamento: 30 dicembre 2026
 
 ## Art. 1. Premessa
 
@@ -35,7 +35,7 @@ Le attività sono svolte da Codex CLI, prodotto da OpenAI, o da Claude Code, pro
 
 Gli stessi dati sono trasmessi quando l'Utente prova una skill o ne affida la scrittura all'intelligenza artificiale. Se l'Utente fa proseguire un'attività a un'altra intelligenza artificiale, anche la società che la produce riceve la conversazione svolta fino a quel momento.
 
-Quando un'attività è svolta da Claude Code, le pagine web che l'intelligenza artificiale apre sono richieste direttamente dal computer dell'Utente. I siti visitati ne ricevono pertanto l'indirizzo IP, come avviene con un browser.
+Quando un'attività è svolta da Claude Code, le pagine web che l'intelligenza artificiale apre sono richieste direttamente dal computer dell'Utente. Durante una ricerca approfondita, con qualsiasi intelligenza artificiale, anche l'Applicazione richiede dal computer dell'Utente le pagine indicate come fonti, per verificare che contengano i passaggi citati. I siti visitati ne ricevono pertanto l'indirizzo IP, come avviene con un browser.
 
 Codex CLI conserva le credenziali di accesso nella cartella dati dell'Applicazione. Claude Code le conserva nella stessa cartella oppure, su alcuni sistemi come macOS, nell'archivio sicuro del sistema operativo. L'uscita dall'account nelle Impostazioni le rimuove in entrambi i casi, e si raccomanda di effettuarla prima di eliminare l'Applicazione. Codex CLI e Claude Code possono inoltre trasmettere a OpenAI e ad Anthropic dati sull'uso che l'Utente ne fa, come avviene anche al di fuori dell'Applicazione.
 

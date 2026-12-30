@@ -1,6 +1,6 @@
 # Privacy notice
 
-Last updated: 24 December 2026
+Last updated: 30 December 2026
 
 ## 1. Introduction
 
@@ -35,7 +35,7 @@ Tasks are carried out by Codex CLI, made by OpenAI, or by Claude Code, made by A
 
 The same data is sent when the User tries out a skill or has the artificial intelligence write one. If the User has another artificial intelligence continue a task, the company that makes it also receives the conversation held up to that point.
 
-When a task is carried out by Claude Code, the web pages the artificial intelligence opens are requested directly from the User's computer. The websites visited therefore receive the User's IP address, as they do with a browser.
+When a task is carried out by Claude Code, the web pages the artificial intelligence opens are requested directly from the User's computer. During deep research, with any artificial intelligence, the App also requests from the User's computer the pages given as sources, to check that they contain the passages quoted. The websites visited therefore receive the User's IP address, as they do with a browser.
 
 Codex CLI keeps the User's sign-in in the App's data folder. Claude Code keeps it in the same folder or, on some systems such as macOS, in the operating system's secure storage. Signing out in Settings removes it in either case, and the User is advised to sign out before deleting the App. Codex CLI and Claude Code may also send OpenAI and Anthropic data on how the User uses them, as they do outside the App.
 
