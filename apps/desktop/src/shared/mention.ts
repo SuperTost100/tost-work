@@ -25,9 +25,14 @@ const IN_NAME = /[\\`*[\]<>&~]|(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu;
 /** In angle brackets only these mean something: the brackets, a backslash, and "&" where it starts a reference. */
 const IN_PATH = /[\\<>]|&(?=#|[a-z0-9]+;)/gi;
 
+/** Text that Markdown reads as it is, within a line. */
+export const plainWords = (text: string): string => text.replace(IN_NAME, "\\$&");
+/** The link a chip is in the message, a file's or a skill's (skillChip.ts). */
+export const chipLink = (name: string, address: string): string =>
+  `[${plainWords(name)}](<${address.replace(IN_PATH, "\\$&")}>)`;
+
 /** A file's chip as the message holds it. */
-export const mentionText = (path: string): string =>
-  `[${mentionName(path).replace(IN_NAME, "\\$&")}](<${path.replace(IN_PATH, "\\$&")}>)`;
+export const mentionText = (path: string): string => chipLink(mentionName(path), path);
 
 const unescaped = (text: string) => text.replace(/\\([!-/:-@[-`{-~])/g, "$1");
 /**
@@ -39,25 +44,28 @@ const LINK = String.raw`((?:\\.|[^[\]\\\n])+)\]\(<((?:\\.|[^<>\\\n])+)>\)`;
 const CHIP = new RegExp(String.raw`\[(?<!(?:^|[^\\])(?:\\\\)*\\\[)${LINK}`, "g");
 const ONLY = new RegExp(String.raw`^\[${LINK}`);
 
-/** The path in a link a chip writes, or null for any other link: a chip's text is always its file's name. */
-const pathIn = (name = "", address = ""): string | null => {
-  const path = unescaped(address);
-  return canMention(path) && mentionName(path) === unescaped(name) ? path : null;
-};
+/** The link written as a chip's that `text` starts with, if it starts with one. */
+export function chipLinkAt(text: string): { raw: string; name: string; address: string } | null {
+  const [raw, name = "", address = ""] = ONLY.exec(text) ?? [];
+  return raw === undefined ? null : { raw, name: unescaped(name), address: unescaped(address) };
+}
+
+/** The message with each link written as a chip's replaced by what `write` gives, or left as it is for null. */
+export const eachChipLink = (text: string, write: (name: string, address: string) => string | null): string =>
+  text.replace(CHIP, (raw, name: string, address: string) => write(unescaped(name), unescaped(address)) ?? raw);
+
+/** Whether a link is a file's chip: its text is always its file's name. */
+const isMention = (name: string, path: string): boolean => canMention(path) && mentionName(path) === name;
 
 /** The chip `text` starts with, if it starts with one. */
 export function mentionAt(text: string): { raw: string; path: string } | null {
-  const found = ONLY.exec(text);
-  const path = found && pathIn(found[1], found[2]);
-  return found && path !== null ? { raw: found[0], path } : null;
+  const found = chipLinkAt(text);
+  return found && isMention(found.name, found.address) ? { raw: found.raw, path: found.address } : null;
 }
 
 /** The message with each chip replaced by what `write` gives for its path. The rest of the text stays as it is. */
 export const eachMention = (text: string, write: (path: string) => string): string =>
-  text.replace(CHIP, (raw, name: string, address: string) => {
-    const path = pathIn(name, address);
-    return path === null ? raw : write(path);
-  });
+  eachChipLink(text, (name, path) => (isMention(name, path) ? write(path) : null));
 
 /** The paths of the chips in a message. */
 export function mentionsIn(text: string): string[] {

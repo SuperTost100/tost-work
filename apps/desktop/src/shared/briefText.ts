@@ -1,4 +1,5 @@
 import { eachMention, mentionName } from "./mention";
+import { eachSkill } from "./skillChip";
 
 /** A Markdown backslash escape: a backslash before an ASCII punctuation character. */
 const ESCAPE = /\\([!-/:-@[-`{-~])/g;
@@ -23,12 +24,14 @@ const RESTORE = /([\ue000-\ue07f])|&#(?:x([0-9a-f]{1,6})|(\d{1,7}));/gi;
  * A message from the task box as plain text, for the places that show it without formatting: a task's title, the
  * board's panel and search. The box writes Markdown with bold, italic and lists, so this takes out the `**`, `*` and
  * list marks, the `__` and `_` that pasted Markdown keeps, and the backslashes before characters that would otherwise
- * read as marks. A file's chip reads as the file's name. Text without Markdown, such as a job's request, comes back as it is, unless it has `*` or `_` around
+ * read as marks. A file's chip reads as the file's name, and a skill's as its title. Text without Markdown, such as a job's request, comes back as it is, unless it has `*` or `_` around
  * words.
  */
 export function briefPlain(markdown: string): string {
-  // The name goes in with its punctuation escaped, so a `*` in it isn't read as a mark below.
-  return eachMention(markdown, (path) => mentionName(path).replace(/[!-/:-@[-`{-~]/g, "\\$&"))
+  // A name goes in with its punctuation escaped, so a `*` in it isn't read as a mark below.
+  const asItIs = (name: string) => name.replace(/[!-/:-@[-`{-~]/g, "\\$&");
+  const named = eachSkill(markdown, ({ title }) => asItIs(title));
+  return eachMention(named, (path) => asItIs(mentionName(path)))
     .split("\n")
     .map((line) => {
       let text = line.replace(ITEM, "").replace(ESCAPE, (_, c: string) => String.fromCharCode(HELD + c.charCodeAt(0)));
