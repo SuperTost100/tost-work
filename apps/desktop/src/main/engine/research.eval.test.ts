@@ -266,7 +266,8 @@ async function measure({ id: name, language, brief, ...asked }: Case, depth: Dep
     const { research } = task;
     const later: { asked: string; answer?: string; status: string; files: string[] }[] = [];
     for (const text of asked.asks ?? []) {
-      runner.launch(runner.followUp(id, text).id);
+      runner.followUp(id, text);
+      runner.launch(id, text);
       const { messages, status, files } = await settle();
       later.push({
         asked: text,
