@@ -1277,15 +1277,28 @@ describe("AgentEngine with the document tools", () => {
       await writeFile(join(work, name), "x");
     await writeFile(join(work, "Offerta.pdf"), "the user's");
     let version = 0;
+    let saved = "";
     const replies: string[] = [];
     const { funnel } = fakeFunnel(async () => {
-      for (const name of ["Report.docx", "Report.docx", "Costi.docx", "Costi.xlsx", "Offerta.docx"])
+      for (const name of ["Report.docx", "Report.docx", "Costi.docx", "Costi.xlsx", "Offerta.docx", "Offerta.docx"])
         replies.push(await engine.makePdf("t1", name));
+      saved = "the user's, saved while the PDF was being made";
+      replies.push(await engine.makePdf("t1", "Report.docx"));
+      // One the user changed after it was made stays too.
+      saved = "";
+      await writeFile(join(work, "Report (2).pdf"), "the user's changes");
+      replies.push(await engine.makePdf("t1", "Report.docx"));
       return { text: "" };
     });
     const engine = new AgentEngine(funnel, () => "it", {
       ...PASSES,
-      documents: { ...documents, makePdf: (_source, target) => writeFile(target, `v${++version}`, { flag: "wx" }) },
+      documents: {
+        ...documents,
+        makePdf: async (_source, target) => {
+          if (saved) await writeFile(join(work, "Report.pdf"), saved);
+          await writeFile(target, `v${++version}`, { flag: "wx" });
+        },
+      },
     });
     engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
     const changes: unknown[] = [];
@@ -1299,8 +1312,13 @@ describe("AgentEngine with the document tools", () => {
     }))
       if (e.type === "file") changes.push([basename(e.change.path), e.change.kind]);
     const pdfs = (await readdir(work)).filter((n) => n.endsWith(".pdf")).sort();
-    expect(pdfs).toEqual(["Costi (2).pdf", "Costi.pdf", "Offerta (2).pdf", "Offerta.pdf", "Report.pdf"]);
-    expect(await readFile(join(work, "Report.pdf"), "utf8")).toBe("v2");
+    expect(pdfs).toEqual([
+      ...["Costi (2).pdf", "Costi.pdf", "Offerta (2).pdf", "Offerta.pdf", "Report (2).pdf", "Report (3).pdf"],
+      "Report.pdf",
+    ]);
+    expect(await readFile(join(work, "Offerta (2).pdf"), "utf8")).toBe("v6");
+    expect(await readFile(join(work, "Report (2).pdf"), "utf8")).toBe("the user's changes");
+    expect(await readFile(join(work, "Report.pdf"), "utf8")).toContain("saved while");
     expect(await readFile(join(work, "Offerta.pdf"), "utf8")).toBe("the user's");
     expect(replies[1]).toContain("in place of the one you had made");
     expect(changes).toContainEqual(["Report.pdf", "update"]);

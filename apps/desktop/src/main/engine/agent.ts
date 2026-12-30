@@ -558,6 +558,8 @@ interface Live {
    * this run, whose copy is kept.
    */
   made: Set<string>;
+  /** The PDF this run made of each Office file, and how it left it. */
+  pdfs: Map<string, { path: string; stamp: FileStamp | null }>;
   /**
    * Files the user let the task replace in this run, whose copy is kept, by `pathKey`, so another case of the name on a
    * Mac or Windows disk is the same file. Deleting one in a patch is refused.
@@ -1448,6 +1450,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       workdir,
       task,
       made,
+      pdfs: new Map(),
       replacing,
       own,
       before,
@@ -2087,19 +2090,26 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     if (missing) return missing;
     const folder = dirname(source);
     const name = `${basename(source, extname(source))}.pdf`;
-    const wanted = join(folder, name);
-    const again = !(await namesake(source)) && (await this.mayChange(live, wanted));
+    // The one this run made of the file, a numbered one too, or the one an earlier run of the task may have made.
+    const before = live.pdfs.get(source);
+    const wanted = before?.path ?? join(folder, name);
+    const again = !before && !(await namesake(source)) && (await this.mayChange(live, wanted));
+    const stamp = before ? before.stamp : again ? await stampOf(wanted) : null;
     const free = await freeName(folder, name);
     await this.documents.makePdf(source, free);
-    // A PDF open in another program can't be replaced on Windows: the new one then keeps its free name.
+    // One the user saved since stays, and one open in another program can't be replaced on Windows: the new one
+    // then keeps its free name.
     const replaced =
-      again &&
       free !== wanted &&
+      !!stamp &&
+      !live.signal.aborted &&
+      sameStamp(stamp, (await stampOf(wanted)) ?? undefined) &&
       (await rename(free, wanted).then(
         () => true,
         () => false,
       ));
     const target = replaced ? wanted : free;
+    live.pdfs.set(source, { path: target, stamp: await stampOf(target) });
     live.made.add(target);
     live.own.add(target);
     live.channel.push({ type: "file", change: { path: target, kind: replaced ? "update" : "add", role: "made" } });
