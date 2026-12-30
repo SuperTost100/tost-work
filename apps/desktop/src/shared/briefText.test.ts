@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { briefPlain } from "./briefText";
+import { skillText } from "./skillChip";
 
 describe("briefPlain", () => {
   it("takes out bold and italic", () => {
@@ -25,6 +26,12 @@ describe("briefPlain", () => {
       "5 * 3 *non grassetto* - e # e 1. punto",
     );
     expect(briefPlain("\\- not a list")).toBe("- not a list");
+  });
+
+  it("has a skill's title in place of its chip, whatever the title holds", () => {
+    const chip = skillText({ id: "offerte", title: "1. *Offerte* [v2] _nuove_" });
+    expect(briefPlain(`Scrivi con ${chip} a Rossi`)).toBe("Scrivi con 1. *Offerte* [v2] _nuove_ a Rossi");
+    expect(briefPlain(chip)).toBe("1. *Offerte* [v2] _nuove_");
   });
 
   it("leaves plain text alone", () => {

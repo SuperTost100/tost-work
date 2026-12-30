@@ -107,24 +107,11 @@ export async function movedFolder(project: Project, v: unknown): Promise<string>
 }
 
 /**
- * A new task's brief, project and files, the skill chosen for it and whether it's a deep research, checked the same way
- * whether it starts now or is saved for later.
+ * A new task's brief, project and files, and whether it's a deep research, checked the same way whether it starts now or
+ * is saved for later. The skills it asks for are in the brief, and are checked when it starts (placeSkills).
  */
 export type PlacedInput = Required<Pick<NewTaskInput, "brief" | "projectId" | "attachments">> &
-  Pick<NewTaskInput, "skill" | "research">;
-
-/**
- * The skill chosen for a task: one of the user's, by folder name, or undefined to let the AI choose. A built-in guide
- * (an "@" name) can't be chosen. The run checks that it's still there and on in the task's project.
- */
-export const skillInput = (v: unknown): string | undefined => {
-  if (v === undefined || v === null) return undefined;
-  // A folder name is at most 255 bytes, or 255 UTF-16 units on Windows, and never longer in UTF-16 units than in bytes.
-  const id = text(v, "skill", 255);
-  if (!id || id.startsWith(".") || id.startsWith("@") || /[\\/]/.test(id))
-    throw new Error("skill must be the folder name of one of the user's skills");
-  return id;
-};
+  Pick<NewTaskInput, "research">;
 
 /** The AI a new task asked for, or undefined when it asked for none and the remembered one applies. */
 export const pickInput = (v: unknown): ModelPick | undefined => {
@@ -148,12 +135,10 @@ export const taskInput = (v: unknown): PlacedInput => {
   // Files alone are enough, as in a chat app: the agent is told the user sent them without a message.
   if (!brief && !attachments.length) throw new UserError("error.briefNeeded");
   const projectId = input.projectId == null ? null : text(input.projectId, "projectId", 100);
-  const skill = skillInput(input.skill);
   return {
     brief,
     projectId,
     attachments,
-    ...(skill ? { skill } : {}),
     ...(input.research === true ? { research: true } : {}),
   };
 };

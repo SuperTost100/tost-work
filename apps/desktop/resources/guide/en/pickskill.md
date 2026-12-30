@@ -4,25 +4,25 @@ Most of the time you do not need to select a skill: the AI reads the **When to u
 
 ## In a new task {#new}
 
-1. **Click Automatic skill**
+1. **Open the list in the message box**
 
-   It sits below the message box, next to the project picker, and appears once you have at least one custom skill.
+   Type `/`. The list that opens shows your custom skills that are active in that project. Built-in skills, such as the one for Word documents, do not appear here because the AI uses them whenever needed.
 
 2. **Pick the skill**
 
-   The list shows your custom skills that are active in that project. Built-in skills, such as the one for Word documents, do not appear here because the AI uses them whenever needed.
+   Its title goes into the text where you were typing. Go on writing, and add other skills the same way if you need them. To remove one, delete it like any other character.
 
-The selection applies only to that task, and the next task starts on **Automatic skill** again. You can also pick a skill by typing `/` in the message box.
+The skills in the text apply only to that task. If the text has none, the AI chooses by itself.
 
 [Open New task](app:home)
 
 ## In a task that is already open {#started}
 
-In the right-hand panel, under **Task settings**, click **Change** in the **Skill** row. The new choice takes effect from your next message. Quick edit does not have that row, so use `/` there instead.
+Type `/` in the box and pick the skill, as in a new task. It applies from that message on, together with the skills you chose before.
 
 ## Check which skills were used {#followed}
 
-Under **Skills used** in the same panel, you can see every skill the AI read. If you chose it yourself, it is marked **Selected by you**. Even when you pick one skill, the AI can still read other skills needed for the job.
+Under **Skills used** in the same panel, you can see every skill the AI read. If you chose it yourself, it is marked **Selected by you**. Even when you pick skills yourself, the AI can still read other skills needed for the job.
 
 ## Turn skills on and off in a project {#project}
 
@@ -37,6 +37,7 @@ On the project page, click **Manage** in the **Skills** row. Each skill has a sw
 - **The When to use it line is too vague.** Rewrite it using the exact words you type in your requests.
 - **The skill is turned off in this project.** Turn it on from **Manage**.
 - **The skill is missing from the list.** It may be turned off in this project or limited to other projects.
+- **The sent message shows the title as plain text.** The skill was off in the project when you sent it, so the AI did not follow it.
 - **The AI read the skill but missed a rule.** Correct it in the message box, and if it happens repeatedly, make that rule clearer under **Instructions**.
 
 ## Read next {#next}

@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { createRef } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { briefPlain } from "../../../shared/briefText";
+import { skillText } from "../../../shared/skillChip";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { wordLists } from "./wordLists";
 
@@ -374,6 +375,39 @@ describe("wordLists", () => {
       });
       await key(b.el, { key: "b", ctrlKey: true });
       expect(b.last()).toBe("**uno** [a.pdf](</a.pdf>)**due**");
+    });
+  });
+
+  describe("a skill's chip", () => {
+    const title = "Offerte [v2] *nuove* & `x`";
+    const chip = skillText({ id: "offerte 2027", title });
+
+    it("comes back from a draft as it was saved, with any title, in a list and after a '!'", async () => {
+      const b = await box(`Usa\\!${chip}\n\n- ${chip} e poi`);
+      const chips = [...b.el.querySelectorAll(".mention.skill")];
+      expect(chips.map((c) => c.textContent)).toEqual([title, title]);
+      expect(chips[0]?.getAttribute("aria-label")).toBe(`Skill: ${title}`);
+      await type(b.editor(), " x");
+      expect(b.last()?.split(chip)).toHaveLength(3);
+    });
+
+    it("pastes from the box and from a sent message, only for a name one of the user's skills can have", async () => {
+      const b = await box();
+      await paste(b.el, {
+        "text/html":
+          '<p>Usa <span data-tw-skill="offerte">Offerte</span> e <span data-tw-skill="@word">Word</span></p>',
+        "text/plain": "Usa Offerte e Word",
+      });
+      expect(b.last()).toBe("Usa [Offerte](<skill:offerte>) e Word");
+    });
+
+    it("copies as its title in plain text", async () => {
+      const b = await box(`Usa ${chip} qui`);
+      const text = b.editor()?.action((ctx) => {
+        const { doc } = ctx.get(editorViewCtx).state;
+        return doc.textBetween(0, doc.content.size);
+      });
+      expect(text).toBe(`Usa ${title} qui`);
     });
   });
 });

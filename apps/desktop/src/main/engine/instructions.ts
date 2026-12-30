@@ -31,6 +31,7 @@ export const PARTS = [
   "Office files on Windows",
   "The user's skills",
   "The skill the user chose",
+  "The skills the user chose",
   "A skill's trial",
   "A job's run",
   "The folder's instructions",
@@ -101,9 +102,11 @@ export const FOLDER_FILE_MAX = 32 * 1024;
 
 /** The most of a chosen skill's text that comes with the instructions: 32 KiB, as for the folder's files. */
 const SKILL_TEXT_MAX = 32 * 1024;
+/** The most of all the chosen skills' texts together: 64 KiB, about 16,000 tokens, since any number can be chosen. */
+const SKILLS_TEXT_MAX = 2 * SKILL_TEXT_MAX;
 
 /** What the AI is told of a skill the user chose. */
-type ToldSkill = Pick<Skill, "title" | "folder"> & Partial<Pick<Skill, "steps">>;
+type ChosenSkill = Pick<Skill, "title" | "folder"> & Partial<Pick<Skill, "steps">>;
 
 /** One of the folder's instruction files, as it's passed on. `cut` when only its first FOLDER_FILE_MAX bytes are. */
 export interface FolderFile {
@@ -236,29 +239,46 @@ export const projectNote = (part: string): string =>
     : "Note from Tost Work: the user removed the project's instructions. From this message on the earlier ones no longer apply.";
 
 /**
- * The skill the user chose, with its text, because an AI told only to read the file sometimes doesn't, the fast models
- * above all. A skill with no text, or with more than SKILL_TEXT_MAX of it, is left for the AI to read.
+ * The skills the user chose, in their order, each with its text, because an AI told only to read the file sometimes
+ * doesn't, the fast models above all. One with no text, with more than SKILL_TEXT_MAX of it, or that no longer fits in
+ * SKILLS_TEXT_MAX beside the ones before it, is left for the AI to read.
  */
-function chosenPart({ title, folder, steps = "" }: ToldSkill): string {
-  const file = join(folder, "SKILL.md");
-  const text = steps.trim();
-  const whole = text !== "" && Buffer.byteLength(text) <= SKILL_TEXT_MAX;
-  const follow = whole
-    ? `Its text is below, as it is in ${file}, and any other file it names is in the same folder. Follow it`
-    : `Read ${file} before you go on and follow it`;
-  const part = fill(PART["The skill the user chose"], { title, follow });
-  return whole ? `${part}\n\n<skill>\n${text}\n</skill>` : part;
+function chosenPart(skills: ChosenSkill[]): string {
+  let left = SKILLS_TEXT_MAX;
+  const told = skills.map(({ title, folder, steps = "" }) => {
+    const file = join(folder, "SKILL.md");
+    const text = steps.trim();
+    const size = Buffer.byteLength(text);
+    if (!text || size > Math.min(SKILL_TEXT_MAX, left))
+      return { title, read: `Read ${file} before you go on`, text: "" };
+    left -= size;
+    const read = `Its text is below, as it is in ${file}, and any other file it names is in the same folder.`;
+    return { title, read, text: `\n\n<skill>\n${text}\n</skill>` };
+  });
+  const [first] = told;
+  if (first && told.length === 1) {
+    const follow = first.text ? `${first.read} Follow it` : `${first.read} and follow it`;
+    return fill(PART["The skill the user chose"], { title: first.title, follow }) + first.text;
+  }
+  return [
+    fill(PART["The skills the user chose"], { titles: told.map(({ title }) => `"${title}"`).join(", ") }),
+    ...told.map(({ title, read, text }) => `The skill "${title}": ${text ? read : `${read}.`}${text}`),
+  ].join("\n\n");
 }
 
 /**
- * What a follow-up adds when the skill the user chose isn't the one its conversation was told to follow, because a
- * resumed conversation keeps the instructions it began with. Null when the user gave the choice back to the AI.
+ * What a follow-up adds when the user chose skills its conversation wasn't told of yet, or one it was told of has
+ * changed since, because a resumed conversation keeps the instructions it began with.
  */
-export function chosenSkillNote(skill: ToldSkill | null): string {
-  return skill
-    ? `Note from Tost Work: from this message on, this applies, in place of any skill the user chose before.\n${chosenPart(skill)}`
-    : "Note from Tost Work: the user gave the choice of skill back to you. From this message on you don't have to follow the one they had chosen: use the skills that fit the work.";
-}
+export const chosenSkillsNote = (skills: ChosenSkill[]): string =>
+  `Note from Tost Work: from this message on, this applies too, beside any skill the user chose before. Where you were given the same skill before, it has changed: follow it as it is now. Where it says something different about the same thing as a skill chosen before, follow the one chosen last, and say so in your review.\n${chosenPart(skills)}`;
+
+/**
+ * What a follow-up adds when a skill its conversation was told to follow is no longer one of the user's choices, as when
+ * its folder is gone. Only the folder's name is left to say which.
+ */
+export const droppedSkillsNote = (ids: string[]): string =>
+  `Note from Tost Work: from this message on you don't have to follow these skills the user had chosen: ${ids.map((id) => `"${id}"`).join(", ")}. Use the skills that fit the work.`;
 
 /**
  * What the first message after a quick edit's move into a project (#156) starts with. A conversation that's resumed
@@ -287,8 +307,8 @@ export function movedNote(moved: NonNullable<Task["moved"]>, project: Project, f
  * `finished` are files the task made for a request it finished in an earlier run, which are the user's now too.
  * `folderFiles` are the project folder's CLAUDE.md and AGENTS.md (folderInstructions), which come after Tost Work's own
  * parts, below its rules, and before the project's instructions. `documents.off` names the guides switched off in the
- * task's project, by folder name, which the AI is told to leave out. The skill marked `chosen` is the one the user
- * chose for the task, whose text comes with it and which the AI is told to follow. `fewerQuestions` is the switch in Settings; a trial
+ * task's project, by folder name, which the AI is told to leave out. The skills marked `chosen` are the ones the user
+ * chose for the task, in that order, whose text comes with them and which the AI is told to follow. `fewerQuestions` is the switch in Settings; a trial
  * asks nothing anyway, so it's left out there. `guide` is the list of the app's guide's articles (guide.ts), null when
  * the run has none.
  */
@@ -298,7 +318,7 @@ export function instructionsFor(
   language: "en" | "it",
   documents: { skills: string; off?: string[] } | null = null,
   user: { name: string; work: string; notes: string } = { name: "", work: "", notes: "" },
-  skills: (Pick<Skill, "description"> & ToldSkill & { chosen?: boolean })[] = [],
+  skills: (Pick<Skill, "description"> & ChosenSkill & { chosen?: boolean })[] = [],
   job: Pick<Job, "title" | "output"> | null = null,
   platform: string = process.platform,
   saved: string[] = [],
@@ -352,8 +372,8 @@ export function instructionsFor(
         ),
       ].join("\n"),
     );
-  const chosen = skills.find((s) => s.chosen);
-  if (chosen) parts.push(chosenPart(chosen));
+  const chosen = skills.filter((s) => s.chosen);
+  if (chosen.length) parts.push(chosenPart(chosen));
   if (trial) parts.push(fill(PART["A skill's trial"], {}));
   if (job) {
     // The computer's own date, as the user reads it, not UTC's, which is a day off around midnight.

@@ -144,16 +144,16 @@ describe("applyEvent skills", () => {
     expect(next.skillsUsed).toEqual(["brand-voice", "word"]);
   });
 
-  it("gives the choice back to the AI when the skill chosen is off, and keeps it among the skills followed", () => {
-    const task = { skill: "proposals", skillRun: "proposals", skillsChosen: ["proposals"] } as unknown as Task;
+  it("takes a chosen skill that's off now from the task, and keeps it among the skills followed", () => {
+    const task = { skills: ["proposals", "minutes"], skillsChosen: ["proposals"] } as unknown as Task;
     const next = applyEvent(task, { type: "skillOff", skill: "proposals" }, "t1");
-    expect(next.skill).toBeUndefined();
-    expect(next.skillRun).toBeUndefined();
+    expect(next.skills).toEqual(["minutes"]);
     expect(next.skillsChosen).toEqual(["proposals"]);
-    // A skill the user chose while the run worked stays for the next run.
-    const changed = applyEvent({ ...task, skill: "minutes" }, { type: "skillOff", skill: "proposals" }, "t2");
-    expect(changed).toMatchObject({ skill: "minutes" });
-    expect(changed.skillRun).toBeUndefined();
+  });
+
+  it("keeps what the conversation was told of the chosen skills", () => {
+    const told = [{ id: "proposals", updatedAt: "1" }];
+    expect(applyEvent({} as Task, { type: "skillsTold", skills: told }, "t1").skillsTold).toEqual(told);
   });
 });
 

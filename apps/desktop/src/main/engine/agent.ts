@@ -47,6 +47,7 @@ import {
 } from "../../shared/modelChoice";
 import type { ResearchHold } from "../../shared/research";
 import { type SandboxReadiness, sandboxFor } from "../../shared/sandbox";
+import { skillsNamed } from "../../shared/skillChip";
 import type { SummaryOutcome } from "../../shared/summaries";
 import { CLAUDE_FOLDER_MIN_VERSION, checkClaudeFolder } from "../claudeFolder";
 import { HOOK_TOKEN_ENV, HOOK_URL_ENV } from "../codexHook";
@@ -79,7 +80,8 @@ import {
 import type { AnswersOnce, Engine, OnceAnswer, OnceRequest, RunContext } from "./engine";
 import { continuedPrompt, handoverPrompt, ownWords } from "./handover";
 import {
-  chosenSkillNote,
+  chosenSkillsNote,
+  droppedSkillsNote,
   fewerQuestionsNote,
   folderInstructions,
   GUIDES,
@@ -1465,11 +1467,13 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const skills = (listed ?? []).filter((s) => !s.builtIn && skillOn(s, task.projectId));
     const knownGuidesOff = await this.guidesOff(task.projectId).catch(() => null);
     const guidesOff = knownGuidesOff ?? [...GUIDES];
-    // The skill the user chose for the task, which this run follows. One that went since (switched off in the project,
-    // removed or renamed) goes back to the AI's choice below.
+    // The skills the user chose for the task, which this run follows, in the order they were chosen. One that went since
+    // (switched off in the project, removed or renamed) comes off the task below.
+    const wanted = task.skills ?? [];
+    const chosen = wanted.flatMap((id) => skills.find((s) => s.id === id) ?? []);
     const given = trial
       ? [{ ...trial.skill, chosen: true }]
-      : skills.map((s) => (s.id === task.skill ? { ...s, chosen: true } : s));
+      : [...chosen.map((s) => ({ ...s, chosen: true })), ...skills.filter((s) => !wanted.includes(s.id))];
     // A follow-up resumes the conversation, which still has the skills it read or was told to follow. The ones off in
     // the project now come with the message, so the AI stops following them. Without a conversation to resume, the run
     // starts afresh with only the skills on. shortcut: the note comes with every follow-up while the skill stays off;
@@ -1485,22 +1489,27 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
           log.write({ type: "guide.failed", error: err instanceof Error ? err.message : String(err) });
           return null;
         });
-    // The chosen skill the run can't follow: off in the project, or gone. One left out of the list only because its
+    // The chosen skills the run can't follow: off in the project, or gone. One left out of the list only because its
     // SKILL.md can't be read for now isn't known to be gone, so its choice stays.
-    const choiceLost =
-      !!task.skill &&
-      !!listed &&
-      !skills.some((s) => s.id === task.skill) &&
-      (listed.some((s) => !s.builtIn && s.id === task.skill) || (await this.skillGone(task.skill).catch(() => false)));
-    // The skill this run follows, with when it was last changed, so an edit counts as new. A resumed conversation is told
-    // when it isn't the one it was told before. When the skills, or the chosen one alone, can't be read, nothing is known
-    // to have changed.
-    const chosen = skills.find((s) => s.id === task.skill) ?? null;
-    const skillTold = chosen && { id: chosen.id, updatedAt: chosen.updatedAt };
-    const tellSkill =
-      !!listed &&
-      (!task.skill || !!chosen || choiceLost) &&
-      (skillTold?.id !== task.skillTold?.id || skillTold?.updatedAt !== task.skillTold?.updatedAt);
+    const lost: string[] = [];
+    for (const id of listed ? wanted : [])
+      if (
+        !chosen.some((s) => s.id === id) &&
+        (listed?.some((s) => !s.builtIn && s.id === id) || (await this.skillGone(id).catch(() => false)))
+      )
+        lost.push(id);
+    // What the conversation was told of them, with when each was last changed, so an edit counts as new. A resumed one is
+    // told of those it doesn't know as they are now, and of those it can leave. When the skills, or a chosen one alone,
+    // can't be read, nothing is known to have changed.
+    const toldBefore = resumed ? (task.skillsTold ?? []) : [];
+    const toTell = chosen.filter((s) => !toldBefore.some((t) => t.id === s.id && t.updatedAt === s.updatedAt));
+    const dropped = toldBefore.filter(({ id }) => !!listed && (!wanted.includes(id) || lost.includes(id)));
+    const skillsTold = [
+      ...toldBefore.filter((t) => !dropped.includes(t) && !toTell.some((s) => s.id === t.id)),
+      ...toTell.map(({ id, updatedAt }) => ({ id, updatedAt })),
+    ];
+    const newlyTold = JSON.stringify(skillsTold) !== JSON.stringify(task.skillsTold ?? []);
+    const toDrop = dropped.map(({ id }) => id).filter((id) => !off.some((s) => s.id === id));
     // The CLAUDE.md and AGENTS.md of a project's folder, read again for each run so an edit shows in the next one.
     // Neither CLI loads them in a Tost Work task (agentHomes.ts and "ignore"), so they come with the instructions.
     const ofFolder = project && (await untilStop(folderInstructions(workdir, log), signal));
@@ -1523,9 +1532,9 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       return;
     }
     // Only a choice the conversation gets goes on the task as the user's, once it's there (below), so the task never
-    // lists one it couldn't follow. One the run can't follow, because it's off in the project or gone, goes back to the AI's choice, so the task shows what
-    // the run does. When the skills can't be read, the choice stays for a run that can read them.
-    if (task.skill && choiceLost) channel.push({ type: "skillOff", skill: task.skill });
+    // lists one it couldn't follow. One the run can't follow, because it's off in the project or gone, comes off the task.
+    // When the skills can't be read, the choices stay for a run that can read them.
+    for (const skill of lost) channel.push({ type: "skillOff", skill });
     // Claude Code can leave a command or a subagent running in the background and end its turn, saying it will look
     // later. Nothing would wake it to look, and the task would show as finished, so here it waits for each one.
     // CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR starts each of Claude Code's commands in the task's folder. Its shell
@@ -1571,12 +1580,12 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const prompt = [
       ...movedNow,
       ...(words ? [words] : []),
-      promptOf(task, followUp),
+      // The words around a skill's chip make sense with the skill's name in its place.
+      skillsNamed(promptOf(task, followUp)),
       ...(off.length ? [skillsOffNote(off)] : []),
-      // A move's note has the whole instructions, the skill's included, and the note above says when it's switched off.
-      ...(resumed && tellSkill && !movedNow.length && (chosen || !off.some((s) => s.id === task.skillTold?.id))
-        ? [chosenSkillNote(chosen)]
-        : []),
+      // A move's note has the whole instructions, the skills' included, and the note above names those switched off.
+      ...(toDrop.length && !movedNow.length ? [droppedSkillsNote(toDrop)] : []),
+      ...(resumed && toTell.length && !movedNow.length ? [chosenSkillsNote(toTell)] : []),
       ...(tellProject && !movedNow.length ? [projectNote(ofProject)] : []),
       ...(resumed && fewerQuestions !== !!task.fewerQuestions ? [fewerQuestionsNote(fewerQuestions)] : []),
       ...(resumed && guide && !task.guideTold && !movedNow.length ? [guideNote(guide.index)] : []),
@@ -1694,9 +1703,9 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
             // A summary before the conversation goes on may have taken the words in: then the next message repeats them.
             if (words && !length.summarised) channel.push({ type: "wordsTold" });
             // Once the conversation is there to have been told.
-            if (chosen) channel.push({ type: "chosen", skill: chosen.id });
+            for (const { id } of chosen) channel.push({ type: "chosen", skill: id });
             if (fewerQuestions !== !!task.fewerQuestions) channel.push({ type: "fewerQuestions", on: fewerQuestions });
-            if (tellSkill) channel.push({ type: "skillTold", skill: skillTold });
+            if (newlyTold) channel.push({ type: "skillsTold", skills: skillsTold });
             if (guide && !task.guideTold) channel.push({ type: "guideTold" });
             if (newProject) channel.push({ type: "projectTold", hash: projectTold });
           } else if (event.type === "text.delta") {
@@ -2048,7 +2057,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
 
   /** The sections a run may suggest, named as the user's screen names them. Skills isn't one for work that followed one. */
   private sectionsFor(task: Task): SectionToSuggest[] {
-    const followed = !!task.skill || (task.skillsUsed ?? []).some((id) => !id.startsWith("@"));
+    const followed = !!task.skills?.length || (task.skillsUsed ?? []).some((id) => !id.startsWith("@"));
     return this.suggested()
       .filter((section) => section !== "skills" || !followed)
       .map((section) => ({ section, name: translate(this.language(), SUGGESTED[section].name) }));

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { skillText } from "../../../shared/skillChip";
 import { createMemoryApi } from "./memoryApi";
 
 describe("the memory API's jobs", () => {
@@ -64,10 +65,11 @@ describe("the memory API's skills", () => {
     const terms = await api.skills.create("Alpi terms", { only: [alpi.id] });
     const rates = await api.skills.create("Ferraris rates", { only: [ferraris.id] });
     await api.projects.remove(alpi.id);
-    const kept = await api.tasks.start({ projectId: ferraris.id, brief: "Terms", skill: terms.id });
-    expect([kept.skill, kept.skillRun]).toEqual([terms.id, terms.id]);
+    const kept = await api.tasks.start({ projectId: ferraris.id, brief: `Use ${skillText(terms)}` });
+    expect([kept.skills, kept.skillsChosen]).toEqual([[terms.id], [terms.id]]);
     const other = await api.projects.create({ name: "Other", folder: "/home/giulia/Other" });
-    const refused = await api.tasks.start({ projectId: other.id, brief: "Rates", skill: rates.id });
-    expect(refused.skillRun).toBeUndefined();
+    const refused = await api.tasks.start({ projectId: other.id, brief: `Use ${skillText(rates)}` });
+    expect(refused.brief).toBe("Use Ferraris rates");
+    expect(refused.skills).toBeUndefined();
   });
 });

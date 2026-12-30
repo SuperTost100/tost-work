@@ -56,6 +56,9 @@ const list = () => screen.queryByRole("listbox");
 const rows = () => screen.queryAllByRole("option").map((row) => row.textContent);
 const text = async () => (await box()).el.textContent;
 
+/** The button that turns deep research on and off, beside "+". */
+const research = () => screen.getByRole("button", { name: "Deep research" });
+
 const setup = async (project = true, settings: Partial<Settings> = {}) => {
   const api = createMemoryApi({ name: "Giulia", setupDone: true, welcomed: __APP_VERSION__, ...settings });
   if (project) await api.projects.create({ name: "Ferraris", folder: FOLDER });
@@ -127,7 +130,7 @@ describe("the list in the task box", () => {
     await press("Tab");
     expect(list()).toBeNull();
     expect(await text()).toBe("");
-    expect(screen.getByTitle("Deep research for this message")).toBeTruthy();
+    expect(research().getAttribute("aria-pressed")).toBe("true");
     await type("Update @listino");
     await waitFor(() => expect(rows()).toEqual(["listino 2027.xlsx"]));
     await press("Tab");
@@ -186,42 +189,6 @@ describe("the list in the task box", () => {
     ).toContain(`${FOLDER}/note.md`);
   });
 
-  it("gives the task a skill, as the button under the box does, and takes what was typed out of the text", async () => {
-    const { proposals, start } = await setup();
-    await type("Scrivi a Ferraris /prop");
-    expect(rows()).toEqual(["Sales proposals"]);
-    fireEvent.mouseDown(screen.getByRole("option", { name: "Sales proposals" }));
-    expect(await screen.findByRole("button", { name: "Skill for this task: Sales proposals" })).toBeTruthy();
-    expect(await text()).toBe("Scrivi a Ferraris ");
-    await press("Enter");
-    expect(start).toHaveBeenCalledWith(expect.objectContaining({ brief: "Scrivi a Ferraris", skill: proposals.id }));
-  });
-
-  it("shows a started task's skill for the next message as a chip, with the way back to Automatic", async () => {
-    const { api, proposals } = await setup();
-    await type("Scrivi a Ferraris");
-    await press("Enter");
-    const [task] = await waitFor(async () => {
-      const all = await api.tasks.list();
-      if (!all.length) throw new Error("No task yet");
-      return all;
-    });
-    fireEvent.click(await screen.findByRole("button", { name: /We do/ }));
-    await waitFor(() => expect(document.querySelector(".composer [aria-label='Ask for a follow-up']")).toBeTruthy());
-    await type("/prop");
-    await press("Enter");
-    const chip = await waitFor(() => {
-      const found = document.querySelector<HTMLElement>(".composer .skill-chip");
-      if (!found) throw new Error("No chip yet");
-      return found;
-    });
-    expect(chip.textContent).toContain("Sales proposals");
-    expect((await api.tasks.get(task?.id ?? ""))?.skill).toBe(proposals.id);
-    fireEvent.click(within(chip).getByRole("button", { name: "Back to Automatic" }));
-    await waitFor(() => expect(document.querySelector(".skill-chip")).toBeNull());
-    expect((await api.tasks.get(task?.id ?? ""))?.skill).toBeUndefined();
-  });
-
   it("opens the menus the box already has, with the focus back in the text after", async () => {
     await setup();
     await type("/project");
@@ -274,40 +241,66 @@ describe("the list in the task box", () => {
     "starts a deep research at %s from the list, and takes it back",
     async (level) => {
       const { start } = await setup(true, { level });
-      expect(screen.queryByText("Deep research")).toBeNull();
-      const pick = async () => {
+      const pick = async (on: boolean) => {
         await type("/deep");
         expect(rows()).toEqual(["Deep research…"]);
+        expect(!!list()?.querySelector(".menu-check")).toBe(on);
         await press("Enter");
+        expect(research().getAttribute("aria-pressed")).toBe(String(!on));
       };
-      await pick();
-      await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Turn off deep research" })));
-      expect(screen.queryByRole("button", { name: "Turn off deep research" })).toBeNull();
-      await pick();
+      await pick(false);
+      await pick(true);
+      await pick(false);
       await type("Electric vans");
       await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Prepare research plan" })));
       expect(start).toHaveBeenCalledWith(expect.objectContaining({ brief: "Electric vans", research: true }));
     },
   );
 
-  it("turns deep research on and off from the button beside +, and goes on in the text each time", async () => {
+  it("turns deep research on and off from one button, as often as it's clicked, with the mouse or the keys", async () => {
     const { start } = await setup(true);
-    const press = async (name: string) =>
+    const button = research();
+    // A click with the mouse counts one, and a key press none.
+    const press = async (detail: number) =>
       act(async () => {
-        const button = screen.getByRole("button", { name });
         button.focus();
-        fireEvent.click(button);
+        fireEvent.click(button, { detail });
       });
-    await press("Deep research");
-    expect(screen.getByTitle("Deep research for this message")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Deep research" })).toBeNull();
-    expect(document.activeElement).toBe((await box()).el);
-    await press("Turn off deep research");
-    expect(document.activeElement).toBe((await box()).el);
-    await press("Deep research");
+    const { el } = await box();
+    for (const on of [true, false, true, false]) {
+      await press(1);
+      expect(button.getAttribute("aria-pressed")).toBe(String(on));
+      expect(button.title).toBe(on ? "Turn off deep research" : "Deep research");
+      expect(document.querySelector(".md-placeholder")?.textContent).toBe(
+        on ? "What do you want to research?" : "Type / for skills and actions, @ to reference a file",
+      );
+      expect(document.activeElement).toBe(el);
+    }
+    for (const on of [true, false, true]) {
+      await press(0);
+      expect(button.getAttribute("aria-pressed")).toBe(String(on));
+      expect(document.activeElement).toBe(button);
+    }
+    // The same button all along, with nothing about it anywhere else in the row.
+    expect(research()).toBe(button);
+    expect(document.querySelector(".composer .atts")?.textContent).toBe("");
     await type("Electric vans");
-    await press("Prepare research plan");
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Prepare research plan" })));
     expect(start).toHaveBeenCalledWith(expect.objectContaining({ brief: "Electric vans", research: true }));
+  });
+
+  it("shows a research under way in a task as pressed, where the button can't take it back", async () => {
+    const { api } = await setup(true);
+    await act(async () => void fireEvent.click(research()));
+    await type("Electric vans");
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Prepare research plan" })));
+    await waitFor(() => expect(document.querySelector(".composer [aria-label='Ask for a follow-up']")).toBeNull());
+    await waitFor(() => expect(document.querySelector(".you")).toBeTruthy());
+    expect(research().getAttribute("aria-pressed")).toBe("true");
+    expect((research() as HTMLButtonElement).disabled).toBe(true);
+    await type("/");
+    expect(rows()).not.toContain("Deep research…");
+    expect(api.researchActs).toEqual([]);
   });
 
   it.each(["leaves it", "sends it"])(
@@ -323,7 +316,7 @@ describe("the list in the task box", () => {
       await type("Electric vans");
       await act(async () => api.pressMenu("guide"));
       await button("Ask the AI (uses the guide)");
-      expect(screen.queryByRole("button", { name: "Turn off deep research" })).toBeNull();
+      expect(research().getAttribute("aria-pressed")).toBe("false");
       if (what === "sends it") {
         // The user goes elsewhere before it has started.
         const now = api.tasks.start;
@@ -372,5 +365,121 @@ describe("the list in the task box", () => {
     expect(list()).not.toBeNull();
     expect(await text()).toBe("@note");
     expect(start).not.toHaveBeenCalled();
+  });
+});
+
+describe("the skills in a message", () => {
+  const chips = (within = ".composer") =>
+    [...document.querySelectorAll(`${within} .mention.skill`)].map((chip) => chip.textContent);
+  /** Takes the first row of the list for `query`. */
+  const pick = async (query: string, key = "Enter") => {
+    await type(`/${query}`);
+    await press(key);
+  };
+  const followUpBox = async () =>
+    waitFor(() => expect(document.querySelector(".composer [aria-label='Ask for a follow-up']")).toBeTruthy());
+
+  it("has no button for them under the box, in Home or in a project", async () => {
+    await setup();
+    expect(screen.queryByRole("button", { name: /^Skill for this task/ })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /^Projects/ }));
+    expect(screen.queryByRole("button", { name: /^Skill for this task/ })).toBeNull();
+  });
+
+  it("go where they were typed, several in one message, with Enter, Tab and a click", async () => {
+    const { api, proposals, start } = await setup();
+    const minutes = (await api.skills.list()).find((s) => s.title === "Meeting minutes");
+    await type("Scrivi ");
+    await pick("prop");
+    expect(await text()).toBe("Scrivi Sales proposals ");
+    await type("e poi ");
+    await pick("minutes", "Tab");
+    await type("a Ferraris");
+    expect(await text()).toBe("Scrivi Sales proposals e poi Meeting minutes a Ferraris");
+    expect(chips()).toEqual(["Sales proposals", "Meeting minutes"]);
+    expect(screen.getAllByRole("img", { name: /^Skill: / }).map((c) => c.getAttribute("aria-label"))).toEqual([
+      "Skill: Sales proposals",
+      "Skill: Meeting minutes",
+    ]);
+    await press("Enter");
+    const brief = `Scrivi [Sales proposals](<skill:${proposals.id}>) e poi [Meeting minutes](<skill:${minutes?.id}>) a Ferraris`;
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ brief }));
+    // The message shows them in their place, the title names them, and the panel lists both.
+    await waitFor(() => expect(chips(".you")).toEqual(["Sales proposals", "Meeting minutes"]));
+    const [task] = await api.tasks.list();
+    expect(task).toMatchObject({
+      title: "Scrivi Sales proposals e poi Meeting minutes a Ferraris",
+      skills: [proposals.id, minutes?.id],
+    });
+    expect(screen.getAllByText("Selected by you")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /^Skill.*Change$/ })).toBeNull();
+  });
+
+  it("are checked in the list once in the text, where picking one again doesn't repeat it", async () => {
+    await setup();
+    await type("/prop");
+    fireEvent.mouseDown(screen.getByRole("option", { name: "Sales proposals" }));
+    await waitFor(() => expect(chips()).toEqual(["Sales proposals"]));
+    await type("e /");
+    const checked = () => screen.getAllByRole("option").filter((row) => row.querySelector(".menu-check"));
+    expect(checked().map((row) => row.textContent)).toEqual(["Sales proposals"]);
+    expect(rows()[0]).not.toMatch(/Automatic/);
+    await type("prop");
+    await press("Enter");
+    expect(chips()).toEqual(["Sales proposals"]);
+    expect(await text()).toBe("Sales proposals e ");
+    // Undo brings back what was typed, and then takes the chip out as it came.
+    await press("z", { ctrlKey: true });
+    expect(await text()).toBe("Sales proposals e /prop");
+  });
+
+  it("add to the task's from a follow-up on, and one switched off since goes as plain text", async () => {
+    const { api, proposals } = await setup();
+    const minutes = (await api.skills.list()).find((s) => s.title === "Meeting minutes");
+    await pick("prop");
+    await type("Scrivi");
+    await press("Enter");
+    fireEvent.click(await screen.findByRole("button", { name: /We do/ }));
+    await followUpBox();
+    await pick("minutes");
+    await type("anche");
+    await press("Enter");
+    const now = async () => (await api.tasks.list())[0];
+    await waitFor(async () => expect((await now())?.skills).toEqual([proposals.id, minutes?.id]));
+    await waitFor(() => expect(chips(".you")).toEqual(["Sales proposals", "Meeting minutes"]));
+    expect(chips()).toEqual([]);
+    // Off in the project by the time the next message goes: no error, only its title, and the task drops it.
+    await followUpBox();
+    await pick("minutes");
+    await type("di nuovo");
+    const [project] = await api.projects.list();
+    await api.skills.setOn(minutes?.id ?? "", project?.id ?? "", false);
+    await press("Enter");
+    await waitFor(async () => expect((await now())?.messages.filter((m) => m.followUp)).toHaveLength(2));
+    const task = await now();
+    expect(task?.messages.findLast((m) => m.from === "user")?.text).toBe("Meeting minutes di nuovo");
+    expect(task?.skills).toEqual([proposals.id]);
+    expect(task?.skillsChosen).toEqual([proposals.id, minutes?.id]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("stay in a task saved for later, whose editor shows and takes out one saved before they were in the text", async () => {
+    const { api, proposals } = await setup(true, { level: "intermediate" });
+    const [project] = await api.projects.list();
+    const made = await api.tasks.saveForLater({ projectId: project?.id ?? null, brief: "- la proposta" });
+    // As one saved before skills were chips, whose brief doesn't name the skill it has.
+    Object.assign(made, { skills: [proposals.id] });
+    const [row] = await screen.findAllByRole("button", { name: /^la propostaFerraris$/ });
+    fireEvent.click(row as HTMLElement);
+    await waitFor(() => expect(chips()).toEqual(["Sales proposals"]));
+    // Its list stays a list, and showing the skill is no change to save.
+    expect(document.querySelector(".composer li")?.textContent).toBe("la proposta");
+    const save = () => screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement;
+    expect(save().disabled).toBe(true);
+    const { view } = await box();
+    await act(async () => view.dispatch(view.state.tr.delete(1, 2)));
+    fireEvent.click(save());
+    await waitFor(async () => expect((await api.tasks.get(made.id))?.skills).toBeUndefined());
+    expect((await api.tasks.get(made.id))?.brief).toBe("- la proposta");
   });
 });

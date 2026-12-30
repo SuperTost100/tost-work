@@ -277,7 +277,7 @@ it("gives up the plan, and the box is an ordinary one again", async () => {
   expect((await api.tasks.get(id))?.research?.phase).toBe("cancelled");
 });
 
-it("offers a research beside + in a task, not while the AI works, and not once the task has one", async () => {
+it("offers a research beside + in a task, not while the AI works, and shows it pressed while its plan waits", async () => {
   const api = createMemoryApi({ name: "Giulia", setupDone: true });
   const { id } = await api.tasks.start({ projectId: null, brief: "Say hello" });
   await api.tasks.answer(id, ["We do"]);
@@ -299,7 +299,9 @@ it("offers a research beside + in a task, not while the AI works, and not once t
   expect(followUp.mock.calls[0]).toContain(true);
   await emit(api, id, PLAN, { type: "done" });
   await screen.findByRole("article", { name: "Research plan" });
-  expect(button()).toBeNull();
+  // The plan's own Cancel gives it up, not a click here.
+  expect(button()?.getAttribute("aria-pressed")).toBe("true");
+  expect(button()?.disabled).toBe(true);
 });
 
 it("offers only the long conversation's two ways on when the research's conversation got too long", async () => {

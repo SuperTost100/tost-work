@@ -136,6 +136,21 @@ describe("a file's chip in a message", () => {
   });
 });
 
+describe("a skill's chip in a message", () => {
+  it("shows its title and copies as the title, in the user's messages only", () => {
+    const html = userMessageHtml("Usa [Offerte \\[v2\\]](<skill:offerte>) e [altro](<skill:@word>)", "/w");
+    expect(html).toContain('Usa <span data-tw-skill="offerte">Offerte [v2]</span> e ');
+    expect(html.match(/data-tw-skill/g)).toHaveLength(1);
+    expect(messagePlain(userMessageHtml("Usa [Offerte](<skill:offerte>)", "/w"))).toBe("Usa Offerte");
+    expect(messageHtml("[Offerte](<skill:offerte>)")).not.toContain("data-tw-skill");
+    expect(messageHtml('<span data-tw-skill="offerte">Offerte</span>')).toBe("<p>Offerte</p>\n");
+  });
+
+  it("leaves HTML typed in a message as text, also when it looks like a chip", () => {
+    expect(userMessageHtml('<span data-tw-skill="offerte">Offerte</span>', "/w")).not.toContain("<span data-tw-skill");
+  });
+});
+
 describe("messagePlain", () => {
   it("keeps paragraphs apart and list items on their lines, without Markdown marks", () => {
     const html = messageHtml(

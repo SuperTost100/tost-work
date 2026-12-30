@@ -29,10 +29,8 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
       return task.suggestion || task.question || task.approval || task.jobId
         ? task
         : { ...next, suggestion: event.suggestion };
-    case "skillTold": {
-      const { skillTold: _before, ...rest } = next;
-      return event.skill ? { ...rest, skillTold: event.skill } : rest;
-    }
+    case "skillsTold":
+      return { ...next, skillsTold: event.skills };
     case "projectTold":
       return { ...next, projectTold: event.hash };
     case "context":
@@ -45,15 +43,8 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
     }
     case "chosen":
       return { ...next, skillsChosen: [...new Set([...(task.skillsChosen ?? []), event.skill])] };
-    case "skillOff": {
-      // A skill the user chose while the run worked is a new choice, which stays for the next run.
-      const { skill, skillRun, ...rest } = next;
-      return {
-        ...rest,
-        ...(skill !== undefined && skill !== event.skill ? { skill } : {}),
-        ...(skillRun !== undefined && skillRun !== event.skill ? { skillRun } : {}),
-      };
-    }
+    case "skillOff":
+      return { ...next, skills: task.skills?.filter((id) => id !== event.skill) };
     case "activity": {
       const used = task.skillsUsed ?? [];
       // A skill read is kept on the task for good, so the task can say which skills it followed.
