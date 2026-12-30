@@ -371,8 +371,12 @@ test("writes up what there is after three tries that found nothing new", () => {
     { kind: "source", source: { url, title: "a", quote: "b" } },
     begun.startedAt ?? "",
   );
-  const left = (retries: number, r = research) =>
-    researchLeft({ research: { ...r, retries }, messages: [], files: [], question: null, approval: null });
+  const report = { path: "/w/Report.docx", kind: "add" as const, role: "made" as const };
+  const left = (retries: number, r = research, files: (typeof report)[] = []) =>
+    researchLeft({ research: { ...r, retries }, messages: [], files, question: null, approval: null });
   expect([0, 2, 3, 4].map((n) => left(n))).toEqual(["questions", "questions", "report", null]);
   expect(left(3, begun)).toBeNull();
+  // A report written on the last try is read back like any other, once.
+  expect([3, 4].map((n) => left(n, research, [report]))).toEqual(["review", "review"]);
+  expect(left(4, { ...research, reviewed: true }, [report])).toBeNull();
 });

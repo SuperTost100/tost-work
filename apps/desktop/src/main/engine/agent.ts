@@ -1693,9 +1693,10 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       for (const _ of commands) channel.push({ type: "command", on: false, at: Date.now() });
       commands.clear();
       await this.serial(live, () => this.settleAll(live));
+      // Before the folder is listed: it can write to the report, which would then look like a save of the user's.
+      await research?.checkAtEnd();
       const after = live.before && (await listFolder(live.workdir, live.log, live.signal));
       await this.unseen(live, after);
-      await research?.checkAtEnd();
       record(await this.ownAtEnd(live, after));
       // Last, because it can take seconds: a file the user saves meanwhile must not be recorded as the task's own.
       if (!finished && ranCommand) await this.unnamed(live, after);

@@ -2,7 +2,7 @@
 
 import { lookup } from "node:dns/promises";
 import { writeFileSync } from "node:fs";
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, delimiter, join } from "node:path";
 import { createFunnel } from "cli-funnel";
@@ -217,7 +217,10 @@ async function measure({ id: name, language, brief, ...asked }: Case, depth: Dep
     engine,
     () => {},
     undefined,
-    fileGuard(join(root, "kept"), async () => {}),
+    fileGuard(join(root, "kept"), async (path) => {
+      const trash = await mkdtemp(join(root, "trash-"));
+      await rename(path, join(trash, basename(path)));
+    }),
   );
   const desk = new ResearchDesk({ store, runner, use: readUse, online: () => true, log: console.warn });
   const on = await engine.defaults({ preset: "balanced" });

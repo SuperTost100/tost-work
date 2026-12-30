@@ -58,10 +58,10 @@ const LIST_NAME = /^(?:\d+[.)]?\s*)?(?:fonti|bibliografia|riferimenti|sources|re
 
 /** Whether a paragraph is an entry of a list the AI wrote. A numbered step that names a site isn't one. */
 function listsSource(text: string, listed: Source[]): boolean {
-  const [, open, n] = /^(\[?)(\d{1,3})[\]).].*https?:\/\//.exec(text) ?? [];
+  const [, open, n] = /^(\[?)(\d{1,3})[\]).].*https?:\/\//.exec(text.toLowerCase()) ?? [];
   if (!n) return false;
   const url = listed.find((s) => s.n === Number(n))?.url;
-  return !!open || (!!url && siteOf(url) !== "" && text.includes(siteOf(url)));
+  return !!open || (!!url && siteOf(url) !== "" && text.toLowerCase().includes(siteOf(url)));
 }
 
 /** The document without the list an earlier call wrote. The links in the text stay: they lead to the new list too. */

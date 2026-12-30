@@ -74,8 +74,12 @@ export function pageLetters(html: string): { shown: string; data: string } {
       at = end + 3;
       continue;
     }
-    const close = html.indexOf(">", open);
-    if (close < 0) break;
+    // "Less than" in the text, as in "< 400 euro", isn't a tag, and neither is one that never closes.
+    const close = /[a-z/!?]/i.test(html.charAt(open + 1)) ? html.indexOf(">", open) : open;
+    if (close < 0) {
+      shown.push(html.slice(open));
+      break;
+    }
     at = close + 1;
     const name = HIDDEN.exec(html.slice(open, open + 10))?.[1]?.toLowerCase();
     if (!name || endless.has(name)) continue;

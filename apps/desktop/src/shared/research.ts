@@ -577,17 +577,19 @@ export function researchLeft(
   const { research } = task;
   if (research?.phase !== "running" || !research.startedAt || task.question || task.approval) return null;
   const tries = research.retries ?? 0;
-  if (tries > LEFT_MAX) return null;
   const last = task.messages.findLast((m) => m.from === "user" && m.followUp);
   if (last && last.at > research.startedAt) return null;
   const reported = task.files.some((f) => f.role === "made" && f.kind !== "delete" && /\.(?:docx|pdf)$/i.test(f.path));
+  // Told while it writes, an AI hands the same report back. As a run of its own the review is what it's there to do.
+  const review = research.reviewed || research.wrapUp || research.plan?.depth === "quick" ? null : "review";
   // The last try is for the report alone, so the user gets what was found.
-  if (tries === LEFT_MAX) return goodSources(research).length && !reported ? "report" : null;
+  if (tries >= LEFT_MAX) {
+    if (!goodSources(research).length) return null;
+    return reported ? review : tries === LEFT_MAX ? "report" : null;
+  }
   if (!goodSources(research).length) return research.wrapUp || reported || !research.plan?.web ? null : "sources";
   if (!research.wrapUp && research.found.some((f) => f.status !== "done")) return "questions";
-  if (!reported) return "report";
-  // Told while it writes, an AI hands the same report back. As a run of its own the review is what it's there to do.
-  return research.reviewed || research.wrapUp || research.plan?.depth === "quick" ? null : "review";
+  return reported ? review : "report";
 }
 
 /** Lets a research on hold start again by itself, or takes that back. */

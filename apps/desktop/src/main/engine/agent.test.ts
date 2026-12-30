@@ -3984,6 +3984,40 @@ describe("a deep research", () => {
     }
   });
 
+  it("lets the next run change the report this one made, whose sources were written as it ended", async () => {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), "tw-research-")));
+    const command = "officecli set Report.docx / --find 900 --replace 950";
+    const research = applyResearch(
+      running,
+      { kind: "source", source: { url: "https://example.org/a", title: "List", quote: "Costs 900" } },
+      "2026-12-23T15:00:00.000Z",
+    );
+    try {
+      const first = setup(async () => {
+        const make = "officecli create Report.docx\nofficecli add Report.docx /body --type markdown --prop text=Costs";
+        await first.engine.gate("t1", step("Bash", { command: make }, dir));
+        const zip = new JSZip();
+        const xml = "<w:document><w:body><w:p><w:r><w:t>Costs 900 [1].</w:t></w:r></w:p></w:body></w:document>";
+        zip.file("word/document.xml", xml);
+        await writeFile(join(dir, "Report.docx"), await zip.generateAsync({ type: "nodebuffer" }));
+        await first.engine.reportFile("t1", { path: "Report.docx", kind: "add" });
+        return { text: "" };
+      });
+      await first.run(task({ workdir: dir, research }), null, dir);
+      const owned = first.seen.findLast((e) => e.type === "own");
+      const answers: unknown[] = [];
+      const review = setup(async () => {
+        answers.push(await review.engine.gate("t1", step("Bash", { command }, dir)));
+        return { text: "" };
+      });
+      const next = task({ workdir: dir, research, own: owned?.paths, ownSeen: owned?.seen });
+      await review.run(next, "Read it back", dir);
+      expect(answers).toEqual([{ decision: "allow" }]);
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
+
   it("tells the plan's limit and a lost connection apart from other failures, so it can go on later", async () => {
     const until = new Date(Date.now() + 3_600_000).toISOString();
     const limit = setup(async (_input, emit) => {

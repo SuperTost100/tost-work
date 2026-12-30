@@ -73,6 +73,9 @@ it("reads a page whose tags are left open in one go, however many there are", ()
   for (const tag of ["<", "<!--", "<script>", "<svg>", "</script", "<script></script"])
     expect(pageLetters(`<p>Prezzo</p>${tag.repeat(400_000)}`).shown.slice(0, 6), tag).toBe("prezzo");
   expect(pageLetters(`<script>${"<".repeat(400_000)}</script>390 euro`).shown).toBe("390euro");
+  expect(pageLetters("Prezzo < 400 euro<br>a persona").shown).toBe("prezzo400euroapersona");
+  expect(pageLetters("Prezzo <400 euro").shown).toBe("prezzo400euro");
+  expect(pageLetters("Sconto <gruppi 400 euro").shown).toBe("scontogruppi400euro");
   // An element drawn without an end tag of its own hides nothing after it.
   expect(pageLetters("<svg/><p>390 euro</p>").shown).toBe("390euro");
 });

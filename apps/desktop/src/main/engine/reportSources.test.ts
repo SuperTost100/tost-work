@@ -109,7 +109,7 @@ it("adds a heading when there's none, and leaves alone a report that needs no li
     await withSources(await docx(p("Uno [1].") + p("[1] Listino, https://example.org/a")), research, "it"),
   ).toBeNull();
   expect(
-    await withSources(await docx(p("Uno [1].") + p("1. Listino, https://example.org/a")), research, "it"),
+    await withSources(await docx(p("Uno [1].") + p("1. Listino, https://EXAMPLE.org/a")), research, "it"),
   ).toBeNull();
 });
 
