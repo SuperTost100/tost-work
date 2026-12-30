@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { mkdir, mkdtemp, readFile, realpath, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ApprovalRequest } from "cli-funnel";
@@ -85,17 +85,18 @@ async function setup(provider: "codex" | "claude") {
       };
     },
   } as unknown as AgentFunnel;
-  const engine = new AgentEngine(funnel, () => "en", { codexHook: async () => {}, claudeFolder: async () => {} });
+  const guard = fileGuard(keptDir, (path) => rm(path));
+  const pdf = { text: "" };
+  const engine = new AgentEngine(funnel, () => "en", {
+    codexHook: async () => {},
+    claudeFolder: async () => {},
+    copies: guard,
+    documents: { skills: "", env: {}, makePdf: (_source, target) => writeFile(target, pdf.text, { flag: "wx" }) },
+  });
   holder.engine = engine;
   engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
   const store = new Store(":memory:");
-  const runner = new TaskRunner(
-    store,
-    engine,
-    () => {},
-    undefined,
-    fileGuard(keptDir, (path) => rm(path)),
-  );
+  const runner = new TaskRunner(store, engine, () => {}, undefined, guard);
   const { id } = runner.create({ projectId: "p1", brief: "Prepara il preventivo", workdir: work, provider });
   const get = () => store.getTask(id) as Task;
 
@@ -137,7 +138,7 @@ async function setup(provider: "codex" | "claude") {
     if (left && left.id !== seen) cards.push(left.paths);
     return cards;
   };
-  return { id, work, note, quote, get, go, store, runner };
+  return { id, work, keptDir, note, quote, pdf, get, go, store, runner };
 }
 
 const listed = (t: Task, path: string) => t.files.find((f) => f.path === path);
@@ -538,6 +539,50 @@ for (const provider of ["codex", "claude"] as const) {
     });
   });
 }
+
+describe("a PDF made again once the request is finished", () => {
+  it("takes the old one's place, with a copy kept, until the user changes it", async () => {
+    const { id, work, keptDir, pdf, get, go } = await setup("claude");
+    const path = join(work, "note.pdf");
+    await rm(join(work, "note.txt"));
+    await writeFile(join(work, "note.docx"), "x");
+    const make = (text: string, followUp: string | null, before: Steps = async () => {}) =>
+      go(
+        async (run) => {
+          await before(run);
+          pdf.text = text;
+          await run.engine.makePdf(id, "note.docx");
+        },
+        [],
+        followUp,
+      );
+    const pdfs = async () => (await readdir(work)).filter((n) => n.endsWith(".pdf")).sort();
+    const versions = async () =>
+      Promise.all((get().kept ?? []).map(async (k) => [k.path, await readFile(k.copy, "utf8")]));
+
+    await make("first", null);
+    expect(get().status).toBe("done");
+    expect(await make("second", "Cambia la data")).toEqual([]);
+    expect(await pdfs()).toEqual(["note.pdf"]);
+    expect(await readFile(path, "utf8")).toBe("second");
+    expect(await versions()).toEqual([[path, "first"]]);
+    expect(get().files.filter((f) => f.path === path)).toHaveLength(1);
+
+    // A command that names the PDF keeps a copy of its own, which isn't needed twice.
+    await make("third", "E il luogo", ({ ask }) => ask({ command: "python3 -c \"print(open('note.pdf').read())\"" }));
+    expect(await versions()).toEqual([
+      [path, "first"],
+      [path, "second"],
+    ]);
+    expect(await readdir(join(keptDir, id))).toHaveLength(2);
+
+    await writeFile(path, "third, with the user's notes");
+    await make("fourth", "Ancora");
+    expect(await pdfs()).toEqual(["note (2).pdf", "note.pdf"]);
+    expect(await readFile(path, "utf8")).toBe("third, with the user's notes");
+    expect(await readdir(join(keptDir, id))).toHaveLength(2);
+  });
+});
 
 describe("sameStamp", () => {
   it("tells a file apart by its size alone, and by its time alone", () => {

@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { createContext, runInContext } from "node:vm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { NO_SCRIPTS, officeKind, pageSize, printable, TAKE_EDGES, takeEdges } from "./pdf-page";
+import { LEFTOVER, NO_SCRIPTS, officeKind, pageSize, printable, TAKE_EDGES, takeEdges } from "./pdf-page";
 
 // Excerpts of the HTML OfficeCLI 1.0.158 writes for each kind of file.
 const DOCX = `<html><head><style>.page{}</style></head><body><div class="page-wrapper"><div class="page" data-page="1" style="width:595.3pt;min-height:841.9pt;padding:72pt 90pt 72pt 90pt;"></div></div><script>scale()</script></body></html>`;
@@ -54,6 +54,35 @@ describe("PDF pages", () => {
   it("blocks scripts in a page without a head too, after its doctype", () => {
     expect(printable("<p>Ciao</p><script>x()</script>", "docx", "").startsWith(NO_SCRIPTS)).toBe(true);
     expect(printable("<!doctype html><p>Ciao</p>", "docx", "").startsWith(`<!doctype html>${NO_SCRIPTS}`)).toBe(true);
+  });
+});
+
+describe("the pages OfficeCLI leaves with nothing on them", () => {
+  // As OfficeCLI 1.0.158 writes them around page breaks and paragraphs that start a page of their own.
+  const mark = '<a id="w-p-1"></a><span class="wb" style="display:none"></span>';
+  const rest = '<p style="margin-bottom:10pt"><span style="font-size:11pt"></span></p>';
+  const own = '<p data-path="/body/p[3]" style="margin-bottom:10pt"><span style="font-size:11pt"></span></p>';
+  const title = '<h1 data-path="/body/p[4]" style="page-break-before:always"><span>Titolo</span></h1>';
+  const left = (...pages: string[]) => {
+    document.body.innerHTML = pages
+      .map(
+        (p) =>
+          `<div class="page-wrapper"><div class="page"><div class="doc-header"><p>Rossi</p></div><div class="page-body">${p}</div></div></div>`,
+      )
+      .join("\n");
+    const gone = [...document.querySelectorAll(LEFTOVER)];
+    return [...document.querySelectorAll(".page-wrapper")].flatMap((page, i) => (gone.includes(page) ? [i + 1] : []));
+  };
+
+  it("drops one before the file's first paragraph, and one after a page break", () => {
+    expect(left(mark, title, rest + mark, title)).toEqual([1, 3]);
+  });
+
+  it("keeps one the user left empty, one with anything on it, and the last", () => {
+    const words = "<p><span></span><span>Il resto del paragrafo</span></p>";
+    const image = '<p><span></span><img src="a.png"></p>';
+    expect(left(rest + mark + own, words, image, `${rest}<div><table></table></div>`, title, rest + mark)).toEqual([]);
+    expect(left(mark)).toEqual([]);
   });
 });
 

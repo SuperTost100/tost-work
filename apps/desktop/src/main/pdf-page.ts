@@ -28,6 +28,13 @@ export function pageSize(html: string, kind: OfficeKind): { width: number; heigh
 }
 
 /**
+ * A page OfficeCLI leaves with nothing on it before a paragraph that starts a page of its own, which already starts
+ * the next one: before the file's first paragraph, or after a page break. Word shows no such page. One the user left
+ * empty has a paragraph of its own (`data-path`), and stays.
+ */
+export const LEFTOVER = `.page-wrapper:has(+ .page-wrapper):not(:has(.page > :not(.doc-header, .doc-footer, .page-body))):not(:has(.page-body > :not(a, .wb, .we, p:not([data-path])))):not(:has(.page-body > p > :not(span:empty)))`;
+
+/**
  * Print rules for OfficeCLI's HTML: one Word page or slide per sheet of paper, without the viewer around it.
  * OfficeCLI splits a long Word text into pages with a script, which can't run here, so the printer splits it: the
  * page's own margins go on every sheet, and a heading stays with what follows it. The empty link targets between
@@ -41,6 +48,8 @@ export function printCss(kind: OfficeKind): string {
 .page-wrapper { margin: 0 !important; width: auto !important; height: auto !important; }
 .page { box-shadow: none !important; border-radius: 0 !important; margin: 0 !important; transform: none !important; box-decoration-break: clone; break-after: page; }
 .page-wrapper:last-child .page { break-after: auto; }
+.page-body [style*="page-break-before"]:not(td *) { break-before: auto !important; }
+${LEFTOVER} { display: none; }
 .page-body > a:empty { position: absolute; }
 h1, h2, h3, h4, h5, h6 { break-after: avoid; break-inside: avoid; }
 tr, .page-body > p:has(> a[id^="tw_src_"]) { break-inside: avoid !important; }

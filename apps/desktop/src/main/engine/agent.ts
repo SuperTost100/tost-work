@@ -1450,7 +1450,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       workdir,
       task,
       made,
-      pdfs: new Map(Object.entries(task.pdfs ?? {}).filter(([, pdf]) => own.has(pdf.path))),
+      pdfs: new Map(Object.entries(task.pdfs ?? {})),
       replacing,
       own,
       before,
@@ -2075,9 +2075,9 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
 
   /**
    * Makes a PDF next to an Office file in the task's folder, and adds it to the task. It takes the place of the one the
-   * task made of the same file before, so a correction leaves no old copy behind. Only one Tost Work saw the task make,
+   * task made of the same file before, so a correction leaves no old one behind. Only one Tost Work saw the task make,
    * and that still looks as the task left it: a PDF of the user's, or of another Office file, stays, and the new one
-   * gets a free name.
+   * gets a free name. One from work that's finished is the user's by then, so a copy is kept as its earlier version.
    */
   async makePdf(taskId: string, path: string): Promise<string> {
     const live = this.mustLive(taskId);
@@ -2095,6 +2095,12 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const { path: wanted, stamp } = live.pdfs.get(source) ?? { path: join(folder, name), stamp: null };
     const free = await freeName(folder, name);
     await this.documents.makePdf(source, free);
+    // Without a copy, as when it's gone or in a research, which leaves the user's files alone, it isn't replaced.
+    const theirs = !!stamp && !live.made.has(wanted);
+    const copy =
+      theirs && !live.research?.refusesChange()
+        ? await this.copies?.keep(live.task, wanted, "overwrite").catch(() => undefined)
+        : undefined;
     // One the user saved since stays, and one open in another program can't be replaced on Windows: the new one
     // then keeps its free name.
     const now = stamp ? await stampOf(wanted) : null;
@@ -2104,6 +2110,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       !!stamp &&
       !!now &&
       sameStamp(stamp, now) &&
+      (!theirs || !!copy) &&
       !live.signal.aborted &&
       (await rename(free, wanted).then(
         () => true,
@@ -2115,8 +2122,15 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     live.pdfs.set(source, pdf);
     live.channel.push({ type: "pdf", source, pdf });
     live.made.add(target);
-    live.own.add(target);
-    live.channel.push({ type: "file", change: { path: target, kind: replaced ? "update" : "add", role: "made" } });
+    if (!replaced) live.own.add(target);
+    // One copy is enough: the new one, or the one a command that named the PDF left.
+    const spare = replaced && copy ? live.provisional.get(target)?.copy : copy;
+    if (spare) await this.drop(live, spare);
+    if (replaced && copy) {
+      live.provisional.delete(target);
+      live.channel.push({ type: "kept", copy, kind: "update" });
+    } else
+      live.channel.push({ type: "file", change: { path: target, kind: replaced ? "update" : "add", role: "made" } });
     return `Made ${target}${replaced ? ", in place of the one you had made" : ""}. Tell the user where it is.`;
   }
 
