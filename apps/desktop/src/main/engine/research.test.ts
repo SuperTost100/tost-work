@@ -6,6 +6,7 @@ import type { ApprovalRequest, FunnelEvent } from "cli-funnel";
 import JSZip from "jszip";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import {
+  applyResearch,
   newResearch,
   type PassageCheck,
   planFrom,
@@ -14,7 +15,7 @@ import {
   startedResearch,
 } from "../../shared/research";
 import { privateAddress, ResearchRun, usesNetwork, wordText, writesInCode } from "./research";
-import { researchPart } from "./researchText";
+import { leftNote, researchPart } from "./researchText";
 
 let root = "";
 let folder = "";
@@ -36,6 +37,9 @@ function start(research: Research = running) {
   const pushed: ResearchChange[] = [];
   return { run: new ResearchRun(research, folder, (c) => pushed.push(c)), pushed };
 }
+/** The research as the changes a run asked for leave it. */
+const after = (pushed: ResearchChange[]) =>
+  pushed.reduce((r, c) => applyResearch(r, c, "2026-12-23T14:05:00.000Z"), running);
 const ask = (tool: string, input: unknown, id = "1") => ({ id, tool, input }) as unknown as ApprovalRequest;
 const see = (event: unknown) => event as FunnelEvent;
 const source = (url: string) => ({
@@ -118,7 +122,7 @@ it("tells the AI when it cites a page Tost Work never saw it open", async () => 
 it("says how many sources are left while a question of the plan has none", async () => {
   const { run } = start();
   expect(await run.call(source("https://example.org/1"))).toContain(
-    "24 of 25 sources left, and none yet for question 2: keep enough for it.",
+    "18 of 19 sources left, and none yet for question 2: keep enough for it.",
   );
   // One that serves no question leaves both without, and a question closed with nothing found needs none.
   const { run: other } = start();
@@ -396,12 +400,43 @@ it("has a whole report read back once, before it counts as done", async () => {
   expect(await first.checkReport(path)).toBeNull();
 });
 
+it("keeps some of the depth's sources for the review of the report", async () => {
+  const { run, pushed } = start();
+  for (let i = 1; i <= 19; i++) expect(await run.call(source(`https://example.org/${i}`))).toContain(`Source ${i}.`);
+  expect(await run.call(source("https://example.org/20"))).toContain("all the 19 sources there's room for now");
+  // A page that's a source already can still give another passage.
+  expect(await run.call(source("https://example.org/1"))).toContain("Source 1.");
+  const now = after(pushed);
+  expect(leftNote("review", now)).toContain("There's room for 6 more sources");
+  const { run: review } = start({ ...now, reviewed: true });
+  for (let i = 20; i <= 25; i++)
+    expect(await review.call(source(`https://example.org/${i}`))).toContain(`Source ${i}.`);
+  expect(await review.call(source("https://example.org/26"))).toContain("all the 25 sources");
+});
+
+it("keeps a page's title and words as the page shows them", async () => {
+  const { run, pushed } = start();
+  await run.call({
+    tool: "source",
+    source: {
+      url: "https://example.org/1",
+      title: "Bed &amp; Breakfast",
+      quote: "It costs **€1,900** &lt; last year&#39;s, &amp;lt;",
+    },
+  });
+  expect(after(pushed).sources[0]).toMatchObject({
+    title: "Bed & Breakfast",
+    quote: "It costs €1,900 < last year's, &lt;",
+  });
+});
+
 it("gives each phase the part of the method that fits it", () => {
   const part = (research: Research) => researchPart(research, "it") ?? "";
   expect(part(newResearch())).toContain("Avvia ricerca");
   expect(part({ ...newResearch(), plan })).toContain("1. Prices");
   expect(part(running)).toContain("four to six searches");
-  expect(part(running)).toContain("25");
+  // Up to 25, of which the review of the report keeps 6.
+  expect(part(running)).toContain("at most 19 sources");
   expect(part({ ...running, wrapUp: true })).not.toContain("four to six searches");
   expect(researchPart({ ...running, phase: "cancelled" }, "it")).toBeNull();
   // A conversation that has the method hears only where the research stands.

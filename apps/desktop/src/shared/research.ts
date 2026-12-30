@@ -262,6 +262,14 @@ export function plainText(value: unknown, max: number): string {
     .trimEnd()}…`;
 }
 
+const ENTITY: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'", nbsp: " " };
+
+/** A page's words as the page shows them. An AI sometimes copies them as they're written in its code or in Markdown. */
+export const asShown = (text: string): string =>
+  text
+    .replace(/&(amp|lt|gt|quot|#39|apos|nbsp);/g, (_, name: string) => ENTITY[name] ?? "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1");
+
 /** A web page's address as a source may have it, or null: http or https, without a name and password in it. */
 export function webAddress(value: unknown): string | null {
   if (typeof value !== "string" || value.length > URL_MAX) return null;
@@ -356,9 +364,17 @@ export function sourceFor(research: Research, of: { url?: string; path?: string 
 /** How many questions of the plan have an answer. */
 export const answeredCount = (research: Research): number => research.found.filter((f) => f.status === "done").length;
 
+/** How many of a depth's sources wait for the review of the report, whose new figures need theirs too. */
+const FOR_REVIEW: Record<Depth, number> = { quick: 0, normal: 6, thorough: 10 };
+
+/** The most sources a research may have by now. */
+export function mostSources({ plan, phase, reviewed, wrapUp }: Research): number {
+  const depth = plan?.depth ?? "normal";
+  return MAX_SOURCES[depth] - (reviewed || wrapUp || phase === "ended" ? 0 : FOR_REVIEW[depth]);
+}
+
 /** Whether another source fits the depth the user chose. */
-export const roomForSource = (research: Research): boolean =>
-  goodSources(research).length < MAX_SOURCES[research.plan?.depth ?? "normal"];
+export const roomForSource = (research: Research): boolean => goodSources(research).length < mostSources(research);
 
 /** The research once it found something new: the tries that found nothing count from there. */
 function triedAfresh(research: Research): Research {
@@ -411,7 +427,7 @@ export function applyResearch(research: Research, change: ResearchChange, at: st
       const question = given.question && research.found[given.question - 1] ? given.question : undefined;
       const says = plainText(given.says, PASSAGE_MAX);
       const passage: Passage = {
-        quote: plainText(given.quote, PASSAGE_MAX),
+        quote: plainText(asShown(given.quote), PASSAGE_MAX),
         ...(says ? { says } : {}),
         ...(question ? { question } : {}),
         ...(given.check ? { check: given.check } : {}),
@@ -420,7 +436,7 @@ export function applyResearch(research: Research, change: ResearchChange, at: st
       const source: Source = {
         n: before?.n ?? nextNumber(research),
         ...(url ? { url: before?.url ?? url } : { path: given.path }),
-        title: plainText(given.title, TITLE_MAX) || before?.title || (url ? siteOf(url) : (given.path ?? "")),
+        title: plainText(asShown(given.title), TITLE_MAX) || before?.title || (url ? siteOf(url) : (given.path ?? "")),
         ...first,
         ...(more.length ? { more } : {}),
         at: before?.at ?? at,
@@ -440,7 +456,7 @@ export function applyResearch(research: Research, change: ResearchChange, at: st
       const source: Source = {
         n: before?.n ?? nextNumber(research),
         url: before?.url ?? url,
-        title: plainText(change.title, TITLE_MAX) || before?.title || siteOf(url),
+        title: plainText(asShown(change.title), TITLE_MAX) || before?.title || siteOf(url),
         quote: "",
         at: before?.at ?? at,
         discarded: plainText(change.said, PASSAGE_MAX),
@@ -501,7 +517,7 @@ export function lacking(
   const { sources, searches, pages } = LEAST[plan.depth];
   // Many questions share the depth's sources, so each can be asked for its part at most.
   const least = {
-    sources: Math.max(1, Math.min(sources, Math.floor(MAX_SOURCES[plan.depth] / plan.questions.length))),
+    sources: Math.max(1, Math.min(sources, Math.floor(mostSources(research) / plan.questions.length))),
     searches,
     pages,
   };

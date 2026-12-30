@@ -4,9 +4,10 @@ import type { ApprovalRequest, FunnelEvent } from "cli-funnel";
 import JSZip from "jszip";
 import {
   applyResearch,
+  asShown,
   goodSources,
   lacking,
-  MAX_SOURCES,
+  mostSources,
   pageKey,
   type Research,
   type ResearchChange,
@@ -391,8 +392,8 @@ export class ResearchRun {
     if (before?.discarded !== undefined)
       return `You discarded that page (number ${before.n}), so it can't be a source. Use another.`;
     if (!before && !roomForSource(this.research))
-      return `The research has all the ${MAX_SOURCES[this.research.plan?.depth ?? "normal"]} sources its depth allows. Write the report from them.`;
-    const check = of.url && this.pages ? await this.pages.look(of.url, given.quote) : undefined;
+      return `The research has all the ${mostSources(this.research)} sources there's room for${this.research.phase === "running" ? " now. Write the report from them" : ""}.`;
+    const check = of.url && this.pages ? await this.pages.look(of.url, asShown(given.quote)) : undefined;
     this.change({ kind: "source", source: { ...rest, ...of, ...(check ? { check } : {}) } });
     const source = sourceFor(this.research, of);
     // The page was discarded, or the last place taken, while it was being read.

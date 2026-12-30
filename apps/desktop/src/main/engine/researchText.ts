@@ -7,7 +7,7 @@ import {
   goodSources,
   LEAST,
   type lacking,
-  MAX_SOURCES,
+  mostSources,
   passagesOf,
   type Research,
   type ResearchLeft,
@@ -145,7 +145,7 @@ export function researchPart(
   if (known) return state;
   const method = fill(PART.Searching, {
     start,
-    sources: String(MAX_SOURCES[plan.depth]),
+    sources: String(mostSources(research)),
     searches: SEARCHES[plan.depth],
     least: leastText(LEAST[plan.depth]),
     web: plan.web ? "yes" : "no, it's switched off for this research, and searches are refused",
@@ -178,7 +178,7 @@ export const leftNote = (left: ResearchLeft, research: Research): string => {
     sources: `${LEFT_NOTE} It has no source yet. Search again with broader words, other languages and neighbouring subjects, open the pages and call add_source. If a page won't open, use another: official sites, trade press and price lists often say the same thing. Then write the report.`,
     questions: `${LEFT_NOTE} These questions of the plan have no answer yet: ${open}. Take them one at a time, starting now with the first: search, open the pages the searches list, keep what they say with add_source and close it with update_question before you take the next. Then write the report. Don't end your turn before the report is there.`,
     report: `${LEFT_NOTE} The report isn't there: write it from the sources you have, say in it which questions stayed open, then call report_file.`,
-    review: `${LEFT_NOTE} ${PART["Reading the report back"]}`,
+    review: `${LEFT_NOTE} ${fill(PART["Reading the report back"], { room: String(Math.max(0, mostSources({ ...research, reviewed: true }) - goodSources(research).length)) })}`,
   }[left];
 };
 
@@ -235,7 +235,7 @@ export function sourcesLeft(research: Research): string {
     ...research.found.flatMap((f, i) => (f.sources.length ? [i + 1] : [])),
   ]);
   const without = research.found.flatMap((f, i) => (f.status === "done" || served.has(i + 1) ? [] : [i + 1]));
-  const most = MAX_SOURCES[research.plan?.depth ?? "normal"];
+  const most = mostSources(research);
   const left = most - good.length;
   if (!without.length || left <= 0) return "";
   return ` ${left} of ${most} sources left, and none yet for ${without.length === 1 ? "question" : "questions"} ${without.join(", ")}: keep enough for ${without.length === 1 ? "it" : "them"}.`;
