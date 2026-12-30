@@ -1,5 +1,6 @@
 /**
- * What the task box's text has beside bold, italic and lists: a file's chip, and the list that "/" and "@" open (#228).
+ * What the task box's text has beside bold, italic and lists: the chips of files and skills, and the list that "/" and
+ * "@" open (#228).
  */
 import { remarkStringifyOptionsCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
@@ -9,17 +10,19 @@ import { type EditorState, Plugin, PluginKey, TextSelection } from "@milkdown/ki
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { $nodeSchema, $prose, $remark } from "@milkdown/kit/utils";
 import { canMention, mentionAt, mentionName, mentionText } from "../../../shared/mention";
+import { isSkillId, type SkillChip, skillAt, skillText } from "../../../shared/skillChip";
 import type { BoxItem, BoxKind, BoxSource } from "../lib/boxList";
 
 /** The parts of a Markdown tree a chip is read from and written to. */
 interface MdNode {
   type: string;
   path?: string;
+  skill?: SkillChip;
   children?: MdNode[];
   position?: { start: { offset?: number }; end: { offset?: number } };
 }
 
-/** The link a chip is in the message (shared/mention.ts), read as a chip. Any other link stays what it is. */
+/** The link a chip is in the message (shared/mention.ts and skillChip.ts), read as a chip. Any other stays what it is. */
 const readMentions = $remark("readMentions", () => () => (tree: unknown, file: { value?: unknown }) => {
   const text = String(file.value ?? "");
   const walk = (node: MdNode) => {
@@ -27,8 +30,11 @@ const readMentions = $remark("readMentions", () => () => (tree: unknown, file: {
       const { start, end } = child.position ?? {};
       if (child.type === "link" && start?.offset !== undefined && end?.offset !== undefined) {
         const source = text.slice(start.offset, end.offset);
-        const found = mentionAt(source);
-        if (found?.raw.length === source.length) return { type: "fileMention", path: found.path };
+        const file = mentionAt(source);
+        if (file?.raw.length === source.length) return { type: "fileMention", path: file.path };
+        const skill = skillAt(source);
+        if (skill?.raw.length === source.length)
+          return { type: "skillMention", skill: { id: skill.id, title: skill.title } };
       }
       walk(child);
       return child;
@@ -45,6 +51,8 @@ const mentionSchema = $nodeSchema("file_mention", () => ({
   group: "inline",
   inline: true,
   atom: true,
+  // One press of an arrow key goes past it, instead of selecting it first.
+  selectable: false,
   attrs: { path: { default: "", validate: "string" } },
   leafText: (node) => mentionName(String(node.attrs.path)),
   // From a copy of the box or of a sent message. The name shown always comes from the path.
@@ -71,6 +79,37 @@ const mentionSchema = $nodeSchema("file_mention", () => ({
   },
 }));
 
+/** A skill the user picked with "/": its title, as one piece like a file's chip. It holds the skill's folder name. */
+export const skillSchema = $nodeSchema("skill_mention", () => ({
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: false,
+  attrs: { id: { default: "", validate: "string" }, title: { default: "", validate: "string" } },
+  leafText: (node) => String(node.attrs.title),
+  // From a copy of the box or of a sent message. The main process checks the skill when the message goes.
+  parseDOM: [
+    {
+      tag: "span[data-tw-skill]",
+      getAttrs: (dom) => {
+        const id = dom.getAttribute("data-tw-skill") ?? "";
+        return isSkillId(id) ? { id, title: dom.textContent?.trim() || id } : false;
+      },
+    },
+  ],
+  toDOM: (node) => ["span", { class: "mention skill", "data-tw-skill": String(node.attrs.id) }, node.attrs.title],
+  parseMarkdown: {
+    match: (node) => node.type === "skillMention",
+    runner: (state, node, type) => void state.addNode(type, { ...(node.skill as SkillChip) }),
+  },
+  toMarkdown: {
+    match: (node) => node.type.name === "skill_mention",
+    runner: (state, node) => void state.addNode("skillMention", undefined, undefined, { skill: node.attrs }),
+  },
+}));
+
+const CHIPS = new Set(["file_mention", "skill_mention"]);
+
 /**
  * Keeps bold and italic off the chips: "**" right after a link and before a letter wouldn't read back as the end of the
  * bold.
@@ -82,23 +121,35 @@ const plainMentions = $prose(
         if (!trs.some((tr) => tr.docChanged)) return null;
         const tr = state.tr;
         state.doc.descendants((node, pos) => {
-          if (node.type.name === "file_mention" && node.marks.length) tr.removeMark(pos, pos + node.nodeSize);
+          if (CHIPS.has(node.type.name) && node.marks.length) tr.removeMark(pos, pos + node.nodeSize);
         });
         return tr.docChanged ? tr : null;
       },
     }),
 );
 
-export const mentionPlugins = [readMentions, mentionSchema, plainMentions].flat();
+export const mentionPlugins = [readMentions, mentionSchema, skillSchema, plainMentions].flat();
 
-/** Writes a chip as its link. Text just before it can't become part of it: a "!" there would make it an image. */
-export function writeMentions(ctx: Ctx): void {
-  const fileMention = Object.assign((node: { path?: unknown }) => mentionText(String(node.path ?? "")), {
-    peek: () => "[",
-  });
+/**
+ * Writes a chip as its link. Text just before it can't become part of it: a "!" there would make it an image.
+ * `skillLabel` is what a screen reader hears for a skill's chip.
+ */
+export function writeMentions(ctx: Ctx, skillLabel: (title: string) => string): void {
+  const peek = () => "[";
+  const fileMention = Object.assign((node: MdNode) => mentionText(node.path ?? ""), { peek });
+  const skillMention = Object.assign((node: MdNode) => (node.skill ? skillText(node.skill) : ""), { peek });
   ctx.update(remarkStringifyOptionsCtx, (o) => ({
     ...o,
-    handlers: { ...o.handlers, fileMention } as typeof o.handlers,
+    handlers: { ...o.handlers, fileMention, skillMention } as typeof o.handlers,
+  }));
+  ctx.update(skillSchema.key, (schema) => (c) => ({
+    ...schema(c),
+    // The role is what lets the label stand for the text.
+    toDOM: ({ attrs: { id, title } }) => [
+      "span",
+      { class: "mention skill", "data-tw-skill": id, role: "img", "aria-label": skillLabel(title) },
+      title,
+    ],
   }));
 }
 
@@ -149,9 +200,20 @@ export function lightItem(view: EditorView, id: string): void {
   if (open && open.active !== id) view.dispatch(view.state.tr.setMeta(listKey, { ...open, active: id }));
 }
 
+/** The chip an item puts in the text, if it does. */
+function chipOf({ doc, schema }: EditorState, { path, skill }: BoxItem): ProseNode | null | undefined {
+  if (path !== undefined) return schema.nodes.file_mention?.create({ path });
+  if (!skill) return null;
+  let there = false;
+  doc.descendants((node) => {
+    if (node.type.name === "skill_mention" && node.attrs.id === skill.id) there = true;
+  });
+  return there ? null : schema.nodes.skill_mention?.create({ ...skill });
+}
+
 /**
- * Takes an item: the sign and what was typed after it leave the text, and the item does its job. A file goes in their
- * place, with a space after it. Undo brings back what was typed.
+ * Takes an item: the sign and what was typed after it leave the text, and the item does its job. A file or a skill goes
+ * in their place, with a space after it, except a skill that's in the text already. Undo brings back what was typed.
  */
 export function chooseItem(view: EditorView, item: BoxItem): void {
   const open = listKey.getState(view.state);
@@ -159,7 +221,7 @@ export function chooseItem(view: EditorView, item: BoxItem): void {
   const { state } = view;
   const { head } = state.selection;
   const tr = closeHistory(state.tr).setMeta(listKey, null);
-  const chip = item.path === undefined ? null : state.schema.nodes.file_mention?.create({ path: item.path });
+  const chip = chipOf(state, item);
   if (chip) {
     const after = state.doc.resolve(head).nodeAfter;
     const spaced = after?.isText && /^\s/.test(after.text ?? "");

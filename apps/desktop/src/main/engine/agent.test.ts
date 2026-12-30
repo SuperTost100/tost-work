@@ -1330,9 +1330,9 @@ describe("AgentEngine with the document tools", () => {
       updatedAt: "",
       ...place,
     });
-    const listed = [skill("proposals"), skill("minutes", { off: ["p1"] })];
+    const listed = [skill("prices"), skill("proposals"), skill("minutes", { off: ["p1"] })];
     const project = { id: "p1", name: "Alpi", description: "", folder: work, instructions: "", createdAt: "" };
-    const runOn = async (provider: "codex" | "claude", chosen: string) => {
+    const runOn = async (provider: "codex" | "claude", chosen: string[]) => {
       const { funnel, inputs } = fakeFunnel(async (_input, emit) => {
         emit({ type: "session", sessionId: "s1" } as FunnelEvent);
         return { text: "" };
@@ -1342,26 +1342,49 @@ describe("AgentEngine with the document tools", () => {
       const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
       const events: EngineEvent[] = [];
       for await (const e of engine.run({
-        task: { ...task({ workdir: work, provider, model }), skill: chosen },
+        task: { ...task({ workdir: work, provider, model }), skills: chosen },
         project,
         workdir: work,
         followUp: null,
         signal: new AbortController().signal,
       }))
         events.push(e);
-      return { system: inputs[0]?.system ?? "", chosen: events.filter((e) => e.type === "chosen") };
+      return {
+        system: inputs[0]?.system ?? "",
+        prompt: inputs[0]?.prompt ?? "",
+        skillEvents: events.filter((e) => e.type === "chosen" || e.type === "skillOff"),
+      };
     };
     for (const provider of ["codex", "claude"] as const) {
-      const on = await runOn(provider, "proposals");
+      const on = await runOn(provider, ["proposals"]);
       expect(on.system).toContain(
         'For this task the user chose the skill "Title of proposals". Read /Docs/Skills/proposals/SKILL.md before you go on',
       );
       // The run says it got the choice, so the task can list it as the user's.
-      expect(on.chosen).toEqual([{ type: "chosen", skill: "proposals" }]);
+      expect(on.skillEvents).toEqual([{ type: "chosen", skill: "proposals" }]);
+      // Several come in the order they were chosen, not the list's.
+      const two = await runOn(provider, ["proposals", "prices"]);
+      expect(two.system).toContain(
+        'For this task the user chose these skills: "Title of proposals", "Title of prices". Follow each of them',
+      );
+      expect(two.system).toContain(
+        'The skill "Title of proposals": Read /Docs/Skills/proposals/SKILL.md before you go on.\n\nThe skill "Title of prices":',
+      );
+      expect(two.skillEvents).toEqual([
+        { type: "chosen", skill: "proposals" },
+        { type: "chosen", skill: "prices" },
+      ]);
       // A skill switched off in the project since it was chosen leaves the choice to the AI, and isn't the user's.
-      const off = await runOn(provider, "minutes");
+      const off = await runOn(provider, ["minutes"]);
       expect(off.system).not.toContain("the user chose the skill");
-      expect(off.chosen).toEqual([]);
+      expect(off.skillEvents).toEqual([{ type: "skillOff", skill: "minutes" }]);
+      // Beside one that's on, only the other goes.
+      const mixed = await runOn(provider, ["minutes", "proposals"]);
+      expect(mixed.system).toContain('the user chose the skill "Title of proposals"');
+      expect(mixed.skillEvents).toEqual([
+        { type: "skillOff", skill: "minutes" },
+        { type: "chosen", skill: "proposals" },
+      ]);
     }
   });
 
@@ -1413,10 +1436,10 @@ describe("AgentEngine with the document tools", () => {
     };
     // The task followed "proposals", which the user chose, and read "minutes", "brand" and the PDF guide by itself.
     const history = {
-      skill: "proposals",
+      skills: ["proposals"],
       skillsChosen: ["proposals"],
       skillsUsed: ["proposals", "minutes", "brand", "@pdf"],
-      skillTold: { id: "proposals", updatedAt: "" },
+      skillsTold: [{ id: "proposals", updatedAt: "" }],
     };
     const switchedOff = [skill("proposals", { off: ["p1"] }), skill("minutes", { off: ["p1"] }), skill("brand")];
     for (const provider of ["codex", "claude"] as const) {
@@ -1693,7 +1716,7 @@ describe("AgentEngine with the document tools", () => {
   });
 
   it.each(["codex", "claude"] as const)(
-    "tells %s in a follow-up of the skill the user chose since, once, and when it's edited or given back",
+    "tells %s in a follow-up of each skill the user chose since, once, and when one is edited or no longer chosen",
     async (provider) => {
       const work = await mkdtemp(join(tmpdir(), "tw-told-"));
       const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
@@ -1720,9 +1743,8 @@ describe("AgentEngine with the document tools", () => {
       };
       const engine = new AgentEngine(funnel, () => "en", { ...PASSES, skills });
       engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
-      const send = async (followUp: string | null, chosen?: string) => {
-        const { skill: _before, ...rest } = current;
-        current = chosen ? { ...rest, skill: chosen } : rest;
+      const send = async (followUp: string | null, ...chosen: string[]) => {
+        current = { ...current, skills: chosen };
         const signal = new AbortController().signal;
         for await (const e of engine.run({ task: current, project: null, workdir: work, followUp, signal }))
           current = applyEvent(current, e, "2026-12-23T10:00:00.000Z");
@@ -1743,19 +1765,26 @@ describe("AgentEngine with the document tools", () => {
       const all = listed;
       listed = listed.slice(1);
       expect(await send("And tea", "lists")).toBe("And tea");
-      expect(current.skillTold?.id).toBe("lists");
+      expect(current.skillsTold?.map((s) => s.id)).toEqual(["lists"]);
       listed = all;
       expect(await send("And jam", "lists")).toBe("And jam");
       listed = [skill("lists", "- Alphabetical.", "2"), ...listed.slice(1)];
       expect(await send("Again", "lists")).toContain("<skill>\n- Alphabetical.\n</skill>");
-      expect(await send("Now a letter", "letters")).toContain("- Sign with the full name.");
-      expect(await send("One more")).toContain("the user gave the choice of skill back to you");
-      expect(await send("Last")).toBe("Last");
-      // The note about a skill switched off names that one, so it doesn't stand in for giving back another.
-      expect(await send("Again a letter", "letters")).toContain("- Sign with the full name.");
-      listed = listed.map((s) => (s.id === "lists" ? { ...s, only: ["p2"] } : s));
-      const back = await send("Done");
-      expect(back).toContain("the user gave the choice of skill back to you");
+      // One more skill comes beside the first, whose text the conversation has already.
+      const second = await send(
+        'Now a letter, with [Title of letters](<skill:letters>) and "lists"',
+        "lists",
+        "letters",
+      );
+      expect(second).toMatch(/^Now a letter, with the skill "Title of letters" and "lists"\n/);
+      expect(second).toContain("beside any skill the user chose before");
+      expect(second).toContain("- Sign with the full name.");
+      expect(second).not.toContain("- Alphabetical.");
+      expect(await send("One more", "lists", "letters")).toBe("One more");
+      expect(await send("Without lists", "letters")).toContain(
+        'you don\'t have to follow these skills the user had chosen: "lists"',
+      );
+      expect(await send("Last", "letters")).toBe("Last");
     },
   );
 
@@ -1768,7 +1797,7 @@ describe("AgentEngine with the document tools", () => {
     const skills = async (): Promise<Skill[]> => [{ ...lists, folder: "/Docs/Skills/lists", updatedAt: "1" }];
     const engine = new AgentEngine(funnel, () => "en", { ...PASSES, skills });
     engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
-    const run = { task: task({ workdir: work, skill: "lists" }), project: null, workdir: work, followUp: null };
+    const run = { task: task({ workdir: work, skills: ["lists"] }), project: null, workdir: work, followUp: null };
     const seen: string[] = [];
     for await (const e of engine.run({ ...run, signal: new AbortController().signal })) seen.push(e.type);
     expect(seen).not.toContain("chosen");
@@ -1896,7 +1925,13 @@ describe("AgentEngine with the document tools", () => {
       engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
       const events: EngineEvent[] = [];
       for await (const e of engine.run({
-        task: task({ workdir: work, sessionId: "s1", skill: made.id, skillsChosen: [made.id], skillsUsed: [made.id] }),
+        task: task({
+          workdir: work,
+          sessionId: "s1",
+          skills: [made.id],
+          skillsChosen: [made.id],
+          skillsUsed: [made.id],
+        }),
         project,
         workdir: work,
         followUp: "Shorter",
@@ -1929,7 +1964,7 @@ describe("AgentEngine with the document tools", () => {
     engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
     const events: EngineEvent[] = [];
     for await (const e of engine.run({
-      task: task({ workdir: work, sessionId: "s1", skill: "proposals", skillsChosen: ["proposals"] }),
+      task: task({ workdir: work, sessionId: "s1", skills: ["proposals"], skillsChosen: ["proposals"] }),
       project: { id: "p1", name: "Alpi", description: "", folder: work, instructions: "", createdAt: "" },
       workdir: work,
       followUp: "Make it shorter",

@@ -4,25 +4,25 @@ Di solito non devi scegliere nulla: l'AI legge il campo **Quando usarla** di ogn
 
 ## In una nuova attività {#new}
 
-1. **Clicca su Skill automatica**
+1. **Apri l'elenco nella casella di testo**
 
-   Si trova sotto la casella di testo, accanto al selettore del progetto, e compare appena hai almeno una skill personalizzata.
+   Digita `/`. L'elenco che si apre mostra le tue skill attive in quel progetto. Le skill incluse in Tost Work, come quella per i documenti Word, non compaiono perché l'AI le usa in automatico quando servono.
 
 2. **Seleziona la skill**
 
-   L'elenco mostra le tue skill attive in quel progetto. Le skill incluse in Tost Work, come quella per i documenti Word, non compaiono perché l'AI le usa in automatico quando servono.
+   Il suo titolo entra nel testo, nel punto in cui stavi scrivendo. Continua a scrivere e, se ti servono, aggiungi altre skill allo stesso modo. Per toglierne una, cancellala come un carattere qualsiasi.
 
-La scelta vale solo per quell'attività, e la successiva riparte da **Skill automatica**. Puoi selezionare una skill anche digitando `/` nella casella.
+Le skill nel testo valgono solo per quell'attività. Se nel testo non ce ne sono, l'AI sceglie da sola.
 
 [Apri Nuova attività](app:home)
 
 ## In un'attività già aperta {#started}
 
-Nel pannello a destra, sotto **Impostazioni dell'attività**, clicca su **Cambia** nella riga **Skill**. La nuova scelta vale dal prossimo messaggio che invii. In Modifica veloce quella riga non c'è, quindi usa `/`.
+Digita `/` nella casella e seleziona la skill, come in una nuova attività. Vale da quel messaggio in poi, insieme alle skill che avevi già scelto.
 
 ## Vedere quali skill ha usato {#followed}
 
-Sotto **Skill usate**, nello stesso pannello, vedi tutte le skill che l'AI ha letto. Se ne hai indicata una tu, compare l'etichetta **Scelta da te**. Anche quando scegli una skill precisa, l'AI può leggerne altre utili per completare il lavoro.
+Sotto **Skill usate**, nello stesso pannello, vedi tutte le skill che l'AI ha letto. Se ne hai indicata una tu, compare l'etichetta **Scelta da te**. Anche quando scegli tu le skill, l'AI può leggerne altre utili per completare il lavoro.
 
 ## Attivarle e disattivarle in un progetto {#project}
 
@@ -37,6 +37,7 @@ Nella pagina del progetto clicca su **Gestisci** nella riga **Skill**. Ogni skil
 - **Il campo Quando usarla è troppo vago.** Riscrivilo usando le parole che digiti di solito nelle richieste.
 - **La skill è disattivata nel progetto.** Attivala da **Gestisci**.
 - **La skill manca dall'elenco.** Potrebbe essere disattivata in questo progetto oppure limitata ad altri progetti.
+- **Nel messaggio inviato il titolo è testo normale.** La skill era disattivata nel progetto quando hai inviato il messaggio, quindi l'AI non l'ha seguita.
 - **L'AI ha letto la skill ma ha saltato una regola.** Correggila nella casella di testo e, se succede spesso, rendi quella regola più esplicita in **Istruzioni**.
 
 ## Continua con {#next}

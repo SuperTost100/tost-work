@@ -47,7 +47,6 @@ import {
   type SkillVersion,
   sameDraft,
   sectionOn,
-  skillOn,
   type Task,
   toReview,
 } from "../../../shared/model";
@@ -69,6 +68,7 @@ import { autoResearch, goingOn, newResearch, type ResearchAction, startedResearc
 import { nextRun } from "../../../shared/schedule";
 import { SEARCH_LIMIT, searchWords, taskMatches } from "../../../shared/search";
 import type { SkillByAi, Trial, TrialInput, WritingProgress } from "../../../shared/skillAi";
+import { placeSkills, skillText } from "../../../shared/skillChip";
 import { type SkillFromTask, type SkillUpdate, type SkillUpdateInput, skillFrom } from "../../../shared/skillFromTask";
 import { taskMenuItems } from "../../../shared/taskMenu";
 
@@ -351,7 +351,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
     return { task, project };
   };
   // A task as the runner makes it, not started yet: saved for later until `run` starts it.
-  const created = (input: NewTaskInput): Task => {
+  const created = (input: NewTaskInput, skills: string[] = []): Task => {
     const at = now();
     return save({
       id: `t${++taskCount}`,
@@ -361,7 +361,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       attachments: input.attachments ?? [],
       workdir: "/tmp/quick",
       ...running(input.pick ?? pickIn(input.projectId)),
-      ...(input.skill ? { skill: input.skill } : {}),
+      ...(skills.length ? { skills } : {}),
       ...(input.research ? { research: newResearch() } : {}),
       status: "draft",
       steps: [],
@@ -383,17 +383,16 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       updatedAt: at,
     });
   };
-  // As the runner and the engine: a run follows the skill chosen as it starts, which the task keeps among the user's
-  // choices only while it's there and on in the task's project. One that isn't goes back to the AI's choice.
-  const withSkillRun = ({ skillRun: _last, ...t }: Task): Task => {
-    if (!t.skill) return t;
-    const run = { ...t, skillRun: t.skill };
-    // A skill whose own project was removed is on everywhere, as the list shows it.
-    const given = livePlaces(skills, new Set(projects.map((p) => p.id))).some(
-      (s) => s.id === t.skill && skillOn(s, t.projectId),
-    );
-    return applyEvent(run, { type: given ? "chosen" : "skillOff", skill: t.skill }, t.updatedAt);
-  };
+  // As the main process: a message's chips are of skills that are there and on in the project, or they turn into text.
+  // A skill whose own project was removed is on everywhere, as the list shows it.
+  const sent = (text: string, projectId: string | null) =>
+    placeSkills(text, livePlaces(skills, new Set(projects.map((p) => p.id))), projectId);
+  // As the engine: a run follows the chosen skills it can, and each one that's gone or off since is no longer chosen.
+  const withSkillRun = (t: Task): Task =>
+    (t.skills ?? []).reduce((task, id) => {
+      const given = sent(skillText({ id, title: id }), t.projectId).skills.length > 0;
+      return applyEvent(task, { type: given ? "chosen" : "skillOff", skill: id }, t.updatedAt);
+    }, t);
   // A change of model waiting on the task counts from the message that starts a run, as in the runner. On another AI the
   // run starts a conversation of its own.
   const onNext = (t: Task): Task => {
@@ -759,7 +758,8 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       listAll: async () => [...tasks.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
       get: async (id) => tasks.get(id) ?? null,
       start: async (input: NewTaskInput) => {
-        const t = created(input);
+        const { text, skills: named } = sent(input.brief, input.projectId);
+        const t = created({ ...input, brief: text }, named);
         return run(t.id, t.updatedAt);
       },
       saveForLater: async (input: NewTaskInput) => {
@@ -772,7 +772,14 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
       startSaved: async (id, pick) => {
         const saved = tasks.get(id);
         if (saved?.status !== "draft") throw new Error("This task has already started");
-        save({ ...saved, ...running(pick ?? pickIn(saved.projectId)) });
+        const { text, skills: named } = sent(saved.brief, saved.projectId);
+        save({
+          ...saved,
+          ...running(pick ?? pickIn(saved.projectId)),
+          brief: text,
+          messages: saved.messages.map((m, i) => (i === 0 ? { ...m, text } : m)),
+          skills: [...new Set([...(saved.skills ?? []), ...named])],
+        });
         return run(id);
       },
       updateDraft: async (id, input) => {
@@ -786,10 +793,9 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
           throw new Error("That project doesn't exist");
         const title = (text: string) => briefPlain(text).trim().split("\n")[0] ?? "";
         const attachments = input.attachments ?? [];
-        const { skill: _skill, research: _research, ...kept } = t;
+        const { skills: _skills, research: _research, ...kept } = t;
         return save({
           ...kept,
-          ...(input.skill ? { skill: input.skill } : {}),
           ...(input.research ? { research: newResearch() } : {}),
           title: t.title === title(t.brief) ? title(brief) : t.title,
           brief,
@@ -857,9 +863,11 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         const t = tasks.get(id);
         if (!t || t.status === "running" || t.status === "draft" || t.question)
           throw new Error("This task can't take a follow-up now");
+        const { text: words, skills: named } = sent(text, t.projectId);
+        const chosen = [...new Set([...(t.skills ?? []), ...named])];
         save(
           onNext({
-            ...unreviewed(withSkillRun(t)),
+            ...unreviewed(withSkillRun(chosen.length ? { ...t, skills: chosen } : t)),
             ...(research ? { research: newResearch() } : {}),
             status: "running",
             review: null,
@@ -868,7 +876,7 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
               ...t.messages,
               {
                 from: "user",
-                text,
+                text: words,
                 at: now(),
                 followUp: true,
                 ...(files.length ? { attachments: files } : {}),
@@ -961,12 +969,6 @@ export function createMemoryApi(initial: Partial<Settings> = { name: "Giulia", s
         const picked = pickExactly(pick, aiOf(t), limitChoices(SAMPLE_CHOICES, settings.level));
         if (!picked) throw new Error("That model isn't available any more");
         return save({ ...t, ...(sameRun(picked, runsOn(t)) ? {} : { next: picked }) });
-      },
-      setSkill: async (id, skill) => {
-        const found = tasks.get(id);
-        if (!found) throw new Error("That task doesn't exist");
-        const { skill: _old, ...t } = found;
-        return save({ ...t, ...(skill ? { skill } : {}) });
       },
       movePlan: async (id, projectId) => {
         const { task, project } = movable(id, projectId);

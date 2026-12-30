@@ -32,6 +32,14 @@ describe("the record of a task", () => {
     expect(fileNames).toEqual(["appunti.docx", "prezzi 2027.xlsx"]);
   });
 
+  it("names the skills picked with / by their titles", () => {
+    const { text } = taskRecord(
+      task([said("Scrivi con [Offerte \\[v2\\]](<skill:offerte>) a Rossi"), answered("Fatto.")]),
+    );
+    expect(text).toContain('> Scrivi con the skill "Offerte [v2]" a Rossi');
+    expect(text).not.toContain("skill:");
+  });
+
   it("has the request, the corrections and each answer to a question, with an id for each but the request", () => {
     const { text, sources, fileNames } = taskRecord(
       task(

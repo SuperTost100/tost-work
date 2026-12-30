@@ -182,6 +182,14 @@ describe("the user's own words after Claude's summary", () => {
     expect(prompt).toContain(withFiles("Read this", ["/w/a.pdf"]));
     expect(prompt).toContain("Only 2027, never 2026");
   });
+
+  it("come once also when that message names a skill", async () => {
+    const { run, inputs } = setup([session]);
+    const last = said("Read [Brand voice](<skill:brand>) again", { followUp: true });
+    const full = task({ sessionId: "s1", wordsDue: true, messages: [...messages, last] });
+    await run(full, shortenedPrompt(full));
+    expect(String(inputs[0]?.prompt).match(/Read .*Brand voice/g)).toHaveLength(1);
+  });
 });
 
 describe("a summary the user asks for", () => {

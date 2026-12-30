@@ -46,6 +46,7 @@ import {
 } from "../../shared/modelChoice";
 import { applyEvent, resume, unreviewed } from "../../shared/reduce";
 import { goingOn, mayResearch, newResearch, type Research, researchLeft, researchOpen } from "../../shared/research";
+import { placeSkills } from "../../shared/skillChip";
 import { canSummarise, type SummaryOutcome } from "../../shared/summaries";
 import { type Carried, inside } from "../files";
 import type { Guard } from "../guard";
@@ -83,8 +84,8 @@ export interface NewTask {
   model?: string;
   effort?: string;
   choice?: Choice;
-  /** The skill the user chose for it, by folder name. */
-  skill?: string;
+  /** The skills the user chose for it, by folder name. */
+  skills?: string[];
   /** The user asked for a deep research (#124). */
   research?: boolean;
   /** For a run of a job: the job, and the title its tasks carry. */
@@ -314,7 +315,7 @@ export class TaskRunner {
       model: input.model ?? PRESET_MODELS[DEFAULT_PICK.preset].codex.model,
       effort: input.effort ?? PRESET_MODELS[DEFAULT_PICK.preset].codex.effort,
       ...(input.choice ? { choice: input.choice } : {}),
-      ...(input.skill ? { skill: input.skill } : {}),
+      ...(input.skills?.length ? { skills: input.skills } : {}),
       ...(input.research ? { research: newResearch() } : {}),
       status: "draft",
       steps: [],
@@ -383,16 +384,12 @@ export class TaskRunner {
         signIn: _signedIn,
         updateCli: _updated,
         contextFull: _shorter,
-        skillRun: _lastSkill,
         ...rest
       } = task;
       // A task is done only when its last run finished the work, not when it asked something, put up a card, was
       // stopped or failed. The files that run made are the user's from now on, so changing them asks.
       const released = task.status === "done" ? { own: [], ownSeen: {} } : {};
-      // The skill chosen as this run starts, kept so the task can tell a change made since from the one in force. The
-      // engine says whether the run could follow it, and only then does it count among the user's choices.
-      const chosen = task.skill ? { skillRun: task.skill } : {};
-      task = this.save({ ...rest, ...released, ...chosen, status: "running", error: null, updatedAt: this.now() });
+      task = this.save({ ...rest, ...released, status: "running", error: null, updatedAt: this.now() });
       this.log("info", `Task ${taskId} started ${followUp === null ? "its first run" : "a run that follows up"}`, {
         provider: task.provider,
         model: task.model,
@@ -549,9 +546,16 @@ export class TaskRunner {
   /**
    * Starts a task the user saved for later, the way a new task starts: on what `pick` says (the middle choice when it
    * doesn't), with the engine's models as they are now, not as they were when it was saved. `prepare` readies the folder and gives the files the agent works on, such as a
-   * quick edit's copies, which are made only now so a task never started leaves nothing behind.
+   * quick edit's copies, which are made only now so a task never started leaves nothing behind. `check` looks at the
+   * skills its text asks for, which may have been switched off or removed while it waited.
    */
-  async startSaved(taskId: string, prepare: (task: Task) => Promise<string[]>, pick?: ModelPick): Promise<Task> {
+  async startSaved(
+    taskId: string,
+    prepare: (task: Task) => Promise<string[]>,
+    pick?: ModelPick,
+    check: (task: Task) => Promise<{ text: string; skills: string[] }> = async ({ brief }) =>
+      placeSkills(brief, null, null),
+  ): Promise<Task> {
     const saved = this.mustGet(taskId);
     if (saved.status !== "draft") throw new UserError("error.alreadyStarted");
     if (this.starting.has(taskId)) throw new UserError("error.alreadyStarting");
@@ -561,9 +565,9 @@ export class TaskRunner {
         async () => {
           // Before any copying, as for a new task: if the engine can't start, no folder or copies are left behind.
           const defaults = await this.defaults(pick);
-          return { ...defaults, attachments: await prepare(saved) };
+          return { ...defaults, sent: await check(saved), attachments: await prepare(saved) };
         },
-        ({ provider, auth, model, effort, attachments }) => {
+        ({ provider, auth, model, effort, sent, attachments }) => {
           // Read again: the task may have been renamed, or its project removed, while the files were copied.
           const task = this.mustGet(taskId);
           if (task.projectId && this.removing.has(task.projectId)) throw new UserError("error.noProject");
@@ -571,10 +575,12 @@ export class TaskRunner {
           const { auth: _auth, ...rest } = task;
           // Its files may be copies now, and a chip in the brief names the file the agent works on.
           const moved = task.attachments.map((path, i): [string, string] => [path, attachments[i] ?? path]);
-          const brief = placeMentions(task.brief, task.workdir, moved);
+          const brief = placeMentions(sent.text, task.workdir, moved);
+          const skills = joined(task.skills ?? [], sent.skills);
           this.save({
             ...rest,
             brief,
+            ...(skills.length ? { skills } : {}),
             provider,
             ...(auth === "key" ? { auth: "key" as const } : {}),
             model,
@@ -596,11 +602,12 @@ export class TaskRunner {
 
   /**
    * Changes a task saved for later: its brief, project, folder and files, before anything has run. The title follows
-   * the brief, as it does when a task is made, unless the user gave the task a name of their own.
+   * the brief, as it does when a task is made, unless the user gave the task a name of their own. `skills` are those to
+   * follow that the brief doesn't name: none after the user's own edit, whose box shows every one as a chip.
    */
   updateDraft(
     taskId: string,
-    input: Pick<NewTask, "brief" | "projectId" | "workdir" | "skill" | "research"> & { attachments: string[] },
+    input: Pick<NewTask, "brief" | "projectId" | "workdir" | "skills" | "research"> & { attachments: string[] },
   ): Task {
     const task = this.mustGet(taskId);
     if (task.status !== "draft") throw new UserError("error.alreadyStarted");
@@ -615,10 +622,10 @@ export class TaskRunner {
     const at = this.now();
     const [first, ...rest] = task.messages;
     const { attachments: _old, research: _was, ...message } = first ?? { from: "user" as const, text: "", at };
-    const { skill: _skill, research: _research, ...kept } = task;
+    const { skills: _skills, research: _research, ...kept } = task;
     return this.save({
       ...kept,
-      ...(input.skill ? { skill: input.skill } : {}),
+      ...(input.skills?.length ? { skills: input.skills } : {}),
       ...(input.research ? { research: newResearch() } : {}),
       title,
       brief,
@@ -649,8 +656,8 @@ export class TaskRunner {
       const attachments = task.attachments.map((path) => (inside(from, path) ? join(to, relative(from, path)) : path));
       // From the old folder's chips to the same places in the new one.
       const brief = eachMention(placeMentions(task.brief, from), (path) => mentionText(wholePath(path, slashed(to))));
-      const { skill, research } = task;
-      this.updateDraft(task.id, { brief, projectId, workdir: to, attachments, skill, research: !!research });
+      const { skills, research } = task;
+      this.updateDraft(task.id, { brief, projectId, workdir: to, attachments, skills, research: !!research });
     }
   }
 
@@ -875,7 +882,7 @@ export class TaskRunner {
         workdir,
         // A quick edit's are its copies, what it made first. The rest of them are in the folder, and named in the record.
         attachments: (carried?.moved.map(([, to]) => to) ?? old.attachments).slice(0, ATTACH_MAX),
-        skill: old.skill,
+        skills: old.skills,
         research: researchOpen(old),
       },
       {
@@ -934,9 +941,10 @@ export class TaskRunner {
 
   /**
    * Adds the user's next instruction to a task that isn't working, with any files attached to it. Call `launch` with
-   * `withFiles(text, files)` to run it. `asResearch` starts a deep research with it.
+   * `withFiles(text, files)` to run it. `asResearch` starts a deep research with it. `skills` are the ones the message
+   * asks for, which apply from here on beside those chosen before.
    */
-  followUp(taskId: string, text: string, files: string[] = [], asResearch = false): Task {
+  followUp(taskId: string, text: string, files: string[] = [], asResearch = false, skills: string[] = []): Task {
     const task = this.mayRunAgain(taskId);
     const starts = asResearch && mayResearch(task);
     // What the user writes goes ahead of what held a research up.
@@ -951,6 +959,7 @@ export class TaskRunner {
       // been looked at yet either.
       ...unreviewed(task),
       ...(research ? { research } : {}),
+      ...(skills.length ? { skills: joined(task.skills ?? [], skills) } : {}),
       review: null,
       error: null,
       attachments: joined(task.attachments, files),
@@ -1522,15 +1531,6 @@ export class TaskRunner {
     const name = title.trim();
     if (!name) throw new UserError("error.taskName");
     return this.save({ ...this.mustGet(taskId), title: name });
-  }
-
-  /**
-   * Chooses the skill the task follows, or none (null) to let the AI choose. A run under way keeps the one it started
-   * with: the change counts from the next run.
-   */
-  setSkill(taskId: string, skill: string | null): Task {
-    const { skill: _old, ...task } = this.mustGet(taskId);
-    return this.save({ ...task, ...(skill ? { skill } : {}) });
   }
 
   /**

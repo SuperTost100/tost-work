@@ -424,23 +424,21 @@ export interface Task {
   /** The skills the agent read, by folder name, in any run. Built-in guides count too. */
   skillsUsed?: string[];
   /**
-   * The skill the user chose for the task, by folder name, which every run from the next one follows. Missing while the
-   * AI chooses.
+   * The skills the user chose in the task's messages, by folder name, in the order they were chosen. Every run follows
+   * them, and the AI chooses any other by itself. A task saved for later has here only those its text doesn't name yet,
+   * such as one it takes from the task it carries on from.
    */
-  skill?: string;
-  /** The skill the latest run started with, by folder name. Missing when the AI chose, and on tasks from before. */
-  skillRun?: string;
+  skills?: string[];
   /**
    * Every skill the user chose that a run was given, by folder name, so the task can say which were their choice. A
    * choice the run couldn't follow, such as a skill switched off in the project since, isn't one.
    */
   skillsChosen?: string[];
   /**
-   * The chosen skill the conversation was last told to follow, by folder name, with when that skill had last changed. The
-   * next run compares it, so a conversation that goes on is told of another choice or an edited skill. Missing when it
-   * was told of none, and on tasks from before.
+   * The chosen skills the conversation was told to follow, by folder name, with when each had last changed. The next run
+   * compares them, so a conversation that goes on is told only of a new choice or an edited skill.
    */
-  skillTold?: { id: string; updatedAt: string };
+  skillsTold?: ToldSkill[];
   /**
    * The hash of the project's own instructions the conversation was last told, its folder's CLAUDE.md and AGENTS.md
    * included, or "" when there were none. The next run compares it, so a conversation that goes on is told when they
@@ -534,6 +532,9 @@ export interface Task {
   updatedAt: string;
 }
 
+/** A skill as a conversation was told of it: its folder's name, and when it had last changed. */
+export type ToldSkill = Pick<Skill, "id" | "updatedAt">;
+
 /** What a move into a project has made or is about to make in the project's folder, each path a whole one. */
 export interface Moving {
   folder: string;
@@ -552,15 +553,15 @@ export type EngineEvent =
   | { type: "guideTold" }
   /** The run is ending, and the AI named a section that fits its work. */
   | { type: "suggestion"; suggestion: Suggestion }
-  /** The chosen skill this run's conversation was told to follow, or null for none. */
-  | { type: "skillTold"; skill: { id: string; updatedAt: string } | null }
+  /** Every chosen skill this run's conversation has been told to follow. */
+  | { type: "skillsTold"; skills: ToldSkill[] }
   /** The hash of the project's own instructions this run's conversation was told. */
   | { type: "projectTold"; hash: string }
-  /** The run follows the skill the user chose for the task: it's there and on in the task's project. */
+  /** The run follows a skill the user chose for the task: it's there and on in the task's project. */
   | { type: "chosen"; skill: string }
   /**
-   * The skill the user chose is off in the task's project now, or gone, so the run can't follow it: the choice goes back
-   * to the AI. The skills the task followed keep it.
+   * A skill the user chose is off in the task's project now, or gone, so the run can't follow it and it's no longer among
+   * the chosen ones. The skills the task followed keep it.
    */
   | { type: "skillOff"; skill: string }
   /** `id` is the tool call's, for the debug view. */

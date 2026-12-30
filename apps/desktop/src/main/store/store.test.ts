@@ -54,6 +54,21 @@ describe("Store", () => {
     expect(s.listProjects().map((p) => p.name)).toEqual(["A renamed", "B"]);
   });
 
+  it("reads the one skill of a task saved before 0.3 as a list, and what its conversation was told of it", () => {
+    const s = new Store(":memory:");
+    const told = { id: "proposals", updatedAt: "2026-10-01T00:00:00Z" };
+    const old = { skill: "proposals", skillRun: "proposals", skillTold: told, skillsChosen: ["proposals"] };
+    s.saveTask({ ...task("a", "done", "2026-10-01T00:00:00Z"), ...old });
+    s.saveTask(task("b", "done", "2026-10-02T00:00:00Z"));
+    const read = s.getTask("a");
+    expect(read).toMatchObject({ skills: ["proposals"], skillsTold: [told], skillsChosen: ["proposals"] });
+    for (const key of ["skill", "skillRun", "skillTold"]) expect(read).not.toHaveProperty(key);
+    expect(s.getTask("b")).not.toHaveProperty("skills");
+    // Saved again, it's the list that counts: a skill taken off stays off.
+    if (read) s.saveTask({ ...read, skills: [] });
+    expect(s.getTask("a")?.skills).toEqual([]);
+  });
+
   it("lists tasks most recent first and updates in place", () => {
     const s = new Store(":memory:");
     s.saveTask(task("old", "done", "2026-10-01T00:00:00Z"));

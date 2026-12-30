@@ -15,7 +15,6 @@ import { SavedToast } from "@/components/SavedToast";
 import { SearchDialog } from "@/components/SearchDialog";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { fromTask, MakeSkillDialog, MakeSkillRow } from "@/components/SkillFromTask";
-import { choosable, hasOwnSkill, SkillPicker } from "@/components/SkillPicker";
 import { useClaudeGate } from "@/components/Unconfined";
 import { WelcomeCard } from "@/components/WelcomeCard";
 import { type BoxAction, type BoxOffers, projectFolder, type SkillOffers } from "@/lib/boxList";
@@ -211,19 +210,16 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     };
     setProjectId(null);
   };
-  // The skill the next new task follows, chosen under the task box; null while the AI chooses.
-  const [newSkill, setNewSkill] = useState<string | null>(null);
-  // The next new task is a deep research (#124), picked with "/".
+  // The next new task is a deep research (#124).
   const [newResearch, setNewResearch] = useState(false);
   // Home's box holds a question from the guide, which has no project also with the quick edit off.
   const [asking, setAsking] = useState(false);
   // What waited in the box when the question took its place, and that question. `quick` is its number when it was a
-  // quick edit, and `skill` and `research` what was picked for it.
+  // quick edit, and `research` whether it was one.
   const asked = useRef<{
     question: string;
     brief: string;
     files: string[];
-    skill: string | null;
     research: boolean;
     quick?: number;
   } | null>(null);
@@ -234,7 +230,6 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     asked.current = null;
     setBrief(waited.brief);
     setFiles(waited.files);
-    setNewSkill(waited.skill);
     setNewResearch(waited.research);
     setAsking(false);
     // The pick from before, or the one made in the box while the question was in it.
@@ -259,7 +254,6 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           question: waited.question,
           brief: "",
           files: [],
-          skill: null,
           research: false,
           ...(waited.quick !== quick ? { quick: waited.quick } : {}),
         };
@@ -552,26 +546,15 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     const here = only.filter((s) => s.only?.length === 1).length;
     return here ? `${yours} · ${t("project.skillsOnlyHere", { n: String(here) })}` : yours;
   };
-  const boxResearch: BoxResearch = newResearch
-    ? { onRemove: () => setNewResearch(false) }
-    : { onAdd: () => setNewResearch(true) };
-  // The button for the next task's skill shows once the user has a skill of their own, at every level the Skills section
-  // is on at.
-  const ownSkills = skillsOn && hasOwnSkill(skills) ? skills : undefined;
-  // The choice counts in a project only where that skill is on: elsewhere the AI chooses.
-  const skillIn = (projectId: string | null) =>
-    newSkill && ownSkills && choosable(ownSkills, projectId).some((s) => s.id === newSkill) ? newSkill : null;
-  const skillPickerFor = (projectId: string | null) =>
-    ownSkills && (
-      <SkillPicker skills={ownSkills} projectId={projectId} value={skillIn(projectId)} onChange={setNewSkill} />
-    );
+  const toggleResearch = () => setNewResearch((on) => !on);
+  const boxResearch: BoxResearch = { on: newResearch, onToggle: toggleResearch };
 
   // What "/" and "@" list in the task boxes (#228).
-  const skillOffers: SkillOffers = (projectId, chosen, onChoose) =>
-    skillsOn ? { all: skills, projectId, chosen, onChoose, onNew: () => openSkill(skillEdits.start().id) } : undefined;
+  const skillOffers: SkillOffers = (projectId) =>
+    skillsOn ? { all: skills, projectId, onNew: () => openSkill(skillEdits.start().id) } : undefined;
   const newTaskOffers = (projectId: string | null, actions: BoxAction[]): BoxOffers => ({
-    skills: skillOffers(projectId, skillIn(projectId), setNewSkill),
-    first: newResearch ? [] : [researchAction(t, () => setNewResearch(true))],
+    skills: skillOffers(projectId),
+    first: [researchAction(t, newResearch, toggleResearch)],
     actions,
     folder: projectFolder(
       api,
@@ -629,24 +612,20 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
       // Cancel on the notice leaves the message in the box.
       const pick = pickFor(inProject);
       const spent = spendOnce(inProject);
-      const skill = skillIn(inProject);
-      const picked = newSkill;
       const task = await claudeGate({ pick }, () =>
         api.tasks.start({
           projectId: inProject,
           brief: text.trim(),
           attachments,
           pick,
-          ...(skill ? { skill } : {}),
           ...(newResearch ? { research: true } : {}),
         }),
       );
       if (!task) return;
       // The task may be a question from the guide, whose draft got its research back meanwhile.
       if (newResearch) setNewResearch(false);
-      // A one-off pick was for this task only, and so is the skill, unless the user chose another meanwhile.
+      // A one-off pick was for this task only.
       spent();
-      setNewSkill((now) => (now === picked ? null : now));
       clear();
       setRoute({ name: "task", id: task.id });
     } catch (err) {
@@ -661,19 +640,15 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     starting.current = true;
     setError(null);
     try {
-      const skill = skillIn(inProject);
-      const picked = newSkill;
       savedForLater(
         await api.tasks.saveForLater({
           projectId: inProject,
           brief: text.trim(),
           attachments,
-          ...(skill ? { skill } : {}),
           ...(newResearch ? { research: true } : {}),
         }),
       );
       if (newResearch) setNewResearch(false);
-      setNewSkill((now) => (now === picked ? null : now));
       clear();
     } catch (err) {
       report(err);
@@ -785,8 +760,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     const question = typed || t("guide.ask.start");
     asked.current = asked.current
       ? { ...asked.current, question }
-      : { question, brief, files, skill: newSkill, research: newResearch, quick: quickNow() };
-    setNewSkill(null);
+      : { question, brief, files, research: newResearch, quick: quickNow() };
     setNewResearch(false);
     setAsking(true);
     setBrief(question);
@@ -968,7 +942,6 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
         onStartSaved={startSaved}
         onNewProject={() => setDialogOpen(true)}
         modelPicker={pickerFor(homeProjectId)}
-        skillPicker={skillPickerFor(homeProjectId)}
         offers={newTaskOffers(homeProjectId, [menuAction(t, "project"), menuAction(t, "model")])}
         research={boxResearch}
       />
@@ -1041,7 +1014,6 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
           )
         }
         modelPicker={pickerFor(project.id)}
-        skillPicker={skillPickerFor(project.id)}
         offers={newTaskOffers(project.id, [menuAction(t, "model")])}
         research={boxResearch}
         folderThere={api ? () => api.projects.folderThere(project.id) : undefined}
@@ -1114,7 +1086,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
             modelPicker={pickerFor}
             level={current.level}
             onModel={(pick) => api.tasks.setModel(task.id, pick).then(addTask, report)}
-            skills={ownSkills}
+            skills={skills}
             makeSkillRow={
               skillsOn && skillFrom(task) !== "none" ? (
                 <MakeSkillRow task={task} skills={skills} onMake={() => makeSkillFrom(task.id)} onOpen={openSkill} />
@@ -1122,7 +1094,6 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
             }
             onMakeSkill={skillsOn ? () => makeSkillFrom(task.id) : undefined}
             openAt={route.at}
-            onSkill={(skill) => void api.tasks.setSkill(task.id, skill).then(addTask, report)}
             skillOffers={skillOffers}
             projects={projects}
             allowNoProject={quickEdit}

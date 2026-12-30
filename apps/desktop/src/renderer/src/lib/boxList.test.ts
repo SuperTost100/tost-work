@@ -23,13 +23,15 @@ const shown = (
   offers: Partial<BoxOffers>,
   kind: "/" | "@",
   query = "",
-  { state = nothing, attached = [] as string[] } = {},
+  { state = nothing, attached = [] as string[], chosen = [] as string[] } = {},
 ) =>
-  boxListFor(t, { actions: [], folder: null, ...offers }, attach, attached, state, kind, query).groups.flatMap((g) => [
-    ...(g.label ? [`# ${g.label}`] : []),
-    ...g.items.map((i) => `${i.label}${i.hint ? ` (${i.hint})` : ""}${i.checked ? " ✓" : ""}`),
-    ...(g.note ? [`~ ${g.note}`] : []),
-  ]);
+  boxListFor(t, { actions: [], folder: null, ...offers }, attach, attached, chosen, state, kind, query).groups.flatMap(
+    (g) => [
+      ...(g.label ? [`# ${g.label}`] : []),
+      ...g.items.map((i) => `${i.label}${i.hint ? ` (${i.hint})` : ""}${i.checked ? " ✓" : ""}`),
+      ...(g.note ? [`~ ${g.note}`] : []),
+    ],
+  );
 
 describe('what "/" lists', () => {
   const all = [
@@ -38,7 +40,7 @@ describe('what "/" lists', () => {
     skill("citta", "Città e prezzi", { only: ["p2"] }),
     skill("docx", "Word documents", { builtIn: true }),
   ];
-  const skills = { all, projectId: "p1", chosen: null, onChoose: noop, onNew: noop };
+  const skills = { all, projectId: "p1", onNew: noop };
   const actions = [action("project", "Choose project…"), action("model", "Choose model…")];
 
   it("is the skills a task in the project can follow, then the actions", () => {
@@ -63,9 +65,18 @@ describe('what "/" lists', () => {
     expect(shown({ skills, actions }, "/", "zz")).toEqual(['~ No skill or action matches "zz".']);
   });
 
-  it("offers the way back to Automatic once a skill is chosen", () => {
-    const list = shown({ skills: { ...skills, chosen: "sales" }, actions }, "/");
-    expect(list.slice(1, 3)).toEqual(["Automatic (picked by the AI)", "Sales proposals ✓"]);
+  it("checks the skills the text has already, and an action that's on", () => {
+    const list = shown({ skills, actions: [{ ...action("research", "Deep research…"), checked: true }] }, "/", "", {
+      chosen: ["sales", "gone"],
+    });
+    expect(list).toEqual([
+      "# Your skills",
+      "Sales proposals ✓",
+      "Alpi terms (only here)",
+      "# Actions",
+      "Attach files…",
+      "Deep research… ✓",
+    ]);
   });
 
   it("tells who has no skills what one is, and only lists actions where Skills is off", () => {
@@ -105,7 +116,7 @@ describe('what "@" lists', () => {
     expect(found("cli")).toEqual(["prezzi.xlsx (Clienti)", "Città.docx (Clienti)"]);
     expect(found("citta")).toEqual(["Città.docx (Clienti)"]);
     expect(found("clienti/prezzi")).toEqual(["prezzi.xlsx (Clienti)"]);
-    const list = boxListFor(t, { actions: [], folder: project }, null, [], read(files), "@", "prezzi");
+    const list = boxListFor(t, { actions: [], folder: project }, null, [], [], read(files), "@", "prezzi");
     expect(list.items.map((i) => i.path)).toEqual([`${folder}/prezzi.xlsx`, `${folder}/Clienti/prezzi.xlsx`]);
   });
 

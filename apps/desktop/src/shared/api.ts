@@ -48,8 +48,6 @@ export interface NewTaskInput {
   attachments?: string[];
   /** What the task runs on. Missing means the project's AI, or else the last pick, as Settings remembers it. */
   pick?: ModelPick;
-  /** The skill the user chose for it, by folder name. Missing leaves the choice to the AI. */
-  skill?: string;
   /** Starts it as a deep research (#124). */
   research?: boolean;
 }
@@ -420,8 +418,6 @@ export interface TostWorkApi {
     /** Shows the task's menu where the pointer is, and resolves with what the user picked, or null. */
     menu(id: string): Promise<TaskMenuAction | null>;
     rename(id: string, title: string): Promise<Task>;
-    /** Chooses the skill the task follows, by folder name, or null to let the AI choose. It counts from the next run. */
-    setSkill(id: string, skill: string | null): Promise<Task>;
     /**
      * Changes what a started task runs on, from the user's next message (`Task.next`). The three choices stay on the AI
      * the task is on, and a model from the full list can move it to the other one.
@@ -780,7 +776,6 @@ export const IPC = {
   tasksSaveCopy: "tasks:save-copy",
   tasksMenu: "tasks:menu",
   tasksRename: "tasks:rename",
-  tasksSetSkill: "tasks:set-skill",
   tasksSetModel: "tasks:set-model",
   tasksMovePlan: "tasks:move-plan",
   tasksMove: "tasks:move",

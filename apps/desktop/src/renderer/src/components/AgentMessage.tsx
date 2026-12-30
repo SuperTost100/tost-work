@@ -6,6 +6,7 @@ import { Icon } from "@/lib/Icon";
 import { LanguageContext, useT } from "@/lib/useT";
 import { sentText } from "../../../shared/jobText";
 import { eachMention, mentionAt, mentionName, mentionText, wholePath } from "../../../shared/mention";
+import { skillAt } from "../../../shared/skillChip";
 
 /** The `[text](` that opens a link. Its two alternatives never match the same character, so it can't backtrack. */
 const LINK_OPEN = /^\[((?:\\.|[^[\]\\\n])+)\]\(/;
@@ -109,12 +110,29 @@ const fileChip: TokenizerAndRendererExtension = {
     `<span data-tw-file="${escapeHtml(String(path))}">${escapeHtml(mentionName(String(path)))}</span>`,
 };
 
+/** A skill the user picked with "/": its title, marked with its folder's name, as a file is. */
+const skillChip: TokenizerAndRendererExtension = {
+  name: "skillChip",
+  level: "inline",
+  start: (src) => src.indexOf("["),
+  tokenizer(src) {
+    const chip = skillAt(src);
+    return chip ? { type: "skillChip", ...chip } : undefined;
+  },
+  renderer: ({ id, title }) => `<span data-tw-skill="${escapeHtml(String(id))}">${escapeHtml(String(title))}</span>`,
+};
+
 /**
  * The user's own messages read Markdown but not HTML: the task box never writes HTML, and a brief from before it wrote
  * Markdown, or a job's request, is plain text, where "Replace <name> with the account name" means the angle brackets.
  * HTML in them shows as the text it is, a whole block of it as a paragraph with its line breaks.
  */
-const userMarked = new Marked({ async: false, gfm: true, breaks: true, extensions: [spacedLink, fileChip] }).use({
+const userMarked = new Marked({
+  async: false,
+  gfm: true,
+  breaks: true,
+  extensions: [spacedLink, fileChip, skillChip],
+}).use({
   renderer: {
     html({ text, block }) {
       const escaped = escapeHtml(text);
@@ -152,7 +170,7 @@ export function userMessageHtml(text: string, folder = ""): string {
 }
 
 function safeHtml(html: string, chips = false): string {
-  // Only text formatting, and no attributes but a numbered list's first number and a chip's path: nothing in a message can load a
+  // Only text formatting, and no attributes but a numbered list's first number and a chip's path or skill: nothing in a message can load a
   // resource or style itself. DOMPurify keeps data- and aria- attributes unless told not to, whatever ALLOWED_ATTR says.
   return messagePurifier().sanitize(html, {
     ALLOWED_TAGS: [
@@ -184,7 +202,7 @@ function safeHtml(html: string, chips = false): string {
       ...(chips ? ["span"] : []),
     ],
     // A chip's path isn't an address the page follows, and "C:/…" would be refused as one.
-    ALLOWED_ATTR: ["start", ...(chips ? ["data-tw-file"] : [])],
+    ALLOWED_ATTR: ["start", ...(chips ? ["data-tw-file", "data-tw-skill"] : [])],
     ADD_URI_SAFE_ATTR: ["data-tw-file"],
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,

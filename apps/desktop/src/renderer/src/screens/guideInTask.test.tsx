@@ -4,6 +4,7 @@ import { createMemoryApi } from "@/lib/memoryApi";
 import { Root } from "@/Root";
 import { textOf, write } from "@/testing";
 import type { Settings, Suggestion, Task } from "../../../shared/model";
+import { skillText } from "../../../shared/skillChip";
 
 type Api = ReturnType<typeof createMemoryApi>;
 const click = async (name: string | RegExp, role = "button") => {
@@ -259,26 +260,26 @@ describe("what waits in New task's box while a question from the guide is in it"
     });
 });
 
-describe("a skill picked for the draft that waits", () => {
+describe("a skill in the draft that waits", () => {
   it("doesn't go with the question, and comes back with the draft", async () => {
     const api = createMemoryApi({ name: "Giulia", setupDone: true });
     await api.projects.create({ name: "Work", description: "", folder: "/w" });
     const skill = await api.skills.create("Brand voice");
     render(<Root api={api} />);
     const box = async () => (await screen.findAllByRole("textbox", {}, { timeout: 5000 })).at(-1) as HTMLElement;
-    await click(/^Skill for this task/);
-    await click(/^Brand voice/, "menuitemradio");
-    await write(await box(), "My draft");
+    await write(await box(), `My draft with ${skillText(skill)}`);
     await act(async () => api.pressMenu("guide"));
     await click("Ask the AI (uses the guide)");
     await click(/^Start/);
     await waitFor(async () => expect(await api.tasks.list()).toHaveLength(1));
-    expect((await api.tasks.list())[0]).not.toHaveProperty("skill");
+    expect((await api.tasks.list())[0]).not.toHaveProperty("skills");
     await click(/^New task/);
-    expect(textOf(await box())).toBe("My draft");
+    expect(textOf(await box())).toBe("My draft with Brand voice");
     await click(/^Start/);
     await waitFor(async () => expect(await api.tasks.list()).toHaveLength(2));
-    expect((await api.tasks.list()).find((t) => t.brief === "My draft")).toMatchObject({ skill: skill.id });
+    expect((await api.tasks.list()).find((t) => t.title === "My draft with Brand voice")).toMatchObject({
+      skills: [skill.id],
+    });
   });
 });
 

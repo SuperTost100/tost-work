@@ -1235,82 +1235,78 @@ describe("TaskRunner when the agent ends its turn to wait", () => {
   });
 });
 
-describe("the skill a task follows", () => {
-  /** As the engine: a run that gets the skill chosen says so. */
-  const given = (ctx: RunContext): EngineEvent[] => (ctx.task.skill ? [{ type: "chosen", skill: ctx.task.skill }] : []);
+describe("the skills a task follows", () => {
+  /** As the engine: a run says which of the skills chosen it got. */
+  const given = (ctx: RunContext): EngineEvent[] =>
+    (ctx.task.skills ?? []).map((skill): EngineEvent => ({ type: "chosen", skill }));
 
-  it("runs each run on the skill chosen as it starts, and keeps every choice that ran", async () => {
-    const seen: (string | undefined)[] = [];
-    const { store, runner, task, hold, release } = turnTaking([
-      (ctx) => {
-        seen.push(ctx.task.skill);
-        return [...given(ctx), ...asks()];
-      },
-      (ctx) => {
-        seen.push(ctx.task.skill);
-        return given(ctx);
-      },
-    ]);
-    runner.setSkill(task.id, "proposals");
-    hold();
-    const first = runner.start(task.id);
-    await waitFor(() => store.getTask(task.id)?.skillRun === "proposals");
-    // A change while the run works waits for the next run, and the run under way goes on.
-    runner.setSkill(task.id, "price-table");
-    expect(runner.isRunning(task.id)).toBe(true);
-    expect(store.getTask(task.id)).toMatchObject({ skill: "price-table", skillRun: "proposals" });
-    release();
-    expect((await first).status).toBe("needs-you");
-    runner.answer(task.id, ["B"]);
-    await waitFor(() => store.getTask(task.id)?.status === "done");
-    expect(seen).toEqual(["proposals", "price-table"]);
-    expect(store.getTask(task.id)).toMatchObject({
-      skillRun: "price-table",
-      skillsChosen: ["proposals", "price-table"],
-    });
-  });
-
-  it("lets the AI choose again, and a run on its choice keeps no skill of its own", async () => {
-    const { store, runner, task } = turnTaking([given, given]);
-    runner.setSkill(task.id, "proposals");
+  it("adds the skills a follow-up asks for to those before, and keeps every one that ran", async () => {
+    const seen: (string[] | undefined)[] = [];
+    const run = (ctx: RunContext) => {
+      seen.push(ctx.task.skills);
+      return given(ctx);
+    };
+    const { store, runner, task } = turnTaking([run, run, run]);
     await runner.start(task.id);
-    expect(runner.setSkill(task.id, null).skill).toBeUndefined();
-    runner.followUp(task.id, "Shorter", []);
+    runner.followUp(task.id, "With both", [], false, ["proposals", "prices"]);
+    await runner.start(task.id, "With both");
+    runner.followUp(task.id, "Shorter", [], false, ["minutes", "proposals"]);
     await runner.start(task.id, "Shorter");
-    expect(store.getTask(task.id)?.skillRun).toBeUndefined();
-    expect(store.getTask(task.id)?.skillsChosen).toEqual(["proposals"]);
+    expect(seen).toEqual([undefined, ["proposals", "prices"], ["proposals", "prices", "minutes"]]);
+    expect(store.getTask(task.id)?.skillsChosen).toEqual(["proposals", "prices", "minutes"]);
   });
 
   it("keeps a choice the run couldn't follow out of the user's choices, and on the task for the next run", async () => {
-    // The engine gives no skill, as when the one chosen was switched off in the project since.
-    const { store, runner, task } = turnTaking([() => []]);
-    runner.setSkill(task.id, "proposals");
+    // The engine gives no skill, as when it can't read the one chosen for now.
+    const { store, runner, task } = turnTaking([() => [], () => []]);
     await runner.start(task.id);
-    expect(store.getTask(task.id)).toMatchObject({ skill: "proposals", skillRun: "proposals" });
+    runner.followUp(task.id, "Shorter", [], false, ["proposals"]);
+    await runner.start(task.id, "Shorter");
+    expect(store.getTask(task.id)?.skills).toEqual(["proposals"]);
     expect(store.getTask(task.id)?.skillsChosen).toBeUndefined();
   });
 
-  it("goes back to the AI's choice when the skill chosen is off in the project, keeping the skills followed", async () => {
-    // The engine says the skill is off, as when the user switched it off in the project after the first run.
-    const { store, runner, task } = turnTaking([given, (ctx) => [{ type: "skillOff", skill: ctx.task.skill ?? "" }]]);
-    runner.setSkill(task.id, "proposals");
+  it("drops only the skill that's off in the project now, keeping the skills followed", async () => {
+    const { store, runner, task } = turnTaking([() => [], given, () => [{ type: "skillOff", skill: "proposals" }]]);
     await runner.start(task.id);
+    runner.followUp(task.id, "With both", [], false, ["proposals", "prices"]);
+    await runner.start(task.id, "With both");
     runner.followUp(task.id, "Shorter", []);
     await runner.start(task.id, "Shorter");
     const after = store.getTask(task.id);
-    expect(after?.skill).toBeUndefined();
-    expect(after?.skillRun).toBeUndefined();
-    expect(after?.skillsChosen).toEqual(["proposals"]);
+    expect(after?.skills).toEqual(["prices"]);
+    expect(after?.skillsChosen).toEqual(["proposals", "prices"]);
   });
 
-  it("keeps the skill of a task saved for later, which its editor can change or clear", () => {
+  it("starts a saved task on the skills of its text as they're checked, beside those it carried", async () => {
+    const seen: Task[] = [];
+    const { runner, store } = turnTaking([
+      (ctx) => {
+        seen.push(ctx.task);
+        return [];
+      },
+    ]);
+    const brief = "Use [Offers](<skill:proposals>) and [Notes](<skill:minutes>)";
+    const saved = runner.create({ projectId: null, brief, workdir: "/w", skills: ["prices"] });
+    // The check found one of them switched off, and the other renamed.
+    const text = "Use [Proposals](<skill:proposals>) and Notes";
+    await runner.startSaved(
+      saved.id,
+      async () => [],
+      undefined,
+      async () => ({ text, skills: ["proposals"] }),
+    );
+    await waitFor(() => store.getTask(saved.id)?.status === "done");
+    expect(seen[0]).toMatchObject({ brief: text, skills: ["prices", "proposals"] });
+    expect(store.getTask(saved.id)?.messages[0]?.text).toBe(text);
+  });
+
+  it("lets the editor of a saved task take over the skills its text doesn't name", () => {
     const { store, runner } = turnTaking([]);
-    const saved = runner.create({ projectId: null, brief: "Write it", workdir: "/w", skill: "proposals" });
-    expect(saved.skill).toBe("proposals");
-    const input = { brief: "Write it", projectId: null, workdir: "/w", attachments: [] };
-    expect(runner.updateDraft(saved.id, { ...input, skill: "minutes" }).skill).toBe("minutes");
-    expect(runner.updateDraft(saved.id, input).skill).toBeUndefined();
-    expect(store.getTask(saved.id)?.skill).toBeUndefined();
+    const saved = runner.create({ projectId: null, brief: "Write it", workdir: "/w", skills: ["proposals"] });
+    expect(saved.skills).toEqual(["proposals"]);
+    runner.updateDraft(saved.id, { brief: "Write it", projectId: null, workdir: "/w", attachments: [] });
+    expect(store.getTask(saved.id)?.skills).toBeUndefined();
   });
 });
 
@@ -1997,7 +1993,7 @@ describe("changing what a started task runs on", () => {
     expect(runs).toHaveLength(1);
   });
 
-  it("keeps the files the task made, the copies kept, its job and its skill across the move", async () => {
+  it("keeps the files the task made, the copies kept, its job and its skills across the move", async () => {
     const { runner, store, runs, get, started, say } = rig();
     const id = await started();
     const kept = [{ path: "/tmp/p/a.docx", copy: "/k/a.docx", at: "", reason: "overwrite" as const }];
@@ -2008,7 +2004,7 @@ describe("changing what a started task runs on", () => {
       kept,
       files: [{ path: "/tmp/p/a.docx", kind: "add" as const, role: "made" as const }],
       jobId: "j1",
-      skill: "proposals",
+      skills: ["proposals"],
     };
     store.saveTask({ ...get(id), ...record });
     await runner.setModel(id, CLAUDE);

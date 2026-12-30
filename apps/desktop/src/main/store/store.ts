@@ -11,11 +11,24 @@ import {
   type Settings,
   type Step,
   type Task,
+  type ToldSkill,
 } from "../../shared/model";
 import { SEARCH_LIMIT, searchWords, taskMatches } from "../../shared/search";
 
 /** A task's steps, files and messages, which have tables of their own; the rest of the task is one JSON column. */
 type Parts = Pick<Task, "steps" | "files" | "messages">;
+
+/** A task as it may be saved: before 0.3 it had one chosen skill, and what its last run and its conversation knew of it. */
+type StoredTask = Task & { skill?: string; skillRun?: string; skillTold?: ToldSkill };
+
+/** The task with its skills as a list, whichever way they were saved. The next save writes the list. */
+function withSkills({ skill, skillRun: _run, skillTold, ...task }: StoredTask): Task {
+  return {
+    ...task,
+    ...(skill && !task.skills ? { skills: [skill] } : {}),
+    ...(skillTold && !task.skillsTold ? { skillsTold: [skillTold] } : {}),
+  };
+}
 
 /**
  * Projects and tasks, in SQLite through Node's built-in driver, so there is no native module to rebuild for Electron.
@@ -113,7 +126,7 @@ export class Store {
 
   /** The tasks of these rows, each with its steps, files and messages: one query per table, however many tasks. */
   private tasksOf(rows: { data: string }[]): Task[] {
-    const tasks = rows.map((r) => JSON.parse(r.data) as Task);
+    const tasks = rows.map((r) => withSkills(JSON.parse(r.data) as StoredTask));
     if (tasks.length === 0) return tasks;
     const ids = JSON.stringify(tasks.map((t) => t.id));
     const parts = new Map<string, Parts>(tasks.map((t) => [t.id, { steps: [], files: [], messages: [] }]));
