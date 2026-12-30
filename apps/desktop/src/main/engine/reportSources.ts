@@ -13,7 +13,8 @@ import {
 /*
  * The list of sources at the end of a deep research's report (#124), written by Tost Work and not by the AI: every
  * source the report cites, once, with its real address and the words it was used for. Each number in the text leads to
- * its place in the list. Done again on a report that was changed, it replaces the list it wrote before.
+ * its place in the list. Done again on a report that was changed, it replaces the list it wrote before. The tables are
+ * put right on the way (`tidied`).
  */
 
 const MARK = "tw_src_";
@@ -51,6 +52,54 @@ const wordsOf = (part: string): string =>
 
 /** The document without the list an earlier call wrote. The links in the text stay: they lead to the new list too. */
 const without = (doc: string): string => doc.replace(PARAGRAPH, (p) => (p.includes(`w:name="${MARK}`) ? "" : p));
+
+const TABLE = /<w:tbl>(?:(?!<w:tbl>)[\s\S])*?<\/w:tbl>/g;
+const ROW = /<w:tr(?:\s[^>]*)?>(?:\s*<w:tblPrEx>[\s\S]*?<\/w:tblPrEx>)?(?:\s*<w:trPr\s*\/>|\s*(<w:trPr>))?/g;
+/** A character and a cell's margins, in twentieths of a point: a little more than body text takes. */
+const CHAR = 125;
+const MARGINS = 230;
+
+/**
+ * A table that's easy to read: no row is cut by the end of a page, and columns that were all given the same width get
+ * one that fits their words, so a column of source numbers doesn't squeeze the others. Widths the AI chose stay.
+ */
+function tidied(table: string): string {
+  const kept = table.replace(/<w:cantSplit(?:\s[^>]*)?\/>/g, "").replace(ROW, (row, props: string | undefined) => {
+    if (props) return `${row}<w:cantSplit/>`;
+    return `${row.replace(/\s*<w:trPr\s*\/>$/, "")}<w:trPr><w:cantSplit/></w:trPr>`;
+  });
+  const widths = [...table.matchAll(/<w:gridCol w:w="(\d+)"\s*\/>/g)].map((m) => Number(m[1]));
+  if (widths.length < 2 || Math.max(...widths) - Math.min(...widths) > 2) return kept;
+  if (/<w:(?:tcW|gridSpan|vMerge|gridBefore|gridAfter)[ />]/.test(table)) return kept;
+  const rows = table.split(/<w:tr[ >]/).slice(1);
+  const cells = rows.map((row) =>
+    row
+      .split(/<w:tc[ >]/)
+      .slice(1)
+      .map(wordsOf),
+  );
+  const columns = widths.map((_, i) => cells.map((row) => row[i] ?? ""));
+  const least = columns.map(
+    (c) =>
+      Math.max(
+        ...c
+          .join(" ")
+          .split(/\s+/)
+          .map((w) => w.length),
+      ) *
+        CHAR +
+      MARGINS,
+  );
+  const text = columns.map((c) => c.join("").length);
+  const sum = (all: number[]) => all.reduce((a, b) => a + b, 0);
+  const spare = sum(widths) - sum(least);
+  if (spare < 0 || !sum(text)) return kept;
+  let i = 0;
+  return kept.replace(/(<w:gridCol w:w=")\d+/g, (_, start: string) => {
+    const width = (least[i] ?? 0) + (spare * (text[i++] ?? 0)) / sum(text);
+    return `${start}${Math.floor(width)}`;
+  });
+}
 
 /** Makes each number that cites a listed source lead to it. A number cut across runs stays plain text. */
 function linked(doc: string, listed: Set<number>): string {
@@ -119,7 +168,7 @@ export async function withSources(file: Uint8Array, research: Research, language
   // The section's settings are the body's last child, and what comes after them isn't valid.
   const end = /<w:sectPr(?:(?!<w:sectPr)[\s\S])*<\/w:body>|<w:sectPr[^>]*\/>\s*<\/w:body>|<\/w:body>/.exec(doc)?.index;
   if (end === undefined) return null;
-  const body = linked(doc.slice(0, end), new Set(listed.map((s) => s.n)));
+  const body = linked(doc.slice(0, end).replace(TABLE, tidied), new Set(listed.map((s) => s.n)));
   zip.file("word/document.xml", body + heading + list + doc.slice(end));
   const rels =
     (await zip.file(RELS)?.async("string")) ??

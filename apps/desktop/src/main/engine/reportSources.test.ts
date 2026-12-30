@@ -94,3 +94,23 @@ it("adds a heading when there's none, and leaves alone a report that needs no li
     await withSources(await docx(p("Uno [1].") + p("[1] Listino, https://example.org/a")), research, "it"),
   ).toBeNull();
 });
+
+it("keeps a table's rows whole and gives its columns room for their words, once", async () => {
+  const cell = (text: string) => `<w:tc><w:tcPr><w:shd w:val="clear" /></w:tcPr>${p(text)}</w:tc>`;
+  const table = (widths: number[], first = "<w:tr><w:trPr><w:tblHeader /></w:trPr>") =>
+    `<w:tbl><w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}" />`).join("")}</w:tblGrid>${first}${cell("Fonte")}${cell("Offerta")}</w:tr><w:tr>${cell("[1]")}${cell("Una giornata in azienda per dieci persone, con i materiali")}</w:tr></w:tbl>`;
+  const made = async (body: string) =>
+    (await withSources(await docx(body + p("Fonti", "Heading1")), research, "it")) as Buffer;
+  const first = await made(table([4000, 4000]));
+  const { doc } = await read(first);
+  const widths = (d: string) => [...d.matchAll(/<w:gridCol w:w="(\d+)"/g)].map((m) => Number(m[1]));
+  const [narrow = 0, wide = 0] = widths(doc);
+  expect(narrow).toBeLessThan(1500);
+  expect(narrow + wide).toBeGreaterThan(7990);
+  expect(narrow + wide).toBeLessThanOrEqual(8000);
+  expect(doc.match(/<w:cantSplit\/>/g)).toHaveLength(2);
+  expect(doc).toMatch(/<w:trPr><w:cantSplit\/><w:tblHeader \/><\/w:trPr>/);
+  // A second time changes nothing more, and widths that somebody chose stay.
+  expect((await read((await withSources(first, research, "it")) as Buffer)).doc).toBe(doc);
+  expect(widths((await read(await made(table([1000, 7000])))).doc)).toEqual([1000, 7000]);
+});

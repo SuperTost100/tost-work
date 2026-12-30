@@ -28,6 +28,7 @@ import {
   runsOn,
   sameRun,
 } from "../../../shared/modelChoice";
+import { effortFor } from "../../../shared/research";
 
 const PRESET_ICON: Record<Preset, string> = { fast: "flash", balanced: "balance", thorough: "brain" };
 
@@ -198,7 +199,7 @@ export function ModelPicker({
 }
 
 /** What a task's model row needs of the task. */
-type OnModel = Pick<Task, "provider" | "auth" | "model" | "effort" | "choice" | "next">;
+type OnModel = Pick<Task, "provider" | "auth" | "model" | "effort" | "choice" | "next" | "research">;
 
 /**
  * What a started task runs on, as a row of its side panel with Change: the choice the user made, then the model and
@@ -233,6 +234,8 @@ export function TaskModel({
   const chosen = saving && choices && pickExactly(saving, aiOf(task), choices);
   const shown: RunsOn = chosen ?? task.next ?? now;
   const pending = chosen ? !sameRun(chosen, now) : task.next !== undefined;
+  // A deep research under way works at a level of its own.
+  const works = shown === now ? effortFor(now.provider, task) : shown.effort;
   const { presetLine, effortWord, lower } = usePickText(own, level);
   const modelLine = (preset: Preset) => {
     const line = presetLine(preset);
@@ -257,7 +260,7 @@ export function TaskModel({
         <Icon name="chip" />
         <span className="grow">
           <span className="k">{t(shown.choice === "custom" ? "model.custom" : `model.${shown.choice}`)}</span>
-          <span className="v">{`${nameFromId(shown.model)} · ${lower(effortWord(shown.effort))}`}</span>
+          <span className="v">{`${nameFromId(shown.model)} · ${lower(effortWord(works))}`}</span>
           {pending && <span className="v">{t("task.skillNext")}</span>}
         </span>
         <span className="act">{t("task.skillChange")}</span>

@@ -36,10 +36,11 @@ const FOUND: EngineEvent[] = [
 const questions = () => screen.getAllByRole<HTMLTextAreaElement>("textbox", { name: /^Question \d/ });
 
 /** A research open on screen, after its AI proposed a plan. */
-const planned = async (settings: Partial<Settings> = {}, use?: PlanNow) => {
+const planned = async (settings: Partial<Settings> = {}, use?: PlanNow, inProject = false) => {
   const api = createMemoryApi({ name: "Giulia", setupDone: true, ...settings });
   if (use) vi.spyOn(api.research, "use").mockResolvedValue(use);
-  const { id } = await api.tasks.start({ projectId: null, brief: "Electric vans", research: true });
+  const projectId = inProject ? (await api.projects.create({ name: "Fleet", folder: "/home/giulia/Fleet" })).id : null;
+  const { id } = await api.tasks.start({ projectId, brief: "Electric vans", research: true });
   api.emit(id, PLAN);
   api.emit(id, { type: "done" });
   render(<Root api={api} />);
@@ -501,4 +502,17 @@ it("offers what a finished report is often used for, as a request in the box tha
   expect(box?.textContent).toContain(t("research.next.sheet.ask"));
   expect(box?.textContent).toContain(t("research.next.slides.ask"));
   expect(send).not.toHaveBeenCalled();
+});
+
+it("shows the level a research works at while it runs, and the task's own before and after", async () => {
+  // A quick edit's panel has no settings.
+  const { api, id } = await planned({}, undefined, true);
+  const level = () => document.querySelector(".model-row .v")?.textContent;
+  expect(level()).toMatch(/medium$/);
+  await click("Start research");
+  await screen.findByText("Research in progress");
+  expect(level()).toMatch(/high$/);
+  await emit(api, id, checked("found", "found"));
+  await over(api, id);
+  expect(level()).toMatch(/medium$/);
 });
