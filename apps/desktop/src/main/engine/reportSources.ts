@@ -127,11 +127,13 @@ function entry(research: Research, source: Source, words: (typeof WORDS)["it"]):
   const read = `${words.read} ${new Date(source.at).toLocaleDateString(words.locale, { day: "numeric", month: "long", year: "numeric" })}`;
   const trust = trustOf(research, source);
   const place = [
-    url ? siteOf(url) : path && basename(path),
+    // A file's title is often its name, which says it once already.
+    url ? siteOf(url) : path && basename(path) !== title && basename(path),
     read,
     ...(trust === "missing" || trust === "unopened" ? [words.check] : []),
   ];
-  const passages = passagesOf(source).flatMap(({ quote }) => (quote ? [quote] : []));
+  const quotes = [...new Set(passagesOf(source).flatMap(({ quote }) => (quote ? [quote] : [])))];
+  const passages = quotes.filter((quote) => !quotes.some((other) => other !== quote && other.includes(quote)));
   const cut = (text: string) => (text.length > PASSAGE_MAX ? `${text.slice(0, PASSAGE_MAX).trimEnd()}…` : text);
   const lines = [
     run(place.filter(Boolean).join(" · "), SMALL),

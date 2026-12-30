@@ -86,6 +86,21 @@ it("replaces its own list when the report changed", async () => {
   expect(again.doc.match(/w:anchor="tw_src_1"/g)).toHaveLength(1);
 });
 
+it("says a file's name once, and leaves out a passage that's part of another", async () => {
+  const add = (r: typeof research, quote: string) =>
+    applyResearch(
+      r,
+      { kind: "source", source: { path: "/home/giulia/Alpi/offerta.txt", title: "offerta.txt", quote } },
+      AT,
+    );
+  const own = add(add(research, "Scatola a 0,84 euro. Consegna in 6 giorni."), "Consegna in 6 giorni.");
+  const { text } = await read(
+    (await withSources(await docx(p("In 6 giorni [4].") + p("Fonti", "Heading1")), own, "it")) as Buffer,
+  );
+  expect(text.match(/offerta\.txt/g)).toHaveLength(1);
+  expect(text.match(/Consegna in 6 giorni/g)).toHaveLength(1);
+});
+
 it("adds a heading when there's none, and leaves alone a report that needs no list", async () => {
   const bare = await read((await withSources(await docx(p("Costa 1.250 euro [1].")), research, "it")) as Buffer);
   expect(bare.text).toContain("[1].\nFonti\n[1]Listino");
