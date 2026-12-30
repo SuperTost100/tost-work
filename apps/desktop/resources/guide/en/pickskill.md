@@ -4,9 +4,9 @@ Most of the time you do not need to select a skill: the AI reads the **When to u
 
 ## In a new task {#new}
 
-1. **Type `/` in the message box**
+1. **Open the list in the message box**
 
-   The list that opens shows your custom skills that are active in that project. Built-in skills, such as the one for Word documents, do not appear here because the AI uses them whenever needed.
+   Type `/`. The list that opens shows your custom skills that are active in that project. Built-in skills, such as the one for Word documents, do not appear here because the AI uses them whenever needed.
 
 2. **Pick the skill**
 

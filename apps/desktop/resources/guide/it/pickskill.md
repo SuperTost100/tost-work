@@ -4,9 +4,9 @@ Di solito non devi scegliere nulla: l'AI legge il campo **Quando usarla** di ogn
 
 ## In una nuova attività {#new}
 
-1. **Digita `/` nella casella di testo**
+1. **Apri l'elenco nella casella di testo**
 
-   L'elenco che si apre mostra le tue skill attive in quel progetto. Le skill incluse in Tost Work, come quella per i documenti Word, non compaiono perché l'AI le usa in automatico quando servono.
+   Digita `/`. L'elenco che si apre mostra le tue skill attive in quel progetto. Le skill incluse in Tost Work, come quella per i documenti Word, non compaiono perché l'AI le usa in automatico quando servono.
 
 2. **Seleziona la skill**
 
