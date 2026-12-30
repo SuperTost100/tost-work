@@ -295,7 +295,12 @@ it("offers a research beside + in a task, not while the AI works, and shows it p
   await emit(api, id, { type: "done" });
   expect(button()?.disabled).toBe(false);
   const followUp = vi.spyOn(api.tasks, "followUp");
+  // The box keeps room for both its hints, on and off, so the button doesn't move away from under the mouse.
+  const hints = () => [...document.querySelectorAll(".composer .md-placeholder > span")].map((s) => s.textContent);
+  const off = hints();
+  expect(off).toHaveLength(2);
   await click("Deep research");
+  expect(hints()).toEqual(off.toReversed());
   await write(screen.getByRole("textbox"), "Electric vans");
   await click("Prepare research plan");
   await waitFor(() => expect(followUp).toHaveBeenCalledOnce());

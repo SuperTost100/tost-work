@@ -1,7 +1,7 @@
 /** @vitest-environment node */
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { ApprovalRequest, FunnelEvent, RunRequest } from "cli-funnel";
 import JSZip from "jszip";
 import { describe, expect, it, vi } from "vitest";
@@ -24,6 +24,7 @@ import {
   outside,
 } from "./agent";
 import type { RunContext } from "./engine";
+import { stampOf } from "./listing";
 
 /** A hook check that passes, for engines whose Codex runs aren't about the hook. */
 const PASSES = { codexHook: async () => {} };
@@ -1271,6 +1272,117 @@ describe("AgentEngine with the document tools", () => {
     expect(seen).toContainEqual({ type: "file", change: { path: target, kind: "add", role: "made" } });
   });
 
+  it("puts a PDF made again in the place of the one it made, and leaves the user's and another file's alone", async () => {
+    const work = await realpath(await mkdtemp(join(tmpdir(), "tw-pdf-again-")));
+    for (const name of ["Report.docx", "Costi.docx", "Costi.xlsx", "Offerta.docx"])
+      await writeFile(join(work, name), "x");
+    await writeFile(join(work, "Offerta.pdf"), "the user's");
+    let version = 0;
+    let saved = "";
+    const replies: string[] = [];
+    const { funnel } = fakeFunnel(async () => {
+      for (const name of ["Report.docx", "Report.docx", "Costi.docx", "Costi.xlsx", "Offerta.docx", "Offerta.docx"])
+        replies.push(await engine.makePdf("t1", name));
+      saved = "the user's, saved while the PDF was being made";
+      replies.push(await engine.makePdf("t1", "Report.docx"));
+      // One the user changed after it was made stays too.
+      saved = "";
+      await writeFile(join(work, "Report (2).pdf"), "the user's changes");
+      replies.push(await engine.makePdf("t1", "Report.docx"));
+      return { text: "" };
+    });
+    const engine = new AgentEngine(funnel, () => "it", {
+      ...PASSES,
+      documents: {
+        ...documents,
+        makePdf: async (_source, target) => {
+          if (saved) await writeFile(join(work, "Report.pdf"), saved);
+          await writeFile(target, `v${++version}`, { flag: "wx" });
+        },
+      },
+    });
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    const changes: unknown[] = [];
+    const signal = new AbortController().signal;
+    for await (const e of engine.run({
+      task: task({ workdir: work }),
+      project: null,
+      workdir: work,
+      followUp: null,
+      signal,
+    }))
+      if (e.type === "file") changes.push([basename(e.change.path), e.change.kind]);
+    const pdfs = (await readdir(work)).filter((n) => n.endsWith(".pdf")).sort();
+    expect(pdfs).toEqual([
+      ...["Costi (2).pdf", "Costi.pdf", "Offerta (2).pdf", "Offerta.pdf", "Report (2).pdf", "Report (3).pdf"],
+      "Report.pdf",
+    ]);
+    expect(await readFile(join(work, "Offerta (2).pdf"), "utf8")).toBe("v6");
+    expect(await readFile(join(work, "Report (2).pdf"), "utf8")).toBe("the user's changes");
+    expect(await readFile(join(work, "Report.pdf"), "utf8")).toContain("saved while");
+    expect(await readFile(join(work, "Offerta.pdf"), "utf8")).toBe("the user's");
+    expect(replies[1]).toContain("in place of the one you had made");
+    expect(changes).toContainEqual(["Report.pdf", "update"]);
+  });
+
+  it("replaces a PDF from an earlier run only when it's the task's and still as the task left it", async () => {
+    const work = await realpath(await mkdtemp(join(tmpdir(), "tw-pdf-runs-")));
+    const at = (name: string) => join(work, name);
+    const sources = ["Report.docx", "Saved.docx", "Marked.docx", "Added.docx", "Costs.docx"];
+    for (const name of sources) await writeFile(at(name), "x");
+    const pdfs = ["Report.pdf", "Saved.pdf", "Marked.pdf", "Costs.pdf"].map(at);
+    for (const path of pdfs) await writeFile(path, "first");
+    const seen = Object.fromEntries(await Promise.all(pdfs.map(async (path) => [path, await stampOf(path)])));
+    const made = (name: string) => ({ path: at(name), stamp: seen[at(name)] ?? null });
+    // The user marked up Marked.pdf before the last run ended, so that run saw it as it is now. Costs.pdf came from a
+    // workbook that has moved since, so it isn't the PDF of Costs.docx.
+    const from = {
+      [at("Report.docx")]: made("Report.pdf"),
+      [at("Saved.docx")]: made("Saved.pdf"),
+      [at("Marked.docx")]: { path: at("Marked.pdf"), stamp: { mtimeMs: 1, size: 5 } },
+      [at("Costs.xlsx")]: made("Costs.pdf"),
+    };
+    const { funnel } = fakeFunnel(async () => {
+      await writeFile(at("Saved.pdf"), "the user's changes");
+      await writeFile(at("Added.pdf"), "the user's, new since the run started");
+      for (const name of sources) await engine.makePdf("t1", at(name));
+      return { text: "" };
+    });
+    const engine = new AgentEngine(funnel, () => "it", {
+      ...PASSES,
+      documents: { ...documents, makePdf: (_source, target) => writeFile(target, "second", { flag: "wx" }) },
+    });
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    const own: string[] = [];
+    let after = {};
+    const again = task({ workdir: work, own: pdfs, ownSeen: seen, pdfs: from });
+    const signal = new AbortController().signal;
+    for await (const e of engine.run({ task: again, project: null, workdir: work, followUp: null, signal })) {
+      if (e.type === "own") own.push(...e.paths.map((path) => basename(path)));
+      if (e.type === "pdf") after = { ...after, [basename(e.source)]: basename(e.pdf.path) };
+    }
+    const text = (name: string) => readFile(at(name), "utf8");
+    expect(await text("Report.pdf")).toBe("second");
+    expect(await text("Saved.pdf")).toBe("the user's changes");
+    expect(await text("Saved (2).pdf")).toBe("second");
+    expect(await text("Marked.pdf")).toBe("first");
+    expect(await text("Marked (2).pdf")).toBe("second");
+    expect(await text("Added.pdf")).toBe("the user's, new since the run started");
+    expect(await text("Added (2).pdf")).toBe("second");
+    expect(await text("Costs.pdf")).toBe("first");
+    expect(await text("Costs (2).pdf")).toBe("second");
+    expect(after).toEqual({
+      "Report.docx": "Report.pdf",
+      "Saved.docx": "Saved (2).pdf",
+      "Marked.docx": "Marked (2).pdf",
+      "Added.docx": "Added (2).pdf",
+      "Costs.docx": "Costs (2).pdf",
+    });
+    // The one the user changed is theirs in the next run too.
+    expect(own).toContain("Saved (2).pdf");
+    expect(own).not.toContain("Saved.pdf");
+  });
+
   it("gives a task only the skills on in its project, for Codex and Claude alike, and names the guides off there", async () => {
     const work = await mkdtemp(join(tmpdir(), "tw-skills-"));
     const skill = (id: string, place: Partial<Skill> = {}): Skill => ({
@@ -1716,41 +1828,49 @@ describe("AgentEngine with the document tools", () => {
     });
   });
 
+  /** A conversation of a task with the user's skills, which `state` changes between one message and the next. */
+  const skillChat = async (provider: "codex" | "claude") => {
+    const work = await mkdtemp(join(tmpdir(), "tw-told-"));
+    const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
+    const skill = (id: string, steps: string, updatedAt = "1"): Skill => ({
+      id,
+      name: id,
+      title: `Title of ${id}`,
+      description: `Use ${id}`,
+      steps,
+      files: [],
+      folder: `/Docs/Skills/${id}`,
+      updatedAt,
+    });
+    const state = {
+      listed: [skill("lists", "- Group by aisle."), skill("letters", "- Sign with the full name.")],
+      unreadable: false,
+    };
+    let current: Task = task({ workdir: work, provider, model });
+    const { funnel, inputs } = fakeFunnel(async (_input, emit) => {
+      emit({ type: "session", sessionId: "s1" } as FunnelEvent);
+      return { text: "" };
+    });
+    const skills = async () => {
+      if (state.unreadable) throw new Error("EIO");
+      return state.listed;
+    };
+    const engine = new AgentEngine(funnel, () => "en", { ...PASSES, skills });
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    const send = async (followUp: string | null, ...chosen: string[]) => {
+      current = { ...current, skills: chosen };
+      const signal = new AbortController().signal;
+      for await (const e of engine.run({ task: current, project: null, workdir: work, followUp, signal }))
+        current = applyEvent(current, e, "2026-12-23T10:00:00.000Z");
+      return inputs.at(-1)?.prompt ?? "";
+    };
+    return { state, skill, inputs, send, told: () => current.skillsTold };
+  };
+
   it.each(["codex", "claude"] as const)(
-    "tells %s in a follow-up of each skill the user chose since, once, and when one is edited or no longer chosen",
+    "tells %s in a follow-up of each skill the user chose since, once, and when one is edited",
     async (provider) => {
-      const work = await mkdtemp(join(tmpdir(), "tw-told-"));
-      const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
-      const skill = (id: string, steps: string, updatedAt = "1"): Skill => ({
-        id,
-        name: id,
-        title: `Title of ${id}`,
-        description: `Use ${id}`,
-        steps,
-        files: [],
-        folder: `/Docs/Skills/${id}`,
-        updatedAt,
-      });
-      let listed = [skill("lists", "- Group by aisle."), skill("letters", "- Sign with the full name.")];
-      let unreadable = false;
-      let current: Task = task({ workdir: work, provider, model });
-      const { funnel, inputs } = fakeFunnel(async (_input, emit) => {
-        emit({ type: "session", sessionId: "s1" } as FunnelEvent);
-        return { text: "" };
-      });
-      const skills = async () => {
-        if (unreadable) throw new Error("EIO");
-        return listed;
-      };
-      const engine = new AgentEngine(funnel, () => "en", { ...PASSES, skills });
-      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
-      const send = async (followUp: string | null, ...chosen: string[]) => {
-        current = { ...current, skills: chosen };
-        const signal = new AbortController().signal;
-        for await (const e of engine.run({ task: current, project: null, workdir: work, followUp, signal }))
-          current = applyEvent(current, e, "2026-12-23T10:00:00.000Z");
-        return inputs.at(-1)?.prompt ?? "";
-      };
+      const { state, skill, inputs, send, told } = await skillChat(provider);
       await send(null);
       expect(inputs[0]?.system).not.toContain("the user chose the skill");
       const first = await send("Eggs, milk", "lists");
@@ -1759,17 +1879,17 @@ describe("AgentEngine with the document tools", () => {
       expect(first).toContain("<skill>\n- Group by aisle.\n</skill>");
       expect(await send("Bread too", "lists")).toBe("Bread too");
       // A folder that can't be read for now says nothing about the choice.
-      unreadable = true;
+      state.unreadable = true;
       expect(await send("And rice", "lists")).toBe("And rice");
-      unreadable = false;
+      state.unreadable = false;
       // Nor does the chosen skill alone, when its file can't be read: its folder is still there.
-      const all = listed;
-      listed = listed.slice(1);
+      const all = state.listed;
+      state.listed = state.listed.slice(1);
       expect(await send("And tea", "lists")).toBe("And tea");
-      expect(current.skillsTold?.map((s) => s.id)).toEqual(["lists"]);
-      listed = all;
+      expect(told()?.map((s) => s.id)).toEqual(["lists"]);
+      state.listed = all;
       expect(await send("And jam", "lists")).toBe("And jam");
-      listed = [skill("lists", "- Alphabetical.", "2"), ...listed.slice(1)];
+      state.listed = [skill("lists", "- Alphabetical.", "2"), ...state.listed.slice(1)];
       expect(await send("Again", "lists")).toContain("<skill>\n- Alphabetical.\n</skill>");
       // One more skill comes beside the first, whose text the conversation has already.
       const second = await send(
@@ -1782,6 +1902,15 @@ describe("AgentEngine with the document tools", () => {
       expect(second).toContain("- Sign with the full name.");
       expect(second).not.toContain("- Alphabetical.");
       expect(await send("One more", "lists", "letters")).toBe("One more");
+    },
+  );
+
+  it.each(["codex", "claude"] as const)(
+    "tells %s in a follow-up when the user names a skill again or no longer chooses it, once",
+    async (provider) => {
+      const { state, skill, send } = await skillChat(provider);
+      await send(null);
+      expect(await send("Lists, then a letter", "lists", "letters")).toContain("- Sign with the full name.");
       // Named again in a message, the first counts as the last chosen, and the AI hears it once.
       const again = await send("Lists again", "letters", "lists");
       expect(again).toMatch(
@@ -1789,20 +1918,20 @@ describe("AgentEngine with the document tools", () => {
       );
       expect(await send("One more", "letters", "lists")).toBe("One more");
       // Also beside one it hears of only now, whose text comes with the message.
-      listed = [...listed, skill("tone", "- Plain words.", "1")];
+      state.listed = [...state.listed, skill("tone", "- Plain words.", "1")];
       const both = await send("Tone, then letters", "lists", "tone", "letters");
       expect(both).toContain("- Plain words.");
       expect(both).toMatch(/"Title of lists" \(.*\), "Title of tone" \(.*\), "Title of letters" \(/);
       // While one of them can't be read the order isn't told whole, so it's told again once it can.
-      const whole = listed;
-      listed = listed.filter((s) => s.id !== "letters");
+      const whole = state.listed;
+      state.listed = state.listed.filter((s) => s.id !== "letters");
       expect(await send("Lists last", "tone", "letters", "lists")).toMatch(
         /: "Title of tone" \(.*\), "Title of lists"/,
       );
       // Nor does going back to the order from before hide that the one told since was another.
       expect(await send("Letters last", "tone", "lists", "letters")).toBe("Letters last");
       expect(await send("Tone last", "lists", "letters", "tone")).toMatch(/: "Title of lists" \(.*\), "Title of tone"/);
-      listed = whole;
+      state.listed = whole;
       const order = /: "Title of tone" \(.*\), "Title of letters" \(.*\), "Title of lists"/;
       expect(await send("And now", "tone", "letters", "lists")).toMatch(order);
       expect(await send("Once", "tone", "letters", "lists")).toBe("Once");

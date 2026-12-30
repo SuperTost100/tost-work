@@ -26,6 +26,7 @@ import type {
   Job,
   KeptCopy,
   KeyVendor,
+  MadePdf,
   QuestionItem,
   Review,
   Skill,
@@ -557,6 +558,8 @@ interface Live {
    * this run, whose copy is kept.
    */
   made: Set<string>;
+  /** The PDF the task last made of each Office file, by the Office file's path. */
+  pdfs: Map<string, MadePdf>;
   /**
    * Files the user let the task replace in this run, whose copy is kept, by `pathKey`, so another case of the name on a
    * Mac or Windows disk is the same file. Deleting one in a patch is refused.
@@ -1447,6 +1450,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       workdir,
       task,
       made,
+      pdfs: new Map(Object.entries(task.pdfs ?? {}).filter(([, pdf]) => own.has(pdf.path))),
       replacing,
       own,
       before,
@@ -2069,7 +2073,12 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     return research ? research.call(call) : "This task isn't a deep research.";
   }
 
-  /** Makes a PDF next to an Office file in the task's folder, under a free name, and adds it to the task. */
+  /**
+   * Makes a PDF next to an Office file in the task's folder, and adds it to the task. It takes the place of the one the
+   * task made of the same file before, so a correction leaves no old copy behind. Only one Tost Work saw the task make,
+   * and that still looks as the task left it: a PDF of the user's, or of another Office file, stays, and the new one
+   * gets a free name.
+   */
   async makePdf(taskId: string, path: string): Promise<string> {
     const live = this.mustLive(taskId);
     if (live.listOnly) return LIST_ONLY;
@@ -2080,12 +2089,42 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     // The PDF of a report carries its sources too, whichever of the two the AI does first.
     const missing = await live.research?.beforePdf(source);
     if (missing) return missing;
-    const target = await freeName(dirname(source), `${basename(source, extname(source))}.pdf`);
-    await this.documents.makePdf(source, target);
+    const folder = dirname(source);
+    const name = `${basename(source, extname(source))}.pdf`;
+    // The one the task made of the same file, in this run or, as when it goes over a report, in an earlier one.
+    const { path: wanted, stamp } = live.pdfs.get(source) ?? { path: join(folder, name), stamp: null };
+    const free = await freeName(folder, name);
+    await this.documents.makePdf(source, free);
+    // One the user saved since stays, and one open in another program can't be replaced on Windows: the new one
+    // then keeps its free name.
+    const now = stamp ? await stampOf(wanted) : null;
+    if (stamp && now && !sameStamp(stamp, now)) this.leaveToUser(live, wanted, now);
+    const replaced =
+      free !== wanted &&
+      !!stamp &&
+      !!now &&
+      sameStamp(stamp, now) &&
+      !live.signal.aborted &&
+      (await rename(free, wanted).then(
+        () => true,
+        () => false,
+      ));
+    const target = replaced ? wanted : free;
+    for (const [other, { path }] of live.pdfs) if (path === target) live.pdfs.delete(other);
+    const pdf: MadePdf = { path: target, stamp: await stampOf(target) };
+    live.pdfs.set(source, pdf);
+    live.channel.push({ type: "pdf", source, pdf });
     live.made.add(target);
     live.own.add(target);
-    live.channel.push({ type: "file", change: { path: target, kind: "add", role: "made" } });
-    return `Made ${target}. Tell the user where it is.`;
+    live.channel.push({ type: "file", change: { path: target, kind: replaced ? "update" : "add", role: "made" } });
+    return `Made ${target}${replaced ? ", in place of the one you had made" : ""}. Tell the user where it is.`;
+  }
+
+  /** A file of the task's that the user changed is theirs from then on, as if it had been there when the run started. */
+  private leaveToUser(live: Live, path: string, stamp: FileStamp): void {
+    live.made.delete(path);
+    live.own.delete(path);
+    live.before?.set(pathKey(path), { path, stamp });
   }
 
   async review(taskId: string, review: Review): Promise<void> {
@@ -2549,7 +2588,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       if (!stamp || live.startOwn.has(path) || live.made.has(path) || live.trashed.has(path)) continue;
       const now = after.get(key);
       if (now?.stamp && sameStamp(stamp, now.stamp)) continue;
-      if (await live.byAnother?.(path, live.since)) continue;
+      if (await live.byAnother?.(path, live.since, was.changedAt)) continue;
       live.channel.push({
         type: "file",
         change: { path, kind: now ? "update" : "delete", role: "made" },

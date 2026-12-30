@@ -349,15 +349,15 @@ export const serves = (source: Source, question: number): boolean =>
   passagesOf(source).some((p) => p.question === question);
 
 /**
- * How far a source can be trusted to say what it's cited for: Tost Work found its passages on the page, one of them
- * isn't there, the page couldn't be read again but the AI opened it, or nothing shows that it was ever opened.
+ * How far a source can be trusted to say what it's cited for: Tost Work found all its passages on the page, one of them
+ * isn't there, one couldn't be checked but the AI opened the page, or nothing shows that it was ever opened.
  */
 export type SourceTrust = "found" | "missing" | "opened" | "unopened";
 export function trustOf(research: Research, source: Source): SourceTrust {
   const checks = passagesOf(source).map((p) => p.check);
   if (checks.includes("missing")) return "missing";
-  if (checks.includes("found")) return "found";
-  return wasOpened(research, source) ? "opened" : "unopened";
+  if (checks.every((check) => check === "found")) return "found";
+  return checks.includes("found") || wasOpened(research, source) ? "opened" : "unopened";
 }
 
 /** The source already kept for a page or a file, discarded ones too. */

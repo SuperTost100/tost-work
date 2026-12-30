@@ -116,7 +116,7 @@ function foundText(research: Research): string {
 
 const FORMAT: Record<ResearchPlan["format"], string> = {
   word: "a Word document (.docx)",
-  pdf: "a Word document (.docx) first, then make the PDF from it with make_pdf: the PDF is what the user asked for",
+  pdf: "a Word document (.docx) first, then make the PDF from it with make_pdf: the PDF is what the user asked for. After any change to the Word document make it again with make_pdf, which puts the new one in the old one's place",
 };
 
 /**

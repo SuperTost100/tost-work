@@ -158,6 +158,12 @@ export interface FileStamp {
   size: number;
 }
 
+/** A PDF Tost Work made of an Office file, and how it looked when it was made. */
+export interface MadePdf {
+  path: string;
+  stamp: FileStamp | null;
+}
+
 /** A copy Tost Work kept before a file was replaced, so the user can put it back. */
 export interface KeptCopy {
   /** The file in the task's folder. */
@@ -405,6 +411,11 @@ export interface Task {
    */
   ownSeen?: Record<string, FileStamp>;
   /**
+   * The PDF Tost Work last made for the task of each Office file, by the Office file's path. The next one takes its
+   * place while it's still in `own` and looks as it was made. Missing when there are none.
+   */
+  pdfs?: Record<string, MadePdf>;
+  /**
    * Files of the user's the task changed or deleted in a way Tost Work couldn't see coming, so it kept no earlier
    * version of them. Missing when there are none.
    */
@@ -588,6 +599,7 @@ export type EngineEvent =
   | { type: "kept"; copy: KeptCopy; kind: "update" | "delete" }
   /** Every file Tost Work knows the task made, with how each looked, as a run starts and ends: they replace the task's `own`. */
   | { type: "own"; paths: string[]; seen: Record<string, FileStamp> }
+  | { type: "pdf"; source: string; pdf: MadePdf }
   | { type: "question"; question: Question }
   /** The agent stopped waiting for this question or approval, so it comes off the task. */
   | { type: "withdrawn"; id: string }

@@ -188,14 +188,21 @@ function claim(work: Work, path: string, at: number, gone: boolean): Claim {
 
 /**
  * Whether a file that changed after `since` is another run's work: one of `rivals` named it since then, or the user let
- * it replace the file, or it changed while only a rival's command ran. The rival has the file's earlier version.
+ * it replace the file, or it changed while only a rival's command ran. The rival has the file's earlier version. When both
+ * ran one, or when the file is gone, nothing on the disk says whose the change is. Then it's the rival's if the rival's
+ * command had last changed the file when this run began, at `was`: the file is one it's working on, such as a program's
+ * temporary one.
  */
-export async function byRival(work: Work, rivals: Work[], path: string, since: number): Promise<boolean> {
+export async function byRival(work: Work, rivals: Work[], path: string, since: number, was?: number): Promise<boolean> {
   if (!rivals.length) return false;
   const key = pathKey(path);
   if (rivals.some((r) => [...r.named].some(([named, at]) => at >= since && pathKey(named) === key))) return true;
   const now = await lstat(path).catch(() => null);
-  return !!now && !inWindow(work, now.ctimeMs) && rivals.some((r) => inWindow(r, now.ctimeMs));
+  const ran = rivals.filter((r) =>
+    now ? inWindow(r, now.ctimeMs) : r.windows.some(([, to]) => to === null || to + slackOf(r) >= since),
+  );
+  if (now && !inWindow(work, now.ctimeMs)) return ran.length > 0;
+  return was !== undefined && ran.some((r) => inWindow(r, was));
 }
 
 /**

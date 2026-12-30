@@ -472,7 +472,7 @@ function movedTask(
   moved: { from: string; to: string }[],
 ): Task {
   // The files it made are the user's from here on, like the rest of the project's: the AI asks before changing them.
-  const { moving: _done, unkept, own: _own, ownSeen: _seen, sandboxRun, ...rest } = task;
+  const { moving: _done, unkept, own: _own, ownSeen: _seen, pdfs: _pdfs, sandboxRun, ...rest } = task;
   const to = (path: string) => (places.has(path) ? (places.get(path) ?? null) : path);
   const still = (paths: string[]) => paths.flatMap((path) => to(path) ?? []);
   // A chip of the user's keeps naming its file: from the project's folder now, or where it was when it stayed there.

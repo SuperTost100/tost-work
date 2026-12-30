@@ -27,7 +27,7 @@ La ricerca parte solo quando clicchi su **Avvia ricerca**. Prima controlla il **
 - **Profondità** imposta il limite massimo di fonti raccolte: fino a 10 con **Rapida**, 25 con **Normale** e 50 con **A fondo**.
 - **Report** permette di scegliere tra un documento Word o un PDF.
 
-Sotto le opzioni la scheda indica quanta parte del limite di 5 ore del tuo abbonamento hai già usato (compreso ciò che fai in altre app e in altre attività), quando si azzera, quante altre attività stanno usando lo stesso abbonamento adesso e una stima per questa ricerca basata sulle tue ricerche precedenti a quella profondità o sulle nostre misure per quel tipo di abbonamento. Senza riferimenti non compare alcuna stima, e se lo spazio rimasto potrebbe non bastare la scheda ti avvisa. Il piano di ricerca rimane salvato anche se chiudi Tost Work, quindi puoi avviarlo più tardi.
+Sotto le opzioni la scheda indica quanta parte del limite di 5 ore del tuo abbonamento (oppure del limite settimanale, quando Claude fornisce solo quello) hai già usato, compreso ciò che fai in altre app e in altre attività, quando si azzera, quante altre attività stanno usando lo stesso abbonamento adesso e una stima per questa ricerca basata sulle tue ricerche precedenti a quella profondità o sulle nostre misure per quel tipo di abbonamento. Senza riferimenti non compare alcuna stima, e se lo spazio rimasto potrebbe non bastare la scheda ti avvisa. Il piano di ricerca rimane salvato anche se chiudi Tost Work, quindi puoi avviarlo più tardi.
 
 ## Seguire l'avanzamento {#follow}
 
@@ -37,7 +37,7 @@ Se clicchi su **Ferma**, quanto raccolto finora resta salvato. Puoi poi sceglier
 
 ## Leggere e verificare il report {#read}
 
-Tost Work aggiunge l'elenco numerato delle fonti in fondo al report stesso, con il collegamento per ciascuna. Cliccando su un numero nell'anteprima leggi l'estratto e puoi aprire la pagina originale. Tost Work apre direttamente ogni pagina citata e cerca l'estratto parola per parola: una piccola spunta nell'elenco delle fonti indica che è stato trovato, mentre per le pagine che non riesce a leggere (come i PDF scansionati o le pagine con accesso) lo segnala quando apri la fonte. Sotto il report controlla gli avvisi prima di fare affidamento sui risultati:
+Tost Work aggiunge l'elenco numerato delle fonti in fondo al report stesso, con il collegamento per ciascuna. Cliccando su un numero nell'anteprima leggi l'estratto e puoi aprire la pagina originale. Tost Work apre direttamente ogni pagina web citata per verificare ogni estratto parola per parola: una piccola spunta nell'elenco delle fonti compare solo quando tutti gli estratti presi da quella fonte sono stati trovati, mentre se anche uno solo non è verificabile (per esempio in un PDF scansionato, una tabella complessa o una pagina con accesso) la spunta non compare e aprendo la fonte vedi quale. Sotto il report controlla gli avvisi prima di fare affidamento sui risultati:
 
 - **Incerto o in contrasto** segnala i punti in cui le fonti non concordano o esiste una sola fonte.
 - **Estratto non trovato nella pagina** evidenzia le fonti il cui estratto non corrisponde parola per parola alla pagina, perché la pagina è cambiata o l'AI lo ha riformulato.

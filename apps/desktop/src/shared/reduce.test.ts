@@ -221,3 +221,15 @@ describe("a quick edit moved into a project", () => {
     expect(applyEvent({ ...task, moved: undefined }, { type: "message", text: "Done" }, "t").moved).toBeUndefined();
   });
 });
+
+describe("the PDFs a task made", () => {
+  it("remembers the file each one came from, and gives a name used again to its new file", () => {
+    const made = (path: string) => ({ path, stamp: { mtimeMs: 1, size: 2 } });
+    const pdf = (source: string, path: string) => ({ type: "pdf", source, pdf: made(path) }) as const;
+    const first = applyEvent({} as Task, pdf("/w/Costs.xlsx", "/w/Costs.pdf"), "t");
+    const both = applyEvent(first, pdf("/w/Offer.docx", "/w/Offer.pdf"), "t");
+    expect(both.pdfs).toEqual({ "/w/Costs.xlsx": made("/w/Costs.pdf"), "/w/Offer.docx": made("/w/Offer.pdf") });
+    const again = applyEvent(both, pdf("/w/Costs.docx", "/w/Costs.pdf"), "t");
+    expect(again.pdfs).toEqual({ "/w/Costs.docx": made("/w/Costs.pdf"), "/w/Offer.docx": made("/w/Offer.pdf") });
+  });
+});

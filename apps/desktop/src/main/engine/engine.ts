@@ -18,9 +18,9 @@ export interface RunContext {
   trial?: { skill: Pick<Skill, "id" | "title" | "description" | "steps" | "folder">; listOnly?: boolean };
   /**
    * Whether a file that changed after `since` (milliseconds) was changed by another task working in the same folder, so
-   * this run doesn't list it as its own work.
+   * this run doesn't list it as its own work. `was` is when it had last changed before this run began, if it was there.
    */
-  byAnother?: (path: string, since: number) => Promise<boolean>;
+  byAnother?: (path: string, since: number, was?: number) => Promise<boolean>;
   /** Whether a file no run has named, last changed at that time, is the work of one of this run's commands. */
   byCommand?: () => (path: string, changedAt: number) => boolean;
 }

@@ -29,7 +29,7 @@ import { deletesFiles } from "./agent";
 import type { Engine, RunContext } from "./engine";
 import { TaskRunner } from "./runner";
 import type { Entry } from "./snapshotHelper";
-import { byCommand, newWork, SNAPSHOT, type SnapshotDeps, Snapshots, Watch, whose } from "./snapshots";
+import { byCommand, byRival, newWork, SNAPSHOT, type SnapshotDeps, Snapshots, Watch, whose } from "./snapshots";
 
 // Every copy, look and restore starts the real helper process, which takes its time on a busy machine.
 vi.setConfig({ testTimeout: 60_000 });
@@ -1231,4 +1231,23 @@ describe("whose", () => {
       [at + 60_000, at + 61_000],
     ]);
   });
+});
+
+it("leaves to another task the files it was working on when this one began, whoever ran a command since", async () => {
+  // Both run commands now, and the other one ran its first before this one began.
+  const [mine, other] = [newWork(work, 10_000), newWork(work, 0)];
+  mine.windows.push([11_000, null]);
+  other.windows.push([1_000, 2_000], [11_000, null]);
+  const file = join(work, "Costs.xlsx");
+  const itsOwn = { at: 1_500, usersOwn: 7_000 };
+  // The program's temporary file is gone by now, and nothing on the disk says who took it away.
+  const temporary = join(work, ".Costs.xlsx.tmp");
+  await writeFile(file, "x");
+  for (const path of [file, temporary]) {
+    expect(await byRival(mine, [other], path, 10_000, itsOwn.at)).toBe(true);
+    expect(await byRival(mine, [other], path, 10_000, itsOwn.usersOwn)).toBe(false);
+  }
+  // The other one has run nothing since, so the change is this one's.
+  other.windows.pop();
+  for (const path of [file, temporary]) expect(await byRival(mine, [other], path, 10_000, itsOwn.at)).toBe(false);
 });

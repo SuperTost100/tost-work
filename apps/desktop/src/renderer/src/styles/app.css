@@ -1094,10 +1094,18 @@ textarea {
   grid-area: 1 / 1;
   min-width: 0;
 }
+/* Both texts the box can have here lie on each other, so it's as tall as the longer one needs. */
 .composer .md-placeholder {
   position: static;
+  display: grid;
   font-size: 15px;
   line-height: 1.55;
+}
+.composer .md-placeholder > * {
+  grid-area: 1 / 1;
+}
+.md-placeholder-room {
+  visibility: hidden;
 }
 /* A blank line between paragraphs stays a blank line; a list follows its line as in the mockup, with no gap. */
 :is(.composer .md-editor .ProseMirror, .you-text) p {

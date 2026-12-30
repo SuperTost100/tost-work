@@ -401,7 +401,7 @@ export class TaskRunner {
       } = task;
       // A task is done only when its last run finished the work, not when it asked something, put up a card, was
       // stopped or failed. The files that run made are the user's from now on, so changing them asks.
-      const released = task.status === "done" ? { own: [], ownSeen: {} } : {};
+      const released = task.status === "done" ? { own: [], ownSeen: {}, pdfs: undefined } : {};
       task = this.save({ ...rest, ...released, status: "running", error: null, updatedAt: this.now() });
       this.log("info", `Task ${taskId} started ${followUp === null ? "its first run" : "a run that follows up"}`, {
         provider: task.provider,
@@ -426,8 +426,8 @@ export class TaskRunner {
         if (task.folderBackUntold && followUp !== null)
           followUp = `${FOLDER_RESTORED_NOTE(task.folderBackUntold)}\n\n${followUp}`;
       }
-      const byAnother = (path: string, since: number) =>
-        byRival(watch.work, this.rivals(taskId, watch.work), path, since);
+      const byAnother = (path: string, since: number, was?: number) =>
+        byRival(watch.work, this.rivals(taskId, watch.work), path, since, was);
       const byOwnCommand = () => byCommand(watch.work, this.rivals(taskId, watch.work));
       const events = copied
         ? this.engine.run({
