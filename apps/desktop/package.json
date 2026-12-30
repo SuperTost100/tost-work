@@ -18,7 +18,7 @@
     "dist": "electron-vite build && electron-builder"
   },
   "dependencies": {
-    "@milkdown/kit": "7.27.0",
+    "@milkdown/kit": "7.28.1",
     "@modelcontextprotocol/sdk": "1.32.3",
     "cli-funnel": "1.3.0",
     "electron-updater": "6.8.12",
@@ -38,7 +38,7 @@
     "electron-builder": "26.18.1",
     "electron-vite": "6.0.0",
     "jsdom": "31.3.0",
-    "marked": "18.4.4",
+    "marked": "18.4.5",
     "pdfjs-dist": "6.5.438",
     "playwright-core": "1.66.1",
     "react": "19.3.1",
