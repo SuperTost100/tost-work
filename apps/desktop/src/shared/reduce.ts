@@ -129,8 +129,8 @@ export function applyEvent(given: Task, event: EngineEvent, at: string): Task {
     }
     case "pdf": {
       // A PDF comes from one file: one that took the name of an earlier PDF is no longer the other file's.
-      const others = Object.entries(task.pdfs ?? {}).filter(([, path]) => path !== event.path);
-      return { ...next, pdfs: { ...Object.fromEntries(others), [event.source]: event.path } };
+      const others = Object.entries(task.pdfs ?? {}).filter(([, pdf]) => pdf.path !== event.pdf.path);
+      return { ...next, pdfs: { ...Object.fromEntries(others), [event.source]: event.pdf } };
     }
     case "question":
       return { ...next, status: "needs-you", question: event.question };

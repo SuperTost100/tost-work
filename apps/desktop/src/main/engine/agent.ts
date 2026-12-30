@@ -26,6 +26,7 @@ import type {
   Job,
   KeptCopy,
   KeyVendor,
+  MadePdf,
   QuestionItem,
   Review,
   Skill,
@@ -310,12 +311,6 @@ export function skillsOffNote(off: SkillOff[]): string {
     "Note from Tost Work: since you read them, the user switched off these skills in this project. Don't follow them from this message on, and don't read them again:",
     ...off.map((s) => `- ${s.name} (${s.file})${s.chosen ? ", which the user had chosen for this task" : ""}`),
   ].join("\n");
-}
-
-/** A PDF the task made of an Office file, and how it left it. */
-interface MadePdf {
-  path: string;
-  stamp: FileStamp | null;
 }
 
 /** The files a task owns, and how each looked when its last run ended. */
@@ -1455,11 +1450,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       workdir,
       task,
       made,
-      pdfs: new Map(
-        Object.entries(task.pdfs ?? {}).flatMap(([source, path]): [string, MadePdf][] =>
-          own.has(path) ? [[source, { path, stamp: earlier.seen[path] ?? null }]] : [],
-        ),
-      ),
+      pdfs: new Map(Object.entries(task.pdfs ?? {}).filter(([, pdf]) => own.has(pdf.path))),
       replacing,
       own,
       before,
@@ -2120,8 +2111,9 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       ));
     const target = replaced ? wanted : free;
     for (const [other, { path }] of live.pdfs) if (path === target) live.pdfs.delete(other);
-    live.pdfs.set(source, { path: target, stamp: await stampOf(target) });
-    live.channel.push({ type: "pdf", source, path: target });
+    const pdf: MadePdf = { path: target, stamp: await stampOf(target) };
+    live.pdfs.set(source, pdf);
+    live.channel.push({ type: "pdf", source, pdf });
     live.made.add(target);
     live.own.add(target);
     live.channel.push({ type: "file", change: { path: target, kind: replaced ? "update" : "add", role: "made" } });
