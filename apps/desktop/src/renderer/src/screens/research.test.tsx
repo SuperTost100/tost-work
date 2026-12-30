@@ -470,3 +470,33 @@ it.each([
       .map((b) => b.getAttribute("aria-label")),
   ).toEqual(sites.map((site, i) => t("research.cite", { n: String(i + 2), title: site })));
 });
+
+it("offers what a finished report is often used for, as a request in the box that isn't sent", async () => {
+  const { api, id } = await started();
+  const send = vi.spyOn(api.tasks, "followUp");
+  const next = () => screen.queryByRole("region", { name: t("research.next") });
+  await emit(api, id, checked("found", "found"));
+  expect(next()).toBeNull();
+  await over(api, id);
+  const later = vi.spyOn(Date, "now");
+  const { endedAt = "" } = (await api.tasks.get(id))?.research ?? {};
+  // An hour later there's nothing to bring up to date yet.
+  later.mockReturnValue(Date.parse(endedAt) + 60 * 60_000);
+  await emit(api, id, { type: "message", text: "Any questions?" }, { type: "done" });
+  const names = () =>
+    within(next() as HTMLElement)
+      .getAllByRole("button")
+      .map((button) => button.textContent);
+  expect(names()).toEqual([t("research.next.sheet"), t("research.next.slides")]);
+  later.mockReturnValue(Date.parse(endedAt) + 25 * 60 * 60_000);
+  await emit(api, id, { type: "message", text: "Still here." }, { type: "done" });
+  expect(names()[0]).toBe(t("research.next.update"));
+  later.mockRestore();
+  await click(t("research.next.sheet"));
+  const box = document.querySelector<HTMLElement>(".composer .md-editor.brief [contenteditable]");
+  expect(box?.textContent).toBe(t("research.next.sheet.ask"));
+  await click(t("research.next.slides"));
+  expect(box?.textContent).toContain(t("research.next.sheet.ask"));
+  expect(box?.textContent).toContain(t("research.next.slides.ask"));
+  expect(send).not.toHaveBeenCalled();
+});

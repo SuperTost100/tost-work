@@ -670,3 +670,21 @@ button.cite.on,
   width: 14px;
   height: 14px;
 }
+
+/* What a finished report is often used for next. */
+.dr-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  font-size: 13px;
+  color: var(--t3);
+}
+.dr-next > span {
+  margin-right: 4px;
+}
+.dr-next .ic {
+  width: 14px;
+  height: 14px;
+}

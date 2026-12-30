@@ -899,6 +899,39 @@ export function ResearchChecks({ research, follows }: { research: Research; foll
   );
 }
 
+/** How old a report is when bringing it up to date is worth offering. */
+const STALE = 24 * 60 * 60_000;
+
+/**
+ * What a finished report is often used for next, as requests that go in the box for the user to change and send. Until
+ * the user writes something after the report, when they know what they want.
+ */
+export function ResearchNext({ task, onPick }: { task: Task; onPick: (request: string) => void }) {
+  const t = useT();
+  const { research } = task;
+  const last = task.messages.findLast((m) => m.from === "user");
+  if (research?.phase !== "ended" || !research.endedAt || task.status !== "done" || !goodSources(research).length)
+    return null;
+  if (!last || last.at > research.endedAt) return null;
+  const next: [icon: string, label: MessageKey, request: MessageKey][] = [
+    ["table", "research.next.sheet", "research.next.sheet.ask"],
+    ["layout", "research.next.slides", "research.next.slides.ask"],
+  ];
+  if (Date.now() - Date.parse(research.endedAt) > STALE)
+    next.unshift(["refresh-2", "research.next.update", "research.next.update.ask"]);
+  return (
+    <section className="dr-next" aria-label={t("research.next")}>
+      <span>{t("research.next")}</span>
+      {next.map(([icon, label, request]) => (
+        <button key={label} type="button" className="btn" title={t(request)} onClick={() => onPick(t(request))}>
+          <Icon name={icon} />
+          {t(label)}
+        </button>
+      ))}
+    </section>
+  );
+}
+
 function SourceRow({ research, source }: { research: Research; source: Source }) {
   const t = useT();
   const cites = useContext(CitesContext);
