@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { join, sep } from "node:path";
 import { AI_NAME, type Message, type Task } from "../../shared/model";
+import { skillsNamed } from "../../shared/skillChip";
 import { RESUME_HANDED, withFiles } from "./runner";
 
 /**
@@ -33,7 +34,7 @@ function entry(m: Message, files: string[]): string {
           return `The user was asked: ${question}\nThey answered: ${given || "none of the options"}`;
         })
         .join("\n")
-    : m.text;
+    : skillsNamed(m.text);
   return `[User]\n${withFiles(text, files)}`;
 }
 
@@ -192,6 +193,8 @@ export function ownWords(task: Task, followUp: string | null): string | null {
  */
 export function shortenedPrompt(task: Task): string {
   const last = task.messages.findLast((m) => m.from === "user");
-  const said = last ? `\n\nThe user's last message was:\n\n${clip(withFiles(last.text, last.attachments ?? []))}` : "";
+  const said = last
+    ? `\n\nThe user's last message was:\n\n${clip(withFiles(skillsNamed(last.text), last.attachments ?? []))}`
+    : "";
   return `Note from Tost Work: this conversation got too long and your last turn was cut short, so it has been shortened to a summary. Check in the folder what you had already done, then carry on where you left off. If one file fills the conversation by itself, read it a part at a time.${said}`;
 }

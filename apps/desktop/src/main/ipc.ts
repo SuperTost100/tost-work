@@ -44,6 +44,7 @@ import { choiceOf, type RunsOn } from "../shared/modelChoice";
 import { removalText } from "../shared/projectText";
 import type { ResearchAction } from "../shared/research";
 import { DESCRIBE_MAX, SKILL_FILES_MAX, TRIAL_ASK_MAX, TRIAL_FILES_MAX, type WritingProgress } from "../shared/skillAi";
+import { placeSkills } from "../shared/skillChip";
 import { KEEP_MAX, skillFrom } from "../shared/skillFromTask";
 import { type MenuItem, taskMenuItems } from "../shared/taskMenu";
 import type { Accounts } from "./accounts";
@@ -92,7 +93,6 @@ import {
   placedTask,
   projectPickInput,
   settingsPatch,
-  skillInput,
   text,
 } from "./validate";
 import type { Versions } from "./versions";
@@ -290,8 +290,15 @@ export function registerIpc(
   // What a new task starts on when the window names nothing: its project's AI, or else the last pick.
   const pickIn = (projectId: string | null) =>
     (projectId ? store.getProject(projectId)?.modelPick : undefined) ?? store.getSettings().modelPick;
+  // The user's skills as they are now, for the chips of a message that's about to go. Null when they can't be read.
+  const skillsNow = () =>
+    skills.list().then(
+      (list) => livePlaces(list, new Set(store.listProjects().map((p) => p.id))),
+      () => null,
+    );
   handle(IPC.tasksStart, async (_e, input: unknown) => {
-    const { brief, projectId, attachments: given, workdir, skill, research } = newTask(input);
+    const { brief, projectId, attachments: given, workdir, research } = newTask(input);
+    const sent = placeSkills(brief, await skillsNow(), projectId);
     const pick = pickInput(input) ?? pickIn(projectId);
     const task = await runner.prepareStart(
       async () => {
@@ -301,7 +308,7 @@ export function registerIpc(
       },
       ({ provider, auth, model, effort, attachments }) => {
         const choice = choiceOf(pick, { provider, auth, model });
-        const placed = placeMentions(brief, workdir, wentTo(given, attachments));
+        const placed = placeMentions(sent.text, workdir, wentTo(given, attachments));
         return runner.create({
           projectId,
           brief: placed,
@@ -312,7 +319,7 @@ export function registerIpc(
           model,
           effort,
           choice,
-          skill,
+          skills: sent.skills,
           research,
         });
       },
@@ -327,6 +334,7 @@ export function registerIpc(
       text(id, "id", 100),
       (task) => workFiles(task.projectId, task.workdir, task.attachments),
       pickInput({ pick }) ?? pickIn(store.getTask(text(id, "id", 100))?.projectId ?? null),
+      async (task) => placeSkills(task.brief, await skillsNow(), task.projectId),
     ),
   );
   handle(IPC.modelsChoices, () => runner.choices());
@@ -385,16 +393,17 @@ export function registerIpc(
     if (!DECISIONS.includes(decision as Decision)) throw new Error(`decision must be one of ${DECISIONS.join(", ")}`);
     return runner.decide(text(id, "id", 100), decision as Decision);
   });
-  handle(IPC.tasksFollowUp, (_e, id: unknown, message: unknown, files?: unknown, asResearch?: unknown) => {
+  handle(IPC.tasksFollowUp, async (_e, id: unknown, message: unknown, files?: unknown, asResearch?: unknown) => {
     const taskId = text(id, "id", 100);
     const body = text(message, "message", BRIEF_MAX).trim();
     if (!body && !paths(files, "attachments").length) throw new UserError("error.changeFirst");
+    const listed = await skillsNow();
     return withAttached(taskId, files, (attached, change, given) => {
       // The folder as it is now: the task may have moved into a project while its files were copied.
       const now = store.getTask(taskId);
-      const words = now ? chipsSinceMove(now, body) : body;
-      const placed = placeMentions(words, now?.workdir ?? "", wentTo(given, attached));
-      const task = runner.followUp(taskId, placed, attached, asResearch === true);
+      const sent = placeSkills(now ? chipsSinceMove(now, body) : body, listed, now?.projectId ?? null);
+      const placed = placeMentions(sent.text, now?.workdir ?? "", wentTo(given, attached));
+      const task = runner.followUp(taskId, placed, attached, asResearch === true, sent.skills);
       runner.launch(taskId, withFiles(placed, attached), change);
       return task;
     });
@@ -495,9 +504,6 @@ export function registerIpc(
   });
   handle(IPC.tasksRename, (_e, id: unknown, title: unknown) =>
     runner.rename(text(id, "id", 100), text(title, "title", 200)),
-  );
-  handle(IPC.tasksSetSkill, (_e, id: unknown, skill: unknown) =>
-    runner.setSkill(text(id, "id", 100), skillInput(skill) ?? null),
   );
   handle(IPC.tasksSetModel, (_e, id: unknown, pick: unknown) => {
     const chosen = pickInput({ pick });

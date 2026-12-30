@@ -2,6 +2,7 @@ import { posix, win32 } from "node:path";
 import { briefPlain } from "../shared/briefText";
 import { eachMention, mentionName, pointedIn } from "../shared/mention";
 import type { Message, Skill, Task } from "../shared/model";
+import { skillsNamed } from "../shared/skillChip";
 import type { SkillSource } from "../shared/skillFromTask";
 
 /** How much of a conversation the AI reads to write a skill from it, in characters: about 15,000 tokens. */
@@ -48,8 +49,8 @@ interface Entry {
   user: boolean;
 }
 
-/** A message of the user's, with the files they pointed to by name alone. */
-const named = (text: string) => eachMention(text, mentionName);
+/** A message of the user's, with the files they pointed to by name alone, and the skills by their titles. */
+const named = (text: string) => eachMention(skillsNamed(text), mentionName);
 
 /** The parts of one message, each with its heading. A round of questions gives a part for each. */
 function entries(m: Message, index: number, nextId: () => string, sources: SkillSource[]): Entry[] {

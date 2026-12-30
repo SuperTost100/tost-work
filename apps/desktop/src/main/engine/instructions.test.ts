@@ -227,6 +227,29 @@ describe("instructionsFor", () => {
     expect(auto).not.toContain("the user chose the skill");
   });
 
+  it("tells the agent to follow several skills, in the order they were chosen, with a limit on their text", () => {
+    const skill = (id: string, steps: string) => ({
+      title: `Skill ${id}`,
+      description: "",
+      folder: `/Docs/Skills/${id}`,
+      steps,
+      chosen: true,
+    });
+    const told = (...skills: ReturnType<typeof skill>[]) =>
+      instructionsFor(task, project, "it", null, undefined, skills);
+    const two = told(skill("b", "- Do b."), skill("a", "- Do a."));
+    expect(two).toContain('the user chose these skills: "Skill b", "Skill a". Follow each of them');
+    expect(two).toContain("follow the one the user chose last");
+    expect(two.indexOf("<skill>\n- Do b.\n</skill>")).toBeGreaterThan(0);
+    expect(two.indexOf("<skill>\n- Do a.\n</skill>")).toBeGreaterThan(two.indexOf("- Do b."));
+    // Two of 30 KiB fit together, a third doesn't, and a small one after it still does.
+    const big = "x".repeat(30 * 1024);
+    const many = told(skill("1", big), skill("2", big), skill("3", big), skill("4", "- Small."));
+    expect(many.split(big)).toHaveLength(3);
+    expect(many).toContain('The skill "Skill 3": Read /Docs/Skills/3/SKILL.md before you go on.\n');
+    expect(many).toContain("- Small.");
+  });
+
   it("tells a job's run that nobody is watching, to date its files, and where they go", () => {
     const run = { workdir: "/Users/giulia/Proposte", attachments: [], jobId: "j1" } as unknown as Task;
     const text = instructionsFor(run, project, "it", null, undefined, [], {

@@ -161,7 +161,6 @@ const api: TostWorkApi = {
     menu: (id) => ipcRenderer.invoke(IPC.tasksMenu, id),
     rename: (id, title) => ipcRenderer.invoke(IPC.tasksRename, id, title),
     setModel: (id, pick) => ipcRenderer.invoke(IPC.tasksSetModel, id, pick),
-    setSkill: (id, skill) => ipcRenderer.invoke(IPC.tasksSetSkill, id, skill),
     movePlan: (id, projectId) => ipcRenderer.invoke(IPC.tasksMovePlan, id, projectId),
     move: (id, projectId) => ipcRenderer.invoke(IPC.tasksMove, id, projectId),
     reveal: (id) => ipcRenderer.invoke(IPC.tasksReveal, id),
