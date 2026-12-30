@@ -4,6 +4,8 @@ import { translate } from "../../shared/i18n";
 import {
   type Depth,
   goodSources,
+  LEAST,
+  type lacking,
   MAX_SOURCES,
   passagesOf,
   type Research,
@@ -137,6 +139,7 @@ export function researchPart(research: Research | undefined, language: Language)
     start,
     sources: String(MAX_SOURCES[plan.depth]),
     searches: SEARCHES[plan.depth],
+    least: `${LEAST[plan.depth].sources} sources, or ${LEAST[plan.depth].searches} searches and ${LEAST[plan.depth].pages} pages opened when there's little to find`,
     web: plan.web ? "yes" : "no, it's switched off for this research, and searches are refused",
     files: plan.files
       ? `yes${plan.fileNames?.length ? `, starting from ${plan.fileNames.map(quoted).join(", ")}` : ""}`
@@ -163,8 +166,8 @@ export const leftNote = (left: ResearchLeft, research: Research): string => {
   const open = research.found.flatMap((f, i) => (f.status === "done" ? [] : [i + 1])).join(", ");
   return {
     sources: `${LEFT_NOTE} It has no source yet. Search again with broader words, other languages and neighbouring subjects, open the pages and call add_source. If a page won't open, use another: official sites, trade press and price lists often say the same thing. Then write the report.`,
-    questions: `${LEFT_NOTE} These questions of the plan have no answer yet: ${open}. Work on them, or call update_question with what you looked for and didn't find, and then write the report.`,
-    report: `${LEFT_NOTE} The report isn't there: write it from the sources you have, then call report_file.`,
+    questions: `${LEFT_NOTE} These questions of the plan have no answer yet: ${open}. Take them one at a time, starting now with the first: search, open the pages the searches list, keep what they say with add_source and close it with update_question before you take the next. Then write the report. Don't end your turn before the report is there.`,
+    report: `${LEFT_NOTE} The report isn't there: write it from the sources you have, say in it which questions stayed open, then call report_file.`,
   }[left];
 };
 
@@ -179,6 +182,31 @@ export function sourceNote(source: Source, trust: SourceTrust): string {
   if (trust === "unopened")
     return `Source ${n}. Tost Work couldn't read ${site}'s page itself and has no record of you opening it. If you only saw it in a list of results, open it and check the passage. If you did read it, go on. ${cite}`;
   return `Source ${n}. ${cite}`;
+}
+
+/** How many pages the app names that a search listed and nobody opened. */
+const UNREAD_MAX = 8;
+
+/** Why a question can't be closed yet, with the pages its searches listed that weren't opened. */
+export function notYet(
+  question: number,
+  { has, least }: NonNullable<ReturnType<typeof lacking>>,
+  unread: string[],
+): string {
+  const list = unread.slice(0, UNREAD_MAX).map((url) => `\n- ${quoted(url)}`);
+  return `Question ${question} stays open: not enough stands behind it. At this depth a question rests on at least ${least.sources} sources, or on ${least.searches} searches and ${least.pages} pages opened when there's little to find. So far it has ${has.sources}, with ${has.searches} searches and ${has.pages} pages opened. ${
+    list.length
+      ? `Your searches listed these pages and you haven't opened them:${list.join("")}\nOpen the ones that may answer it, several at once,`
+      : "Search again with other words, open the best pages"
+  } and keep what they say with add_source. Then close the question.`;
+}
+
+/** What comes after a question that was closed. */
+export function nextStep(research: Research): string {
+  const next = research.found.findIndex((f) => f.status !== "done");
+  if (next < 0)
+    return " Every question has an answer. Read them together: search again where the user's decision rests on one source or none, then write the report.";
+  return ` Next is question ${next + 1}: "${quoted(research.plan?.questions[next] ?? "")}". Set it to working and go on.`;
 }
 
 /**

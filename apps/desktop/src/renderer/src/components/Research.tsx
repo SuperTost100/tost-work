@@ -389,7 +389,11 @@ export function ResearchPlanCard({
             <div className="key">
               <span className="now">
                 <i />
-                {t(ofWeek(use) ? "research.use.nowWeek" : "research.use.now", { n: String(Math.round(use.percent)) })}
+                {t(ofWeek(use) ? "research.use.nowWeek" : "research.use.now", {
+                  hours,
+                  n: String(Math.round(use.percent)),
+                })}
+                {use.resetsAt && ` · ${t("research.use.resets", { when: when(use.resetsAt) })}`}
               </span>
               {range && (
                 <span className="lo">
@@ -397,7 +401,6 @@ export function ResearchPlanCard({
                   {t("research.use.this", { part: part(range) })}
                 </span>
               )}
-              {use.resetsAt && <span>{t("research.use.resets", { when: when(use.resetsAt) })}</span>}
               {use.week && <span>{t("research.use.nowWeek", { n: String(Math.round(use.week.percent)) })}</span>}
             </div>
             <p>
@@ -512,7 +515,7 @@ function QuestionRow({
   reading?: string;
 }) {
   const t = useT();
-  const { status, text, doubt } = finding;
+  const { status, text, doubt, pages = 0 } = finding;
   const working = status === "working" && live;
   return (
     <li className={status === "done" ? "dr-q done" : working ? "dr-q now" : "dr-q"}>
@@ -523,9 +526,18 @@ function QuestionRow({
       <div>
         <div className="t">
           <b>{question}</b>
-          {sources > 0 && (
+          {(sources > 0 || pages > 0) && (
             <span className="n">
-              {sources === 1 ? t("research.sources.one") : t("research.sources.n", { n: String(sources) })}
+              {[
+                sources === 1
+                  ? t("research.sources.one")
+                  : sources
+                    ? t("research.sources.n", { n: String(sources) })
+                    : "",
+                pages === 1 ? t("research.pages.one") : pages ? t("research.pages.n", { n: String(pages) }) : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           )}
         </div>
@@ -555,6 +567,8 @@ function QuestionRow({
 function Questions({ research, live, reading }: { research: Research; live: boolean; reading?: string }) {
   const good = goodSources(research);
   const rows = research.found.map((finding, i) => ({ finding, i, id: `q${i}` }));
+  // An AI with helpers works on more than one question, and what it reads now is for one of them.
+  const now = research.found.findLastIndex((f) => f.status === "working");
   return (
     <ol className="dr-list" aria-live={live ? "polite" : undefined}>
       {/* The plan can't change any more, so a question's place is its own. */}
@@ -565,7 +579,7 @@ function Questions({ research, live, reading }: { research: Research; live: bool
           finding={finding}
           sources={good.filter((s) => serves(s, i + 1) || finding.sources.includes(s.n)).length}
           live={live}
-          reading={reading}
+          reading={i === now ? reading : undefined}
         />
       ))}
     </ol>
@@ -900,8 +914,8 @@ function SourceRow({ research, source }: { research: Research; source: Source })
     >
       <span className="cite">{source.n}</span>
       <span className="grow">
-        <span className="nm truncate">{source.title}</span>
-        <span className="sb truncate">
+        <span className="nm">{source.title}</span>
+        <span className="sb">
           {bad ? `${t("research.bad.one")} · ${place}` : place}
           {trust === "found" && source.url && (
             <>

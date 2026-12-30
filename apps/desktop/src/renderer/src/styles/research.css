@@ -24,6 +24,12 @@
     0 0 0 1px var(--line),
     var(--page-shadow);
 }
+/* In the dark a panel is almost the card's own colour, so what's drawn on one here is drawn a step apart. */
+.dr-plan .seg,
+.dr-plan .dr-warn,
+.dr-use .bar {
+  background: color-mix(in srgb, var(--ink) 8%, var(--paper));
+}
 .dr-plan > header {
   display: flex;
   flex-wrap: wrap;
@@ -154,14 +160,12 @@
 }
 /* How much of the plan's five hours is used now, and once it's measured, the share a research usually takes. */
 .dr-use {
-  max-width: 420px;
   margin-top: 10px;
 }
 .dr-use .bar {
   position: relative;
   height: 8px;
   border-radius: 4px;
-  background: var(--panel);
   overflow: hidden;
 }
 .dr-use .bar i {
@@ -195,6 +199,9 @@
   margin: 6px 0 0;
   font-size: 13px;
   color: var(--t3);
+}
+.dr-use + .dr-warn {
+  margin: 12px 0 0;
 }
 .dr-use .key span {
   display: inline-flex;
@@ -321,7 +328,6 @@ button.cite.on,
   font-weight: 600;
 }
 .dr-head .use {
-  margin-left: auto;
   font-size: 13px;
   color: var(--t3);
 }
@@ -506,14 +512,21 @@ button.cite.on,
 .src > .cite {
   margin: 1px 0 0;
 }
+/* Two lines, so pages of one site with alike titles can be told apart. */
 .src .nm {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: 14px;
   line-height: 1.35;
   color: var(--ink);
 }
+/* The whole site, on more lines when it's long: cut short, one address could pass for another. */
 .src .sb {
   display: block;
+  overflow-wrap: anywhere;
   font-size: 12px;
   line-height: 1.35;
   color: var(--t3);
@@ -540,12 +553,18 @@ button.cite.on,
   max-width: calc(100vw - 24px);
   max-height: min(var(--available-height, 70vh), 520px);
   overflow-y: auto;
-  padding: 14px 16px;
+  padding: 0 16px 14px;
   font-size: 14px;
   line-height: 1.45;
   color: var(--t2);
 }
+/* It stays while the passages scroll, so it's clear whose they are. */
 .cite-pop > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 14px 0 8px;
+  background: inherit;
   display: flex;
   align-items: flex-start;
   gap: 10px;

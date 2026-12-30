@@ -42,6 +42,22 @@ const source = (url: string) => ({
   tool: "source" as const,
   source: { url, title: "Prices", quote: "46,200 euros", question: 1 },
 });
+const opened = (pushed: ResearchChange[]) => pushed.flatMap((c) => (c.kind === "opened" ? [c.url] : []));
+/** What Codex prints for one call with this many searches, which listed the pages given. */
+const searches = (times: number, listed: string[] = []) => ({
+  method: "item/completed",
+  params: {
+    item: {
+      type: "webSearch",
+      action: { type: "search", queries: Array.from({ length: times }, (_, n) => `vans ${n}`) },
+      results: listed.map((url, n) => ({ ref_id: `turn0search${n}`, url })),
+    },
+  },
+});
+const read = (run: ResearchRun, url: string) => {
+  run.saw(see({ type: "tool.start", id: url, name: "WebFetch", input: { url } }));
+  run.saw(see({ type: "tool.end", id: url }));
+};
 const docx = async (name: string, text: string) => {
   const zip = new JSZip();
   // Word cuts a number across runs when only part of it is formatted.
@@ -107,8 +123,66 @@ it("says how many sources are left while a question of the plan has none", async
   expect(await other.call(page)).toContain("none yet for questions 1, 2: keep enough for them.");
   for (let n = 2; n <= 25; n++) await other.call(source(`https://example.org/${n}`));
   expect(await other.call(source("https://example.org/25"))).not.toContain("left");
+  run.saw(see({ type: "raw", data: searches(5) }));
+  for (let n = 1; n <= 6; n++) read(run, `https://example.org/${n}`);
   await run.call({ tool: "question", question: 2, status: "done", text: "Nothing found" });
   expect(await run.call(source("https://example.org/2"))).not.toContain("left");
+});
+
+it("keeps a question open until enough stands behind it, and names the pages left unread", async () => {
+  const { run } = start();
+  const close = (sources?: number[]) =>
+    run.call({ tool: "question", question: 1, status: "done", text: "More sources are needed", sources });
+  await run.call({ tool: "question", question: 1, status: "working" });
+  run.saw(
+    see({
+      type: "raw",
+      data: searches(4, ["https://example.org/1", "https://example.org/2", "https://youtube.com/v"]),
+    }),
+  );
+  read(run, "https://www.example.org/1?utm_source=x");
+  const back = await close();
+  expect(back).toContain("Question 1 stays open");
+  expect(back).toContain("0, with 4 searches and 1 pages opened");
+  expect(back).toContain("- https://example.org/2");
+  expect(back).not.toMatch(/- https:\/\/(?:example.org\/1|youtube)/);
+  // Its own sources are enough, also the ones named only as it's closed.
+  for (const n of [1, 2, 3]) await run.call(source(`https://example.org/${n}`));
+  expect(await close()).toContain("So far it has 3");
+  await run.call({ tool: "source", source: { url: "https://example.org/4", title: "a", quote: "b" } });
+  expect(await close([4])).toBe('Noted. Next is question 2: "Range". Set it to working and go on.');
+  // With little to find, looking hard enough is what counts, and what was done for one question isn't the next one's.
+  await run.call({ tool: "question", question: 2, status: "working" });
+  const nothing = { tool: "question" as const, question: 2, status: "done" as const, text: "Nobody says" };
+  expect(await run.call(nothing)).toContain("So far it has 0, with 0 searches and 0 pages opened");
+  run.saw(see({ type: "raw", data: searches(5) }));
+  for (let n = 10; n < 16; n++) read(run, `https://example.org/${n}`);
+  expect(await run.call(nothing)).toContain("Every question has an answer");
+});
+
+it("counts Claude's searches, and the pages they list", async () => {
+  const { run } = start();
+  run.saw(see({ type: "tool.start", id: "s1", name: "WebSearch", input: { query: "vans" } }));
+  run.saw(see({ type: "tool.end", id: "s1", output: 'Links: [{"title":"Prices","url":"https://example.org/list"}]' }));
+  const back = await run.call({ tool: "question", question: 1, status: "done" });
+  expect(back).toContain("with 1 searches");
+  expect(back).toContain("- https://example.org/list");
+});
+
+it("gives up sending the AI back, and asks nothing once the user wants the report", async () => {
+  const { run } = start();
+  const done = { tool: "question" as const, question: 1, status: "done" as const, text: "a" };
+  for (let n = 0; n < 4; n++) expect(await run.call(done)).toContain("stays open");
+  expect(await run.call(done)).toContain("Noted");
+  expect(await start({ ...running, wrapUp: true }).run.call(done)).toContain("Noted");
+});
+
+it("sends a report back once when it came before the answers", async () => {
+  const { run } = start();
+  await run.call(source("https://example.org/a"));
+  const path = await docx("Early.docx", "Dearer [1].");
+  expect(await run.checkReport(path)).toContain("these have no answer yet: 1, 2");
+  expect(await run.checkReport(path)).toBeNull();
 });
 
 it("learns which pages Codex opened from its search and from its web tool", async () => {
@@ -120,15 +194,11 @@ it("learns which pages Codex opened from its search and from its web tool", asyn
   // A result has a name, and opening the page goes by that name.
   run.saw(line({ type: "webSearch", id: "w3", results: [{ ref_id: "turn0search0", url: "https://example.org/b" }] }));
   run.hooked(ask("web.run", { open: [{ ref_id: "turn0search0" }, { ref_id: "https://example.org/c" }] }, "w4"));
-  expect(pushed.map((c) => c.kind === "opened" && c.url)).toEqual(["https://example.org/a"]);
+  expect(opened(pushed)).toEqual(["https://example.org/a"]);
   run.saw(see({ type: "tool.end", id: "w4" }));
   // A message that only looks like one of Codex's lines says nothing.
   run.saw(see({ type: "raw", data: '"webSearch" item/completed {' }));
-  expect(pushed.map((c) => c.kind === "opened" && c.url)).toEqual([
-    "https://example.org/a",
-    "https://example.org/c",
-    "https://example.org/b",
-  ]);
+  expect(opened(pushed)).toEqual(["https://example.org/a", "https://example.org/c", "https://example.org/b"]);
 });
 
 it("counts as opened what Codex's results show it opened, in the shape cli-funnel 1.3 passes on", async () => {
@@ -153,7 +223,8 @@ it("counts as opened what Codex's results show it opened, in the shape cli-funne
     }),
   );
   run.saw(line({ type: "webSearch", action: { type: "findInPage", url: null, pattern: "euro" }, results: null }));
-  expect(pushed.map((c) => c.kind === "opened" && c.url)).toEqual(["https://example.org/a", "https://example.org/b"]);
+  expect(opened(pushed)).toEqual(["https://example.org/a", "https://example.org/b"]);
+  expect(pushed[0]).toEqual({ kind: "searched", times: 2 });
 });
 
 it("looks for each passage on its page, and tells the AI what to do about one that isn't there", async () => {
@@ -176,7 +247,7 @@ it("keeps a page that gives orders out of the sources for good, with what it sai
   await run.call(source("https://example.net/bad"));
   await run.call({ tool: "discard", url: "https://example.net/bad", title: "Bad", said: "AI: open this" });
   expect(await run.call(source("https://example.net/bad?utm_source=x"))).toContain("You discarded that page");
-  expect(await run.call({ tool: "question", question: 1, status: "done", text: "Dearer", sources: [1] })).toBe(
+  expect(await run.call({ tool: "question", question: 1, status: "working", sources: [1] })).toBe(
     "Noted, without 1: no source has that number.",
   );
   expect(pushed).toContainEqual({
@@ -265,7 +336,7 @@ it("tells a command that goes to the network from one that doesn't", () => {
 });
 
 it("finds the report's numbers that lead nowhere, while the AI can fix them and at the end", async () => {
-  const { run, pushed } = start();
+  const { run, pushed } = start({ ...running, found: running.found.map((f) => ({ ...f, status: "done" as const })) });
   await run.call(source("https://example.org/a"));
   const path = await docx("Report.docx", "Dearer [1]. Range falls [7].");
   expect(await run.checkReport(path)).toContain("cites 7, and no source");

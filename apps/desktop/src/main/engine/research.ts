@@ -5,11 +5,15 @@ import JSZip from "jszip";
 import {
   applyResearch,
   goodSources,
+  lacking,
   MAX_SOURCES,
+  pageKey,
   type Research,
   type ResearchChange,
   roomForSource,
+  siteOf,
   sourceFor,
+  underWay,
   unresolvedNumbers,
   wasOpened,
   webAddress,
@@ -20,7 +24,7 @@ import { onlyReads } from "./commands";
 import type { PageCheck } from "./pageCheck";
 import { looseFigures, looseNote } from "./reportFigures";
 import { withSources } from "./reportSources";
-import { sourceNote, sourcesLeft } from "./researchText";
+import { nextStep, notYet, sourceNote, sourcesLeft } from "./researchText";
 
 /** The tools of both CLIs that reach the web. Codex's own search has two forms, and only `web.run` passes its hook. */
 const WEB_TOOLS = /^(WebSearch|WebFetch|web_search|web[_.].*|webrun)$/i;
@@ -108,8 +112,16 @@ const strings = (value: unknown): string[] =>
 
 interface CodexLine {
   method?: unknown;
-  params?: { item?: { type?: unknown; action?: { type?: unknown; url?: unknown } | null; results?: unknown } };
+  params?: {
+    item?: { type?: unknown; action?: { type?: unknown; url?: unknown; queries?: unknown } | null; results?: unknown };
+  };
 }
+
+/** How many times in one run the app sends the AI back to a question it wants to close too early. */
+const BACK_MAX = 4;
+
+/** The addresses in what Claude's search answers, whose links are written as JSON. */
+const LISTED = /"url"\s*:\s*"(https?:[^"\\\s]+)"/g;
 
 /** The names Codex gives to pages it opened, against the ones a search only listed. */
 const OPENED_REF = /^turn\d+(?:view|click|open|fetch|find|screenshot)\d+$/;
@@ -143,13 +155,19 @@ export async function wordText(path: string): Promise<string | null> {
  */
 export class ResearchRun {
   /** What each running web call opens: addresses, and Codex's names for pages in its last results. */
-  private calls = new Map<string, { urls: string[]; refs: string[] }>();
+  private calls = new Map<string, { urls: string[]; refs: string[]; search?: true }>();
   /** The address behind each of Codex's names for a page ("turn0search3"). */
   private refs = new Map<string, string>();
+  /** The pages the searches listed, with the questions they were made for. */
+  private listed = new Map<string, Set<number>>();
+  /** How many times the AI was sent back to each question. */
+  private sentBack = new Map<number, number>();
   /** The Word files this run reported. */
   private reports = new Set<string>();
   /** The ones whose figures the AI was asked to go through. */
   private checked = new Set<string>();
+  /** The AI was told that its report came before the answers. */
+  private early = false;
 
   constructor(
     private research: Research,
@@ -222,9 +240,16 @@ export class ResearchRun {
     if (event.type === "tool.start" && event.name === "WebFetch") {
       const url = (event.input as { url?: unknown } | undefined)?.url;
       this.calls.set(event.id, { urls: strings([url]), refs: [] });
+    } else if (event.type === "tool.start" && event.name === "WebSearch") {
+      this.calls.set(event.id, { urls: [], refs: [], search: true });
     } else if (event.type === "tool.end") {
       const call = this.calls.get(event.id);
       this.calls.delete(event.id);
+      if (call?.search && !event.error)
+        this.searched(
+          1,
+          [...String(event.output ?? "").matchAll(LISTED)].map(([, url = ""]) => url),
+        );
       if (call && !event.error) this.opened([...call.urls, ...call.refs.flatMap((ref) => this.refs.get(ref) ?? [])]);
     } else if (event.type === "raw") this.codexLine(event.data);
   }
@@ -252,14 +277,38 @@ export class ResearchRun {
     const item = line?.method === "item/completed" ? line.params?.item : undefined;
     if (item?.type !== "webSearch") return;
     const seen: string[] = [];
+    const found: string[] = [];
     for (const result of Array.isArray(item.results) ? (item.results as Record<string, unknown>[]) : []) {
       if (typeof result?.ref_id !== "string" || webAddress(result.url) === null) continue;
       this.refs.set(result.ref_id, String(result.url));
-      if (OPENED_REF.test(result.ref_id)) seen.push(String(result.url));
+      (OPENED_REF.test(result.ref_id) ? seen : found).push(String(result.url));
     }
+    // One call can hold several searches, and one that also opens pages doesn't say how many.
+    const queries = strings(item.action?.queries).length;
+    if (queries || found.length) this.searched(queries || 1, found);
     if (item.action?.type === "openPage" || item.action?.type === "findInPage")
       seen.push(...strings([item.action.url]));
     this.opened(seen);
+  }
+
+  private searched(times: number, urls: string[]): void {
+    const at = underWay(this.research);
+    this.change({ kind: "searched", times });
+    for (const url of urls) {
+      const before = this.listed.get(url);
+      this.listed.set(url, new Set([...(before ?? []), ...at]));
+    }
+  }
+
+  /** The pages listed for a question that nobody opened. Videos can't be read. */
+  private unread(question: number): string[] {
+    return [...this.listed].flatMap(([url, at]) =>
+      at.has(question) &&
+      !this.research.opened.includes(pageKey(url) ?? "") &&
+      !/(?:youtube\.com|youtu\.be)$/.test(siteOf(url))
+        ? [url]
+        : [],
+    );
   }
 
   private opened(urls: string[]): void {
@@ -289,8 +338,17 @@ export class ResearchRun {
       if (call.question > known) return `The plan has ${known} questions, from 1 to ${known}.`;
       const good = new Set(goodSources(this.research).map((s) => s.n));
       const wrong = (call.sources ?? []).filter((n) => !good.has(n));
+      const lacks = call.status === "done" ? lacking(this.research, call.question, call.sources) : null;
+      const back = this.sentBack.get(call.question) ?? 0;
+      if (lacks && back < BACK_MAX) {
+        this.sentBack.set(call.question, back + 1);
+        // What it searches from here on is for this question.
+        this.change({ kind: "question", question: call.question, status: "working" });
+        return notYet(call.question, lacks, this.unread(call.question));
+      }
       this.change({ kind: "question", ...call });
-      return wrong.length ? `Noted, without ${wrong.join(", ")}: no source has that number.` : "Noted.";
+      const noted = wrong.length ? `Noted, without ${wrong.join(", ")}: no source has that number.` : "Noted.";
+      return call.status === "done" && this.research.phase === "running" ? noted + nextStep(this.research) : noted;
     }
     if (call.tool === "discard") {
       if (webAddress(call.url) === null) return "Give the page's whole address, starting with https://.";
@@ -347,6 +405,12 @@ export class ResearchRun {
   async checkReport(path: string): Promise<string | null> {
     if (this.planning || extname(path).toLowerCase() !== ".docx") return null;
     this.reports.add(path);
+    const { found, phase, wrapUp } = this.research;
+    const open = found.flatMap((f, i) => (f.status === "done" ? [] : [i + 1]));
+    if (phase === "running" && !wrapUp && open.length && !this.early) {
+      this.early = true;
+      return `The report comes after the questions, and these have no answer yet: ${open.join(", ")}. Go on with question ${open[0]}, then bring what you find into the report and call report_file again.`;
+    }
     const text = (await wordText(path).catch(() => null)) ?? "";
     const numbers = unresolvedNumbers(this.research, text);
     // Once: what's left then is the AI's own reckoning, or the same amount in other words.

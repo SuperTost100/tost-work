@@ -4,8 +4,9 @@ import { createMemoryApi } from "@/lib/memoryApi";
 import { clearUnsent } from "@/lib/useUnsent";
 import { Root } from "@/Root";
 import { write } from "@/testing";
-import type { EngineEvent, Settings } from "../../../shared/model";
-import type { ResearchChange } from "../../../shared/research";
+import { type MessageKey, translate } from "../../../shared/i18n";
+import { AI_NAME, type EngineEvent, type Settings } from "../../../shared/model";
+import type { PassageCheck, PlanNow, ResearchChange } from "../../../shared/research";
 
 type Api = ReturnType<typeof createMemoryApi>;
 beforeEach(clearUnsent);
@@ -35,8 +36,9 @@ const FOUND: EngineEvent[] = [
 const questions = () => screen.getAllByRole<HTMLTextAreaElement>("textbox", { name: /^Question \d/ });
 
 /** A research open on screen, after its AI proposed a plan. */
-const planned = async (settings: Partial<Settings> = {}) => {
+const planned = async (settings: Partial<Settings> = {}, use?: PlanNow) => {
   const api = createMemoryApi({ name: "Giulia", setupDone: true, ...settings });
+  if (use) vi.spyOn(api.research, "use").mockResolvedValue(use);
   const { id } = await api.tasks.start({ projectId: null, brief: "Electric vans", research: true });
   api.emit(id, PLAN);
   api.emit(id, { type: "done" });
@@ -59,7 +61,7 @@ it("shows the plan to change, and starts with it as it reads on the card", async
   expect(questions().map((q) => q.value)).toEqual(["Prices", "Range"]);
   // Until it's measured, no number is promised for this research: only the use so far.
   expect(screen.getByText(/has not been measured yet/)).toBeTruthy();
-  expect(await screen.findByText("Used so far: 22%")).toBeTruthy();
+  expect(await screen.findByText(/^5-hour limit: 22% used/)).toBeTruthy();
   await write(questions()[1] as HTMLElement, "Range in winter");
   await click("Add question");
   await waitFor(() => expect(document.activeElement).toBe(questions()[2]));
@@ -308,4 +310,163 @@ it("offers only the long conversation's two ways on when the research's conversa
   await screen.findByRole("button", { name: "Continue in a new task" });
   screen.getByRole("button", { name: "Try again here" });
   expect(screen.queryByRole("button", { name: "Resume research" })).toBeNull();
+});
+
+const t = (key: MessageKey, vars?: Record<string, string>) => translate("en", key, vars);
+/** The card with the plan's use as given, once it has read it. */
+const cardWith = async (use: PlanNow) => {
+  await planned({}, use);
+  const key = (use.minutes ?? 300) > 1440 ? "research.use.nowWeek" : "research.use.now";
+  const said = t(key, { hours: "5", n: String(use.percent) });
+  await screen.findByText((text) => text.startsWith(said));
+};
+const vars = (part: string) => ({ part, hours: "5", ai: AI_NAME.codex });
+
+it("says what a research takes from the user's own past ones, from the plan's figures, or that it can't", async () => {
+  await cardWith({
+    percent: 20,
+    minutes: 300,
+    takes: { quick: { low: 3, high: 3 }, normal: { low: 6, high: 11, own: true } },
+  });
+  expect(screen.getByText(t("research.use.own", vars("6–11%")))).toBeTruthy();
+  expect(screen.getByText(t("research.use.this", { part: "6–11%" }))).toBeTruthy();
+  await click(t("research.depth.quick"), "radio");
+  expect(screen.getByText(t("research.use.range", vars("3%")))).toBeTruthy();
+  expect(screen.getByText(t("research.use.this", { part: "3%" }))).toBeTruthy();
+  await click(t("research.depth.thorough"), "radio");
+  expect(screen.getByText(t("research.use.unknown", { ai: AI_NAME.codex }))).toBeTruthy();
+  expect(screen.queryByText(t("research.use.this", { part: "3%" }))).toBeNull();
+});
+
+it.each([
+  ["own", "research.use.ownWeek"],
+  ["measured", "research.use.rangeWeek"],
+] as const)("speaks of the week for %s figures on a plan that only has one", async (from, key) => {
+  const own = from === "own" ? ({ own: true } as const) : {};
+  await cardWith({ percent: 20, minutes: 10_080, takes: { normal: { low: 2, high: 4, ...own } } });
+  expect(screen.getByText(t(key, vars("2–4%")))).toBeTruthy();
+});
+
+it("shows the week's use beside the five hours'", async () => {
+  await cardWith({ percent: 20, minutes: 300, week: { percent: 47 } });
+  expect(screen.getByText(t("research.use.nowWeek", { n: "47" }))).toBeTruthy();
+});
+
+it.each([
+  ["no other task", undefined, ""],
+  ["one other task", 1, t("research.use.others.one")],
+  ["several other tasks", 3, t("research.use.others", { n: "3" })],
+])("says it when %s is using the plan", async (_who, others, line) => {
+  await cardWith({ percent: 20, others });
+  expect(screen.getByText(`${t("research.use.all", { ai: AI_NAME.codex })} ${line}`.trim())).toBeTruthy();
+});
+
+it.each([
+  ["at 85% used, when nobody knows what a research takes", 85, undefined, true],
+  ["below 85% used", 84, undefined, false],
+  ["when the most it may take reaches the limit", 90, { low: 4, high: 10 }, true],
+  ["when even the most it may take still fits", 89, { low: 4, high: 10 }, false],
+])("warns of a plan that may run out only if it may: %s", async (_when, percent, range, warns) => {
+  await cardWith({ percent, minutes: 300, takes: range ? { normal: range } : {} });
+  expect(screen.queryByText(t("research.use.tight")) !== null).toBe(warns);
+});
+
+/** A source from a site of its own, with what Tost Work found when it looked for the passage. */
+const checked = (site: string, check?: PassageCheck, quote = `Words of ${site}`) =>
+  says({
+    kind: "source",
+    source: { url: `https://${site}.example.org/`, title: site, quote, says: `From ${site}`, question: 1, check },
+  });
+const over = (api: Api, id: string, ...events: EngineEvent[]) =>
+  emit(
+    api,
+    id,
+    ...events,
+    { type: "file", change: { path: "/tmp/Vans.docx", kind: "add", role: "made" } },
+    { type: "message", text: "Dearer to buy." },
+    { type: "done" },
+  );
+const openSource = async (n: number, title: string) => {
+  const row = within(screen.getByRole("region", { name: t("research.fromWeb") })).getAllByRole("button")[n - 1];
+  await act(async () => void fireEvent.click(row as HTMLElement));
+  return screen.findByRole("dialog", { name: title });
+};
+
+it("marks in the list whether a source's excerpt was found, is missing, or its page was opened", async () => {
+  const { api, id } = await started();
+  await emit(
+    api,
+    id,
+    says({ kind: "opened", url: "https://unread.example.org/" }),
+    checked("found", "found"),
+    checked("missing", "missing"),
+    checked("unread", "unread"),
+    checked("never"),
+  );
+  const rows = within(screen.getByRole("region", { name: t("research.fromWeb") })).getAllByRole("button");
+  const marks = [t("research.found"), t("research.notFound"), t("research.notOpened")];
+  expect(rows.map((row) => marks.filter((mark) => row.textContent?.includes(mark)))).toEqual([
+    [t("research.found")],
+    [t("research.notFound")],
+    [],
+    [t("research.notOpened")],
+  ]);
+  const never = await openSource(4, "never");
+  expect(within(never).getByText(t("research.source.unopened"))).toBeTruthy();
+});
+
+it("shows each passage of a source with its own check, and copies them all", async () => {
+  const writeText = vi.fn(async () => {});
+  const before = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  try {
+    const { api, id } = await started();
+    const quotes = ["Price: 46,200 euros", "Range: 298 km", "Warranty: 8 years"] as const;
+    await emit(
+      api,
+      id,
+      checked("maker", "found", quotes[0]),
+      checked("maker", "missing", quotes[1]),
+      // A third for another question, so it doesn't take the missing one's place.
+      says({
+        kind: "source",
+        source: {
+          url: "https://maker.example.org/",
+          title: "maker",
+          quote: quotes[2],
+          question: 2,
+          check: "unread",
+        },
+      }),
+    );
+    const card = await openSource(1, "maker");
+    const verdicts = [t("research.passage.found"), t("research.passage.missing"), t("research.passage.unread")];
+    const shown = quotes.map((quote) => {
+      const passage = within(card).getByText(quote).closest("section")?.textContent;
+      return verdicts.filter((v) => passage?.includes(v));
+    });
+    expect(shown).toEqual(verdicts.map((v) => [v]));
+    expect(within(card).queryByText(t("research.source.unopened"))).toBeNull();
+    await act(async () => void fireEvent.click(within(card).getByRole("button", { name: t("research.source.copy") })));
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(quotes.join("\n\n"));
+  } finally {
+    if (before) Object.defineProperty(navigator, "clipboard", before);
+    else Reflect.deleteProperty(navigator, "clipboard");
+  }
+});
+
+it.each([
+  [["one"], t("research.check.missing.one")],
+  [["one", "two"], t("research.check.missing", { n: "2" })],
+])("lists among the things to check the sources whose excerpt is missing: %s", async (sites, line) => {
+  const { api, id } = await started();
+  await over(api, id, checked("fine", "found"), ...sites.map((site) => checked(site, "missing")));
+  const row = screen.getByText(line);
+  expect(within(row).getByText(t("research.check.missing.sub"))).toBeTruthy();
+  // The numbers of those sources only, each leading to its own.
+  expect(
+    within(row)
+      .getAllByRole("button")
+      .map((b) => b.getAttribute("aria-label")),
+  ).toEqual(sites.map((site, i) => t("research.cite", { n: String(i + 2), title: site })));
 });

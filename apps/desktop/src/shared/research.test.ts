@@ -17,11 +17,13 @@ import {
   passagesOf,
   plainText,
   planFrom,
+  RESEARCH_USE,
   type Research,
   type ResearchChange,
   type Source,
   serves,
   startedResearch,
+  takesOf,
   trustOf,
   unresolvedNumbers,
   wasOpened,
@@ -253,4 +255,64 @@ test("a plan's use stands next to the one at the start only for the same limit, 
   expect(comparable({ percent: 40, minutes: 600 }, { percent: 24, minutes: 300 })).toBe(false);
   expect(comparable({ percent: 40 }, { percent: 24, minutes: 300 })).toBe(true);
   expect(comparable({ percent: 3, minutes: 300 }, { percent: 24, minutes: 300 })).toBe(false);
+});
+
+/** A research that ended at a depth and took this much of the plan. */
+const took = (percent: number, depth: "quick" | "normal" = "normal", of: { plan?: string; minutes?: number } = {}) => ({
+  ...running(["a"], depth),
+  took: { percent, plan: "plus", minutes: 300, ...of },
+});
+/** Runs with these figures as the measured ones for Codex, whatever the file has now. */
+const measured = (by: (typeof RESEARCH_USE)["codex"]["by"], run: () => void) => {
+  const before = RESEARCH_USE.codex;
+  RESEARCH_USE.codex = { plan: "plus", by };
+  try {
+    run();
+  } finally {
+    RESEARCH_USE.codex = before;
+  }
+};
+const NOW = { percent: 20, plan: "plus", minutes: 300 };
+
+test("what a research takes is the range of the user's last five at that depth", () => {
+  const own = [8, 6, 11, 7, 9, 40].map((n) => took(n));
+  expect(takesOf(NOW, "codex", [...own, took(3, "quick")])).toEqual({
+    normal: { low: 6, high: 11, own: true },
+    quick: { low: 3, high: 3, own: true },
+  });
+  // Too small to show as a whole percent still counts as something.
+  expect(takesOf(NOW, "codex", [took(0)]).normal).toEqual({ low: 1, high: 1, own: true });
+});
+
+test("only the user's researches on the same plan and the same limit count", () => {
+  measured({}, () => {
+    const others = [
+      took(50, "normal", { plan: "pro" }),
+      took(60, "normal", { minutes: 10_080 }),
+      { ...running(), took: null },
+      running(),
+    ];
+    expect(takesOf(NOW, "codex", others)).toEqual({});
+    expect(takesOf(NOW, "codex", [...others, took(5)]).normal).toEqual({ low: 5, high: 5, own: true });
+    // No length means five hours, on either side.
+    expect(takesOf({ percent: 20, plan: "plus" }, "codex", [took(5)]).normal).toBeDefined();
+    expect(takesOf(NOW, "codex", [took(5, "normal", { minutes: undefined })]).normal).toBeDefined();
+  });
+});
+
+test("without researches of the user's, the measured figures show only on the plan they were measured on", () => {
+  measured({ quick: { low: 2, high: 4 }, normal: { low: 5, high: 9 } }, () => {
+    expect(takesOf(NOW, "codex", [])).toEqual({ quick: { low: 2, high: 4 }, normal: { low: 5, high: 9 } });
+    // The user's own take the measured ones' place, depth by depth.
+    expect(takesOf(NOW, "codex", [took(12)])).toEqual({
+      quick: { low: 2, high: 4 },
+      normal: { low: 12, high: 12, own: true },
+    });
+    expect(takesOf({ ...NOW, plan: "pro" }, "codex", [])).toEqual({});
+    expect(takesOf({ percent: 20, minutes: 300 }, "codex", [])).toEqual({});
+    // They're of the five hours, so not for a plan that only has a week.
+    expect(takesOf({ ...NOW, minutes: 10_080 }, "codex", [])).toEqual({});
+    // Nor for the other AI.
+    expect(takesOf(NOW, "claude", [])).toEqual({});
+  });
 });
