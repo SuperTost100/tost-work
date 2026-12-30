@@ -1,4 +1,5 @@
 import { type PassageCheck, webAddress } from "../../shared/research";
+import { pdfText } from "./pdfText";
 import { privateAddress, privateIp } from "./research";
 
 /*
@@ -17,6 +18,8 @@ export interface PageFetch {
 
 const PAGE_WAIT = 12_000;
 const PAGE_MAX = 6 * 1024 * 1024;
+/** Laws, tariffs and price lists are often PDFs, and those have pictures in them. */
+const PDF_MAX = 50 * 1024 * 1024;
 const REDIRECTS_MAX = 5;
 /** Below this a page says too little to tell that a passage isn't there: a login, a consent wall or an empty shell. */
 const TEXT_MIN = 400;
@@ -117,16 +120,36 @@ export const pieces = (quote: string): string[] =>
     .map(letters)
     .filter(Boolean);
 
-type Page = ReturnType<typeof pageLetters>;
+type Page = ReturnType<typeof pageLetters> & {
+  /** The numbers in a PDF, whose tables and columns can come in another order than the one a reader sees. */
+  numbers?: Set<string>;
+};
 
-/** Whether a page has the passage, in every piece of it. Null when the passage is too short to look for. */
+const numbersIn = (text: string): string[] => (text.match(/\d+(?:[.,]\d+)*/g) ?? []).map(letters);
+
+/** What a PDF says. Some have one sign for "ti", "tt" or "tti", which reads as a letter of another alphabet. */
+export function pdfLetters(text: string): Page {
+  const read = text.replaceAll("Ɵ", "ti").replaceAll("Ʃ", "tt").replaceAll("ƫ", "tti");
+  return { shown: letters(read), data: "", numbers: new Set(numbersIn(read)) };
+}
+
+/** Whether a PDF has each number and each word of a passage, wherever they are. */
+const hasWords = (page: Page, quote: string): boolean =>
+  numbersIn(quote).every((n) => page.numbers?.has(n)) &&
+  (quote.match(/\p{L}+/gu) ?? []).every((word) => page.shown.includes(letters(word)));
+
+/**
+ * Whether a page has the passage, in every piece of it. Null when that can't be told: the passage is too short to look
+ * for, or a PDF has all its words in another order, as it does for a line of a table.
+ */
 export function hasPassage(page: Page, quote: string): boolean | null {
   const parts = pieces(quote);
   const looked = parts.some((piece) => piece.length >= PIECE_MIN)
     ? parts
     : [letters(quote)].filter((piece) => piece.length >= 4);
   if (!looked.length) return null;
-  return looked.every((piece) => page.shown.includes(piece) || page.data.includes(piece));
+  if (looked.every((piece) => page.shown.includes(piece) || page.data.includes(piece))) return true;
+  return page.numbers && hasWords(page, quote) ? null : false;
 }
 
 /** The charset a page is written in: old sites aren't in UTF-8, and their accents would read as other signs. */
@@ -142,8 +165,8 @@ function textOf(bytes: Uint8Array, type: string): string {
 }
 
 /** The first bytes of an answer, up to the most a page may have, or null for a bigger one. */
-async function bytesOf(response: Response): Promise<Uint8Array | null> {
-  if (Number(response.headers.get("content-length") ?? 0) > PAGE_MAX) return null;
+async function bytesOf(response: Response, most: number): Promise<Uint8Array | null> {
+  if (Number(response.headers.get("content-length") ?? 0) > most) return null;
   const reader = response.body?.getReader();
   if (!reader) return null;
   const chunks: Uint8Array[] = [];
@@ -152,7 +175,7 @@ async function bytesOf(response: Response): Promise<Uint8Array | null> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.length;
-    if (size > PAGE_MAX) {
+    if (size > most) {
       await reader.cancel();
       return null;
     }
@@ -194,7 +217,10 @@ export class PageCheck {
       // the AI only hears whether its own sentence is there. Pin the address once net.fetch can.
       const addresses = await this.net.resolve(hostname);
       if (!addresses.length || addresses.some(privateIp)) return null;
-      const response = await this.net.fetch(url, { signal, headers: { Accept: "text/html,text/plain;q=0.9" } });
+      const response = await this.net.fetch(url, {
+        signal,
+        headers: { Accept: "text/html,application/pdf;q=0.9,text/plain;q=0.9" },
+      });
       const next = response.status >= 300 && response.status < 400 ? response.headers.get("location") : null;
       if (next !== null) {
         await response.body?.cancel();
@@ -202,11 +228,14 @@ export class PageCheck {
         continue;
       }
       const type = response.headers.get("content-type") ?? "";
-      if (!response.ok || !/^\s*(?:text\/(?:html|plain)|application\/xhtml\+xml)/i.test(type)) {
+      // Some sites say only that it's a file.
+      const file = /^\s*(?:application\/(?:x-)?pdf|(?:application|binary)\/octet-stream)/i.test(type);
+      if (!response.ok || !(file || /^\s*(?:text\/(?:html|plain)|application\/xhtml\+xml)/i.test(type))) {
         await response.body?.cancel();
         return null;
       }
-      const bytes = await bytesOf(response);
+      const bytes = await bytesOf(response, file ? PDF_MAX : PAGE_MAX);
+      if (bytes && file) return pdfLetters(await pdfText(bytes, this.signal));
       return bytes && pageLetters(textOf(bytes, type));
     }
     return null;

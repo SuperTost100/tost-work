@@ -37,7 +37,7 @@ Se clicchi su **Ferma**, quanto raccolto finora resta salvato. Puoi poi sceglier
 
 ## Leggere e verificare il report {#read}
 
-Tost Work aggiunge l'elenco numerato delle fonti in fondo al report stesso, con il collegamento per ciascuna. Cliccando su un numero nell'anteprima leggi l'estratto e puoi aprire la pagina originale. Tost Work apre direttamente ogni pagina citata e cerca l'estratto parola per parola: una piccola spunta nell'elenco delle fonti indica che è stato trovato, mentre per le pagine che non riesce a leggere (come i PDF o le pagine con accesso) lo segnala quando apri la fonte. Sotto il report controlla gli avvisi prima di fare affidamento sui risultati:
+Tost Work aggiunge l'elenco numerato delle fonti in fondo al report stesso, con il collegamento per ciascuna. Cliccando su un numero nell'anteprima leggi l'estratto e puoi aprire la pagina originale. Tost Work apre direttamente ogni pagina citata e cerca l'estratto parola per parola: una piccola spunta nell'elenco delle fonti indica che è stato trovato, mentre per le pagine che non riesce a leggere (come i PDF scansionati o le pagine con accesso) lo segnala quando apri la fonte. Sotto il report controlla gli avvisi prima di fare affidamento sui risultati:
 
 - **Incerto o in contrasto** segnala i punti in cui le fonti non concordano o esiste una sola fonte.
 - **Estratto non trovato nella pagina** evidenzia le fonti il cui estratto non corrisponde parola per parola alla pagina, perché la pagina è cambiata o l'AI lo ha riformulato.

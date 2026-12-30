@@ -37,7 +37,7 @@ If you click **Stop**, everything collected so far is kept. You can then click *
 
 ## Read and verify the report {#read}
 
-Tost Work appends the numbered source list at the end of the report itself, with a link for each source. Click any inline number in the preview to read the excerpt and open the original page. Tost Work opens each cited page itself to check the excerpt word for word: a small tick in the source list means it was found, while pages it could not read (such as PDFs or pages behind a login) say so when you open them. Below the report, check the warnings before relying on the conclusions:
+Tost Work appends the numbered source list at the end of the report itself, with a link for each source. Click any inline number in the preview to read the excerpt and open the original page. Tost Work opens each cited page itself to check the excerpt word for word: a small tick in the source list means it was found, while pages it could not read (such as scanned PDFs or pages behind a login) say so when you open them. Below the report, check the warnings before relying on the conclusions:
 
 - **Uncertain or conflicting** lists points where sources disagree or where only one source was found.
 - **Excerpt not found on the page** flags sources whose excerpt was not found word for word on the page, either because the page changed or the AI reworded it.
