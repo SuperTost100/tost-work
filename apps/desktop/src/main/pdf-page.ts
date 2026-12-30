@@ -30,9 +30,10 @@ export function pageSize(html: string, kind: OfficeKind): { width: number; heigh
 /**
  * A page OfficeCLI leaves with nothing on it before a paragraph that starts a page of its own, which already starts
  * the next one: before the file's first paragraph, or after a page break. Word shows no such page. One the user left
- * empty has a paragraph of its own (`data-path`), and stays.
+ * empty has a paragraph of its own (`data-path`), or comes before the rest of the paragraph whose breaks made it, and
+ * stays.
  */
-export const LEFTOVER = `.page-wrapper:has(+ .page-wrapper):not(:has(.page > :not(.doc-header, .doc-footer, .page-body))):not(:has(.page-body > :not(a, .wb, .we, p:not([data-path])))):not(:has(.page-body > p > :not(span:empty)))`;
+export const LEFTOVER = `.page-wrapper:has(+ .page-wrapper):not(:has(+ .page-wrapper .page-body > p:first-child:not([data-path]))):not(:has(.page > :not(.doc-header, .doc-footer, .page-body))):not(:has(.page-body > :not(a, .wb, .we, p:not([data-path])))):not(:has(.page-body > p > :not(span:empty)))`;
 
 /**
  * Print rules for OfficeCLI's HTML: one Word page or slide per sheet of paper, without the viewer around it.

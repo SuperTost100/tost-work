@@ -83,6 +83,8 @@ describe("the pages OfficeCLI leaves with nothing on them", () => {
     const image = '<p><span></span><img src="a.png"></p>';
     expect(left(rest + mark + own, words, image, `${rest}<div><table></table></div>`, title, rest + mark)).toEqual([]);
     expect(left(mark)).toEqual([]);
+    // Two page breaks in one paragraph: the page between them is empty in Word too.
+    expect(left(own, rest, rest + mark, title)).toEqual([3]);
   });
 });
 

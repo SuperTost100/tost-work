@@ -2123,14 +2123,15 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     live.channel.push({ type: "pdf", source, pdf });
     live.made.add(target);
     if (!replaced) live.own.add(target);
-    // One copy is enough: the new one, or the one a command that named the PDF left.
-    const spare = replaced && copy ? live.provisional.get(target)?.copy : copy;
-    if (spare) await this.drop(live, spare);
-    if (replaced && copy) {
-      live.provisional.delete(target);
-      live.channel.push({ type: "kept", copy, kind: "update" });
-    } else
-      live.channel.push({ type: "file", change: { path: target, kind: replaced ? "update" : "add", role: "made" } });
+    // One copy is enough: this one, rather than the one a command that named the PDF left, which a command that ends
+    // meanwhile must not list.
+    await this.serial(live, async () => {
+      const spare = replaced && copy ? live.provisional.get(target)?.copy : copy;
+      if (spare) await this.drop(live, spare);
+      if (replaced && copy) live.provisional.delete(target);
+    });
+    if (replaced && copy) live.channel.push({ type: "kept", copy, kind: "update" });
+    else live.channel.push({ type: "file", change: { path: target, kind: replaced ? "update" : "add", role: "made" } });
     return `Made ${target}${replaced ? ", in place of the one you had made" : ""}. Tell the user where it is.`;
   }
 
