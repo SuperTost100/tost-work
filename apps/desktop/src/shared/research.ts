@@ -40,7 +40,11 @@ export interface UseRange {
  * the balanced choice's model or the method (resources/research.md) changes.
  */
 export const RESEARCH_USE: Record<AgentProvider, { plan: string; by: Partial<Record<Depth, UseRange>> }> = {
-  codex: { plan: "plus", by: {} },
+  // Measured on 30 December 2026 with GPT-6.1 Terra: three quick researches, six normal ones and four thorough ones.
+  codex: {
+    plan: "plus",
+    by: { quick: { low: 2, high: 3 }, normal: { low: 4, high: 7 }, thorough: { low: 7, high: 12 } },
+  },
   claude: { plan: "", by: {} },
 };
 

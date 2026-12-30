@@ -282,13 +282,15 @@ const measured = (by: (typeof RESEARCH_USE)["codex"]["by"], run: () => void) => 
 const NOW = { percent: 20, plan: "plus", minutes: 300 };
 
 test("what a research takes is the range of the user's last five at that depth", () => {
-  const own = [8, 6, 11, 7, 9, 40].map((n) => took(n));
-  expect(takesOf(NOW, "codex", [...own, took(3, "quick")])).toEqual({
-    normal: { low: 6, high: 11, own: true },
-    quick: { low: 3, high: 3, own: true },
+  measured({}, () => {
+    const own = [8, 6, 11, 7, 9, 40].map((n) => took(n));
+    expect(takesOf(NOW, "codex", [...own, took(3, "quick")])).toEqual({
+      normal: { low: 6, high: 11, own: true },
+      quick: { low: 3, high: 3, own: true },
+    });
+    // Too small to show as a whole percent still counts as something.
+    expect(takesOf(NOW, "codex", [took(0)]).normal).toEqual({ low: 1, high: 1, own: true });
   });
-  // Too small to show as a whole percent still counts as something.
-  expect(takesOf(NOW, "codex", [took(0)]).normal).toEqual({ low: 1, high: 1, own: true });
 });
 
 test("only the user's researches on the same plan and the same limit count", () => {
