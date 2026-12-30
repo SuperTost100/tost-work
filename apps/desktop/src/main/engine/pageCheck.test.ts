@@ -30,7 +30,7 @@ it("finds a passage however the page writes it", () => {
   const price = pageLetters("<p>Prezzo: 1<sup>,50</sup> euro al pezzo, 2.400 euro l'anno e 12,5 kg</p>");
   for (const quote of ["Prezzo: 1,50 euro al pezzo", "2,400 euro l'anno", "Prezzo: 1,50 euro … 12,5 kg"])
     expect(hasPassage(price, quote), quote).toBe(true);
-  for (const quote of ["Prezzo: 15,0 euro al pezzo", "Prezzo: 1,50 euro … 999 euro"])
+  for (const quote of ["Prezzo: 15,0 euro al pezzo", "Prezzo: 1,50 euro … 999 euro", "Prezzo: 1,50 euro … gratis"])
     expect(hasPassage(price, quote), quote).toBe(false);
   // Too short to tell anything.
   expect(hasPassage(read, "€")).toBeNull();

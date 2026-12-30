@@ -41,7 +41,7 @@ it("leaves out what isn't a claim: small counts, years, dates, sentences with no
   expect(loose("La mia stima è di 990 euro.")).toEqual([]);
   expect(loose("[1] Listino 777, example.org, letto il 30 dicembre 2026")).toEqual([]);
   // A finding with a number in front is still one.
-  expect(loose("1. Costa 1.350 euro [1].")).toEqual(["1.350"]);
+  for (const n of ["1.", "[1]"]) expect(loose(`${n} Costa 1.350 euro [1].`), n).toEqual(["1.350"]);
 });
 
 it("names the passages whose figures the report leaves out, only for the sources it cites", () => {

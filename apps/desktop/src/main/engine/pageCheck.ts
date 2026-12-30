@@ -20,7 +20,7 @@ const PAGE_MAX = 6 * 1024 * 1024;
 const REDIRECTS_MAX = 5;
 /** Below this a page says too little to tell that a passage isn't there: a login, a consent wall or an empty shell. */
 const TEXT_MIN = 400;
-/** A shorter piece of a passage could be anywhere, so it proves nothing. */
+/** A shorter piece of a passage could be anywhere, so it proves nothing by itself. Missing, it still tells. */
 const PIECE_MIN = 10;
 
 /**
@@ -110,12 +110,12 @@ export function pageLetters(html: string): { shown: string; data: string } {
   return { shown: letters(decoded(shown.join(" "))), data: letters(decoded(tagless(data))) };
 }
 
-/** The pieces of a passage between the marks that say words were left out. A short one counts for the number in it. */
+/** The pieces of a passage between the marks that say words were left out. */
 export const pieces = (quote: string): string[] =>
   quote
     .split(/\s*(?:\[\s*(?:\.{3}|…)\s*\]|\(\s*(?:\.{3}|…)\s*\)|\.{3}|…)\s*/)
     .map(letters)
-    .filter((piece) => piece.length >= PIECE_MIN || /\d/.test(piece));
+    .filter(Boolean);
 
 type Page = ReturnType<typeof pageLetters>;
 

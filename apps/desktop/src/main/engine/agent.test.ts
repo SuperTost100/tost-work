@@ -1786,10 +1786,15 @@ describe("AgentEngine with the document tools", () => {
       const again = await send("Lists again", "letters", "lists");
       expect(again).toMatch(/follow the one named last here, .*: "Title of letters", "Title of lists"\.$/);
       expect(await send("One more", "letters", "lists")).toBe("One more");
-      expect(await send("Without lists", "letters")).toContain(
+      // Also beside one it hears of only now, whose text comes with the message.
+      listed = [...listed, skill("tone", "- Plain words.", "1")];
+      const both = await send("Tone, then letters", "lists", "tone", "letters");
+      expect(both).toContain("- Plain words.");
+      expect(both).toContain('"Title of lists", "Title of tone", "Title of letters"');
+      expect(await send("Without lists", "tone", "letters")).toContain(
         'you don\'t have to follow these skills the user had chosen: "lists"',
       );
-      expect(await send("Last", "letters")).toBe("Last");
+      expect(await send("Last", "tone", "letters")).toBe("Last");
     },
   );
 

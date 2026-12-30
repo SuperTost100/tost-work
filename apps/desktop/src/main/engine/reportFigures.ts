@@ -50,7 +50,7 @@ export function looseFigures(research: Research, text: string): LooseFigure[] {
   const loose: LooseFigure[] = [];
   for (const line of text.split("\n")) {
     // A list of sources the AI wrote itself: its figures are the numbers, the dates and the addresses.
-    if (/^\s*\[\d{1,3}\]\s/.test(line) || /https?:\/\//.test(line)) continue;
+    if (/^\s*\[\d{1,3}\]\s(?!.*\[\d)/.test(line) || /https?:\/\//.test(line)) continue;
     for (const sentence of line.split(/(?<=[.!?\]])\s+(?=\p{Lu})/u)) {
       const sources = citedNumbers(sentence).filter((n) => known.has(n));
       if (!sources.length) continue;
