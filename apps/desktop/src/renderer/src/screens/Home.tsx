@@ -23,7 +23,6 @@ export function Home({
   onStartSaved,
   onNewProject,
   modelPicker,
-  skillPicker,
   offers,
   research,
   allowNoProject = true,
@@ -47,11 +46,9 @@ export function Home({
   onNewProject: () => void;
   /** The AI and model for the task about to start, shown to the right of the project picker. */
   modelPicker?: React.ReactNode;
-  /** The skill the task about to start follows, beside the project picker, since what it offers depends on the project. */
-  skillPicker?: React.ReactNode;
   /** What "/" and "@" list in the box. */
   offers?: BoxOffers;
-  /** Deep research for the task about to start: its button, or its chip once it's on (#124). */
+  /** Deep research for the task about to start (#124). */
   research?: BoxResearch | null;
   /** Whether "No project" (a quick edit) is on offer. */
   allowNoProject?: boolean;
@@ -98,7 +95,6 @@ export function Home({
               onNewProject={onNewProject}
               allowNone={allowNoProject}
             />
-            {skillPicker}
             {modelPicker}
           </div>
           {waiting.map((task) => (

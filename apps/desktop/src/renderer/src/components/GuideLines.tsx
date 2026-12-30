@@ -19,7 +19,8 @@ const PLACES: Record<string, (task: Element) => HTMLElement | null> = {
   where: (task) => task.querySelector<HTMLElement>(".artifact .head"),
   models: (task) => task.querySelector<HTMLElement>(".side-col .model-row"),
   switch: (task) => task.querySelector<HTMLElement>(".side-col .model-row"),
-  pickskill: (task) => task.querySelector<HTMLElement>(".side-col .skill-row"),
+  // The box, where "/" lists the skills. The one that answers a question has no such list.
+  pickskill: (task) => task.querySelector<HTMLElement>(".composer:has(.md-editor)"),
   skill: (task) => task.querySelector<HTMLElement>(".side-col button.mk"),
   quick: (task) => task.querySelector<HTMLElement>(".side-col .wc .foot2"),
 };

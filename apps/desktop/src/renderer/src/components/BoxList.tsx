@@ -108,6 +108,7 @@ export function BoxList({
                       role="option"
                       title={item.title}
                       aria-selected={lit}
+                      aria-checked={item.checked}
                       data-highlighted={lit ? "" : undefined}
                       tabIndex={-1}
                       // On a move, not on entering: rows that scroll under a still pointer don't take the light.

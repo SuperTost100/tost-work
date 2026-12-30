@@ -29,7 +29,6 @@ export function Project({
   onDescribed,
   onEditInstructions,
   modelPicker,
-  skillPicker,
   offers,
   research,
   projectAi,
@@ -66,11 +65,9 @@ export function Project({
   onEditInstructions: () => void;
   /** The AI and model for the task about to start, under the task box. */
   modelPicker?: React.ReactNode;
-  /** The skill the task about to start follows, at the left of the row under the task box. */
-  skillPicker?: React.ReactNode;
   /** What "/" and "@" list in the box. */
   offers?: BoxOffers;
-  /** Deep research for the task about to start: its button, or its chip once it's on (#124). */
+  /** Deep research for the task about to start (#124). */
   research?: BoxResearch | null;
   /** The row with the AI the project's new tasks start on. */
   projectAi?: React.ReactNode;
@@ -152,12 +149,7 @@ export function Project({
               minHeight={56}
               onSaveLater={onSaveLater}
             />
-            {(skillPicker || modelPicker) && (
-              <div className="under">
-                {skillPicker}
-                {modelPicker}
-              </div>
-            )}
+            {modelPicker && <div className="under">{modelPicker}</div>}
             <div className="sec">
               <span>{t("project.tasks")}</span>
             </div>

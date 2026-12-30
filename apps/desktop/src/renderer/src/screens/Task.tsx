@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { ApprovalCard } from "@/components/Approval";
-import { type Attachments, attachments, Composer } from "@/components/Composer";
+import { type Attachments, attachments, type BoxResearch, Composer } from "@/components/Composer";
 import { CallDetail, DebugStrip, useDebugLog } from "@/components/DebugDetails";
 import { FileLine, fileName } from "@/components/FileLine";
 import { GuideHelp } from "@/components/GuideHelp";
@@ -32,7 +32,6 @@ import {
 } from "@/components/Research";
 import { ResultReportDialog, ResultReportRow } from "@/components/ResultReportDialog";
 import { TaskSandboxNotice } from "@/components/SandboxNotice";
-import { choosable, SkillPicker } from "@/components/SkillPicker";
 import {
   ContextFull,
   ContinuesFrom,
@@ -84,6 +83,7 @@ import {
 } from "../../../shared/model";
 import type { ModelPick } from "../../../shared/modelChoice";
 import { mayResearch, planOpen, researchOpen } from "../../../shared/research";
+import { withSkills } from "../../../shared/skillChip";
 import { skillFrom } from "../../../shared/skillFromTask";
 import type { SummaryOutcome } from "../../../shared/summaries";
 import {
@@ -180,13 +180,6 @@ export function MadeFile({
     />
   );
 }
-
-/**
- * The skill the task's next run follows: the one chosen, while it's on in the task's project. One switched off there
- * since, or gone, goes back to the AI's choice at the next run, so the "Skill" row shows that already.
- */
-const skillNow = (task: TaskT, skills: Skill[]): string | null =>
-  task.skill && choosable(skills, task.projectId).some((s) => s.id === task.skill) ? task.skill : null;
 
 /**
  * The skills a task followed, by title: the ones the user chose first, marked as theirs, then the ones the AI read by
@@ -1083,6 +1076,11 @@ function BoxText({
     const el = ref.current;
     if (!el) return;
     el.innerHTML = html;
+    for (const chip of el.querySelectorAll<HTMLElement>("[data-tw-skill]")) {
+      chip.className = "mention skill";
+      chip.role = "img";
+      chip.setAttribute("aria-label", latest.current.t("box.skill", { title: chip.textContent ?? "" }));
+    }
     for (const chip of el.querySelectorAll<HTMLElement>("[data-tw-file]")) {
       const path = chip.dataset.twFile ?? "";
       const act = () => latest.current.onOpenFile(path);
@@ -1254,7 +1252,6 @@ export function Task({
   level,
   onModel,
   skills,
-  onSkill,
   skillOffers,
   makeSkillRow,
   onMakeSkill,
@@ -1322,14 +1319,9 @@ export function Task({
   level: Level;
   /** Changes what the task runs on from the user's next message. Resolves once it's saved, or was refused. */
   onModel: (pick: ModelPick) => Promise<unknown>;
-  /**
-   * Every skill, while the Skills section is on and the user has one of their own: the task's panel then has the
-   * "Skill" row, and a task saved for later the skill button.
-   */
-  skills?: Skill[];
-  /** Chooses the skill the task follows from its next run, or none (null). */
-  onSkill?: (skill: string | null) => void;
-  /** What "/" lists of the user's skills, for the project and the skill given. Missing where nothing offers them. */
+  /** Every skill, for the titles of those a task saved for later follows. */
+  skills: Skill[];
+  /** What "/" lists of the user's skills, for the project given. Missing where nothing offers them. */
   skillOffers?: SkillOffers;
   /** The row that makes a skill from the task (#165), while that can be offered. */
   makeSkillRow?: React.ReactNode;
@@ -1366,9 +1358,7 @@ export function Task({
     });
   };
   const [message, setMessage] = useUnsent(`${task.id}:message`, "");
-  // The skill picked with "/" for the next message, by its folder name.
-  const [skillPicked, setSkillPicked] = useUnsent(`${task.id}:skillPicked`, "");
-  // The next message asks for a deep research (#124), picked with "/".
+  // The next message asks for a deep research (#124).
   const [asResearch, setAsResearch] = useUnsent(`${task.id}:research`, false);
   const planDraft = usePlanDraft(api, task, onError);
   // The "Report this result" card.
@@ -1569,17 +1559,22 @@ export function Task({
   // The thinking after the last tool call goes under the newest line, wherever that line shows.
   const newest = task.activity?.at(-1);
   const thinkingAfter = (lines: Activity[]) => (log && newest && lines.at(-1) === newest ? log.finalReasoning : "");
-  const chosenSkill = skills ? skillNow(task, skills) : null;
   // The files the user pointed to with "@" are ones it was given, as those attached.
   const pointed = pointedIn(task.messages, task.workdir);
+  // A research under way shows as pressed, and its own card stops it. One stopped before it had a plan has no card, so
+  // there the button gives it up.
+  const boxResearch: BoxResearch | null = mayResearch(task)
+    ? { on: asResearch, onToggle: () => setAsResearch(!asResearch), disabled: live && !asResearch }
+    : researchOpen(task)
+      ? {
+          on: true,
+          onToggle: () => void onResearch(() => api.research.act(task.id, "cancel")),
+          disabled: task.research?.phase !== "plan" || planning || live,
+        }
+      : null;
   const offers: BoxOffers = {
-    skills:
-      onSkill &&
-      skillOffers?.(task.projectId, chosenSkill, (skill) => {
-        setSkillPicked(skill ?? "");
-        onSkill(skill);
-      }),
-    first: mayResearch(task) && !asResearch && !live ? [researchAction(t, () => setAsResearch(true))] : [],
+    skills: skillOffers?.(task.projectId),
+    first: boxResearch && !boxResearch.disabled ? [researchAction(t, boxResearch.on, boxResearch.onToggle)] : [],
     actions: [
       ...(quick ? (live ? [] : [menuAction(t, "move")]) : [menuAction(t, "model", "box.modelChange")]),
       ...(onMakeSkill && skillFrom(task) === "ready"
@@ -1597,17 +1592,6 @@ export function Task({
         },
     quick,
   };
-  // The chip says which skill the next message goes with: one chosen since the last run, or picked again in the box.
-  const nextSkill =
-    chosenSkill !== null && (chosenSkill !== (task.skillRun ?? null) || chosenSkill === skillPicked)
-      ? {
-          title: skills?.find((s) => s.id === chosenSkill)?.title ?? chosenSkill,
-          onRemove: () => {
-            setSkillPicked("");
-            onSkill?.(null);
-          },
-        }
-      : null;
   const openPointed = (path: string) => void api.files.open(task.id, path).catch(onError);
   const waiting = task.question ? "question" : task.approval ? "approval" : undefined;
   // What the AI is reading now, on the question of the research it's working on.
@@ -1809,8 +1793,8 @@ export function Task({
           onStart={onStartSaved}
           modelPicker={modelPicker}
           skills={skills}
-          offers={(projectId, chosen, onChoose) => ({
-            skills: skillOffers?.(projectId, chosen, onChoose),
+          offers={(projectId) => ({
+            skills: skillOffers?.(projectId),
             actions: [menuAction(t, "project"), menuAction(t, "model")],
             folder: projectFolder(
               api,
@@ -2043,8 +2027,6 @@ export function Task({
                               setAsResearch(false);
                               dropSent(`${task.id}:message`, text);
                               dropSent(`${task.id}:messageFiles`, files);
-                              dropSent(`${task.id}:skillPicked`, skillPicked);
-                              setSkillPicked((current) => (current === skillPicked ? "" : current));
                               setMessage((current) => (current === text ? "" : current));
                               setMessageFiles((current) => (current === files ? [] : current));
                             });
@@ -2060,16 +2042,7 @@ export function Task({
                         }
                         offers={offers}
                         hint={planning ? t("research.plan.change") : undefined}
-                        skill={nextSkill}
-                        research={
-                          asResearch && mayResearch(task)
-                            ? { onRemove: () => setAsResearch(false) }
-                            : task.research?.phase === "plan" && !planning && !live
-                              ? { onRemove: () => void onResearch(() => api.research.act(task.id, "cancel")) }
-                              : mayResearch(task)
-                                ? { onAdd: () => setAsResearch(true), disabled: live }
-                                : null
-                        }
+                        research={boxResearch}
                         sendLabel={t("composer.send")}
                         sendOff={live || task.summarising}
                         minHeight={44}
@@ -2123,16 +2096,6 @@ export function Task({
                   <SkillsFollowed task={task} titles={skillTitles} makeRow={makeSkillRow} />
                   <h3>{t("task.settings")}</h3>
                   <TaskModel api={api} task={task} level={level} onChange={onModel} />
-                  {skills && onSkill && (
-                    <SkillPicker
-                      row
-                      skills={skills}
-                      projectId={task.projectId}
-                      value={skillNow(task, skills)}
-                      onChange={onSkill}
-                      pending={skillNow(task, skills) !== (task.skillRun ?? null)}
-                    />
-                  )}
                   {conversation}
                   <div className="setrow">
                     <Icon name="folder" />
@@ -2188,41 +2151,41 @@ function DraftEditor({
   onStart: (projectId: string | null) => void;
   /** The AI and model it starts on, to the right of the project picker, for the project picked there. */
   modelPicker?: (projectId: string | null) => React.ReactNode;
-  /** Every skill, for the skill button beside the project picker; missing where the button doesn't show. */
-  skills?: Skill[];
-  /** What "/" and "@" list in the box, for the project picked there and its skill. */
+  /** Every skill, for the titles of those the task follows without its text naming them. */
+  skills: Skill[];
+  /** What "/" and "@" list in the box, for the project picked there. */
   offers: (...of: Parameters<SkillOffers>) => BoxOffers;
 }) {
   const t = useT();
-  const [brief, setBrief] = useState(task.brief);
+  // The skills it follows show in its text, so there the user sees them and can take one out. The brief of a task saved
+  // before that, or that carries on from another, doesn't name them yet.
+  const [saved, setSaved] = useState(() =>
+    withSkills(
+      task.brief,
+      (task.skills ?? []).map((id) => ({ id, title: skills.find((s) => s.id === id)?.title ?? id })),
+    ),
+  );
+  const [brief, setBrief] = useState(saved);
   const [files, setFiles] = useState(task.attachments);
   const [projectId, setProjectId] = useState(task.projectId);
-  const [skill, setSkill] = useState(task.skill ?? null);
   const [research, setResearch] = useState(researchOpen(task));
-  // A skill that isn't on in the project picked now goes back to the AI's choice.
-  const given = skill !== null && skills && choosable(skills, projectId).some((s) => s.id === skill) ? skill : null;
   const changed =
-    brief.trim() !== task.brief ||
+    brief.trim() !== saved ||
     projectId !== task.projectId ||
     research !== researchOpen(task) ||
-    (skills !== undefined && given !== (task.skill ?? null)) ||
     files.length !== task.attachments.length ||
     files.some((f, i) => f !== task.attachments[i]);
+  const toggleResearch = () => setResearch((on) => !on);
   // One save at a time: a second click before the first returns would save, or start, twice.
   const busy = useRef(false);
   const save = async (): Promise<boolean> => {
     if (busy.current) return false;
     busy.current = true;
     try {
-      // Without the button, the skill saved on the task stays as it is.
-      const kept = skills ? given : (task.skill ?? null);
-      return await onSave({
-        brief: brief.trim(),
-        projectId,
-        attachments: files,
-        ...(kept ? { skill: kept } : {}),
-        ...(research ? { research } : {}),
-      });
+      const text = brief.trim();
+      const done = await onSave({ brief: text, projectId, attachments: files, ...(research ? { research } : {}) });
+      if (done) setSaved(text);
+      return done;
     } finally {
       busy.current = false;
     }
@@ -2243,10 +2206,10 @@ function DraftEditor({
           onSubmit={() => void start()}
           label={t("composer.placeholder")}
           offers={{
-            ...offers(projectId, given, setSkill),
-            first: research ? [] : [researchAction(t, () => setResearch(true))],
+            ...offers(projectId),
+            first: [researchAction(t, research, toggleResearch)],
           }}
-          research={research ? { onRemove: () => setResearch(false) } : { onAdd: () => setResearch(true) }}
+          research={{ on: research, onToggle: toggleResearch }}
           attach={attach(files, setFiles)}
           sendLabel={t("board.start")}
           onSaveLater={() => void save()}
@@ -2261,7 +2224,6 @@ function DraftEditor({
             onNewProject={onNewProject}
             allowNone={allowNoProject}
           />
-          {skills && <SkillPicker skills={skills} projectId={projectId} value={given} onChange={setSkill} />}
           {modelPicker?.(projectId)}
         </div>
       </div>

@@ -1,16 +1,28 @@
 import { useCallback, useRef, useState } from "react";
-import { choosable, hasOwnSkill } from "@/components/SkillPicker";
 import type { FolderFiles, TostWorkApi } from "../../../shared/api";
 import type { MessageKey } from "../../../shared/i18n";
 import { canMention, mentionName, slashed, wholePath } from "../../../shared/mention";
-import type { Project, Skill } from "../../../shared/model";
+import { type Project, type Skill, skillOn } from "../../../shared/model";
+import type { SkillChip } from "../../../shared/skillChip";
 import { fold } from "./fold";
 import type { useT } from "./useT";
 
 /** What opens the list in a task box: "/" for the skills and the actions, "@" for the files. */
 export type BoxKind = "/" | "@";
 
-/** A row of the list. One with a `path` puts that file's chip in the text, and one with `run` does something. */
+/**
+ * The user's skills a task in `projectId` can be given: the ones on in the project, those of every project first, then
+ * the project's own. Built-in guides stay the AI's choice, so they're never listed.
+ */
+export function choosable(skills: Skill[], projectId: string | null): Skill[] {
+  const on = skills.filter((s) => !s.builtIn && skillOn(s, projectId));
+  return [...on.filter((s) => !s.only), ...on.filter((s) => s.only)];
+}
+
+/**
+ * A row of the list. One with a `path` puts that file's chip in the text, one with a `skill` that skill's, and one with
+ * `run` does something.
+ */
 export interface BoxItem {
   id: string;
   icon: string;
@@ -20,6 +32,7 @@ export interface BoxItem {
   title?: string;
   checked?: boolean;
   path?: string;
+  skill?: SkillChip;
   run?: () => void;
 }
 
@@ -46,6 +59,8 @@ export interface BoxAction {
   id: string;
   icon: string;
   label: string;
+  /** Something that's on until it's picked again. */
+  checked?: boolean;
   run: () => void;
 }
 
@@ -56,9 +71,6 @@ export interface BoxOffers {
     /** Every skill; the list keeps those a task in the project can follow. */
     all: Skill[];
     projectId: string | null;
-    /** The chosen skill's folder name, or null while the AI chooses. */
-    chosen: string | null;
-    onChoose: (skill: string | null) => void;
     onNew: () => void;
   };
   /** After "Attach files…", in this order. */
@@ -74,11 +86,7 @@ export interface BoxOffers {
 }
 
 /** The skills "/" lists for a task in a project, or undefined where the Skills section is off. */
-export type SkillOffers = (
-  projectId: string | null,
-  chosen: string | null,
-  onChoose: (skill: string | null) => void,
-) => BoxOffers["skills"];
+export type SkillOffers = (projectId: string | null) => BoxOffers["skills"];
 
 /** The folder "@" searches for a new task in a project; none without one. */
 export const projectFolder = (api: TostWorkApi | undefined, project: Project | undefined): BoxOffers["folder"] =>
@@ -127,14 +135,20 @@ const FOUND_MAX = 8;
 
 type Words = ReturnType<typeof useT>;
 
-/** The skills and the actions with `query` in their name. */
-function skillsAndActions(t: Words, offers: BoxOffers, attach: BoxAction | null, query: string): BoxGroup[] {
+/** The skills and the actions with `query` in their name. `chosen` are the skills in the text, by folder name. */
+function skillsAndActions(
+  t: Words,
+  offers: BoxOffers,
+  attach: BoxAction | null,
+  chosen: string[],
+  query: string,
+): BoxGroup[] {
   const q = fold(query);
   const hit = (label: string) => fold(label).includes(q);
   const groups: BoxGroup[] = [];
   const { skills } = offers;
   if (skills) {
-    const { all, projectId, chosen, onChoose, onNew } = skills;
+    const { all, projectId, onNew } = skills;
     const list = choosable(all, projectId);
     const items: BoxItem[] = list
       .filter((s) => hit(s.title))
@@ -143,19 +157,11 @@ function skillsAndActions(t: Words, offers: BoxOffers, attach: BoxAction | null,
         icon: "magic-2",
         label: s.title,
         ...(s.only?.length === 1 ? { hint: t("skillPick.onlyHere") } : {}),
-        checked: s.id === chosen,
-        run: () => onChoose(s.id),
+        checked: chosen.includes(s.id),
+        skill: { id: s.id, title: s.title },
       }));
-    if (chosen !== null && hit(t("skillPick.auto")))
-      items.unshift({
-        id: "skill",
-        icon: "sparkles",
-        label: t("skillPick.auto"),
-        hint: t("box.autoHint"),
-        run: () => onChoose(null),
-      });
     let note: string | undefined;
-    if (!hasOwnSkill(all)) {
+    if (all.every((s) => s.builtIn)) {
       if (hit(t("box.newSkill"))) items.push({ id: "new-skill", icon: "add", label: t("box.newSkill"), run: onNew });
       note = t("box.noSkills");
     } else if (!list.length) note = t("box.skillsOff");
@@ -249,12 +255,15 @@ export function boxListFor(
   offers: BoxOffers,
   attach: BoxAction | null,
   attached: string[],
+  chosen: string[],
   folder: FolderState,
   kind: BoxKind,
   query: string,
 ): BoxList {
   const groups =
-    kind === "/" ? skillsAndActions(t, offers, attach, query) : files(t, offers, attach, attached, folder, query);
+    kind === "/"
+      ? skillsAndActions(t, offers, attach, chosen, query)
+      : files(t, offers, attach, attached, folder, query);
   return {
     groups,
     items: groups.flatMap((g) => g.items),
@@ -299,6 +308,7 @@ export function useBoxList(
   offers: BoxOffers | undefined,
   onAttach: (() => void) | undefined,
   attached: string[],
+  chosen: string[],
 ): { source: BoxSource | undefined; onOpened: (kind: BoxKind) => void } {
   // Counts the answers that came, to draw the list again. `failed` is the folder whose last reading failed.
   const [, setAnswers] = useState(0);
@@ -329,7 +339,7 @@ export function useBoxList(
     offers &&
     ((kind, query) => {
       if (last?.kind !== kind || last.query !== query)
-        last = { kind, query, list: boxListFor(t, offers, attach, attached, { listing, state }, kind, query) };
+        last = { kind, query, list: boxListFor(t, offers, attach, attached, chosen, { listing, state }, kind, query) };
       return last.list;
     });
   return { source, onOpened };

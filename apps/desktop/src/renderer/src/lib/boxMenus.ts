@@ -27,11 +27,12 @@ export const menuAction = (t: ReturnType<typeof useT>, name: BoxMenu, label?: Me
   run: () => openBoxMenu(name),
 });
 
-/** The row of the "/" list that makes the message a deep research (#124). */
-export const researchAction = (t: ReturnType<typeof useT>, run: () => void): BoxAction => ({
+/** The row of the "/" list that turns deep research (#124) on or off for the message, as the button beside "+" does. */
+export const researchAction = (t: ReturnType<typeof useT>, on: boolean, run: () => void): BoxAction => ({
   id: "research",
   icon: "world-2",
   label: t("research.menu"),
+  checked: on,
   run,
 });
 

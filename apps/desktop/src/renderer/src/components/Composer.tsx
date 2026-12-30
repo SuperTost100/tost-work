@@ -2,6 +2,7 @@ import {
   type ClipboardEvent,
   type CSSProperties,
   type DragEvent,
+  type MouseEvent,
   type ReactNode,
   useEffect,
   useRef,
@@ -13,6 +14,7 @@ import { withShortcut } from "@/lib/shortcut";
 import { useT } from "@/lib/useT";
 import type { TostWorkApi } from "../../../shared/api";
 import { ATTACH_MAX, BRIEF_MAX } from "../../../shared/model";
+import { skillsIn } from "../../../shared/skillChip";
 import { MarkdownEditor } from "./MarkdownEditor";
 
 /** Files attached to a brief, kept by whoever owns the brief so they survive a trip to another section. */
@@ -75,8 +77,15 @@ export function acceptDroppedFiles(doc: Document): void {
   });
 }
 
-/** Deep research in a box (#124): the button that turns it on, or, once the message asks for it, how to take it off. */
-export type BoxResearch = { onAdd: () => void; disabled?: boolean } | { onRemove: () => void };
+/**
+ * Deep research in a box (#124): whether it's on for the message, and the button's click, which turns it on or off. On
+ * and `disabled` is a research under way that the button can't take back.
+ */
+export interface BoxResearch {
+  on: boolean;
+  onToggle: () => void;
+  disabled?: boolean;
+}
 
 /** For a box without attachments, one list for every drawing. */
 const NO_FILES: string[] = [];
@@ -105,7 +114,6 @@ export function Composer({
   plain = false,
   offers,
   hint,
-  skill,
   research,
 }: {
   value: string;
@@ -139,9 +147,7 @@ export function Composer({
   offers?: BoxOffers;
   /** What an empty formatted box says, in place of the keys that open its list. */
   hint?: string;
-  /** The skill chosen for the next message, as a chip, where no button under the box shows it. */
-  skill?: { title: string; onRemove: () => void } | null;
-  /** Shown as a button beside "+", or as a chip once it's on. Without it the box has neither. */
+  /** The button beside "+". Without it the box has none. */
   research?: BoxResearch | null;
 }) {
   const t = useT();
@@ -191,13 +197,15 @@ export function Composer({
     e.preventDefault();
     take.current(files);
   };
-  const { source, onOpened } = useBoxList(t, offers, attach?.onAdd, attach?.files ?? NO_FILES);
-  const researching = research && "onRemove" in research ? research : null;
+  const { source, onOpened } = useBoxList(t, offers, attach?.onAdd, attach?.files ?? NO_FILES, skillsIn(value));
+  // The message being written is what the research is about.
+  const researching = !!research?.on && !research.disabled;
   const root = useRef<HTMLDivElement>(null);
-  // The button and the chip take each other's place, so the one just pressed is gone: the keyboard goes to the text.
-  const toText = (run: () => void) => () => {
-    run();
-    root.current?.querySelector<HTMLElement>('.md-editor.brief [contenteditable="true"]')?.focus();
+  const toggleResearch = (e: MouseEvent) => {
+    research?.onToggle();
+    // After a click with the mouse the user goes on in the text. A click from the keyboard, which counts none, leaves
+    // the focus on the button, so a second press takes it back.
+    if (e.detail > 0) root.current?.querySelector<HTMLElement>('.md-editor.brief [contenteditable="true"]')?.focus();
   };
   const classes = ["composer", className, over && "dropping"].filter(Boolean).join(" ");
   return (
@@ -231,7 +239,7 @@ export function Composer({
             value={value}
             onChange={onChange}
             label={label}
-            placeholder={researching ? t("research.ask") : (hint ?? (offers && t(boxHint(offers))))}
+            placeholder={hint ?? (researching ? t("research.ask") : offers && t(boxHint(offers)))}
             list={source}
             onListOpened={onOpened}
             readOnly={disabled}
@@ -253,50 +261,20 @@ export function Composer({
         >
           <Icon name="add" />
         </button>
-        {research && "onAdd" in research && (
+        {research && (
           <button
             type="button"
-            className="iconbtn"
-            title={t("research.name")}
+            className="iconbtn toggle"
+            title={t(researching ? "research.off" : "research.name")}
             aria-label={t("research.name")}
+            aria-pressed={research.on}
             disabled={disabled || research.disabled}
-            onClick={toText(research.onAdd)}
+            onClick={toggleResearch}
           >
             <Icon name="world-2" />
           </button>
         )}
         <span className="atts">
-          {researching && (
-            <span className="attached skill-chip" title={t("research.chip")}>
-              <Icon name="world-2" />
-              <span className="truncate">{t("research.name")}</span>
-              <button
-                type="button"
-                className="x"
-                title={t("research.off")}
-                aria-label={t("research.off")}
-                onClick={toText(researching.onRemove)}
-              >
-                <Icon name="close" />
-              </button>
-            </span>
-          )}
-          {skill && (
-            <span className="attached skill-chip" title={t("box.skillChip")}>
-              <Icon name="magic-2" />
-              <span className="sr-only">{t("box.skillChip")}: </span>
-              <span className="truncate">{skill.title}</span>
-              <button
-                type="button"
-                className="x"
-                title={t("box.skillBack")}
-                aria-label={t("box.skillBack")}
-                onClick={skill.onRemove}
-              >
-                <Icon name="close" />
-              </button>
-            </span>
-          )}
           {attach?.files.map((path) => {
             const name = path.split(/[\\/]/).pop() ?? path;
             return (

@@ -781,11 +781,16 @@ describe("the list's wide columns", () => {
   it("says which skill and AI made the task, and nothing for one saved for later", async () => {
     board([
       task("Chosen skill", { skillsChosen: ["proposals"], skillsUsed: ["@word", "proposals"], provider: "claude" }),
+      task("Three skills", { skillsChosen: ["proposals", "minutes", "prices"], provider: "claude" }),
       task("Read a guide", { skillsUsed: ["@word"], choice: "custom", model: "gpt-6.1-sol" }),
       task("No skill", { choice: "fast" }),
       task("Saved", { status: "draft", reviewedAt: undefined }),
     ]);
     expect(column(await rowOf("Chosen skill"), "bwith")).toBe("Sales proposalsClaude · Balanced");
+    // Of several the user chose, the first and how many more, with all of them in the tooltip.
+    const three = await rowOf("Three skills");
+    expect(column(three, "bwith")).toBe("Sales proposals+2Claude · Balanced");
+    expect(three.querySelector(".bwith [title]")?.getAttribute("title")).toBe("Sales proposals, minutes, prices");
     // A skill missing from the list shows by its folder name.
     expect(column(await rowOf("Read a guide"), "bwith")).toBe("wordChatGPT · GPT-6.1 Sol");
     expect(column(await rowOf("No skill"), "bwith")).toBe("ChatGPT · Fast");

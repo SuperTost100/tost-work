@@ -585,8 +585,9 @@ function Row({
     () => (task.status === "done" && last ? answerLine({ messages: [last] }) : ""),
     [task.status, last],
   );
-  // The skill it followed: the user's choice first, else the first the AI read by itself.
-  const skill = task.skillsChosen?.[0] ?? task.skillsUsed?.[0];
+  // The skill it followed: the user's first choice, with how many more they chose, else the first the AI read by itself.
+  const chosen = task.skillsChosen ?? [];
+  const skill = chosen[0] ?? task.skillsUsed?.[0];
   const choice = task.choice ?? choiceFromModel(task.model, task.effort);
   const ai = `${AI_NAME[task.provider ?? "codex"]} · ${choice === "custom" ? nameFromId(task.model) : t(`model.${choice}`)}`;
   return (
@@ -625,7 +626,12 @@ function Row({
       <span className="c bwith">
         {task.status !== "draft" && (
           <>
-            {skill && <span className="truncate">{skillTitle(skill)}</span>}
+            {skill && (
+              <span className="sk" title={chosen.length > 1 ? chosen.map(skillTitle).join(", ") : undefined}>
+                <span className="truncate">{skillTitle(skill)}</span>
+                {chosen.length > 1 && <span className="more-n">+{chosen.length - 1}</span>}
+              </span>
+            )}
             <span className="ai truncate">{ai}</span>
           </>
         )}

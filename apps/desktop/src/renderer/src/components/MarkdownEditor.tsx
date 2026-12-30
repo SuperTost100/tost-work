@@ -1046,7 +1046,7 @@ export function MarkdownEditor({
               return Slice.maxOpen(ctx.get(parserCtx)(text).content);
             },
           }));
-          writeMentions(ctx);
+          writeMentions(ctx, (title) => latest.current.t("box.skill", { title }));
           return;
         }
         // Milkdown gives each heading an id made from its text, so a heading "root" would take the id the app's page
