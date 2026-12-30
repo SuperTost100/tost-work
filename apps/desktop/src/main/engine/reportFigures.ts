@@ -100,6 +100,11 @@ export function readBack(research: Research, text: string, hasTable: boolean): s
   return [
     "Read the report once more as the person who asked for it, and put right what you find. Tost Work asks this once.",
     `- Take the request apart: what it asks to know, one thing at a time, such as how much, by when, which one and what to do. Each needs its answer in the report itself, with the amount, the date, the limit or the name, and the first page gives the ones that matter most. Where the report tells the reader to check, confirm or watch something that a law, an office or a seller has published, ${look}. Leave to the reader only what depends on facts about them that you don't have, and say which.`,
+    ...(plan?.web && !wrapUp
+      ? [
+          "- Where the report says that a sum the reader needs can't be done without their data, such as a total cost or when an expense pays for itself, do it: search for the typical figures it takes, name them, and give a low, a typical and a high case and the point where the answer changes.",
+        ]
+      : []),
     ...(hasTable
       ? []
       : [

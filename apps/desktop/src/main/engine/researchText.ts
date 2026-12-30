@@ -3,6 +3,7 @@ import type { Language } from "../../shared/i18n";
 import { translate } from "../../shared/i18n";
 import {
   type Depth,
+  few,
   goodSources,
   LEAST,
   type lacking,
@@ -145,7 +146,7 @@ export function researchPart(
     start,
     sources: String(MAX_SOURCES[plan.depth]),
     searches: SEARCHES[plan.depth],
-    least: `${LEAST[plan.depth].sources} sources, or ${LEAST[plan.depth].searches} searches and ${LEAST[plan.depth].pages} pages opened when there's little to find`,
+    least: leastText(LEAST[plan.depth]),
     web: plan.web ? "yes" : "no, it's switched off for this research, and searches are refused",
     files: plan.files
       ? `yes${plan.fileNames?.length ? `, starting from ${plan.fileNames.map(quoted).join(", ")}` : ""}`
@@ -192,6 +193,10 @@ export function sourceNote(source: Source, trust: SourceTrust): string {
   return `Source ${n}. ${cite}`;
 }
 
+/** What a question rests on at least, and what's enough when there's little to find. */
+const leastText = ({ sources, searches, pages }: (typeof LEAST)[Depth]): string =>
+  `${sources} sources. When there's little to find, ${few(sources)} after ${searches} searches and ${pages} pages opened, and fewer only after ${2 * searches} searches and ${2 * pages} pages`;
+
 /** How many pages the app names that a search listed and nobody opened. */
 const UNREAD_MAX = 8;
 
@@ -202,7 +207,7 @@ export function notYet(
   unread: string[],
 ): string {
   const list = unread.slice(0, UNREAD_MAX).map((url) => `\n- ${quoted(url)}`);
-  return `Question ${question} stays open: not enough stands behind it. At this depth a question rests on at least ${least.sources} sources, or on ${least.searches} searches and ${least.pages} pages opened when there's little to find. So far it has ${has.sources}, with ${has.searches} searches and ${has.pages} pages opened. ${
+  return `Question ${question} stays open: not enough stands behind it. At this depth it rests on at least ${leastText(least)}. So far it has ${has.sources}, with ${has.searches} searches and ${has.pages} pages opened. ${
     list.length
       ? `Your searches listed these pages and you haven't opened them:${list.join("")}\nOpen the ones that may answer it, several at once,`
       : "Search again with other words, open the best pages"

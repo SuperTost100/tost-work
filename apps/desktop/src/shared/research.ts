@@ -8,15 +8,18 @@ export const DEPTHS: Depth[] = ["quick", "normal", "thorough"];
 export const MAX_SOURCES: Record<Depth, number> = { quick: 10, normal: 25, thorough: 50 };
 
 /**
- * The least that has to stand behind a question before it counts as answered: this many sources, or, when there's
- * little to find, this many searches and pages opened. Left to itself an AI can call a question done after one search
- * and note that more sources are needed.
+ * The least that has to stand behind a question before it counts as answered: this many sources. When there's little to
+ * find, half of them after this many searches and pages opened, or any number after twice as many. Left to itself an AI
+ * can call a question done after one search and note that more sources are needed.
  */
 export const LEAST: Record<Depth, { sources: number; searches: number; pages: number }> = {
   quick: { sources: 2, searches: 3, pages: 3 },
   normal: { sources: 4, searches: 5, pages: 6 },
   thorough: { sources: 7, searches: 8, pages: 12 },
 };
+
+/** The sources that are enough for a question once the AI looked for it as hard as its depth asks. */
+export const few = (sources: number): number => Math.ceil(sources / 2);
 
 export type ReportFormat = "word" | "pdf";
 export const REPORT_FORMATS: ReportFormat[] = ["word", "pdf"];
@@ -477,7 +480,7 @@ export function lacking(
   research: Research,
   question: number,
   cited: number[] = [],
-): { has: { sources: number; searches: number; pages: number }; least: (typeof LEAST)[Depth] } | null {
+): { has: (typeof LEAST)[Depth]; least: (typeof LEAST)[Depth] } | null {
   const { plan } = research;
   const finding = research.found[question - 1];
   if (research.phase !== "running" || research.wrapUp || !plan?.web || !finding || !roomForSource(research))
@@ -493,7 +496,9 @@ export function lacking(
     (s) => cited.includes(s.n) || finding.sources.includes(s.n) || serves(s, question),
   );
   const has = { sources: behind.length, searches: finding.searches ?? 0, pages: finding.pages ?? 0 };
-  return has.sources >= least.sources || (has.searches >= searches && has.pages >= pages) ? null : { has, least };
+  const looked = (times: number) => has.searches >= times * searches && has.pages >= times * pages;
+  const enough = has.sources >= least.sources || (looked(1) && has.sources >= few(least.sources)) || looked(2);
+  return enough ? null : { has, least };
 }
 
 /**

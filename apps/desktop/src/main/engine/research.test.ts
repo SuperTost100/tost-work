@@ -126,8 +126,8 @@ it("says how many sources are left while a question of the plan has none", async
   expect(await other.call(page)).toContain("none yet for questions 1, 2: keep enough for them.");
   for (let n = 2; n <= 25; n++) await other.call(source(`https://example.org/${n}`));
   expect(await other.call(source("https://example.org/25"))).not.toContain("left");
-  run.saw(see({ type: "raw", data: searches(5) }));
-  for (let n = 1; n <= 6; n++) read(run, `https://example.org/${n}`);
+  run.saw(see({ type: "raw", data: searches(10) }));
+  for (let n = 1; n <= 12; n++) read(run, `https://example.org/${n}`);
   await run.call({ tool: "question", question: 2, status: "done", text: "Nothing found" });
   expect(await run.call(source("https://example.org/2"))).not.toContain("left");
 });
@@ -160,6 +160,10 @@ it("keeps a question open until enough stands behind it, and names the pages lef
   expect(await run.call(nothing)).toContain("So far it has 0, with 0 searches and 0 pages opened");
   run.saw(see({ type: "raw", data: searches(5) }));
   for (let n = 10; n < 16; n++) read(run, `https://example.org/${n}`);
+  // Nothing kept of what it opened: a few sources, or twice the looking.
+  expect(await run.call(nothing)).toContain("2 after 5 searches and 6 pages opened, and fewer only after 10 searches");
+  run.saw(see({ type: "raw", data: searches(5) }));
+  for (let n = 20; n < 26; n++) read(run, `https://example.org/${n}`);
   expect(await run.call(nothing)).toContain("Every question has an answer");
 });
 

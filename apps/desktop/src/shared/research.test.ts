@@ -351,6 +351,14 @@ test("asks for less where many questions share the depth's sources, and nothing 
   expect(lacking(of(10), 1)?.least.sources).toBe(1);
   expect(lacking(of(3, { web: false, files: true }), 1)).toBeNull();
   expect(lacking(of(3), 4)).toBeNull();
+  // Looking as hard as the depth asks makes half the sources enough, and twice as hard makes none enough.
+  const after = (searches: number, pages: number, sources: number) => {
+    const r = of(1, { depth: "thorough" });
+    const found = r.found.map((f) => ({ ...f, searches, pages, sources: [1, 2, 3, 4].slice(0, sources) }));
+    const kept = Array.from({ length: 4 }, (_, n) => page(`https://example.org/${n}`, { question: undefined }));
+    return lacking({ ...all(r, ...kept), found }, 1) === null;
+  };
+  expect([after(8, 12, 3), after(8, 12, 4), after(7, 12, 4), after(16, 24, 0)]).toEqual([false, true, false, true]);
 });
 
 test("writes up what there is after three tries that found nothing new", () => {
