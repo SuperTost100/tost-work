@@ -6,7 +6,7 @@ Deep research has the AI search the web from multiple angles, open and read the 
 
 1. **Click the globe button beside +**
 
-   In the text box of **New task**, a project, or an existing task, click the globe button beside **+** (or type `/` and select **Deep research…**). The button stays pressed while deep research is on, and clicking it again turns it off. Inside a task, the button is greyed out while the AI is working, and it is not shown if the task already has a finished research.
+   In the text box of **New task**, a project, or an existing task, click the globe button beside **+** (or type `/` and select **Deep research…**). The button stays pressed while deep research is on, and clicking it again turns it off. Once the plan is open, use **Cancel** below the plan instead. Inside a task, the button is greyed out while the AI is working, and it is not shown if the task already has a finished research.
 
    [Open New task](app:home)
 

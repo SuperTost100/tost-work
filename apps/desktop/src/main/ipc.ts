@@ -352,9 +352,10 @@ export function registerIpc(
     taskId: string,
     given: unknown,
     use: (files: string[], change: RunsOn | null, given: string[]) => T,
+    settled = runner.modelSettled(taskId),
   ): Promise<T> => {
     const files = paths(given, "attachments");
-    const change = await runner.modelSettled(taskId);
+    const change = await settled;
     const task = store.getTask(taskId);
     if (!task) throw new UserError("error.noTask");
     // Its folder is on its way out: a file copied there now would be lost with it.
@@ -397,8 +398,10 @@ export function registerIpc(
     const taskId = text(id, "id", 100);
     const body = text(message, "message", BRIEF_MAX).trim();
     if (!body && !paths(files, "attachments").length) throw new UserError("error.changeFirst");
+    // Asked before the skills are read: a model chosen meanwhile counts from the next message.
+    const settled = runner.modelSettled(taskId);
     const listed = await skillsNow();
-    return withAttached(taskId, files, (attached, change, given) => {
+    const send = (attached: string[], change: RunsOn | null, given: string[]) => {
       // The folder as it is now: the task may have moved into a project while its files were copied.
       const now = store.getTask(taskId);
       const sent = placeSkills(now ? chipsSinceMove(now, body) : body, listed, now?.projectId ?? null);
@@ -406,7 +409,8 @@ export function registerIpc(
       const task = runner.followUp(taskId, placed, attached, asResearch === true, sent.skills);
       runner.launch(taskId, withFiles(placed, attached), change);
       return task;
-    });
+    };
+    return withAttached(taskId, files, send, settled);
   });
 
   handle(IPC.researchSavePlan, (_e, id: unknown, plan: unknown) =>

@@ -66,7 +66,8 @@ function actsOnLast(task: Task, followUp: string | null): boolean {
     followUp !== RESUME_HANDED &&
     last?.from === "user" &&
     task.messages.length > 1 &&
-    followUp.endsWith(withFiles(last.text, last.attachments ?? []))
+    // A run after a summary repeats it with its skills named in words.
+    [last.text, skillsNamed(last.text)].some((text) => followUp.endsWith(withFiles(text, last.attachments ?? [])))
   );
 }
 
