@@ -547,8 +547,11 @@ export class TaskRunner {
       release();
     }
     // A review or a last try the AI never heard of, as when the connection was gone, is still to be done.
-    if (!reached && (task.status === "failed" || task.status === "stopped") && task.research?.phase === "running")
-      task = this.save({ ...task, research: unheard(task.research) });
+    if (!reached && (task.status === "failed" || task.status === "stopped") && task.research?.phase === "running") {
+      // As it is by now: its folder was looked at since, and the user may have renamed it.
+      const latest = this.mustGet(taskId);
+      if (latest.research) task = this.save({ ...latest, research: unheard(latest.research) });
+    }
     this.log(
       task.status === "failed" ? "error" : "info",
       `Task ${taskId} run ended: ${task.status}`,

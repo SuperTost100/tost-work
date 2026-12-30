@@ -1799,6 +1799,9 @@ describe("AgentEngine with the document tools", () => {
       expect(await send("Lists last", "tone", "letters", "lists")).toMatch(
         /: "Title of tone" \(.*\), "Title of lists"/,
       );
+      // Nor does going back to the order from before hide that the one told since was another.
+      expect(await send("Letters last", "tone", "lists", "letters")).toBe("Letters last");
+      expect(await send("Tone last", "lists", "letters", "tone")).toMatch(/: "Title of lists" \(.*\), "Title of tone"/);
       listed = whole;
       const order = /: "Title of tone" \(.*\), "Title of letters" \(.*\), "Title of lists"/;
       expect(await send("And now", "tone", "letters", "lists")).toMatch(order);
