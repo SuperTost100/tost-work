@@ -321,6 +321,24 @@ export class Store {
     return this.tasksOf(rows);
   }
 
+  /** The last deep researches that ended, for what they took of the plan: noted, or still to be looked at. */
+  listEndedResearch(noted: boolean): Task[] {
+    const rows = this.db
+      .prepare(
+        `select data from tasks where json_extract(data, '$.research.phase') = 'ended'
+          and json_type(data, '$.research.took') is ${noted ? "'object'" : "null"}
+          order by json_extract(data, '$.research.endedAt') desc limit 50`,
+      )
+      .all() as { data: string }[];
+    return this.tasksOf(rows);
+  }
+
+  /** The tasks an AI is working on now. */
+  listWorking(): Task[] {
+    const rows = this.db.prepare("select data from tasks where status = 'running'").all() as { data: string }[];
+    return this.tasksOf(rows);
+  }
+
   /** Tasks whose title or brief holds every word of the query, ignoring case and accents. Newest first. */
   searchTasks(query: string, limit = SEARCH_LIMIT): Task[] {
     const words = searchWords(query);

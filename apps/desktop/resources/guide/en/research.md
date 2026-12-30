@@ -6,7 +6,7 @@ Deep research has the AI search the web from multiple angles, open and read the 
 
 1. **Click the globe button beside +**
 
-   In the text box of **New task**, a project, or an existing task, click the globe button beside **+** (or type `/` and select **Deep research…**). The button stays pressed while deep research is on, and clicking it again turns it off. Once the plan is open, use **Cancel** below the plan instead. Inside a task, the button is greyed out while the AI is working, and it is not shown if the task already has a finished research.
+   In the text box of **New task**, a project, or an existing task, click the globe button beside **+** (or type `/` and select **Deep research…**). The button stays pressed while deep research is on, and clicking it again turns it off. Once a plan is open, the button stays locked and you use **Cancel** below the plan instead. Inside a task, the button is greyed out while the AI is working and is not shown if the task already has a finished research.
 
    [Open New task](app:home)
 
@@ -24,27 +24,30 @@ Nothing is searched until you click **Start research**. Review the **Research pl
 
 - **Research questions** lists what the AI will investigate. You can edit, remove, or add questions (up to ten).
 - **Sources to search** controls whether the AI searches the web, your files, or both.
-- **Depth** sets the maximum number of sources kept: up to 10 for **Quick**, 25 for **Normal**, and 50 for **Thorough**. Deeper research uses more of your plan's usage limit.
+- **Depth** sets the maximum number of sources kept: up to 10 for **Quick**, 25 for **Normal**, and 50 for **Thorough**.
 - **Report** lets you pick a Word document or a PDF.
 
-The plan stays saved even if you close Tost Work, so you can start the research later.
+Below the options, the card shows how much of your plan's 5-hour limit is used right now across everything you do with that AI (including other apps and tasks), when it resets, how many other tasks are using it, and an estimate for this research based on your past runs at that depth or on our measurements for that plan. When neither is available, no estimate is shown. If what is left may not be enough, the card warns you. The plan stays saved even if you close Tost Work, so you can start later.
 
 ## Follow progress {#follow}
 
-Questions check off one by one with a summary of what the AI found, while numbered sources appear in the right-hand panel. Deep research can take a long time; you can switch to other tasks meanwhile.
+The AI works through one question at a time, and Tost Work sends it back if a question has had too few searches, pages, or sources for the chosen depth. Under each question you see how many sources were kept and how many pages were read, while numbered sources appear in the right-hand panel and the card tracks live plan usage. Deep research can take a long time, and you can switch to other tasks meanwhile. At the **Normal** and **Thorough** depths, once the report is written, Tost Work sends the AI back to read it as the person who asked, look up what is missing, and work out the total cost when the question is about money (using typical values it names when it does not know yours). The report appears as finished only after the AI updates it, while **Quick** skips this step.
 
 If you click **Stop**, everything collected so far is kept. You can then click **Write report with findings so far** or **Resume research**.
 
 ## Read and verify the report {#read}
 
-Inline numbers in the report link to their sources. Click any number in the preview to read the quoted passage and open the original page. Below the report, check the warnings before relying on the conclusions:
+Tost Work appends the numbered source list at the end of the report itself, with a link for each source. Click any inline number in the preview to read the excerpt and open the original page. Tost Work opens each cited page itself to check the excerpt word for word: a small tick in the source list means it was found, while pages it could not read (such as scanned PDFs or pages behind a login) say so when you open them. Below the report, check the warnings before relying on the conclusions:
 
 - **Uncertain or conflicting** lists points where sources disagree or where only one source was found.
-- Sources that have no record of being opened mean the AI cited a page that Tost Work did not record it opening (that source is marked **Not verified as opened** in the right-hand panel). Check that page directly.
-- **Citation numbers without a matching source** lists numbers cited in the report that point to no source in this research or to a discarded one.
-- **Discarded** lists pages that contained instructions aimed at the AI (such as telling it to visit another address). The AI ignores them; click an item to see what it contained.
+- **Excerpt not found on the page** flags sources whose excerpt was not found word for word on the page, either because the page changed or the AI reworded it.
+- **Not verified as opened** marks sources that Tost Work has no record of the AI opening. Check those pages directly.
+- **Citation numbers without a matching source** lists numbers in the report that point to no source in this research or to a discarded one.
+- **Discarded** lists pages where the AI reported instructions aimed at it. The AI is told not to follow them and not to use those pages as sources, and clicking one shows what it contained.
 
-> **Tip:** Even with citations, the AI can misread a source. Whenever a decision depends on a number or deadline, open the original page and verify it.
+Under a finished report, **Use the report for** offers ready-made follow-ups: **An update** (available once the report is a day old), **Excel with the figures**, and **Slides**. Clicking one places a draft request in the message box for you to edit and send, and nothing is sent on its own.
+
+> **Tip:** Even with verified excerpts, the AI can misread a source. Whenever a decision depends on a number or deadline, open the original page and verify it.
 
 ## If research stops early {#stops}
 

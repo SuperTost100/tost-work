@@ -45,7 +45,16 @@ import {
   sameRun,
 } from "../../shared/modelChoice";
 import { applyEvent, resume, unreviewed } from "../../shared/reduce";
-import { goingOn, mayResearch, newResearch, type Research, researchOpen } from "../../shared/research";
+import {
+  goingOn,
+  mayResearch,
+  newResearch,
+  type Research,
+  researchLeft,
+  researchOpen,
+  sentBack,
+  unheard,
+} from "../../shared/research";
 import { placeSkills } from "../../shared/skillChip";
 import { canSummarise, type SummaryOutcome } from "../../shared/summaries";
 import { type Carried, inside } from "../files";
@@ -57,6 +66,7 @@ import { noteText } from "./activity";
 import type { Engine } from "./engine";
 import { continuation, shortenedPrompt } from "./handover";
 import { folderThere, sameAsCopies, takesLong, untilStop } from "./listing";
+import { leftNote } from "./researchText";
 import { byCommand, byRival, overlap, type Snapshots, Watch, type Work } from "./snapshots";
 
 /**
@@ -132,6 +142,8 @@ export const OVERWRITE_NOTE: Record<Decision, (files: string) => string> = {
 /** What the agent hears when a task resumes after Tost Work closed during its turn. */
 /** The task's files with a message's added, each once. */
 const joined = (had: string[], more: string[]) => [...new Set([...had, ...more])];
+/** The skills chosen so far with a message's. The last one named wins, so one named again moves to the end. */
+const chosenAlso = (had: string[], more: string[]) => [...had.filter((id) => !more.includes(id)), ...more];
 
 /** The user's message to the agent, with the files they attached to it. Files sent alone come with a note saying so. */
 export function withFiles(text: string, files: string[]): string {
@@ -206,7 +218,7 @@ export class TaskRunner {
    * A reply that came while the run that asked was still ending its turn. It starts the next run, on the change of
    * model that was waiting when the user sent it.
    */
-  private queued = new Map<string, { prompt: string; change: RunsOn | null }>();
+  private queued = new Map<string, { prompt: string; change: RunsOn | null; back?: true }>();
   /** The latest change of model asked for on each task, while the AIs' models are read for it. */
   private choosing = new Map<string, { mark: symbol; change: Promise<RunsOn | null> }>();
   /** Tasks whose decision is being carried out, so a double click can't trash or copy twice. */
@@ -371,6 +383,8 @@ export class TaskRunner {
     const watch = new Watch(workdir);
     // Whether what the run changed in the folder is worked out.
     let settled = true;
+    // Whether the AI got the message.
+    let reached = false;
     try {
       this.refuseHeld();
       this.mayRun(task);
@@ -427,6 +441,7 @@ export class TaskRunner {
           })
         : [];
       for await (const sent of events) {
+        if (sent.type === "session" || sent.type === "done") reached = true;
         for (const u of carried.splice(0)) u.next = false;
         // From here the AI has the message, and the note in front of it. A run that fails before that tells no one.
         if ((sent.type === "session" || sent.type === "done") && this.mustGet(taskId).folderBackUntold) {
@@ -440,13 +455,23 @@ export class TaskRunner {
         // A stopped task shows as stopped at once, and its folder is looked at after.
         if (sent.type === "done" || sent.type === "failed")
           settled = await this.settleFolder(taskId, watch, controller.signal);
+        // A research that ended its turn halfway goes on by itself. What it said then isn't the answer.
+        // After Stop nothing goes on.
+        const { aborted } = controller.signal;
+        if ((sent.type === "message" || sent.type === "done") && !aborted) this.finishResearch(taskId);
         // A reply already waits for the next run, so this run's end isn't the task's: it stays running.
         if (sent.type === "done" && this.queued.has(taskId)) continue;
         // The user answered or decided while the agent was still writing its last words. Those words were written
         // before the reply, as a card is put up: shown as the answer, they would come after the user's decision and
         // read as the reply to it. They go into the activity as a note, and the next run's answer follows.
         const note = sent.type === "message" && this.queued.has(taskId) ? noteText(sent.text) : null;
-        const event: EngineEvent = note ? { type: "activity", kind: "note", target: note } : sent;
+        // Stop came while the end was being worked out: a research with work left is stopped, not finished.
+        const cut = sent.type === "done" && aborted && researchLeft(this.mustGet(taskId)) !== null;
+        const event: EngineEvent = note
+          ? { type: "activity", kind: "note", target: note }
+          : cut
+            ? { type: "stopped" }
+            : sent;
         // Words as they're written go straight to the window: saving the task for each would be a write per word.
         if (event.type === "text") {
           this.drafts.set(taskId, this.draft(taskId) + event.text);
@@ -520,6 +545,12 @@ export class TaskRunner {
       this.drafts.delete(taskId);
       this.ended.delete(taskId);
       release();
+    }
+    // A review or a last try the AI never heard of, as when the connection was gone, is still to be done.
+    if (!reached && (task.status === "failed" || task.status === "stopped") && task.research?.phase === "running") {
+      // As it is by now: its folder was looked at since, and the user may have renamed it.
+      const latest = this.mustGet(taskId);
+      if (latest.research) task = this.save({ ...latest, research: unheard(latest.research) });
     }
     this.log(
       task.status === "failed" ? "error" : "info",
@@ -725,6 +756,18 @@ export class TaskRunner {
     else this.launch(taskId, prompt, change);
   }
 
+  /** Has a deep research whose turn is ending with work left do another run, unless a reply already starts one. */
+  private finishResearch(taskId: string): void {
+    if (this.queued.has(taskId)) return;
+    const task = this.mustGet(taskId);
+    const left = researchLeft(task);
+    if (!left || !task.research) return;
+    const { research } = task;
+    this.save({ ...task, research: sentBack(research, left) });
+    this.log("info", `Task ${taskId}: its research goes on, for its ${left}`);
+    this.queued.set(taskId, { prompt: leftNote(left, research), change: null, back: true });
+  }
+
   /**
    * Carries on with a task that stopped when Tost Work closed. With a conversation to go back to, the agent is told why
    * it stopped; without one, the brief runs again from the start. A run the sandbox check stopped never reached its AI,
@@ -908,7 +951,10 @@ export class TaskRunner {
   ): Task {
     const task = this.mayRunAgain(taskId);
     if (!task.research) throw new UserError("error.noResearch");
-    this.save({ ...task, research: change(task.research), updatedAt: this.now() });
+    const at = this.now();
+    // The plan waited for the user, or the research for its limit: neither was work.
+    const waited = [...(task.waited ?? []), { from: task.updatedAt, to: at }];
+    this.save({ ...task, research: change(task.research), waited, updatedAt: at });
     this.launch(taskId, prompt, to);
     return this.mustGet(taskId);
   }
@@ -941,7 +987,7 @@ export class TaskRunner {
       // been looked at yet either.
       ...unreviewed(task),
       ...(research ? { research } : {}),
-      ...(skills.length ? { skills: joined(task.skills ?? [], skills) } : {}),
+      ...(skills.length ? { skills: chosenAlso(task.skills ?? [], skills) } : {}),
       review: null,
       error: null,
       attachments: joined(task.attachments, files),
@@ -1221,7 +1267,10 @@ export class TaskRunner {
    */
   private async copyFolder(taskId: string, watch: Watch, signal: AbortSignal): Promise<boolean> {
     const { snapshots } = this;
-    if (!snapshots || this.mustGet(taskId).projectId === null) return true;
+    const { projectId, research, folder: copied } = this.mustGet(taskId);
+    if (!snapshots || projectId === null) return true;
+    // Only preparing a research's plan changes nothing, and the user waits for the card: the copy comes with the start.
+    if (research?.phase === "plan" && !copied) return true;
     // What the last run or restore left unsettled comes first, and so does a restore in the same folder.
     const busy = [...this.restoringFolders.values()].filter((r) => overlap(r.folder, watch.work.folder));
     const before = Promise.all([this.settleLeft(taskId), ...busy.map((r) => r.done)]);
@@ -1650,7 +1699,10 @@ export class TaskRunner {
 
   stop(taskId: string): void {
     this.log("info", `Task ${taskId}: stop asked for`);
+    const { back } = this.queued.get(taskId) ?? {};
     this.queued.delete(taskId);
+    const sent = back && this.store.getTask(taskId);
+    if (sent && sent.research) this.save({ ...sent, research: unheard(sent.research) });
     const run = this.running.get(taskId);
     if (run) {
       run.abort();

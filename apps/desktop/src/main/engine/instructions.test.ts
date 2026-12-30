@@ -239,7 +239,7 @@ describe("instructionsFor", () => {
       instructionsFor(task, project, "it", null, undefined, skills);
     const two = told(skill("b", "- Do b."), skill("a", "- Do a."));
     expect(two).toContain('the user chose these skills: "Skill b", "Skill a". Follow each of them');
-    expect(two).toContain("follow the one the user chose last");
+    expect(two).toContain("follow the one named last in that list");
     expect(two.indexOf("<skill>\n- Do b.\n</skill>")).toBeGreaterThan(0);
     expect(two.indexOf("<skill>\n- Do a.\n</skill>")).toBeGreaterThan(two.indexOf("- Do b."));
     // Two of 30 KiB fit together, a third doesn't, and a small one after it still does.

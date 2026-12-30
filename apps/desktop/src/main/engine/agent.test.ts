@@ -3,10 +3,11 @@ import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ApprovalRequest, FunnelEvent, RunRequest } from "cli-funnel";
+import JSZip from "jszip";
 import { describe, expect, it, vi } from "vitest";
 import type { Decision, EngineEvent, Level, Project, Skill, Task } from "../../shared/model";
 import { applyEvent } from "../../shared/reduce";
-import { newResearch, planFrom, type Research, startedResearch } from "../../shared/research";
+import { applyResearch, newResearch, planFrom, type Research, startedResearch } from "../../shared/research";
 import type { SandboxReadiness } from "../../shared/sandbox";
 import { SkillFolder } from "../skills";
 import { CliTooOld, SandboxNotReady, UserError } from "../userError";
@@ -1781,10 +1782,34 @@ describe("AgentEngine with the document tools", () => {
       expect(second).toContain("- Sign with the full name.");
       expect(second).not.toContain("- Alphabetical.");
       expect(await send("One more", "lists", "letters")).toBe("One more");
-      expect(await send("Without lists", "letters")).toContain(
+      // Named again in a message, the first counts as the last chosen, and the AI hears it once.
+      const again = await send("Lists again", "letters", "lists");
+      expect(again).toMatch(
+        /follow the one named last here, .*: "Title of letters" \(.*letters\), "Title of lists" \(.*lists\)\.$/,
+      );
+      expect(await send("One more", "letters", "lists")).toBe("One more");
+      // Also beside one it hears of only now, whose text comes with the message.
+      listed = [...listed, skill("tone", "- Plain words.", "1")];
+      const both = await send("Tone, then letters", "lists", "tone", "letters");
+      expect(both).toContain("- Plain words.");
+      expect(both).toMatch(/"Title of lists" \(.*\), "Title of tone" \(.*\), "Title of letters" \(/);
+      // While one of them can't be read the order isn't told whole, so it's told again once it can.
+      const whole = listed;
+      listed = listed.filter((s) => s.id !== "letters");
+      expect(await send("Lists last", "tone", "letters", "lists")).toMatch(
+        /: "Title of tone" \(.*\), "Title of lists"/,
+      );
+      // Nor does going back to the order from before hide that the one told since was another.
+      expect(await send("Letters last", "tone", "lists", "letters")).toBe("Letters last");
+      expect(await send("Tone last", "lists", "letters", "tone")).toMatch(/: "Title of lists" \(.*\), "Title of tone"/);
+      listed = whole;
+      const order = /: "Title of tone" \(.*\), "Title of letters" \(.*\), "Title of lists"/;
+      expect(await send("And now", "tone", "letters", "lists")).toMatch(order);
+      expect(await send("Once", "tone", "letters", "lists")).toBe("Once");
+      expect(await send("Without lists", "tone", "letters")).toContain(
         'you don\'t have to follow these skills the user had chosen: "lists"',
       );
-      expect(await send("Last", "letters")).toBe("Last");
+      expect(await send("Last", "tone", "letters")).toBe("Last");
     },
   );
 
@@ -3948,6 +3973,70 @@ describe("a deep research", () => {
       const after = of(ended);
       await after.run(task({ workdir: dir, research: ended }), null, dir);
       expect(after.seen.some((e) => e.type === "approval")).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
+
+  it("writes the list of sources into the report it made, and never into a Word file of the user's", async () => {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), "tw-research-")));
+    const word = async (name: string) => {
+      const zip = new JSZip();
+      const xml = "<w:document><w:body><w:p><w:r><w:t>Costs 900 [1].</w:t></w:r></w:p></w:body></w:document>";
+      zip.file("word/document.xml", xml);
+      await writeFile(join(dir, name), await zip.generateAsync({ type: "nodebuffer" }));
+    };
+    const text = async (name: string) =>
+      (await JSZip.loadAsync(await readFile(join(dir, name)))).file("word/document.xml")?.async("string");
+    try {
+      await word("Offer.docx");
+      const research = applyResearch(
+        { ...running, phase: "ended" },
+        { kind: "source", source: { url: "https://example.org/a", title: "List", quote: "Costs 900" } },
+        "2026-12-23T15:00:00.000Z",
+      );
+      const { engine, run } = setup(async () => {
+        await word("Report.docx");
+        for (const path of ["Offer.docx", "Report.docx"]) await engine.reportFile("t1", { path, kind: "update" });
+        return { text: "" };
+      });
+      await run(task({ workdir: dir, research }), null, dir);
+      expect(await text("Report.docx")).toContain("https://example.org/a");
+      expect(await text("Offer.docx")).not.toContain("https://example.org/a");
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
+
+  it("lets the next run change the report this one made, whose sources were written as it ended", async () => {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), "tw-research-")));
+    const command = "officecli set Report.docx / --find 900 --replace 950";
+    const research = applyResearch(
+      running,
+      { kind: "source", source: { url: "https://example.org/a", title: "List", quote: "Costs 900" } },
+      "2026-12-23T15:00:00.000Z",
+    );
+    try {
+      const first = setup(async () => {
+        const make = "officecli create Report.docx\nofficecli add Report.docx /body --type markdown --prop text=Costs";
+        await first.engine.gate("t1", step("Bash", { command: make }, dir));
+        const zip = new JSZip();
+        const xml = "<w:document><w:body><w:p><w:r><w:t>Costs 900 [1].</w:t></w:r></w:p></w:body></w:document>";
+        zip.file("word/document.xml", xml);
+        await writeFile(join(dir, "Report.docx"), await zip.generateAsync({ type: "nodebuffer" }));
+        await first.engine.reportFile("t1", { path: "Report.docx", kind: "add" });
+        return { text: "" };
+      });
+      await first.run(task({ workdir: dir, research }), null, dir);
+      const owned = first.seen.findLast((e) => e.type === "own");
+      const answers: unknown[] = [];
+      const review = setup(async () => {
+        answers.push(await review.engine.gate("t1", step("Bash", { command }, dir)));
+        return { text: "" };
+      });
+      const next = task({ workdir: dir, research, own: owned?.paths, ownSeen: owned?.seen });
+      await review.run(next, "Read it back", dir);
+      expect(answers).toEqual([{ decision: "allow" }]);
     } finally {
       await rm(dir, { recursive: true });
     }

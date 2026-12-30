@@ -6,7 +6,7 @@ Con la ricerca approfondita l'AI cerca sul web da più angolazioni, apre e legge
 
 1. **Clicca sul pulsante con il globo accanto a +**
 
-   Nella casella di testo di **Nuova attività**, di un progetto o di un'attività già aperta, clicca sul pulsante con il globo accanto a **+** (oppure digita `/` e seleziona **Ricerca approfondita…**). Il pulsante resta premuto finché la ricerca approfondita è attiva, e cliccandolo di nuovo la disattivi. Quando il piano è già aperto, usa invece **Annulla** sotto il piano. Dentro un'attività, il pulsante è in grigio mentre l'AI sta lavorando e non compare se l'attività ha già una ricerca conclusa.
+   Nella casella di testo di **Nuova attività**, di un progetto o di un'attività già aperta, clicca sul pulsante con il globo accanto a **+** (oppure digita `/` e seleziona **Ricerca approfondita…**). Il pulsante resta premuto finché la ricerca approfondita è attiva, e cliccandolo di nuovo la disattivi. Quando il piano è già aperto, il pulsante non è cliccabile e per rinunciare alla ricerca usi **Annulla** sotto il piano. Dentro un'attività, il pulsante è in grigio mentre l'AI sta lavorando e non compare se l'attività ha già una ricerca conclusa.
 
    [Apri Nuova attività](app:home)
 
@@ -24,27 +24,30 @@ La ricerca parte solo quando clicchi su **Avvia ricerca**. Prima controlla il **
 
 - **Domande di ricerca** elenca i punti che l'AI approfondirà. Puoi modificarli, eliminarli o aggiungerne fino a dieci.
 - **Fonti da consultare** stabilisce se cercare sul web, nei tuoi file o in entrambi.
-- **Profondità** imposta il limite massimo di fonti raccolte: fino a 10 con **Rapida**, 25 con **Normale** e 50 con **A fondo**. Più fonti comportano un consumo maggiore del tuo piano.
+- **Profondità** imposta il limite massimo di fonti raccolte: fino a 10 con **Rapida**, 25 con **Normale** e 50 con **A fondo**.
 - **Report** permette di scegliere tra un documento Word o un PDF.
 
-Il piano rimane salvato anche se chiudi Tost Work, quindi puoi avviare la ricerca in un secondo momento.
+Sotto le opzioni la scheda indica quanta parte del limite di 5 ore del tuo abbonamento hai già usato (compreso ciò che fai in altre app e in altre attività), quando si azzera, quante altre attività stanno usando lo stesso abbonamento adesso e una stima per questa ricerca basata sulle tue ricerche precedenti a quella profondità o sulle nostre misure per quel tipo di abbonamento. Senza riferimenti non compare alcuna stima, e se lo spazio rimasto potrebbe non bastare la scheda ti avvisa. Il piano di ricerca rimane salvato anche se chiudi Tost Work, quindi puoi avviarlo più tardi.
 
 ## Seguire l'avanzamento {#follow}
 
-Le domande si completano una alla volta con una sintesi di quanto emerso, mentre le fonti numerate compaiono nel pannello a destra. Una ricerca può richiedere molto tempo, ma nel frattempo puoi passare ad altre attività.
+L'AI affronta una domanda del piano alla volta, e Tost Work la rimanda a cercare ancora se per quella domanda ha fatto troppo poche ricerche o ha consultato troppo poche pagine e fonti rispetto alla profondità scelta. Sotto ogni domanda vedi quante fonti ha tenuto e quante pagine ha letto, mentre la scheda aggiorna il consumo dell'abbonamento e nel pannello a destra compaiono le fonti numerate. Una ricerca può richiedere molto tempo, ma nel frattempo puoi passare ad altre attività. Con le profondità **Normale** e **A fondo**, una volta scritto il report, Tost Work chiede all'AI di rileggerlo come farebbe chi ha posto la domanda, cercare ciò che manca e calcolare il costo complessivo quando si tratta di spese o prezzi (basandosi su valori tipici che indica chiaramente se non conosce i tuoi). Il report risulta finito solo dopo questo aggiornamento, mentre con **Rapida** questo passaggio non avviene.
 
 Se clicchi su **Ferma**, quanto raccolto finora resta salvato. Puoi poi scegliere **Scrivi il report con quanto raccolto** oppure **Riprendi ricerca**.
 
 ## Leggere e verificare il report {#read}
 
-I numeri nel testo rimandano alle fonti. Cliccando su un numero nell'anteprima leggi il passaggio citato e puoi aprire la pagina originale. Sotto il report controlla gli avvisi prima di fare affidamento sui risultati:
+Tost Work aggiunge l'elenco numerato delle fonti in fondo al report stesso, con il collegamento per ciascuna. Cliccando su un numero nell'anteprima leggi l'estratto e puoi aprire la pagina originale. Tost Work apre direttamente ogni pagina citata e cerca l'estratto parola per parola: una piccola spunta nell'elenco delle fonti indica che è stato trovato, mentre per le pagine che non riesce a leggere (come i PDF scansionati o le pagine con accesso) lo segnala quando apri la fonte. Sotto il report controlla gli avvisi prima di fare affidamento sui risultati:
 
 - **Incerto o in contrasto** segnala i punti in cui le fonti non concordano o esiste una sola fonte.
-- Le fonti che non risultano aperte indicano che l'AI ha citato una pagina di cui Tost Work non ha registrato l'apertura (nel pannello a destra quella fonte è segnata come **Apertura non verificata**): verificala direttamente.
-- **Numeri di citazione senza fonte corrispondente** elenca i numeri citati nel report che rimandano a una fonte inesistente o scartata in questa ricerca.
-- **Scartate** raccoglie le pagine che contenevano istruzioni rivolte all'AI (come aprire un altro indirizzo). L'AI le ignora; cliccando una voce vedi cosa conteneva.
+- **Estratto non trovato nella pagina** evidenzia le fonti il cui estratto non corrisponde parola per parola alla pagina, perché la pagina è cambiata o l'AI lo ha riformulato.
+- **Apertura non verificata** segnala le fonti che a Tost Work non risultano aperte dall'AI: aprile nel browser per controllarle.
+- **Numeri di citazione senza fonte corrispondente** elenca i numeri nel report che rimandano a una fonte inesistente o scartata in questa ricerca.
+- **Scartate** raccoglie le pagine in cui l'AI ha segnalato istruzioni rivolte a sé. L'AI ha l'istruzione di non seguirle e di non usare quelle pagine come fonti, e cliccandone una vedi cosa conteneva.
 
-> **Consiglio:** anche in presenza di fonti, l'AI può fraintendere un dettaglio. Se una decisione dipende da una cifra o una scadenza, apri sempre la pagina originale per controllarla.
+Sotto un report finito, **Usa il report per** propone richieste pronte: **Un aggiornamento** (disponibile dopo un giorno dal report), **Un foglio Excel** e **Una presentazione**. Cliccandone una, il testo entra nella casella così puoi modificarlo prima di inviarlo, senza che nulla parta da solo.
+
+> **Consiglio:** anche con gli estratti verificati, l'AI può fraintendere un dettaglio. Se una decisione dipende da una cifra o una scadenza, apri sempre la pagina originale per controllarla.
 
 ## Se la ricerca si ferma prima della fine {#stops}
 

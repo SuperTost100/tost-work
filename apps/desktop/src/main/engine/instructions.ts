@@ -273,6 +273,10 @@ function chosenPart(skills: ChosenSkill[]): string {
 export const chosenSkillsNote = (skills: ChosenSkill[]): string =>
   `Note from Tost Work: from this message on, this applies too, beside any skill the user chose before. Where you were given the same skill before, it has changed: follow it as it is now. Where it says something different about the same thing as a skill chosen before, follow the one chosen last, and say so in your review.\n${chosenPart(skills)}`;
 
+/** What a follow-up adds when it names a skill the conversation already had, which then counts as the last chosen. */
+export const skillsOrderNote = (skills: ChosenSkill[]): string =>
+  `Note from Tost Work: from this message on, where two of the user's skills say something different about the same thing, follow the one named last here, and say so in your review: ${skills.map((s) => `"${s.title}" (${s.folder})`).join(", ")}.`;
+
 /**
  * What a follow-up adds when a skill its conversation was told to follow is no longer one of the user's choices, as when
  * its folder is gone. Only the folder's name is left to say which.

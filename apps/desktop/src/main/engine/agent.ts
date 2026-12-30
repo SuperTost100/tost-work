@@ -45,7 +45,7 @@ import {
   nearestEffort,
   pickOn,
 } from "../../shared/modelChoice";
-import type { ResearchHold } from "../../shared/research";
+import { effortFor, type ResearchHold } from "../../shared/research";
 import { type SandboxReadiness, sandboxFor } from "../../shared/sandbox";
 import { skillsNamed } from "../../shared/skillChip";
 import type { SummaryOutcome } from "../../shared/summaries";
@@ -90,10 +90,12 @@ import {
   movedNote,
   projectNote,
   projectPart,
+  skillsOrderNote,
 } from "./instructions";
 import { type Listed, listFolder, namedByUser, pathKey, sameStamp, stampOf, takesLong, untilStop } from "./listing";
+import { PageCheck, type PageFetch } from "./pageCheck";
 import { CLAUDE_HELPER_TOOLS, CLAUDE_WEB_TOOLS, PLAN_FIRST, ResearchRun, writesInCode } from "./research";
-import { researchPart } from "./researchText";
+import { isLeftNote, researchPart } from "./researchText";
 import { type AppLog, OVERWRITE_NOTE, withFiles } from "./runner";
 import { startAgain } from "./startAgain";
 import { ConversationLength, contextFull, summarise } from "./summarise";
@@ -1045,6 +1047,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
   private ai: () => Promise<AiId>;
   private courseKey: () => { key: string; vendor: KeyVendor } | null;
   private online: () => boolean;
+  private pages: PageFetch | null;
   private usable: () => Promise<AiId[]>;
   private skills: () => Promise<Skill[]>;
   private guidesOff: (projectId: string | null) => Promise<string[]>;
@@ -1079,6 +1082,8 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       courseKey?: () => { key: string; vendor: KeyVendor } | null;
       /** Whether the computer has a network connection, so a task without one fails at once with a clear reason. */
       online?: () => boolean;
+      /** Opens a page a deep research cites, to look for the passage in it. Without it no passage is looked for. */
+      pages?: PageFetch;
       /** The AIs a task could run on right now: the ones signed in, and the course key when there is one. */
       usable?: () => Promise<AiId[]>;
       /** The user's skills, with where each is on, read for each run so a skill saved or switched off a moment ago counts. */
@@ -1157,6 +1162,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     this.ai = options.ai ?? (async () => "chatgpt");
     this.courseKey = options.courseKey ?? (() => null);
     this.online = options.online ?? (() => true);
+    this.pages = options.pages ?? null;
     this.usable = options.usable ?? (async () => []);
     this.skills = options.skills ?? (async () => []);
     this.guidesOff = options.guidesOff ?? (async () => []);
@@ -1245,14 +1251,15 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
 
   /**
    * The level a run of the task uses. A task started at Expert keeps "max" in its record, so below Expert a later run
-   * of it takes the nearest level its model still offers.
+   * of it takes the nearest level its model still offers. A deep research on one of the three choices runs higher.
    */
   private async effortNow(provider: AgentProvider, task: Task): Promise<string> {
-    if (effortsFor(this.level(), [task.effort]).length > 0) return task.effort;
+    const wanted = effortFor(provider, task);
+    if (effortsFor(this.level(), [wanted]).length > 0) return wanted;
     // Without the model's list, the nearest of the usual levels stands in.
     const models = await this.modelsOf(provider).catch(() => []);
     const offered = models.find((m) => m.id === task.model)?.efforts ?? effortsFor(this.level(), EFFORTS);
-    return nearestEffort(task.effort, offered) ?? task.effort;
+    return nearestEffort(wanted, offered) ?? wanted;
   }
 
   /** What a new task runs on, from `pickOn`: a choice of the three on the default AI, or a model from the full list. */
@@ -1368,7 +1375,19 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const sections = trial || task.jobId || task.suggestion ? [] : this.sectionsFor(task);
     const research =
       !trial && task.research && task.research.phase !== "cancelled"
-        ? new ResearchRun(task.research, workdir, (change) => channel.push({ type: "research", change }))
+        ? new ResearchRun(
+            task.research,
+            workdir,
+            (change) => channel.push({ type: "research", change }),
+            this.pages && new PageCheck(this.pages, signal),
+            this.language(),
+            undefined,
+            async (path) => {
+              const live = this.live.get(task.id);
+              if (!live || (await this.mayChange(live, path))) return !!live;
+              return live.before ? false : null;
+            },
+          )
         : null;
     const session = tools.open(task.id, sections, !!research);
     const release = () => {
@@ -1410,10 +1429,11 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     });
     // The folder as it is before the CLI starts, so no file the run makes is in it, with how each file looked, for the
     // check at the run's end. A cloud or network folder can take minutes to list, and the run starts that much later,
-    // so past two seconds the task says what it's doing.
+    // so past two seconds the task says what it's doing. A run that only prepares a research's plan may change nothing,
+    // so it doesn't wait: the user is looking at the screen for the card.
     const since = Date.now();
-    const listing = listFolder(workdir, log, signal);
-    if (await takesLong(listing)) yield { type: "activity", kind: "folder" };
+    const listing = research?.planning ? null : listFolder(workdir, log, signal);
+    if (listing && (await takesLong(listing))) yield { type: "activity", kind: "folder" };
     const before = await listing;
     const theirs =
       before &&
@@ -1504,10 +1524,16 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const toldBefore = resumed ? (task.skillsTold ?? []) : [];
     const toTell = chosen.filter((s) => !toldBefore.some((t) => t.id === s.id && t.updatedAt === s.updatedAt));
     const dropped = toldBefore.filter(({ id }) => !!listed && (!wanted.includes(id) || lost.includes(id)));
-    const skillsTold = [
+    const told = [
       ...toldBefore.filter((t) => !dropped.includes(t) && !toTell.some((s) => s.id === t.id)),
       ...toTell.map(({ id, updatedAt }) => ({ id, updatedAt })),
     ];
+    // In the order the choices count in: a skill named again in a later message comes last.
+    const place = (id: string) => wanted.indexOf(id);
+    const ordered = told.toSorted((a, b) => place(a.id) - place(b.id));
+    const reordered = ordered.some((s, i) => s !== told[i]);
+    // One that can't be read for now can't be named in the new order, so it's told again, with its place, once it can.
+    const skillsTold = reordered ? ordered.filter(({ id }) => chosen.some((s) => s.id === id)) : told;
     const newlyTold = JSON.stringify(skillsTold) !== JSON.stringify(task.skillsTold ?? []);
     const toDrop = dropped.map(({ id }) => id).filter((id) => !off.some((s) => s.id === id));
     // The CLAUDE.md and AGENTS.md of a project's folder, read again for each run so an edit shows in the next one.
@@ -1576,6 +1602,12 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const { moved } = task;
     const movedNow =
       project && moved && !moved.told && task.sessionId ? [movedNote(moved, project, workdir, system)] : [];
+    // The app sent the same conversation back to its research, whose method it had when it started.
+    const hasMethod =
+      resumed &&
+      isLeftNote(followUp) &&
+      !task.takeovers?.length &&
+      !task.summaries?.some((s) => s.at > (task.research?.startedAt ?? ""));
     const words = resumed && task.wordsDue ? ownWords(task, followUp) : null;
     const prompt = [
       ...movedNow,
@@ -1586,10 +1618,11 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       // A move's note has the whole instructions, the skills' included, and the note above names those switched off.
       ...(toDrop.length && !movedNow.length ? [droppedSkillsNote(toDrop)] : []),
       ...(resumed && toTell.length && !movedNow.length ? [chosenSkillsNote(toTell)] : []),
+      ...(reordered && !movedNow.length ? [skillsOrderNote(chosen)] : []),
       ...(tellProject && !movedNow.length ? [projectNote(ofProject)] : []),
       ...(resumed && fewerQuestions !== !!task.fewerQuestions ? [fewerQuestionsNote(fewerQuestions)] : []),
       ...(resumed && guide && !task.guideTold && !movedNow.length ? [guideNote(guide.index)] : []),
-      ...(research ? [researchPart(task.research, this.language())] : []),
+      ...(research ? [researchPart(task.research, this.language(), hasMethod)] : []),
     ]
       .filter((part) => part !== null)
       .join("\n\n");
@@ -1668,9 +1701,10 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       for (const _ of commands) channel.push({ type: "command", on: false, at: Date.now() });
       commands.clear();
       await this.serial(live, () => this.settleAll(live));
+      // Before the folder is listed: it can write to the report, which would then look like a save of the user's.
+      await research?.checkAtEnd();
       const after = live.before && (await listFolder(live.workdir, live.log, live.signal));
       await this.unseen(live, after);
-      await research?.checkAtEnd();
       record(await this.ownAtEnd(live, after));
       // Last, because it can take seconds: a file the user saves meanwhile must not be recorded as the task's own.
       if (!finished && ranCommand) await this.unnamed(live, after);
@@ -2043,6 +2077,9 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     if (!this.documents) throw new Error("This build of Tost Work can't make PDFs");
     const source = await realpath(fromFolder(live.workdir, path));
     if (!inside(await realpath(live.workdir), source)) throw new UserError("error.fileOutside");
+    // The PDF of a report carries its sources too, whichever of the two the AI does first.
+    const missing = await live.research?.beforePdf(source);
+    if (missing) return missing;
     const target = await freeName(dirname(source), `${basename(source, extname(source))}.pdf`);
     await this.documents.makePdf(source, target);
     live.made.add(target);

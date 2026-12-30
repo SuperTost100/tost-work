@@ -1,4 +1,4 @@
-import { type ChildProcess, fork } from "node:child_process";
+import { type ChildProcess, type ForkOptions, fork } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import type { FileStamp } from "../../shared/model";
@@ -35,7 +35,7 @@ const helperEnv = () => ({
 export const FOLDER_ANSWER_MS = 15_000;
 
 /** A helper process, this file's own or the one at `path`, ready for one question. Killed when `signal` aborts. */
-export const startHelper = (signal: AbortSignal, path = HELPER): ChildProcess =>
+export const startHelper = (signal: AbortSignal, path = HELPER, more: ForkOptions = {}): ChildProcess =>
   fork(path, {
     env: helperEnv(),
     execArgv: [],
@@ -43,6 +43,7 @@ export const startHelper = (signal: AbortSignal, path = HELPER): ChildProcess =>
     windowsHide: true,
     signal,
     killSignal: "SIGKILL",
+    ...more,
   });
 
 /**

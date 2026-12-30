@@ -7,20 +7,45 @@ export const DEPTHS: Depth[] = ["quick", "normal", "thorough"];
 /** The most sources a research keeps at each depth. The app refuses more, so the card can promise it. */
 export const MAX_SOURCES: Record<Depth, number> = { quick: 10, normal: 25, thorough: 50 };
 
+/**
+ * The least that has to stand behind a question before it counts as answered: this many sources. When there's little to
+ * find, half of them after this many searches and pages opened, or any number after twice as many. Left to itself an AI
+ * can call a question done after one search and note that more sources are needed.
+ */
+export const LEAST: Record<Depth, { sources: number; searches: number; pages: number }> = {
+  quick: { sources: 2, searches: 3, pages: 3 },
+  normal: { sources: 4, searches: 5, pages: 6 },
+  thorough: { sources: 7, searches: 8, pages: 12 },
+};
+
+/** The sources that are enough for a question once the AI looked for it as hard as its depth asks. */
+export const few = (sources: number): number => Math.ceil(sources / 2);
+
 export type ReportFormat = "word" | "pdf";
 export const REPORT_FORMATS: ReportFormat[] = ["word", "pdf"];
 
+/** A share of a plan's limit, in percent, from the lowest to the highest measured. */
+export interface UseRange {
+  low: number;
+  high: number;
+}
+
 /**
- * What a whole research took of the plan's five hours, in percent, by AI and depth: the lowest and the highest of the
- * runs measured. Empty until it's measured, and the card then says so instead of giving a number.
+ * What a whole research takes of the five hours of the plan named here, by AI and depth, as measured for the card's
+ * estimate. The same work is a smaller share of a bigger plan, so on any other plan the card says it doesn't know until
+ * the user's own researches tell (`took`).
  *
  * To fill it, run src/main/engine/research.eval.test.ts, whose comment says how. It does real researches at each depth
  * on the balanced choice, reads the plan's use before and after, and prints the lines to put here. Measure again when
  * the balanced choice's model or the method (resources/research.md) changes.
  */
-export const RESEARCH_USE: Record<AgentProvider, Partial<Record<Depth, { low: number; high: number }>>> = {
-  codex: {},
-  claude: {},
+export const RESEARCH_USE: Record<AgentProvider, { plan: string; by: Partial<Record<Depth, UseRange>> }> = {
+  // Measured on 30 December 2026 with GPT-6.1 Terra: three quick researches, six normal ones and four thorough ones.
+  codex: {
+    plan: "plus",
+    by: { quick: { low: 2, high: 3 }, normal: { low: 4, high: 7 }, thorough: { low: 7, high: 12 } },
+  },
+  claude: { plan: "", by: {} },
 };
 
 /** What the user sees and changes before the research starts. */
@@ -44,25 +69,41 @@ export interface Finding {
   doubt?: string;
   /** The numbers of the sources it rests on. */
   sources: number[];
+  /** Searches made and pages opened while the AI worked on it, as Tost Work counted them. */
+  searches?: number;
+  pages?: number;
 }
 
 /**
- * A source, by the number the report gives it. Everything but the number and the time is the AI's words or a page's,
- * so it's only ever shown as text.
+ * What Tost Work found when it read a source's page itself, to look for a passage: it's there word for word, it isn't,
+ * or the page couldn't be read (a PDF, a login, a site that turns programs away).
  */
-export interface Source {
+export type PassageCheck = "found" | "missing" | "unread";
+
+/** Words a source was used for. */
+export interface Passage {
+  /** As the source has them. */
+  quote: string;
+  /** What the report says from them. */
+  says?: string;
+  /** The question of the plan they serve, from 1. */
+  question?: number;
+  check?: PassageCheck;
+}
+
+/**
+ * A source, by the number the report gives it. Everything but the number, the time and the checks is the AI's words or
+ * a page's, so it's only ever shown as text.
+ */
+export interface Source extends Passage {
   n: number;
   /** The page's address, for a source from the web. */
   url?: string;
   /** The file's whole path, for one from the user's files. */
   path?: string;
   title: string;
-  /** The passage it was used for, as the source has it. */
-  quote: string;
-  /** What the report says from it. */
-  says?: string;
-  /** The question of the plan it serves, from 1. */
-  question?: number;
+  /** The other passages it was used for, after the first. */
+  more?: Passage[];
   at: string;
   /** Set on a page left out because it gave the AI orders: what it said. */
   discarded?: string;
@@ -97,10 +138,16 @@ export interface Research {
   hold?: ResearchHold;
   /** The user let it start again by itself each time the plan's limit resets. */
   auto?: boolean;
-  /** Times in a row it started again by itself without finding anything new. */
+  /** Times in a row it started again by itself, after a limit or a run that ended too early, and found nothing new. */
   retries?: number;
+  /** The AI was sent back to its report, to read it as the person who asked. */
+  reviewed?: boolean;
+  /** The AI was asked for the report alone, with what's there, after the tries that found nothing new. */
+  lastTry?: boolean;
   /** How much of the plan's short window was used when the research started. */
   usedAtStart?: PlanUse;
+  /** What it took of the plan's limit from start to end, or null when it couldn't be told. Missing until it's looked at. */
+  took?: { percent: number; plan?: string; minutes?: number } | null;
   /** Numbers the finished report has that lead to no source. */
   unresolved?: number[];
 }
@@ -112,6 +159,42 @@ export interface PlanUse {
   resetsAt?: string;
   /** How long the window is, in minutes: 300 for five hours. */
   minutes?: number;
+  /** When it was read, for the one a research starts from. */
+  at?: string;
+}
+
+/**
+ * The plan's use as the card shows it. The AI's own count, so it holds everything the account does: other tasks, the
+ * AI's own app and site, and other programs.
+ */
+export interface PlanNow extends PlanUse {
+  /** The plan's name, as the AI gives it: "plus". */
+  plan?: string;
+  /** The week's use, when `percent` is of a shorter limit. */
+  week?: { percent: number; resetsAt?: string };
+  /** Other tasks of Tost Work that are using the same plan at the moment. */
+  others?: number;
+  /** What a research takes of the limit at each depth, and whether that's from the user's own researches. */
+  takes?: Partial<Record<Depth, UseRange & { own?: true }>>;
+}
+
+/** The user's last researches that count for the estimate, at each depth. */
+const TAKES_LAST = 5;
+
+/** What a research takes at each depth on a plan: as the user's own last ones did, or as measured on that plan. */
+export function takesOf(now: PlanNow, provider: AgentProvider, own: Research[]): NonNullable<PlanNow["takes"]> {
+  const takes: NonNullable<PlanNow["takes"]> = {};
+  for (const depth of DEPTHS) {
+    const took = own
+      .filter((r) => r.plan?.depth === depth && r.took && r.took.plan === now.plan)
+      .flatMap((r) => (r.took && (r.took.minutes ?? 300) === (now.minutes ?? 300) ? [r.took.percent] : []))
+      .slice(0, TAKES_LAST);
+    const measured = RESEARCH_USE[provider];
+    // Whole percents: a small one can read as nothing.
+    if (took.length) takes[depth] = { low: Math.max(1, Math.min(...took)), high: Math.max(1, ...took), own: true };
+    else if (!ofWeek(now) && measured.plan === now.plan && measured.by[depth]) takes[depth] = measured.by[depth];
+  }
+  return takes;
 }
 
 /** Whether a plan's use is of its week. */
@@ -119,7 +202,10 @@ export const ofWeek = (use: PlanUse | null | undefined): boolean => (use?.minute
 
 /** Whether two uses of a plan can stand side by side: of the same limit, and not reset in between. No length means five hours. */
 export const comparable = (use: PlanUse, before: PlanUse): boolean =>
-  (use.minutes ?? 300) === (before.minutes ?? 300) && use.percent >= before.percent;
+  (use.minutes ?? 300) === (before.minutes ?? 300) &&
+  use.percent >= before.percent &&
+  // The AI's programs round the time a little differently each time.
+  (!use.resetsAt || !before.resetsAt || Math.abs(Date.parse(use.resetsAt) - Date.parse(before.resetsAt)) < 10 * 60_000);
 
 /**
  * What the user can do with a research from its cards: give it up, go on with it, have the report from what's there,
@@ -141,10 +227,12 @@ export type ResearchAction = (typeof RESEARCH_ACTIONS)[number];
 export type ResearchChange =
   | { kind: "plan"; plan: ResearchPlanInput }
   | { kind: "question"; question: number; status: Finding["status"]; text?: string; doubt?: string; sources?: number[] }
-  | { kind: "source"; source: Omit<Source, "n" | "at" | "discarded"> }
+  | { kind: "source"; source: Omit<Source, "n" | "at" | "discarded" | "more"> }
   | { kind: "discard"; url: string; title: string; said: string }
   /** A page the AI opened, which the app saw and the AI didn't declare. */
   | { kind: "opened"; url: string }
+  /** Searches the app saw the AI make, by how many. */
+  | { kind: "searched"; times: number }
   | { kind: "unresolved"; numbers: number[] };
 
 export type ResearchPlanInput = Pick<ResearchPlan, "questions"> & Partial<ResearchPlan>;
@@ -155,6 +243,8 @@ const TITLE_MAX = 200;
 const PASSAGE_MAX = 600;
 const URL_MAX = 2000;
 const NAMES_MAX = 5;
+/** Passages kept for one source. Past it a new one takes the last one's place. */
+const PASSAGES_MAX = 8;
 const OPENED_MAX = 1000;
 /** Discarded pages have numbers too, and don't count towards the depth's sources. */
 const DISCARDED_MAX = 50;
@@ -177,6 +267,14 @@ export function plainText(value: unknown, max: number): string {
     .replace(/[\uD800-\uDBFF]$/, "")
     .trimEnd()}…`;
 }
+
+const ENTITY: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'", nbsp: " " };
+
+/** A page's words as the page shows them. An AI sometimes copies them as they're written in its code or in Markdown. */
+export const asShown = (text: string): string =>
+  text
+    .replace(/&(amp|lt|gt|quot|#39|apos|nbsp);/g, (_, name: string) => ENTITY[name] ?? "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1");
 
 /** A web page's address as a source may have it, or null: http or https, without a name and password in it. */
 export function webAddress(value: unknown): string | null {
@@ -241,6 +339,27 @@ export function wasOpened(research: Research, source: Source): boolean {
   return key !== null && research.opened.includes(key);
 }
 
+export const passagesOf = ({ quote, says, question, check, more = [] }: Source): Passage[] => [
+  { quote, says, question, check },
+  ...more,
+];
+
+/** Whether a source was used for a question of the plan, by its number from 1. */
+export const serves = (source: Source, question: number): boolean =>
+  passagesOf(source).some((p) => p.question === question);
+
+/**
+ * How far a source can be trusted to say what it's cited for: Tost Work found its passages on the page, one of them
+ * isn't there, the page couldn't be read again but the AI opened it, or nothing shows that it was ever opened.
+ */
+export type SourceTrust = "found" | "missing" | "opened" | "unopened";
+export function trustOf(research: Research, source: Source): SourceTrust {
+  const checks = passagesOf(source).map((p) => p.check);
+  if (checks.includes("missing")) return "missing";
+  if (checks.includes("found")) return "found";
+  return wasOpened(research, source) ? "opened" : "unopened";
+}
+
 /** The source already kept for a page or a file, discarded ones too. */
 export function sourceFor(research: Research, of: { url?: string; path?: string }): Source | undefined {
   if (of.path) return research.sources.find((s) => s.path === of.path);
@@ -251,9 +370,23 @@ export function sourceFor(research: Research, of: { url?: string; path?: string 
 /** How many questions of the plan have an answer. */
 export const answeredCount = (research: Research): number => research.found.filter((f) => f.status === "done").length;
 
+/** How many of a depth's sources wait for the review of the report, whose new figures need theirs too. */
+const FOR_REVIEW: Record<Depth, number> = { quick: 0, normal: 6, thorough: 10 };
+
+/** The most sources a research may have by now. */
+export function mostSources({ plan, phase, reviewed, wrapUp }: Research): number {
+  const depth = plan?.depth ?? "normal";
+  return MAX_SOURCES[depth] - (reviewed || wrapUp || phase === "ended" ? 0 : FOR_REVIEW[depth]);
+}
+
 /** Whether another source fits the depth the user chose. */
-export const roomForSource = (research: Research): boolean =>
-  goodSources(research).length < MAX_SOURCES[research.plan?.depth ?? "normal"];
+export const roomForSource = (research: Research): boolean => goodSources(research).length < mostSources(research);
+
+/** The research once it found something new: the tries that found nothing count from there. */
+function triedAfresh(research: Research): Research {
+  const { retries: _retries, lastTry: _lastTry, ...rest } = research;
+  return rest;
+}
 
 /**
  * Applies one change to a research. Pure, and the one place where what the AI says is cut to size, so nothing it sends
@@ -279,11 +412,16 @@ export function applyResearch(research: Research, change: ResearchChange, at: st
         ...(text ? { text } : {}),
         ...(doubt ? { doubt } : {}),
         sources: [...new Set(change.sources ?? before.sources)].filter((n) => good.has(n)),
+        ...(before.searches ? { searches: before.searches } : {}),
+        ...(before.pages ? { pages: before.pages } : {}),
       };
       // The same again, as a run that starts over sends it, is no progress.
       if (JSON.stringify(finding) === JSON.stringify(before)) return research;
-      const { retries: _again, ...rest } = research;
-      return { ...rest, found: research.found.map((f, j) => (j === i ? finding : f)) };
+      const found = research.found.map((f, j) => (j === i ? finding : f));
+      // A question opened and closed again with the same answer is no progress either: it would go on for ever.
+      if (JSON.stringify({ ...finding, status: "" }) === JSON.stringify({ ...before, status: "" }))
+        return { ...research, found };
+      return { ...triedAfresh(research), found };
     }
     case "source": {
       if (!started) return research;
@@ -292,19 +430,27 @@ export function applyResearch(research: Research, change: ResearchChange, at: st
       if (!url && !given.path) return research;
       const before = sourceFor(research, { url, path: given.path });
       if (before?.discarded !== undefined || (!before && !roomForSource(research))) return research;
-      const says = plainText(given.says, PASSAGE_MAX) || before?.says;
-      const question = given.question && research.found[given.question - 1] ? given.question : before?.question;
+      const question = given.question && research.found[given.question - 1] ? given.question : undefined;
+      // A file's own words stay as they are: only a page's are written in code.
+      const shown = (text: string) => (url ? asShown(text) : text);
+      const says = plainText(given.says, PASSAGE_MAX);
+      const passage: Passage = {
+        quote: plainText(shown(given.quote), PASSAGE_MAX),
+        ...(says ? { says } : {}),
+        ...(question ? { question } : {}),
+        ...(given.check ? { check: given.check } : {}),
+      };
+      const [first = passage, ...more] = before ? withPassage(passagesOf(before), passage) : [passage];
       const source: Source = {
         n: before?.n ?? nextNumber(research),
         ...(url ? { url: before?.url ?? url } : { path: given.path }),
-        title: plainText(given.title, TITLE_MAX) || before?.title || (url ? siteOf(url) : (given.path ?? "")),
-        quote: plainText(given.quote, PASSAGE_MAX) || before?.quote || "",
-        ...(says ? { says } : {}),
-        ...(question ? { question } : {}),
+        title: plainText(shown(given.title), TITLE_MAX) || before?.title || (url ? siteOf(url) : (given.path ?? "")),
+        ...first,
+        ...(more.length ? { more } : {}),
         at: before?.at ?? at,
       };
       if (JSON.stringify(source) === JSON.stringify(before)) return research;
-      const { retries: _again, ...rest } = research;
+      const rest = triedAfresh(research);
       return {
         ...rest,
         sources: before ? research.sources.map((s) => (s.n === before.n ? source : s)) : [...research.sources, source],
@@ -318,7 +464,7 @@ export function applyResearch(research: Research, change: ResearchChange, at: st
       const source: Source = {
         n: before?.n ?? nextNumber(research),
         url: before?.url ?? url,
-        title: plainText(change.title, TITLE_MAX) || before?.title || siteOf(url),
+        title: plainText(asShown(change.title), TITLE_MAX) || before?.title || siteOf(url),
         quote: "",
         at: before?.at ?? at,
         discarded: plainText(change.said, PASSAGE_MAX),
@@ -333,14 +479,83 @@ export function applyResearch(research: Research, change: ResearchChange, at: st
     case "opened": {
       const key = pageKey(change.url);
       if (key === null || research.opened.includes(key)) return research;
-      return { ...research, opened: [...research.opened, key].slice(-OPENED_MAX) };
+      return { ...looked(research, "pages", 1), opened: [...research.opened, key].slice(-OPENED_MAX) };
     }
+    case "searched":
+      return change.times > 0 ? looked(research, "searches", change.times) : research;
     case "unresolved": {
       if (!research.unresolved && !change.numbers.length) return research;
       const { unresolved: _before, ...rest } = research;
       return change.numbers.length ? { ...rest, unresolved: change.numbers.slice(0, 20) } : rest;
     }
   }
+}
+
+/** The questions the AI is working on, by number from 1, or the ones still waiting when it didn't say which. */
+export function underWay(research: Research): number[] {
+  const of = (status: Finding["status"]) => research.found.flatMap((f, i) => (f.status === status ? [i + 1] : []));
+  const working = of("working");
+  return working.length ? working : of("waiting");
+}
+
+/** The research with a search or a page more behind the questions under way. */
+function looked(research: Research, what: "searches" | "pages", more: number): Research {
+  const at = new Set(underWay(research));
+  if (research.phase !== "running" || !at.size) return research;
+  return {
+    ...research,
+    found: research.found.map((f, i) => (at.has(i + 1) ? { ...f, [what]: (f[what] ?? 0) + more } : f)),
+  };
+}
+
+/**
+ * What a question of the plan still lacks before it can count as answered, or null when enough stands behind it.
+ * `cited` are the sources the AI names as it closes it. Nothing is asked of a research without the web, of one the user
+ * wants written up now, or once every source the depth allows is taken.
+ */
+export function lacking(
+  research: Research,
+  question: number,
+  cited: number[] = [],
+): { has: (typeof LEAST)[Depth]; least: (typeof LEAST)[Depth] } | null {
+  const { plan } = research;
+  const finding = research.found[question - 1];
+  if (research.phase !== "running" || research.wrapUp || !plan?.web || !finding || !roomForSource(research))
+    return null;
+  const { sources, searches, pages } = LEAST[plan.depth];
+  // Many questions share the depth's sources, so each can be asked for its part at most.
+  const least = {
+    sources: Math.max(1, Math.min(sources, Math.floor(mostSources(research) / plan.questions.length))),
+    searches,
+    pages,
+  };
+  const behind = goodSources(research).filter(
+    (s) => cited.includes(s.n) || finding.sources.includes(s.n) || serves(s, question),
+  );
+  const has = { sources: behind.length, searches: finding.searches ?? 0, pages: finding.pages ?? 0 };
+  const looked = (times: number) => has.searches >= times * searches && has.pages >= times * pages;
+  const enough = has.sources >= least.sources || (looked(1) && has.sources >= few(least.sources)) || looked(2);
+  return enough ? null : { has, least };
+}
+
+/**
+ * A source's passages with one more. The same words again bring what was missing from the first time, and a passage that
+ * wasn't on the page gives way to the one the AI copied in its stead.
+ */
+function withPassage(passages: Passage[], passage: Passage): Passage[] {
+  if (!passage.quote) return passages;
+  const same = passages.findIndex((p) => !p.quote || p.quote === passage.quote);
+  if (same >= 0) {
+    // A second look that couldn't read the page takes nothing away from the first one that could.
+    const before = passages[same]?.quote ? passages[same]?.check : undefined;
+    const check = passage.check === "unread" && before ? { check: before } : {};
+    return passages.map((p, i) => (i === same ? { ...p, ...passage, ...check } : p));
+  }
+  const wrong = passages.findIndex(
+    (p) => p.check === "missing" && (p.question ?? passage.question) === passage.question,
+  );
+  if (wrong >= 0) return passages.map((p, i) => (i === wrong ? { ...p, ...passage, check: passage.check } : p));
+  return [...passages.slice(0, PASSAGES_MAX - 1), passage];
 }
 
 /** Numbers are never used twice: a report already written may name one. */
@@ -366,7 +581,7 @@ export function goingOn(research: Research, wrapUp = false): Research {
 /** The research once a run finished its turn with nothing left to wait for. */
 export function endedResearch(research: Research, at: string): Research {
   if (research.phase !== "running") return research;
-  const { hold: _hold, wrapUp: _wrapUp, retries: _retries, ...rest } = research;
+  const { hold: _hold, wrapUp: _wrapUp, reviewed: _reviewed, ...rest } = triedAfresh(research);
   return { ...rest, phase: "ended", endedAt: at };
 }
 
@@ -378,6 +593,51 @@ export function heldResearch(research: Research, hold: Omit<ResearchHold, "at" |
   if (research.phase !== "running") return research;
   const auto = (hold.why === "offline" || (!!research.auto && !!hold.until)) && (research.retries ?? 0) < RETRIES_MAX;
   return { ...research, hold: { ...hold, at, ...(auto ? { auto } : {}) } };
+}
+
+/** How many runs in a row may end too early with nothing new found before what's there is written up. */
+const LEFT_MAX = 3;
+
+/** What a research still lacks when its run ends: any source at all, the answer to a question, or the report. */
+export type ResearchLeft = "sources" | "questions" | "report" | "review";
+
+/**
+ * What's left to do in a research whose run ended by itself, or null when it's finished or trying again wouldn't help.
+ * An AI sometimes ends its turn halfway, or gives up after a few pages that don't open. Once the user wrote something of
+ * their own after the start, their words decide what the run does, and it ends when the AI says so.
+ */
+export function researchLeft(
+  task: Pick<Task, "research" | "messages" | "files" | "question" | "approval">,
+): ResearchLeft | null {
+  const { research } = task;
+  if (research?.phase !== "running" || !research.startedAt || task.question || task.approval) return null;
+  const tries = research.retries ?? 0;
+  const last = task.messages.findLast((m) => m.from === "user" && m.followUp);
+  if (last && last.at > research.startedAt) return null;
+  const reported = task.files.some((f) => f.role === "made" && f.kind !== "delete" && /\.(?:docx|pdf)$/i.test(f.path));
+  // Told while it writes, an AI hands the same report back. As a run of its own the review is what it's there to do.
+  const review = research.reviewed || research.wrapUp || research.plan?.depth === "quick" ? null : "review";
+  // The last try is for the report alone, so the user gets what was found.
+  if (tries >= LEFT_MAX) {
+    if (!goodSources(research).length) return null;
+    return reported ? review : research.lastTry ? null : "report";
+  }
+  if (!goodSources(research).length) return research.wrapUp || reported || !research.plan?.web ? null : "sources";
+  if (!research.wrapUp && research.found.some((f) => f.status !== "done")) return "questions";
+  return reported ? review : "report";
+}
+
+/** The research as the AI is sent back to it, for what `left` says. */
+export function sentBack(research: Research, left: ResearchLeft): Research {
+  if (left === "review") return { ...research, reviewed: true };
+  const retries = (research.retries ?? 0) + 1;
+  return { ...research, retries, ...(retries > LEFT_MAX ? { lastTry: true } : {}) };
+}
+
+/** The research when the AI never got what it was sent back for, as after Stop or without a connection: still to do. */
+export function unheard(research: Research): Research {
+  const { reviewed: _reviewed, lastTry: _lastTry, ...rest } = research;
+  return rest;
 }
 
 /** Lets a research on hold start again by itself, or takes that back. */
@@ -409,6 +669,19 @@ export const planOpen = (task: Pick<Task, "status" | "research" | "question" | "
 /** Whether the task is a research that's still to be done, so its next run is one too. */
 export const researchOpen = (task: Pick<Task, "research">): boolean =>
   task.research?.phase === "plan" || task.research?.phase === "running";
+
+/**
+ * The level a run of the task works at. A research under way on one of the three choices runs at high on ChatGPT: at
+ * medium GPT-6.1 Terra gave up after three steps each time, sure that it couldn't finish. A model and a level picked
+ * from the full list stay as they are.
+ */
+export const effortFor = (
+  provider: AgentProvider,
+  task: Pick<Task, "research" | "effort" | "choice">,
+): Task["effort"] =>
+  provider === "codex" && task.research?.phase === "running" && task.choice !== "custom" && task.effort === "medium"
+    ? "high"
+    : task.effort;
 
 /** Whether the task's box may offer a deep research: it hasn't one, or the one it had was given up. */
 export const mayResearch = (task: Pick<Task, "research">): boolean =>

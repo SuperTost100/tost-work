@@ -1252,8 +1252,8 @@ describe("the skills a task follows", () => {
     await runner.start(task.id, "With both");
     runner.followUp(task.id, "Shorter", [], false, ["minutes", "proposals"]);
     await runner.start(task.id, "Shorter");
-    expect(seen).toEqual([undefined, ["proposals", "prices"], ["proposals", "prices", "minutes"]]);
-    expect(store.getTask(task.id)?.skillsChosen).toEqual(["proposals", "prices", "minutes"]);
+    expect(seen).toEqual([undefined, ["proposals", "prices"], ["prices", "minutes", "proposals"]]);
+    expect(store.getTask(task.id)?.skillsChosen?.toSorted()).toEqual(["minutes", "prices", "proposals"]);
   });
 
   it("keeps a choice the run couldn't follow out of the user's choices, and on the task for the next run", async () => {

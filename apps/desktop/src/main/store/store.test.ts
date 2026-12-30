@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, type Job, type Task } from "../../shared/model";
+import type { Research } from "../../shared/research";
 import { Store } from "./store";
 
 const task = (id: string, status: Task["status"], updatedAt: string): Task => ({
@@ -186,6 +187,45 @@ describe("Store", () => {
       },
       p2: { tasks: 1, working: 1, needsYou: 0, lastResult: null },
     });
+  });
+
+  it("lists the ended researches, noted or still to be looked at, the last to end first", () => {
+    const s = new Store(":memory:");
+    const research = (id: string, endedAt: string, more: Partial<Research> = {}) =>
+      s.saveTask({
+        ...task(id, "done", "2026-10-01T00:00:00Z"),
+        research: { phase: "ended", found: [], sources: [], opened: [], endedAt, ...more },
+      });
+    research("noted-old", "2026-10-02T00:00:00Z", { took: { percent: 4 } });
+    research("noted-new", "2026-10-03T00:00:00Z", { took: { percent: 7 } });
+    research("new", "2026-10-05T00:00:00Z");
+    research("old", "2026-10-04T00:00:00Z");
+    // Looked at, and it couldn't be told: not to be looked at again, and nothing to estimate from.
+    research("untold", "2026-10-06T00:00:00Z", { took: null });
+    research("running", "2026-10-07T00:00:00Z", { phase: "running" });
+    research("cancelled", "2026-10-07T00:00:00Z", { phase: "cancelled", took: { percent: 9 } });
+    s.saveTask(task("plain", "done", "2026-10-08T00:00:00Z"));
+    expect(s.listEndedResearch(true).map((t) => t.id)).toEqual(["noted-new", "noted-old"]);
+    expect(s.listEndedResearch(false).map((t) => t.id)).toEqual(["new", "old"]);
+    for (let i = 0; i < 55; i++)
+      research(`n${i}`, new Date(Date.UTC(2026, 10, 1, 0, i)).toISOString(), { took: { percent: i } });
+    const last = s.listEndedResearch(true);
+    expect(last).toHaveLength(50);
+    expect([last[0]?.id, last.at(-1)?.id]).toEqual(["n54", "n5"]);
+  });
+
+  it("lists the tasks an AI is working on now", () => {
+    const s = new Store(":memory:");
+    const statuses = ["draft", "running", "needs-you", "done", "failed", "stopped"] as const;
+    for (const status of statuses) s.saveTask(task(status, status, "2026-10-01T00:00:00Z"));
+    s.saveTask({
+      ...task("second", "running", "2026-10-02T00:00:00Z"),
+      messages: [{ from: "user", text: "Go", at: "" }],
+    });
+    const working = s.listWorking();
+    expect(working.map((t) => t.id).sort()).toEqual(["running", "second"]);
+    // Whole tasks, as the rest of the app reads them.
+    expect(working.find((t) => t.id === "second")?.messages).toHaveLength(1);
   });
 
   it("returns default settings until some are saved, and keeps defaults for new fields", () => {

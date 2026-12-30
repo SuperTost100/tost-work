@@ -147,7 +147,7 @@ For this task the user chose the skill "{{title}}". {{follow}} in everything it 
 
 # The skills the user chose
 
-For this task the user chose these skills: {{titles}}. Follow each of them in everything it covers, even where another skill's description seems to fit the work better. Where the user's words say what a skill is for, use it for that. Where two of them say something different about the same thing, follow the one the user chose last, and say so in your review. You can still read the guides above and the user's other skills where the work needs them.
+For this task the user chose these skills: {{titles}}. Follow each of them in everything it covers, even where another skill's description seems to fit the work better. Where the user's words say what a skill is for, use it for that. Where two of them say something different about the same thing, follow the one named last in that list, and say so in your review. You can still read the guides above and the user's other skills where the work needs them.
 
 # A skill's trial
 

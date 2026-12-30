@@ -23,6 +23,7 @@ import {
   ResearchCard,
   ResearchChecks,
   ResearchMark,
+  ResearchNext,
   ResearchPlanCard,
   ResearchRunView,
   ResearchSources,
@@ -1968,6 +1969,13 @@ export function Task({
                 {task.research && !live && (
                   <ResearchChecks research={task.research} follows={!!checked?.checkYourself.length} />
                 )}
+                <ResearchNext
+                  task={task}
+                  onPick={(request) => {
+                    setMessage((typed) => (typed.trim() ? `${typed.trimEnd()}\n\n${request}` : request));
+                    document.querySelector<HTMLElement>(".composer .md-editor.brief [contenteditable]")?.focus();
+                  }}
+                />
                 <SummaryHint task={task} onNewTask={onNewTask} onClose={onCloseSummaryHint} />
                 {suggestion && onCloseSuggestion && (
                   <SuggestionLine suggestion={suggestion} onClose={onCloseSuggestion} />

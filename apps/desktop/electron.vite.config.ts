@@ -21,13 +21,14 @@ export default defineConfig({
   main: {
     define: buildInfo,
     plugins: [licensesPlugin({ write: false })],
-    // Each helper runs in a process of its own (engine/listing.ts, engine/snapshots.ts), so it needs its own file.
+    // Each helper runs in a process of its own (engine/listing.ts, engine/snapshots.ts, engine/pdfText.ts), so it needs its own file.
     build: {
       rollupOptions: {
         input: {
           index: "src/main/index.ts",
           listingHelper: "src/main/engine/listingHelper.ts",
           snapshotHelper: "src/main/engine/snapshotHelper.ts",
+          pdfHelper: "src/main/engine/pdfHelper.ts",
         },
       },
     },

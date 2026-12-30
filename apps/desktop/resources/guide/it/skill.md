@@ -60,7 +60,7 @@ Con **Prova** puoi verificare come lavora la skill così com'è sullo schermo, a
 
 ## Dove è attiva {#where}
 
-Una nuova skill è attiva in tutti i progetti per impostazione predefinita. L'AI sceglie da sola le skill adatte alla richiesta. Per indicarne una manualmente, vedi [Scegliere la skill per un'attività](pickskill.md).
+Una nuova skill è attiva in tutti i progetti per impostazione predefinita. L'AI sceglie da sola le skill adatte alla richiesta. Per inserire una skill direttamente nel messaggio con `/`, vedi [Scegliere la skill per un'attività](pickskill.md).
 
 {intermediate} Per limitare una skill solo ad alcuni progetti, clicca su **Scegli progetti…** nella colonna a destra.
 

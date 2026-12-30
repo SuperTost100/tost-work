@@ -56,6 +56,7 @@ import { applyLook } from "./look";
 import { ToolServer } from "./mcp/server";
 import { QuickEditMoves } from "./moveQuickEdit";
 import { confirmsNotifications, Notifier } from "./notify";
+import { pageFetch } from "./pageFetch";
 import { pickAi, usableAis } from "./pickAi";
 import { WindowQuestions } from "./questions";
 import { ResultReports } from "./reportResult";
@@ -353,6 +354,7 @@ app.whenReady().then(async () => {
       usable: () => usableAis(signedIn, keys.info() !== null),
       courseKey: () => keys.get(),
       online: () => net.isOnline(),
+      pages: pageFetch(),
       sandboxReady: (provider) => checkSandbox(provider, sandboxSystem),
       codexHook: codexHookCheck(codexHook, () => funnel.providers.codex.detect()),
       leavesFolderOut: (provider) => leavesFolderOut(funnel.providers[provider]),
