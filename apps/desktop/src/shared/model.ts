@@ -412,7 +412,8 @@ export interface Task {
   ownSeen?: Record<string, FileStamp>;
   /**
    * The PDF Tost Work last made for the task of each Office file, by the Office file's path. The next one takes its
-   * place while it's still in `own` and looks as it was made. Missing when there are none.
+   * place while it looks as it was made, also after the work is finished: then a copy is kept as its earlier version.
+   * Missing when there are none.
    */
   pdfs?: Record<string, MadePdf>;
   /**
