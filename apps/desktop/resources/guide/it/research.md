@@ -31,7 +31,7 @@ Sotto le opzioni la scheda indica quanta parte del limite di 5 ore del tuo abbon
 
 ## Seguire l'avanzamento {#follow}
 
-L'AI affronta una domanda del piano alla volta, e Tost Work la rimanda a cercare ancora se per quella domanda ha fatto troppo poche ricerche o ha consultato troppo poche pagine e fonti rispetto alla profondità scelta. Sotto ogni domanda vedi quante fonti ha tenuto e quante pagine ha letto, mentre la scheda aggiorna il consumo dell'abbonamento e nel pannello a destra compaiono le fonti numerate. Una ricerca può richiedere molto tempo, ma nel frattempo puoi passare ad altre attività.
+L'AI affronta una domanda del piano alla volta, e Tost Work la rimanda a cercare ancora se per quella domanda ha fatto troppo poche ricerche o ha consultato troppo poche pagine e fonti rispetto alla profondità scelta. Sotto ogni domanda vedi quante fonti ha tenuto e quante pagine ha letto, mentre la scheda aggiorna il consumo dell'abbonamento e nel pannello a destra compaiono le fonti numerate. Una ricerca può richiedere molto tempo, ma nel frattempo puoi passare ad altre attività. Con le profondità **Normale** e **A fondo**, una volta scritto il report, Tost Work chiede all'AI di rileggerlo come farebbe chi ha posto la domanda, cercare ciò che manca e calcolare il costo complessivo quando si tratta di spese o prezzi (basandosi su valori tipici che indica chiaramente se non conosce i tuoi). Il report risulta finito solo dopo questo aggiornamento, mentre con **Rapida** questo passaggio non avviene.
 
 Se clicchi su **Ferma**, quanto raccolto finora resta salvato. Puoi poi scegliere **Scrivi il report con quanto raccolto** oppure **Riprendi ricerca**.
 

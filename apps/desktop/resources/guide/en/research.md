@@ -31,7 +31,7 @@ Below the options, the card shows how much of your plan's 5-hour limit is used r
 
 ## Follow progress {#follow}
 
-The AI works through one question at a time, and Tost Work sends it back if a question has had too few searches, pages, or sources for the chosen depth. Under each question you see how many sources were kept and how many pages were read, while numbered sources appear in the right-hand panel and the card tracks live plan usage. Deep research can take a long time, and you can switch to other tasks meanwhile.
+The AI works through one question at a time, and Tost Work sends it back if a question has had too few searches, pages, or sources for the chosen depth. Under each question you see how many sources were kept and how many pages were read, while numbered sources appear in the right-hand panel and the card tracks live plan usage. Deep research can take a long time, and you can switch to other tasks meanwhile. At the **Normal** and **Thorough** depths, once the report is written, Tost Work sends the AI back to read it as the person who asked, look up what is missing, and work out the total cost when the question is about money (using typical values it names when it does not know yours). The report appears as finished only after the AI updates it, while **Quick** skips this step.
 
 If you click **Stop**, everything collected so far is kept. You can then click **Write report with findings so far** or **Resume research**.
 
