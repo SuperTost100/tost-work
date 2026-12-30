@@ -167,3 +167,34 @@ it("keeps a table's rows whole and gives its columns room for their words, once"
   expect((await read((await withSources(first, research, "it")) as Buffer)).doc).toBe(doc);
   expect(widths((await read(await made(table([1000, 7000])))).doc)).toEqual([1000, 7000]);
 });
+
+it("takes away the links to its list when the AI writes one of its own", async () => {
+  const first = (await withSources(await docx(p("Uno [1].")), research, "it")) as Buffer;
+  const zip = await JSZip.loadAsync(first);
+  const text = (await zip.file("word/document.xml")?.async("string")) ?? "";
+  zip.file("word/document.xml", text.replace("<w:sectPr>", `${p("[1] Listino, https://example.org/a")}<w:sectPr>`));
+  const { doc, text: words } = await read(
+    (await withSources(await zip.generateAsync({ type: "nodebuffer" }), research, "it")) as Buffer,
+  );
+  expect(words).toBe("Uno [1].\n[1] Listino, https://example.org/a\n");
+  expect(doc).not.toContain("tw_src_");
+});
+
+it("puts the list among the body's paragraphs, whatever sections the report has", async () => {
+  const section = '<w:p><w:pPr><w:sectPr><w:pgSz w:w="2" /></w:sectPr></w:pPr></w:p>';
+  const body = async (xml: string) => {
+    const zip = await JSZip.loadAsync(await docx(""));
+    zip.file("word/document.xml", `<w:document><w:body>${xml}</w:body></w:document>`);
+    return (await read((await withSources(await zip.generateAsync({ type: "nodebuffer" }), research, "it")) as Buffer))
+      .doc;
+  };
+  // No settings of the body's own, which Word allows.
+  expect(await body(p("Uno [1].") + section)).toMatch(
+    /<\/w:sectPr><\/w:pPr><\/w:p><w:p>[\s\S]*Listino[\s\S]*<\/w:p><\/w:body>/,
+  );
+  // Settings that keep the ones from before a tracked change.
+  const changed = '<w:sectPr><w:pgSz w:w="1" /><w:sectPrChange><w:sectPr /></w:sectPrChange></w:sectPr>';
+  expect(await body(p("Uno [1].") + section + changed)).toMatch(
+    /Listino[\s\S]*<\/w:p><w:sectPr><w:pgSz w:w="1" \/><w:sectPrChange>/,
+  );
+});

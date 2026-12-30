@@ -159,6 +159,8 @@ export interface PlanUse {
   resetsAt?: string;
   /** How long the window is, in minutes: 300 for five hours. */
   minutes?: number;
+  /** When it was read, for the one a research starts from. */
+  at?: string;
 }
 
 /**
@@ -630,6 +632,12 @@ export function sentBack(research: Research, left: ResearchLeft): Research {
   if (left === "review") return { ...research, reviewed: true };
   const retries = (research.retries ?? 0) + 1;
   return { ...research, retries, ...(retries > LEFT_MAX ? { lastTry: true } : {}) };
+}
+
+/** The research when the AI never got what it was sent back for, as after Stop or without a connection: still to do. */
+export function unheard(research: Research): Research {
+  const { reviewed: _reviewed, lastTry: _lastTry, ...rest } = research;
+  return rest;
 }
 
 /** Lets a research on hold start again by itself, or takes that back. */

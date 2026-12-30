@@ -26,17 +26,60 @@ const TEXT_MIN = 400;
 /** A shorter piece of a passage could be anywhere, so it proves nothing by itself. Missing, it still tells. */
 const PIECE_MIN = 10;
 
-/**
- * Letters and digits only, without accents or case: tags, quotes, dashes and spaces differ between a page and a copy.
- * A decimal mark stays, as "_", so 1.50 isn't 15.0. One before three digits goes, since that's how thousands are cut.
- */
-export const letters = (text: string): string =>
+/** Stands between two numbers that only their signs or spaces kept apart, until they're joined. */
+const CUT = "\u0001";
+
+const folded = (text: string): string =>
   text
     .normalize("NFKD")
     .toLowerCase()
     .replaceAll("_", " ")
     .replace(/(\d)\s?[.,]\s?(?=(?:\d{1,2}|\d{4,})(?!\d))/g, "$1_")
-    .replace(/[^\p{L}\p{N}_]+/gu, "");
+    .replace(/[^\p{L}\p{N}_]+/gu, (signs, at: number, all: string) => {
+      const between = /\d/.test(all.charAt(at - 1)) && /\d/.test(all.charAt(at + signs.length));
+      return between && !/^[.,]$/.test(signs) ? CUT : "";
+    });
+
+/**
+ * Letters and digits only, without accents or case: tags, quotes, dashes and spaces differ between a page and a copy.
+ * A decimal mark stays, as "_", so 1.50 isn't 15.0. One before three digits goes, since that's how thousands are cut.
+ */
+export const letters = (text: string): string => folded(text).replaceAll(CUT, "");
+
+/** A text as `letters`, with the places where one number ends and the next one starts. */
+interface Read {
+  text: string;
+  cuts: Uint32Array;
+}
+
+function readOf(text: string): Read {
+  const parts = folded(text).split(CUT);
+  let at = 0;
+  return { text: parts.join(""), cuts: Uint32Array.from(parts, (part) => (at += part.length)) };
+}
+
+/** Whether a sorted list has a number. A page can have a million cuts, and a long row of the same digits looks at each. */
+function has(sorted: Uint32Array, wanted: number): boolean {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((sorted[middle] ?? 0) < wanted) low = middle + 1;
+    else high = middle;
+  }
+  return sorted[low] === wanted;
+}
+
+/** Whether a piece is in a text, and not as part of a longer number: a page that says 1000 doesn't say 100. */
+function holds({ text, cuts }: Read, piece: string): boolean {
+  const inNumber = (at: number): boolean =>
+    at > 0 &&
+    (/^\d_?\d/.test(text.slice(at - 1, at + 2)) || /^\d_\d/.test(text.slice(Math.max(0, at - 2), at + 1))) &&
+    !has(cuts, at);
+  for (let at = text.indexOf(piece); at >= 0; at = text.indexOf(piece, at + 1))
+    if (!inNumber(at) && !inNumber(at + piece.length)) return true;
+  return false;
+}
 
 const decoded = (html: string): string =>
   html
@@ -67,7 +110,7 @@ const HIDDEN = /^<(script|style|svg|template)\b/i;
  * What a page says, as `letters`: the text it shows, and apart from it the data its scripts would show. It goes through
  * the page once: anyone can write a page, and a pattern that starts over at each tag left open would hold up the app.
  */
-export function pageLetters(html: string): { shown: string; data: string } {
+export function pageLetters(html: string): { shown: Read; data: Read } {
   const shown: string[] = [];
   const scripts: string[] = [];
   /** The elements known to have no end tag from here on, so their end isn't looked for again. */
@@ -110,7 +153,7 @@ export function pageLetters(html: string): { shown: string; data: string } {
     .join(" ")
     .replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
     .replace(/\\[nrt]/g, " ");
-  return { shown: letters(decoded(shown.join(" "))), data: letters(decoded(tagless(data))) };
+  return { shown: readOf(decoded(shown.join(" "))), data: readOf(decoded(tagless(data))) };
 }
 
 /** The pieces of a passage between the marks that say words were left out. */
@@ -130,13 +173,13 @@ const numbersIn = (text: string): string[] => (text.match(/\d+(?:[.,]\d+)*/g) ??
 /** What a PDF says. Some have one sign for "ti", "tt" or "tti", which reads as a letter of another alphabet. */
 export function pdfLetters(text: string): Page {
   const read = text.replaceAll("Ɵ", "ti").replaceAll("Ʃ", "tt").replaceAll("ƫ", "tti");
-  return { shown: letters(read), data: "", numbers: new Set(numbersIn(read)) };
+  return { shown: readOf(read), data: readOf(""), numbers: new Set(numbersIn(read)) };
 }
 
 /** Whether a PDF has each number and each word of a passage, wherever they are. */
 const hasWords = (page: Page, quote: string): boolean =>
   numbersIn(quote).every((n) => page.numbers?.has(n)) &&
-  (quote.match(/\p{L}+/gu) ?? []).every((word) => page.shown.includes(letters(word)));
+  (quote.match(/\p{L}+/gu) ?? []).every((word) => page.shown.text.includes(letters(word)));
 
 /**
  * Whether a page has the passage, in every piece of it. Null when that can't be told: the passage is too short to look
@@ -148,7 +191,7 @@ export function hasPassage(page: Page, quote: string): boolean | null {
     ? parts
     : [letters(quote)].filter((piece) => piece.length >= 4);
   if (!looked.length) return null;
-  if (looked.every((piece) => page.shown.includes(piece) || page.data.includes(piece))) return true;
+  if (looked.every((piece) => holds(page.shown, piece) || holds(page.data, piece))) return true;
   return page.numbers && hasWords(page, quote) ? null : false;
 }
 
@@ -207,7 +250,7 @@ export class PageCheck {
     const read = await page;
     const has = read && hasPassage(read, quote);
     if (has) return "found";
-    return read && has === false && read.shown.length >= TEXT_MIN ? "missing" : "unread";
+    return read && has === false && read.shown.text.length >= TEXT_MIN ? "missing" : "unread";
   }
 
   private async read(address: string): Promise<Page | null> {

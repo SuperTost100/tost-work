@@ -53,6 +53,7 @@ import {
   researchLeft,
   researchOpen,
   sentBack,
+  unheard,
 } from "../../shared/research";
 import { placeSkills } from "../../shared/skillChip";
 import { canSummarise, type SummaryOutcome } from "../../shared/summaries";
@@ -217,7 +218,7 @@ export class TaskRunner {
    * A reply that came while the run that asked was still ending its turn. It starts the next run, on the change of
    * model that was waiting when the user sent it.
    */
-  private queued = new Map<string, { prompt: string; change: RunsOn | null }>();
+  private queued = new Map<string, { prompt: string; change: RunsOn | null; back?: true }>();
   /** The latest change of model asked for on each task, while the AIs' models are read for it. */
   private choosing = new Map<string, { mark: symbol; change: Promise<RunsOn | null> }>();
   /** Tasks whose decision is being carried out, so a double click can't trash or copy twice. */
@@ -545,11 +546,9 @@ export class TaskRunner {
       this.ended.delete(taskId);
       release();
     }
-    // A review the AI never heard of, as when the connection was gone, is still to be done.
-    if (!reached && task.status === "failed" && task.research?.reviewed) {
-      const { reviewed: _unheard, ...research } = task.research;
-      task = this.save({ ...task, research });
-    }
+    // A review or a last try the AI never heard of, as when the connection was gone, is still to be done.
+    if (!reached && (task.status === "failed" || task.status === "stopped") && task.research?.phase === "running")
+      task = this.save({ ...task, research: unheard(task.research) });
     this.log(
       task.status === "failed" ? "error" : "info",
       `Task ${taskId} run ended: ${task.status}`,
@@ -763,7 +762,7 @@ export class TaskRunner {
     const { research } = task;
     this.save({ ...task, research: sentBack(research, left) });
     this.log("info", `Task ${taskId}: its research goes on, for its ${left}`);
-    this.queued.set(taskId, { prompt: leftNote(left, research), change: null });
+    this.queued.set(taskId, { prompt: leftNote(left, research), change: null, back: true });
   }
 
   /**
@@ -1697,7 +1696,10 @@ export class TaskRunner {
 
   stop(taskId: string): void {
     this.log("info", `Task ${taskId}: stop asked for`);
+    const { back } = this.queued.get(taskId) ?? {};
     this.queued.delete(taskId);
+    const sent = back && this.store.getTask(taskId);
+    if (sent && sent.research) this.save({ ...sent, research: unheard(sent.research) });
     const run = this.running.get(taskId);
     if (run) {
       run.abort();

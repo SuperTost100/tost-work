@@ -275,7 +275,7 @@ export const chosenSkillsNote = (skills: ChosenSkill[]): string =>
 
 /** What a follow-up adds when it names a skill the conversation already had, which then counts as the last chosen. */
 export const skillsOrderNote = (skills: ChosenSkill[]): string =>
-  `Note from Tost Work: from this message on, where two of the user's skills say something different about the same thing, follow the one named last here, and say so in your review: ${skills.map((s) => `"${s.title}"`).join(", ")}.`;
+  `Note from Tost Work: from this message on, where two of the user's skills say something different about the same thing, follow the one named last here, and say so in your review: ${skills.map((s) => `"${s.title}" (${s.folder})`).join(", ")}.`;
 
 /**
  * What a follow-up adds when a skill its conversation was told to follow is no longer one of the user's choices, as when

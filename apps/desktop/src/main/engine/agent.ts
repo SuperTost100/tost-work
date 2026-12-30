@@ -1530,8 +1530,10 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     ];
     // In the order the choices count in: a skill named again in a later message comes last.
     const place = (id: string) => wanted.indexOf(id);
-    const skillsTold = told.toSorted((a, b) => place(a.id) - place(b.id));
-    const reordered = skillsTold.some((s, i) => s !== told[i]);
+    const ordered = told.toSorted((a, b) => place(a.id) - place(b.id));
+    const reordered = ordered.some((s, i) => s !== told[i]);
+    // One that can't be read for now has no title to name, so the whole order is told again once it can.
+    const skillsTold = told.every(({ id }) => chosen.some((s) => s.id === id)) ? ordered : told;
     const newlyTold = JSON.stringify(skillsTold) !== JSON.stringify(task.skillsTold ?? []);
     const toDrop = dropped.map(({ id }) => id).filter((id) => !off.some((s) => s.id === id));
     // The CLAUDE.md and AGENTS.md of a project's folder, read again for each run so an edit shows in the next one.

@@ -1784,13 +1784,25 @@ describe("AgentEngine with the document tools", () => {
       expect(await send("One more", "lists", "letters")).toBe("One more");
       // Named again in a message, the first counts as the last chosen, and the AI hears it once.
       const again = await send("Lists again", "letters", "lists");
-      expect(again).toMatch(/follow the one named last here, .*: "Title of letters", "Title of lists"\.$/);
+      expect(again).toMatch(
+        /follow the one named last here, .*: "Title of letters" \(.*letters\), "Title of lists" \(.*lists\)\.$/,
+      );
       expect(await send("One more", "letters", "lists")).toBe("One more");
       // Also beside one it hears of only now, whose text comes with the message.
       listed = [...listed, skill("tone", "- Plain words.", "1")];
       const both = await send("Tone, then letters", "lists", "tone", "letters");
       expect(both).toContain("- Plain words.");
-      expect(both).toContain('"Title of lists", "Title of tone", "Title of letters"');
+      expect(both).toMatch(/"Title of lists" \(.*\), "Title of tone" \(.*\), "Title of letters" \(/);
+      // While one of them can't be read the order isn't told whole, so it's told again once it can.
+      const whole = listed;
+      listed = listed.filter((s) => s.id !== "letters");
+      expect(await send("Lists last", "tone", "letters", "lists")).toMatch(
+        /: "Title of tone" \(.*\), "Title of lists"/,
+      );
+      listed = whole;
+      const order = /: "Title of tone" \(.*\), "Title of letters" \(.*\), "Title of lists"/;
+      expect(await send("And now", "tone", "letters", "lists")).toMatch(order);
+      expect(await send("Once", "tone", "letters", "lists")).toBe("Once");
       expect(await send("Without lists", "tone", "letters")).toContain(
         'you don\'t have to follow these skills the user had chosen: "lists"',
       );

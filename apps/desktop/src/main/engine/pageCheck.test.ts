@@ -70,18 +70,40 @@ it("ends a script and a style where a browser does, also with something after th
   const { shown, data } = pageLetters(
     "<p>Prezzo</p><script>var a = 1</script\t\n x><p>390 euro</p><style>b{}</style y>fine",
   );
-  expect(shown).toBe("prezzo390eurofine");
-  expect(data).toBe("vara1");
+  expect(shown.text).toBe("prezzo390eurofine");
+  expect(data.text).toBe("vara1");
 });
 
 it("reads a page whose tags are left open in one go, however many there are", () => {
   // Each of these took minutes with patterns that look for the end again from every start.
   for (const tag of ["<", "<!--", "<script>", "<svg>", "</script", "<script></script"])
-    expect(pageLetters(`<p>Prezzo</p>${tag.repeat(400_000)}`).shown.slice(0, 6), tag).toBe("prezzo");
-  expect(pageLetters(`<script>${"<".repeat(400_000)}</script>390 euro`).shown).toBe("390euro");
-  expect(pageLetters("Prezzo < 400 euro<br>a persona").shown).toBe("prezzo400euroapersona");
-  expect(pageLetters("Prezzo <400 euro").shown).toBe("prezzo400euro");
-  expect(pageLetters("Sconto <gruppi 400 euro").shown).toBe("scontogruppi400euro");
+    expect(pageLetters(`<p>Prezzo</p>${tag.repeat(400_000)}`).shown.text.slice(0, 6), tag).toBe("prezzo");
+  expect(pageLetters(`<script>${"<".repeat(400_000)}</script>390 euro`).shown.text).toBe("390euro");
+  expect(pageLetters("Prezzo < 400 euro<br>a persona").shown.text).toBe("prezzo400euroapersona");
+  expect(pageLetters("Prezzo <400 euro").shown.text).toBe("prezzo400euro");
+  expect(pageLetters("Sconto <gruppi 400 euro").shown.text).toBe("scontogruppi400euro");
   // An element drawn without an end tag of its own hides nothing after it.
-  expect(pageLetters("<svg/><p>390 euro</p>").shown).toBe("390euro");
+  expect(pageLetters("<svg/><p>390 euro</p>").shown.text).toBe("390euro");
+});
+
+it("doesn't take part of a number for the number", () => {
+  const read = pageLetters(
+    "<p>I negozianti pagano 1000 euro, gli artigiani 1.250,50 euro, gli altri 100</p><p>2026</p>",
+  );
+  for (const quote of ["I negozianti pagano 1000", "gli artigiani 1.250,50", "gli altri 100", "pagano 1.000 euro"])
+    expect(hasPassage(read, quote), quote).toBe(true);
+  for (const quote of [
+    "I negozianti pagano 100",
+    "gli artigiani 1.250",
+    "000 euro, gli artigiani",
+    "50 euro, gli altri 100",
+  ])
+    expect(hasPassage(read, quote), quote).toBe(false);
+  // Cells of a table: each number ends where its cell does.
+  const row = pageLetters("<tr><td>Manutenzione</td><td>400-800</td><td>200</td><td>6.000</td></tr>");
+  for (const quote of ["| Manutenzione | 400-800 |", "Manutenzione 400-800 200", "| Manutenzione | 400"])
+    expect(hasPassage(row, quote), quote).toBe(true);
+  // Every place of a long row of digits is looked at, and quickly.
+  const long = pageLetters(`${"1 ".repeat(300_000)}${"1".repeat(300_000)}2`);
+  expect(hasPassage(long, "11111111111112222")).toBe(false);
 });

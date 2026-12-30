@@ -30,6 +30,7 @@ import {
   startedResearch,
   takesOf,
   trustOf,
+  unheard,
   unresolvedNumbers,
   wasOpened,
   webAddress,
@@ -391,4 +392,8 @@ test("writes up what there is after three tries that found nothing new", () => {
   // A report written on the last try is read back like any other, once.
   expect([3, 4].map((n) => left(n, research, [report]))).toEqual(["review", "review"]);
   expect(left(4, { ...research, reviewed: true }, [report])).toBeNull();
+  // A last try the AI never heard of is still to be made.
+  const last = sentBack({ ...research, retries: 3 }, "report");
+  expect(last.lastTry).toBe(true);
+  expect(unheard(last).lastTry).toBeUndefined();
 });

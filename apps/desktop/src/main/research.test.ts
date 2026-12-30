@@ -207,6 +207,25 @@ it("still has the report reviewed when the connection was gone as the review beg
   expect(contexts[3]?.followUp).toContain("The report is written");
 });
 
+it("still has the report reviewed when Stop came before the review began", async () => {
+  let runs = 0;
+  const { desk, runner, contexts, get, settled, planned } = setup(async function* (ctx) {
+    if (ctx.task.research?.phase === "plan") return yield* script()(ctx);
+    runs += 1;
+    yield* [SOURCE, answered(1), REPORT, { type: "message" as const, text: "A first version." }];
+    if (runs === 1) runner.stop(ctx.task.id);
+    yield { type: "done" };
+  });
+  const id = await planned();
+  await desk.start(id, { ...PLAN, depth: "normal" });
+  await settled(id);
+  expect(get(id)).toMatchObject({ status: "stopped", research: { phase: "running" } });
+  expect(get(id).research?.reviewed).toBeUndefined();
+  await desk.act(id, "goOn");
+  await vi.waitFor(() => expect(get(id).status).toBe("done"));
+  expect(contexts.at(-1)?.followUp).toContain("The report is written");
+});
+
 it("doesn't go on after Stop, even when it comes as a run ends", async () => {
   const { desk, runner, contexts, get, settled, planned } = setup(async function* (ctx) {
     if (ctx.task.research?.phase === "plan") return yield* script()(ctx);
@@ -514,6 +533,8 @@ it("notes what a research took once it ends, and estimates the next one from it"
   const id = await planned();
   await desk.start(id, PLAN);
   await settled(id);
+  // What other tasks used after the start's reading isn't the research's, so its time counts too.
+  expect(get(id).research?.usedAtStart?.at).toBeDefined();
   // Within the minute a reading is good for, but that one is from before the end.
   state.now = new Date();
   desk.tick();
@@ -532,6 +553,15 @@ it.each([
   use.mockResolvedValue(LATER);
   over(store, "research");
   saved(store, "beside", more);
+  desk.tick();
+  await vi.waitFor(() => expect(get("research").research?.took).toBeNull());
+});
+
+it("notes nothing when another task finished between the first reading and the start", async () => {
+  const { store, desk, use, get } = setup(script());
+  use.mockResolvedValue(LATER);
+  over(store, "research", { usedAtStart: { percent: 20, minutes: 300, at: until(-14) } });
+  saved(store, "beside", { createdAt: until(-60), updatedAt: until(-13) });
   desk.tick();
   await vi.waitFor(() => expect(get("research").research?.took).toBeNull());
 });

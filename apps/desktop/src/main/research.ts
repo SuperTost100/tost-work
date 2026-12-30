@@ -142,6 +142,9 @@ export class ResearchDesk {
       this.use(taskId),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), USE_WAIT)),
     ]);
+    // A reading can be from up to a minute ago, and what other tasks used since then isn't the research's.
+    const on = this.deps.store.getTask(taskId);
+    const readAt = this.uses.get((on?.next ?? on)?.provider ?? "codex")?.at ?? this.now().getTime();
     return this.deps.runner.runResearch(
       taskId,
       START_NOTE,
@@ -151,7 +154,12 @@ export class ResearchDesk {
         // The plan as it is now: the user may have changed it on the card since.
         const started = startedResearch(research, research.plan ?? plan, this.now().toISOString());
         const { percent, resetsAt, minutes } = use ?? {};
-        return { ...started, ...(percent === undefined ? {} : { usedAtStart: { percent, resetsAt, minutes } }) };
+        return {
+          ...started,
+          ...(percent === undefined
+            ? {}
+            : { usedAtStart: { percent, resetsAt, minutes, at: new Date(readAt).toISOString() } }),
+        };
       },
       change,
     );
@@ -259,7 +267,13 @@ export class ResearchDesk {
         const now = before && since < MEASURE_WITHIN && onPlan(task, provider) ? await this.read(provider) : null;
         const beside = store
           .listAllTasks()
-          .some((t) => t.id !== task.id && t.status !== "draft" && onPlan(t, provider) && t.updatedAt > startedAt);
+          .some(
+            (t) =>
+              t.id !== task.id &&
+              t.status !== "draft" &&
+              onPlan(t, provider) &&
+              t.updatedAt > (before?.at ?? startedAt),
+          );
         const took =
           now && before && !beside && !research.hold && comparable(now, before)
             ? { percent: now.percent - before.percent, plan: now.plan, minutes: now.minutes }

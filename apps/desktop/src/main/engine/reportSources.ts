@@ -67,6 +67,9 @@ function listsSource(text: string, listed: Source[]): boolean {
 /** The document without the list an earlier call wrote. The links in the text stay: they lead to the new list too. */
 export const without = (doc: string): string => doc.replace(PARAGRAPH, (p) => (p.includes(`w:name="${MARK}`) ? "" : p));
 
+/** A link from a number in the text to its place in the list. */
+const TO_LIST = new RegExp(`<w:hyperlink [^>]*w:anchor="${MARK}\\d+"[^>]*>([\\s\\S]*?)</w:hyperlink>`, "g");
+
 const TABLE = /<w:tbl>(?:(?!<w:tbl>)[\s\S])*?<\/w:tbl>/g;
 const ROW = /<w:tr(?:\s[^>]*)?>(?:\s*<w:tblPrEx>[\s\S]*?<\/w:tblPrEx>)?(?:\s*<w:trPr\s*\/>|\s*(<w:trPr>))?/g;
 /** A character and a cell's margins, in twentieths of a point: a little more than body text takes. */
@@ -171,9 +174,9 @@ export async function withSources(file: Uint8Array, research: Research, language
   const listed = goodSources(research)
     .filter((s) => cited.has(s.n))
     .sort((a, b) => a.n - b.n);
-  // Nothing to list any more, or a list of the AI's own: the one written before goes.
+  // Nothing to list any more, or a list of the AI's own: the one written before goes, and so do the links to it.
   if (!listed.length || paragraphs.some((p) => listsSource(p, listed)))
-    return doc === given ? null : written(zip, doc, []);
+    return doc === given ? null : written(zip, doc.replace(TO_LIST, "$1"), []);
   const last = [...doc.matchAll(PARAGRAPH)].findLast((p) => wordsOf(p[0]).trim())?.[0] ?? "";
   const title = wordsOf(last).trim();
   const headed = HEADED.test(last) || LIST_NAME.test(title);
@@ -184,9 +187,13 @@ export async function withSources(file: Uint8Array, research: Research, language
     ? ""
     : `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ""}<w:keepNext/></w:pPr><w:bookmarkStart w:id="${MARK_ID}" w:name="${MARK}0"/><w:bookmarkEnd w:id="${MARK_ID}"/>${run(words.heading, style ? "" : '<w:b/><w:sz w:val="28"/>')}</w:p>`;
   const list = listed.map((s) => entry(research, s, words)).join("");
-  // The section's settings are the body's last child, and what comes after them isn't valid.
-  const end = /<w:sectPr(?:(?!<w:sectPr)[\s\S])*<\/w:body>|<w:sectPr[^>]*\/>\s*<\/w:body>|<\/w:body>/.exec(doc)?.index;
-  if (end === undefined) return null;
+  const close = doc.lastIndexOf("</w:body>");
+  if (close < 0) return null;
+  // The section's settings, when the body has its own, are its last child, and what comes after them isn't valid. The
+  // ones inside a paragraph end an earlier section.
+  const blocks = Math.max(...["</w:p>", "</w:tbl>", "</w:sdt>"].map((tag) => doc.lastIndexOf(tag, close)), 0);
+  const settings = doc.indexOf("<w:sectPr", blocks);
+  const end = settings < 0 || settings > close ? close : settings;
   const body = linked(doc.slice(0, end).replace(TABLE, tidied), new Set(listed.map((s) => s.n)));
   return written(zip, body + heading + list + doc.slice(end), listed);
 }
