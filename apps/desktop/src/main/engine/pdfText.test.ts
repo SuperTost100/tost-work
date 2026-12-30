@@ -30,6 +30,11 @@ it("reads a PDF's text in a process of its own, and gives up on what isn't one",
   expect(await pdfText(pdf("Open at most 270 days", "in a calendar year."), on)).toContain("Open at most 270 days");
   await expect(pdfText(Buffer.from("<html>Not found</html>"), on)).rejects.toThrow();
   await expect(pdfText(pdf("Any"), AbortSignal.abort(new Error("Stopped")))).rejects.toThrow("Stopped");
+  // One that's still reading when Stop comes, or when its time is up, is killed and keeps nobody waiting.
+  const stop = new AbortController();
+  const reading = pdfText(pdf("Any"), stop.signal);
+  stop.abort();
+  await expect(reading).rejects.toThrow("aborted");
 });
 
 it("finds a cited passage in a PDF, and says so when its words or figures aren't there", async () => {

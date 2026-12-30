@@ -425,9 +425,11 @@ export function applyResearch(research: Research, change: ResearchChange, at: st
       const before = sourceFor(research, { url, path: given.path });
       if (before?.discarded !== undefined || (!before && !roomForSource(research))) return research;
       const question = given.question && research.found[given.question - 1] ? given.question : undefined;
+      // A file's own words stay as they are: only a page's are written in code.
+      const shown = (text: string) => (url ? asShown(text) : text);
       const says = plainText(given.says, PASSAGE_MAX);
       const passage: Passage = {
-        quote: plainText(asShown(given.quote), PASSAGE_MAX),
+        quote: plainText(shown(given.quote), PASSAGE_MAX),
         ...(says ? { says } : {}),
         ...(question ? { question } : {}),
         ...(given.check ? { check: given.check } : {}),
@@ -436,7 +438,7 @@ export function applyResearch(research: Research, change: ResearchChange, at: st
       const source: Source = {
         n: before?.n ?? nextNumber(research),
         ...(url ? { url: before?.url ?? url } : { path: given.path }),
-        title: plainText(asShown(given.title), TITLE_MAX) || before?.title || (url ? siteOf(url) : (given.path ?? "")),
+        title: plainText(shown(given.title), TITLE_MAX) || before?.title || (url ? siteOf(url) : (given.path ?? "")),
         ...first,
         ...(more.length ? { more } : {}),
         at: before?.at ?? at,

@@ -166,7 +166,10 @@ function textOf(bytes: Uint8Array, type: string): string {
 
 /** The first bytes of an answer, up to the most a page may have, or null for a bigger one. */
 async function bytesOf(response: Response, most: number): Promise<Uint8Array | null> {
-  if (Number(response.headers.get("content-length") ?? 0) > most) return null;
+  if (Number(response.headers.get("content-length") ?? 0) > most) {
+    await response.body?.cancel();
+    return null;
+  }
   const reader = response.body?.getReader();
   if (!reader) return null;
   const chunks: Uint8Array[] = [];
