@@ -358,6 +358,10 @@ it("gives each phase the part of the method that fits it", () => {
   expect(part(running)).toContain("25");
   expect(part({ ...running, wrapUp: true })).not.toContain("four to six searches");
   expect(researchPart({ ...running, phase: "cancelled" }, "it")).toBeNull();
+  // A conversation that has the method hears only where the research stands.
+  const state = researchPart(running, "it", true) ?? "";
+  expect(state).toContain("1. Prices");
+  expect(state).not.toContain("searches");
   // Nothing in the text is left to fill in.
   for (const research of [newResearch(), { ...newResearch(), plan }, running, { ...running, wrapUp: true }])
     expect(part(research)).not.toMatch(/\{\w+\}/);

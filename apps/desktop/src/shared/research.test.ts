@@ -8,8 +8,10 @@ import {
   citedParts,
   comparable,
   dueAgain,
+  effortFor,
   goodSources,
   heldResearch,
+  lacking,
   mayOpen,
   newResearch,
   type PassageCheck,
@@ -20,6 +22,8 @@ import {
   RESEARCH_USE,
   type Research,
   type ResearchChange,
+  type ResearchPlan,
+  researchLeft,
   type Source,
   serves,
   startedResearch,
@@ -315,4 +319,50 @@ test("without researches of the user's, the measured figures show only on the pl
     // Nor for the other AI.
     expect(takesOf(NOW, "claude", [])).toEqual({});
   });
+});
+
+test("works harder on a research under way, unless the user picked the level", () => {
+  const task = {
+    research: { ...newResearch(), phase: "running" as const },
+    effort: "medium",
+    choice: "balanced" as const,
+  };
+  expect(effortFor("codex", task)).toBe("high");
+  expect(effortFor("codex", { ...task, choice: "custom" })).toBe("medium");
+  expect(effortFor("codex", { ...task, effort: "xhigh" })).toBe("xhigh");
+  expect(effortFor("claude", task)).toBe("medium");
+  for (const phase of ["plan", "ended"] as const)
+    expect(effortFor("codex", { ...task, research: { ...newResearch(), phase } })).toBe("medium");
+});
+
+test("asks for less where many questions share the depth's sources, and nothing without the web", () => {
+  const of = (questions: number, over: Partial<ResearchPlan> = {}) => {
+    const given = planFrom({
+      questions: Array.from({ length: questions }, (_, n) => `q${n}`),
+      depth: "quick",
+      ...over,
+    });
+    if (!given) throw new Error("no plan");
+    return startedResearch({ ...newResearch(), plan: given }, given, "2026-12-30T08:00:00.000Z");
+  };
+  expect(lacking(of(3), 1)?.least.sources).toBe(2);
+  expect(lacking(of(10), 1)?.least.sources).toBe(1);
+  expect(lacking(of(3, { web: false, files: true }), 1)).toBeNull();
+  expect(lacking(of(3), 4)).toBeNull();
+});
+
+test("writes up what there is after three tries that found nothing new", () => {
+  const plan = planFrom({ questions: ["Prices"] });
+  if (!plan) throw new Error("no plan");
+  const begun = startedResearch({ ...newResearch(), plan }, plan, "2026-12-30T08:00:00.000Z");
+  const url = "https://example.org/a";
+  const research = applyResearch(
+    begun,
+    { kind: "source", source: { url, title: "a", quote: "b" } },
+    begun.startedAt ?? "",
+  );
+  const left = (retries: number, r = research) =>
+    researchLeft({ research: { ...r, retries }, messages: [], files: [], question: null, approval: null });
+  expect([0, 2, 3, 4].map((n) => left(n))).toEqual(["questions", "questions", "report", null]);
+  expect(left(3, begun)).toBeNull();
 });

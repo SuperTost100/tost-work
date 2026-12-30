@@ -606,6 +606,19 @@ export const planOpen = (task: Pick<Task, "status" | "research" | "question" | "
 export const researchOpen = (task: Pick<Task, "research">): boolean =>
   task.research?.phase === "plan" || task.research?.phase === "running";
 
+/**
+ * The level a run of the task works at. A research under way on one of the three choices runs at high on ChatGPT: at
+ * medium GPT-6.1 Terra gave up after three steps each time, sure that it couldn't finish. A model and a level picked
+ * from the full list stay as they are.
+ */
+export const effortFor = (
+  provider: AgentProvider,
+  task: Pick<Task, "research" | "effort" | "choice">,
+): Task["effort"] =>
+  provider === "codex" && task.research?.phase === "running" && task.choice !== "custom" && task.effort === "medium"
+    ? "high"
+    : task.effort;
+
 /** Whether the task's box may offer a deep research: it hasn't one, or the one it had was given up. */
 export const mayResearch = (task: Pick<Task, "research">): boolean =>
   !task.research || task.research.phase === "cancelled";

@@ -45,7 +45,7 @@ import {
   nearestEffort,
   pickOn,
 } from "../../shared/modelChoice";
-import type { ResearchHold } from "../../shared/research";
+import { effortFor, type ResearchHold } from "../../shared/research";
 import { type SandboxReadiness, sandboxFor } from "../../shared/sandbox";
 import type { SummaryOutcome } from "../../shared/summaries";
 import { CLAUDE_FOLDER_MIN_VERSION, checkClaudeFolder } from "../claudeFolder";
@@ -92,7 +92,7 @@ import {
 import { type Listed, listFolder, namedByUser, pathKey, sameStamp, stampOf, takesLong, untilStop } from "./listing";
 import { PageCheck, type PageFetch } from "./pageCheck";
 import { CLAUDE_HELPER_TOOLS, CLAUDE_WEB_TOOLS, PLAN_FIRST, ResearchRun, writesInCode } from "./research";
-import { researchPart } from "./researchText";
+import { isLeftNote, researchPart } from "./researchText";
 import { type AppLog, OVERWRITE_NOTE, withFiles } from "./runner";
 import { startAgain } from "./startAgain";
 import { ConversationLength, contextFull, summarise } from "./summarise";
@@ -1248,14 +1248,15 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
 
   /**
    * The level a run of the task uses. A task started at Expert keeps "max" in its record, so below Expert a later run
-   * of it takes the nearest level its model still offers.
+   * of it takes the nearest level its model still offers. A deep research on one of the three choices runs higher.
    */
   private async effortNow(provider: AgentProvider, task: Task): Promise<string> {
-    if (effortsFor(this.level(), [task.effort]).length > 0) return task.effort;
+    const wanted = effortFor(provider, task);
+    if (effortsFor(this.level(), [wanted]).length > 0) return wanted;
     // Without the model's list, the nearest of the usual levels stands in.
     const models = await this.modelsOf(provider).catch(() => []);
     const offered = models.find((m) => m.id === task.model)?.efforts ?? effortsFor(this.level(), EFFORTS);
-    return nearestEffort(task.effort, offered) ?? task.effort;
+    return nearestEffort(wanted, offered) ?? wanted;
   }
 
   /** What a new task runs on, from `pickOn`: a choice of the three on the default AI, or a model from the full list. */
@@ -1579,6 +1580,12 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     const { moved } = task;
     const movedNow =
       project && moved && !moved.told && task.sessionId ? [movedNote(moved, project, workdir, system)] : [];
+    // The app sent the same conversation back to its research, whose method it had when it started.
+    const hasMethod =
+      resumed &&
+      isLeftNote(followUp) &&
+      !task.takeovers?.length &&
+      !task.summaries?.some((s) => s.at > (task.research?.startedAt ?? ""));
     const words = resumed && task.wordsDue ? ownWords(task, followUp) : null;
     const prompt = [
       ...movedNow,
@@ -1592,7 +1599,7 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
       ...(tellProject && !movedNow.length ? [projectNote(ofProject)] : []),
       ...(resumed && fewerQuestions !== !!task.fewerQuestions ? [fewerQuestionsNote(fewerQuestions)] : []),
       ...(resumed && guide && !task.guideTold && !movedNow.length ? [guideNote(guide.index)] : []),
-      ...(research ? [researchPart(task.research, this.language())] : []),
+      ...(research ? [researchPart(task.research, this.language(), hasMethod)] : []),
     ]
       .filter((part) => part !== null)
       .join("\n\n");

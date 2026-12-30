@@ -121,7 +121,12 @@ const FORMAT: Record<ResearchPlan["format"], string> = {
  * What a run of a research adds after its message: the part of the method that fits where the research is, with its
  * plan and what it found. Null for a task with no research, and for one whose plan the user gave up.
  */
-export function researchPart(research: Research | undefined, language: Language): string | null {
+export function researchPart(
+  research: Research | undefined,
+  language: Language,
+  /** The conversation has the method already, so only where the research stands goes in. */
+  known = false,
+): string | null {
   if (!research || research.phase === "cancelled") return null;
   const start = translate(language, "research.start");
   const { plan } = research;
@@ -133,8 +138,9 @@ export function researchPart(research: Research | undefined, language: Language)
   if (research.phase === "ended") return `${PART["After the report"]}\n\n${planText(plan)}\n\n${foundText(research)}`;
   const report = fill(PART["The report"], { format: FORMAT[plan.format], length: LENGTH[plan.depth] });
   const begun = research.sources.length > 0 || research.found.some((f) => f.status !== "waiting");
-  const known = `${planText(plan)}\n\n${foundText(research)}`;
-  if (research.wrapUp) return `${PART["Writing with what's there"]}\n\n${report}\n\n${known}`;
+  const state = `${planText(plan)}\n\n${foundText(research)}`;
+  if (research.wrapUp) return `${PART["Writing with what's there"]}\n\n${report}\n\n${state}`;
+  if (known) return state;
   const method = fill(PART.Searching, {
     start,
     sources: String(MAX_SOURCES[plan.depth]),
@@ -146,7 +152,7 @@ export function researchPart(research: Research | undefined, language: Language)
       : "no, they're left out of this research",
   });
   return begun
-    ? `${method}\n\n${report}\n\n${PART["Going on"]}\n\n${known}`
+    ? `${method}\n\n${report}\n\n${PART["Going on"]}\n\n${state}`
     : `${method}\n\n${report}\n\n${planText(plan)}`;
 }
 
@@ -160,6 +166,8 @@ export const WRAP_UP_NOTE =
 
 /** How a note that Tost Work itself starts a run with begins, unlike a message of the user's. */
 const LEFT_NOTE = "Note from Tost Work: your turn ended and the research isn't finished.";
+
+export const isLeftNote = (message: string | null | undefined): boolean => !!message?.startsWith(LEFT_NOTE);
 
 /** What a run that ended too early still has to do. It goes on in the same conversation. */
 export const leftNote = (left: ResearchLeft, research: Research): string => {
