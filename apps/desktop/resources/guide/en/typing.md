@@ -24,8 +24,8 @@ The AI reads the file directly in place without duplicating it. Once your messag
 
 Typing `/` lists **Your skills** followed by **Actions**:
 
-- Any skill goes into the text where you typed `/`, and the AI follows it for this task. You can add several, and delete one to leave it out (see [Choose a skill for a task](pickskill.md)).
-- **Deep research…** does the same thing as the globe button beside **+**: it runs multi-source research across the web, your files, or both, and writes a report (see [Run deep research](research.md)).
+- Picking a skill inserts its title into the text as a chip where your cursor was, and the AI follows it for this task. You can add as many as you need anywhere in the message and delete one like any character (see [Choose a skill for a task](pickskill.md)).
+- **Deep research…** does the same thing as the globe button beside **+**: it turns on deep research across the web, your files, or both, and writes a report (see [Run deep research](research.md)).
 - **Attach files…** does the same thing as the **+** button.
 - **Choose project…** and **Choose model…** open the selectors below the box. Inside a running or started task, you see **Change model…** instead.
 - **Create a skill from this task** appears once a task has stopped.
@@ -34,7 +34,7 @@ Typing `/` lists **Your skills** followed by **Actions**:
 ## If you cannot find what you need {#cant}
 
 - **The file is outside the project folder.** Attach it with **+** or drag it into the box.
-- **No project is selected.** Without a project there is no folder to search; pick a project or attach the file directly.
+- **No project is selected.** Without a project there is no folder to search, so pick a project or attach the file directly.
 - **You are in a quick edit.** Only files belonging to that quick edit appear in the list.
 - **The folder has too many files to list.** Search covers only the indexed portion (the menu tells you how many). Use **+** for other files.
 - **You are replying to an AI question.** In the question reply box, `@` and `/` work as plain characters.
@@ -42,5 +42,5 @@ Typing `/` lists **Your skills** followed by **Actions**:
 ## Read next {#next}
 
 - [Your first task](first.md)
-- [Choose the skill for a task](pickskill.md)
+- [Choose a skill for a task](pickskill.md)
 - [Create a project from a folder](project.md)

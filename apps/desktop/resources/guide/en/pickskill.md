@@ -10,9 +10,9 @@ Most of the time you do not need to select a skill: the AI reads the **When to u
 
 2. **Pick the skill**
 
-   Its title goes into the text where you were typing. Go on writing, and add other skills the same way if you need them. To remove one, delete it like any other character.
+   Its title goes into the text as a chip where your cursor was. Keep writing, and add as many skills as you need anywhere in the message. To remove one, delete it like any other character.
 
-The skills in the text apply only to that task. If the text has none, the AI chooses by itself.
+The skills in the text apply only to that task. If two chosen skills disagree, the one chosen last wins and the AI says so. If the text has none, the AI chooses by itself.
 
 [Open New task](app:home)
 
@@ -22,7 +22,7 @@ Type `/` in the box and pick the skill, as in a new task. It applies from that m
 
 ## Check which skills were used {#followed}
 
-Under **Skills used** in the same panel, you can see every skill the AI read. If you chose it yourself, it is marked **Selected by you**. Even when you pick skills yourself, the AI can still read other skills needed for the job.
+Under **Skills used** in the right-hand panel, you can see every skill the AI read. If you chose it yourself, it is marked **Selected by you**. Even when you pick skills yourself, the AI can still read other skills needed for the job.
 
 ## Turn skills on and off in a project {#project}
 

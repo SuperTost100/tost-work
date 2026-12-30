@@ -10,9 +10,9 @@ Di solito non devi scegliere nulla: l'AI legge il campo **Quando usarla** di ogn
 
 2. **Seleziona la skill**
 
-   Il suo titolo entra nel testo, nel punto in cui stavi scrivendo. Continua a scrivere e, se ti servono, aggiungi altre skill allo stesso modo. Per toglierne una, cancellala come un carattere qualsiasi.
+   Il suo titolo entra nel testo come etichetta, nel punto in cui si trovava il cursore. Continua a scrivere e aggiungi quante skill vuoi in qualsiasi punto del messaggio. Per toglierne una, cancellala come un carattere qualsiasi.
 
-Le skill nel testo valgono solo per quell'attività. Se nel testo non ce ne sono, l'AI sceglie da sola.
+Le skill inserite nel testo valgono solo per quell'attività. Se due skill scelte si contraddicono, prevale l'ultima scelta e l'AI lo segnala. Se nel testo non ce ne sono, l'AI sceglie da sola.
 
 [Apri Nuova attività](app:home)
 
@@ -22,7 +22,7 @@ Digita `/` nella casella e seleziona la skill, come in una nuova attività. Vale
 
 ## Vedere quali skill ha usato {#followed}
 
-Sotto **Skill usate**, nello stesso pannello, vedi tutte le skill che l'AI ha letto. Se ne hai indicata una tu, compare l'etichetta **Scelta da te**. Anche quando scegli tu le skill, l'AI può leggerne altre utili per completare il lavoro.
+Sotto **Skill usate**, nel pannello a destra, vedi tutte le skill che l'AI ha letto. Se ne hai indicata una tu, compare l'etichetta **Scelta da te**. Anche quando scegli tu le skill, l'AI può leggerne altre utili per completare il lavoro.
 
 ## Attivarle e disattivarle in un progetto {#project}
 

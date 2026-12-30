@@ -60,7 +60,7 @@ Choose **Write it yourself** and fill in the three fields. Under **Instructions*
 
 ## Where it is active {#where}
 
-A new skill is active in every project by default. The AI picks the skills that match your request on its own. To pick a skill manually, see [Choose a skill for a task](pickskill.md).
+A new skill is active in every project by default. The AI picks the skills that match your request on its own. To insert a skill directly into your message with `/`, see [Choose a skill for a task](pickskill.md).
 
 {intermediate} To limit a skill to specific projects, click **Choose projects…** in the right-hand column.
 

@@ -12,7 +12,7 @@ Usa `@` quando la cartella contiene file con nomi simili o vuoi che l'AI parta d
 
 2. **Scrivi parte del nome**
 
-   L'elenco si filtra mentre scrivi; puoi cercare anche il nome di una sottocartella.
+   L'elenco si filtra mentre scrivi, e puoi cercare anche il nome di una sottocartella.
 
 3. **Seleziona il file**
 
@@ -24,10 +24,10 @@ L'AI legge il file direttamente dove si trova, senza farne una copia. Nel messag
 
 Digitando `/` vedi prima **Le tue skill** e poi le **Azioni**:
 
-- Una skill entra nel testo nel punto in cui hai digitato `/`, e l'AI la segue in questa attività. Puoi aggiungerne più di una e cancellare quelle che non vuoi (vedi [Scegliere la skill per un'attività](pickskill.md)).
-- **Ricerca approfondita…** equivale al pulsante con il globo accanto a **+**: avvia una ricerca su più fonti (sul web, nei tuoi file o in entrambi) e scrive un report (vedi [Avviare una ricerca approfondita](research.md)).
+- Selezionando una skill, il suo titolo entra nel testo come etichetta dove avevi il cursore e l'AI la segue in questa attività. Puoi aggiungerne quante vuoi in qualsiasi punto e cancellarne una come un carattere qualsiasi (vedi [Scegliere la skill per un'attività](pickskill.md)).
+- **Ricerca approfondita…** equivale al pulsante con il globo accanto a **+**: attiva la ricerca approfondita su più fonti (sul web, nei tuoi file o in entrambi) e scrive un report (vedi [Avviare una ricerca approfondita](research.md)).
 - **Allega file…** equivale al pulsante **+**.
-- **Scegli progetto…** e **Scegli modello…** aprono i menu sotto la casella; in un'attività già avviata trovi **Cambia modello…**.
+- **Scegli progetto…** e **Scegli modello…** aprono i menu sotto la casella, mentre in un'attività già avviata trovi **Cambia modello…**.
 - **Crea una skill da questa attività** compare quando l'attività si è fermata.
 - **Sposta in un progetto…** compare nelle modifiche veloci già avviate.
 
@@ -36,7 +36,7 @@ Digitando `/` vedi prima **Le tue skill** e poi le **Azioni**:
 - **Il file è fuori dalla cartella del progetto.** Allegalo con **+** o trascinalo nella casella.
 - **Non hai selezionato un progetto.** Senza un progetto non c'è una cartella in cui cercare: scegli un progetto oppure allega il file.
 - **Sei in una modifica veloce.** L'elenco mostra solo i file di quella modifica veloce.
-- **La cartella contiene troppi file.** La ricerca copre solo una parte dei file (il menu indica quanti); per gli altri usa **+**.
+- **La cartella contiene troppi file.** La ricerca copre solo una parte dei file (il menu indica quanti): per gli altri usa **+**.
 - **Stai rispondendo a una domanda dell'AI.** Nella casella di risposta `@` e `/` sono caratteri normali.
 
 ## Continua con {#next}

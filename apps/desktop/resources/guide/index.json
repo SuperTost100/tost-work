@@ -47,8 +47,8 @@
             "en": "Run deep research"
           },
           "find": {
-            "it": "far fare ricerca approfondita cercare web internet fonti report confronto piano",
-            "en": "have the ai do deep research run search web internet sources report compare plan"
+            "it": "far fare ricerca approfondita globo pulsante cercare web internet fonti estratto verifica spunta non trovato report confronto piano limite utilizzo consumo stima azzera aggiornare excel presentazione",
+            "en": "have the ai do deep research globe button run search web internet sources excerpt check tick not found report compare plan limit usage estimate reset update excel slides presentation"
           }
         }
       ]
@@ -207,8 +207,8 @@
             "en": "Choose a skill for a task"
           },
           "find": {
-            "it": "scegliere skill più attività attiva disattiva accendere spegnere",
-            "en": "choose pick skill several task"
+            "it": "scegliere skill più attività testo barra / togliere cancellare conflitto attiva disattiva accendere spegnere",
+            "en": "choose pick skill several multiple task slash / text chip remove delete conflict enable disable"
           }
         },
         {

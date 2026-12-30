@@ -9,7 +9,15 @@ import { createFunnel } from "cli-funnel";
 import { afterAll, describe, it } from "vitest";
 import type { Language } from "../../shared/i18n";
 import { type AiId, DEFAULT_SETTINGS, questionItems, type Task } from "../../shared/model";
-import { DEPTHS, type Depth, goodSources, type PlanUse, passagesOf, trustOf } from "../../shared/research";
+import {
+  DEPTHS,
+  type Depth,
+  goodSources,
+  type PlanUse,
+  passagesOf,
+  type ResearchPlan,
+  trustOf,
+} from "../../shared/research";
 import { codexConfig } from "../agentHomes";
 import { leavesFolderOut } from "../claudeFolder";
 import { codexHookCheck, writeCodexHook } from "../codexHook";
@@ -61,7 +69,21 @@ const documents = {
   },
 };
 
-const CASES: { id: string; language: Language; brief: string }[] = [
+interface Case {
+  id: string;
+  language: Language;
+  brief: string;
+  /** What's in the task's folder before it starts. */
+  files?: Record<string, string>;
+  /** What the user changes on the plan's card. */
+  plan?: Partial<ResearchPlan>;
+  /** Presses Stop once this many sources are there, then asks for the report with what was found. */
+  stopAt?: number;
+  /** What the user asks once the report is there, one message after the other. */
+  asks?: string[];
+}
+
+const CASES: Case[] = [
   {
     id: "vans",
     language: "it",
@@ -95,6 +117,45 @@ CASES.push(
     language: "en",
     brief:
       "We sell packaged food in Italy, Germany and France. What does the EU packaging regulation (PPWR) require from us and by when? We have 30 employees.",
+  },
+  // The user's own files only, one of which disagrees with another.
+  {
+    id: "files",
+    language: "it",
+    brief:
+      "Guarda nei file della cartella e dimmi quale dei tre fornitori di imballaggi ci conviene per il 2027, contando prezzi, tempi di consegna e reclami. Ne compriamo 12.000 l'anno.",
+    plan: { web: false, files: true },
+    files: {
+      "offerta-cartoplast.txt":
+        "Cartoplast srl, offerta 118 del 2 dicembre 2026\nScatola 40x30x20, doppia onda: 0,84 euro l'una, IVA esclusa, per ordini da almeno 3.000 pezzi.\nTrasporto compreso sopra i 500 euro. Consegna in 6 giorni lavorativi. Prezzi validi fino al 31 marzo 2027.\n",
+      "offerta-imbalpiemonte.txt":
+        "Imbal Piemonte snc, preventivo del 9 dicembre 2026\nScatola 40x30x20, doppia onda: 0,79 euro l'una, IVA esclusa. Ordine minimo 6.000 pezzi.\nTrasporto: 95 euro a consegna. Consegna in 15 giorni lavorativi. Prezzi bloccati per tutto il 2027.\n",
+      "offerta-scatolificio-serra.txt":
+        "Scatolificio Serra, listino 2027\nScatola 40x30x20, doppia onda: 0,91 euro l'una, IVA esclusa, senza ordine minimo.\nTrasporto compreso. Consegna in 3 giorni lavorativi.\n",
+      "reclami-2026.csv":
+        "data;fornitore;problema;pezzi\n2026-02-11;Imbal Piemonte;scatole umide;400\n2026-04-03;Imbal Piemonte;consegna in ritardo di 9 giorni;0\n2026-06-18;Cartoplast;misura sbagliata;150\n2026-09-22;Imbal Piemonte;scatole umide;620\n",
+      "riunione-magazzino.md":
+        "# Riunione magazzino, 14 dicembre 2026\n\n- Imbal Piemonte al telefono ha detto che la consegna nel 2027 scende a 8 giorni, ma non l'ha scritto.\n- In magazzino ci stanno al massimo 4.000 scatole piegate.\n- Marta chiede di non restare mai senza scatole a novembre.\n",
+    },
+  },
+  // Stopped halfway, with the report written from what's there.
+  {
+    id: "stopped",
+    language: "it",
+    brief:
+      "Quali casse automatiche per pagamenti in contanti convengono a un bar di Torino con due casse? Prezzi, assistenza e agevolazioni.",
+    stopAt: 4,
+  },
+  // A PDF, then what people ask for once they've read it.
+  {
+    id: "after",
+    language: "it",
+    brief:
+      "Apro un piccolo B&B di tre camere in Piemonte nel 2027: quali adempimenti servono, quanto costano e in che ordine li faccio?",
+    asks: [
+      "Nel report aggiungi una riga con quello che succede se affitto solo 60 giorni l'anno.",
+      "Fammi un file Excel con i costi del report, ognuno con unità, data e fonte.",
+    ],
   },
 );
 
@@ -132,10 +193,11 @@ const readUse = async (): Promise<PlanUse | null> => {
   return window ? { percent: window.usedPercent, resetsAt: window.resetsAt, minutes: window.windowMinutes } : null;
 };
 
-async function measure({ id: name, language, brief }: (typeof CASES)[number], depth: Depth, n: number): Promise<void> {
+async function measure({ id: name, language, brief, ...asked }: Case, depth: Depth, n: number): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), `tw-research-eval-${name}-`));
   const workdir = join(root, "Lavoro");
   await mkdir(workdir);
+  for (const [file, text] of Object.entries(asked.files ?? {})) await writeFile(join(workdir, file), text);
   const lines: unknown[] = [];
   const engine = new AgentEngine(funnel, () => language, {
     codexHook,
@@ -187,7 +249,14 @@ async function measure({ id: name, language, brief }: (typeof CASES)[number], de
     const before = await readUse();
     const all = await funnel.rateLimits(provider);
     const started = Date.now();
-    await desk.start(id, { ...plan, depth });
+    await desk.start(id, { ...plan, ...asked.plan, depth });
+    if (asked.stopAt) {
+      const enough = () => (got().research?.sources.length ?? 0) >= (asked.stopAt ?? 0);
+      while (runner.isRunning(id) && !enough()) await new Promise((r) => setTimeout(r, 200));
+      runner.stop(id);
+      await settle();
+      await desk.act(id, "writeNow");
+    }
     const task = await settle();
     const after = await readUse();
     // The reset time moves by some seconds between readings, and by hours when the window is a new one.
@@ -195,6 +264,17 @@ async function measure({ id: name, language, brief }: (typeof CASES)[number], de
     const took = before && after && same && task.status === "done" ? after.percent - before.percent : null;
     if (took !== null) used.set(depth, [...(used.get(depth) ?? []), took]);
     const { research } = task;
+    const later: { asked: string; answer?: string; status: string; files: string[] }[] = [];
+    for (const text of asked.asks ?? []) {
+      runner.launch(runner.followUp(id, text).id);
+      const { messages, status, files } = await settle();
+      later.push({
+        asked: text,
+        answer: messages.at(-1)?.text,
+        status,
+        files: files.map((f) => `${f.kind} ${f.path}`),
+      });
+    }
     const result = {
       depth,
       brief,
@@ -216,13 +296,14 @@ async function measure({ id: name, language, brief }: (typeof CASES)[number], de
       unresolved: research?.unresolved ?? [],
       answer: task.messages.at(-1)?.text,
       review: task.review,
+      later,
       log: lines,
     };
     const folder = join(out, label);
     await mkdir(folder, { recursive: true });
     const file = `${depth}-${name}-${n}`;
     await writeFile(join(folder, `${file}.json`), `${JSON.stringify(result, null, 2)}\n`);
-    for (const { path, role, kind } of task.files)
+    for (const { path, role, kind } of got().files)
       if (role === "made" && kind !== "delete") await copyFile(path, join(folder, `${file}-${basename(path)}`));
     console.log(`${file}: ${took === null ? "not counted" : `${took}%`}, ${result.minutes} min, ${task.status}`);
   } finally {
