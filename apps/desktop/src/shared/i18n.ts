@@ -1519,7 +1519,7 @@ const en = {
   "research.found": "Excerpt found on the page",
   "research.passage.found": "Tost Work found this excerpt word for word on the page.",
   "research.passage.missing": "Tost Work could not find these exact words on the page. Open the page to check.",
-  "research.passage.unread": "Tost Work could not read this page to check the excerpt.",
+  "research.passage.unread": "Tost Work could not check this excerpt against the page.",
   "research.check.missing.one": "1 source has an excerpt not found word for word on its page",
   "research.check.missing": "{n} sources have an excerpt not found word for word on their pages",
   "research.check.missing.sub":
@@ -3236,7 +3236,7 @@ const it: Record<MessageKey, string> = {
   "research.passage.found": "Tost Work ha trovato questo estratto parola per parola nella pagina.",
   "research.passage.missing":
     "Tost Work non ha trovato queste parole esatte nella pagina. Apri la pagina per controllare.",
-  "research.passage.unread": "Tost Work non è riuscito a leggere questa pagina per verificare l'estratto.",
+  "research.passage.unread": "Tost Work non è riuscito a verificare questo estratto nella pagina.",
   "research.check.missing.one": "In 1 fonte l'estratto non compare parola per parola nella pagina",
   "research.check.missing": "In {n} fonti l'estratto non compare parola per parola nella pagina",
   "research.check.missing.sub":
