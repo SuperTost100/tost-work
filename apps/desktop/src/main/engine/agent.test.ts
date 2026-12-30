@@ -1828,41 +1828,49 @@ describe("AgentEngine with the document tools", () => {
     });
   });
 
+  /** A conversation of a task with the user's skills, which `state` changes between one message and the next. */
+  const skillChat = async (provider: "codex" | "claude") => {
+    const work = await mkdtemp(join(tmpdir(), "tw-told-"));
+    const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
+    const skill = (id: string, steps: string, updatedAt = "1"): Skill => ({
+      id,
+      name: id,
+      title: `Title of ${id}`,
+      description: `Use ${id}`,
+      steps,
+      files: [],
+      folder: `/Docs/Skills/${id}`,
+      updatedAt,
+    });
+    const state = {
+      listed: [skill("lists", "- Group by aisle."), skill("letters", "- Sign with the full name.")],
+      unreadable: false,
+    };
+    let current: Task = task({ workdir: work, provider, model });
+    const { funnel, inputs } = fakeFunnel(async (_input, emit) => {
+      emit({ type: "session", sessionId: "s1" } as FunnelEvent);
+      return { text: "" };
+    });
+    const skills = async () => {
+      if (state.unreadable) throw new Error("EIO");
+      return state.listed;
+    };
+    const engine = new AgentEngine(funnel, () => "en", { ...PASSES, skills });
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    const send = async (followUp: string | null, ...chosen: string[]) => {
+      current = { ...current, skills: chosen };
+      const signal = new AbortController().signal;
+      for await (const e of engine.run({ task: current, project: null, workdir: work, followUp, signal }))
+        current = applyEvent(current, e, "2026-12-23T10:00:00.000Z");
+      return inputs.at(-1)?.prompt ?? "";
+    };
+    return { state, skill, inputs, send, told: () => current.skillsTold };
+  };
+
   it.each(["codex", "claude"] as const)(
-    "tells %s in a follow-up of each skill the user chose since, once, and when one is edited or no longer chosen",
+    "tells %s in a follow-up of each skill the user chose since, once, and when one is edited",
     async (provider) => {
-      const work = await mkdtemp(join(tmpdir(), "tw-told-"));
-      const model = provider === "claude" ? "claude-sonnet-5-5" : "gpt-6-sol";
-      const skill = (id: string, steps: string, updatedAt = "1"): Skill => ({
-        id,
-        name: id,
-        title: `Title of ${id}`,
-        description: `Use ${id}`,
-        steps,
-        files: [],
-        folder: `/Docs/Skills/${id}`,
-        updatedAt,
-      });
-      let listed = [skill("lists", "- Group by aisle."), skill("letters", "- Sign with the full name.")];
-      let unreadable = false;
-      let current: Task = task({ workdir: work, provider, model });
-      const { funnel, inputs } = fakeFunnel(async (_input, emit) => {
-        emit({ type: "session", sessionId: "s1" } as FunnelEvent);
-        return { text: "" };
-      });
-      const skills = async () => {
-        if (unreadable) throw new Error("EIO");
-        return listed;
-      };
-      const engine = new AgentEngine(funnel, () => "en", { ...PASSES, skills });
-      engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
-      const send = async (followUp: string | null, ...chosen: string[]) => {
-        current = { ...current, skills: chosen };
-        const signal = new AbortController().signal;
-        for await (const e of engine.run({ task: current, project: null, workdir: work, followUp, signal }))
-          current = applyEvent(current, e, "2026-12-23T10:00:00.000Z");
-        return inputs.at(-1)?.prompt ?? "";
-      };
+      const { state, skill, inputs, send, told } = await skillChat(provider);
       await send(null);
       expect(inputs[0]?.system).not.toContain("the user chose the skill");
       const first = await send("Eggs, milk", "lists");
@@ -1871,17 +1879,17 @@ describe("AgentEngine with the document tools", () => {
       expect(first).toContain("<skill>\n- Group by aisle.\n</skill>");
       expect(await send("Bread too", "lists")).toBe("Bread too");
       // A folder that can't be read for now says nothing about the choice.
-      unreadable = true;
+      state.unreadable = true;
       expect(await send("And rice", "lists")).toBe("And rice");
-      unreadable = false;
+      state.unreadable = false;
       // Nor does the chosen skill alone, when its file can't be read: its folder is still there.
-      const all = listed;
-      listed = listed.slice(1);
+      const all = state.listed;
+      state.listed = state.listed.slice(1);
       expect(await send("And tea", "lists")).toBe("And tea");
-      expect(current.skillsTold?.map((s) => s.id)).toEqual(["lists"]);
-      listed = all;
+      expect(told()?.map((s) => s.id)).toEqual(["lists"]);
+      state.listed = all;
       expect(await send("And jam", "lists")).toBe("And jam");
-      listed = [skill("lists", "- Alphabetical.", "2"), ...listed.slice(1)];
+      state.listed = [skill("lists", "- Alphabetical.", "2"), ...state.listed.slice(1)];
       expect(await send("Again", "lists")).toContain("<skill>\n- Alphabetical.\n</skill>");
       // One more skill comes beside the first, whose text the conversation has already.
       const second = await send(
@@ -1894,6 +1902,15 @@ describe("AgentEngine with the document tools", () => {
       expect(second).toContain("- Sign with the full name.");
       expect(second).not.toContain("- Alphabetical.");
       expect(await send("One more", "lists", "letters")).toBe("One more");
+    },
+  );
+
+  it.each(["codex", "claude"] as const)(
+    "tells %s in a follow-up when the user names a skill again or no longer chooses it, once",
+    async (provider) => {
+      const { state, skill, send } = await skillChat(provider);
+      await send(null);
+      expect(await send("Lists, then a letter", "lists", "letters")).toContain("- Sign with the full name.");
       // Named again in a message, the first counts as the last chosen, and the AI hears it once.
       const again = await send("Lists again", "letters", "lists");
       expect(again).toMatch(
@@ -1901,20 +1918,20 @@ describe("AgentEngine with the document tools", () => {
       );
       expect(await send("One more", "letters", "lists")).toBe("One more");
       // Also beside one it hears of only now, whose text comes with the message.
-      listed = [...listed, skill("tone", "- Plain words.", "1")];
+      state.listed = [...state.listed, skill("tone", "- Plain words.", "1")];
       const both = await send("Tone, then letters", "lists", "tone", "letters");
       expect(both).toContain("- Plain words.");
       expect(both).toMatch(/"Title of lists" \(.*\), "Title of tone" \(.*\), "Title of letters" \(/);
       // While one of them can't be read the order isn't told whole, so it's told again once it can.
-      const whole = listed;
-      listed = listed.filter((s) => s.id !== "letters");
+      const whole = state.listed;
+      state.listed = state.listed.filter((s) => s.id !== "letters");
       expect(await send("Lists last", "tone", "letters", "lists")).toMatch(
         /: "Title of tone" \(.*\), "Title of lists"/,
       );
       // Nor does going back to the order from before hide that the one told since was another.
       expect(await send("Letters last", "tone", "lists", "letters")).toBe("Letters last");
       expect(await send("Tone last", "lists", "letters", "tone")).toMatch(/: "Title of lists" \(.*\), "Title of tone"/);
-      listed = whole;
+      state.listed = whole;
       const order = /: "Title of tone" \(.*\), "Title of letters" \(.*\), "Title of lists"/;
       expect(await send("And now", "tone", "letters", "lists")).toMatch(order);
       expect(await send("Once", "tone", "letters", "lists")).toBe("Once");
