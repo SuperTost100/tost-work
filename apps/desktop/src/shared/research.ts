@@ -136,6 +136,8 @@ export interface Research {
   auto?: boolean;
   /** Times in a row it started again by itself, after a limit or a run that ended too early, and found nothing new. */
   retries?: number;
+  /** The AI was sent back to its report, to read it as the person who asked. */
+  reviewed?: boolean;
   /** How much of the plan's short window was used when the research started. */
   usedAtStart?: PlanUse;
   /** What it took of the plan's limit from start to end, or null when it couldn't be told. Missing until it's looked at. */
@@ -544,7 +546,7 @@ export function goingOn(research: Research, wrapUp = false): Research {
 /** The research once a run finished its turn with nothing left to wait for. */
 export function endedResearch(research: Research, at: string): Research {
   if (research.phase !== "running") return research;
-  const { hold: _hold, wrapUp: _wrapUp, retries: _retries, ...rest } = research;
+  const { hold: _hold, wrapUp: _wrapUp, retries: _retries, reviewed: _reviewed, ...rest } = research;
   return { ...rest, phase: "ended", endedAt: at };
 }
 
@@ -562,7 +564,7 @@ export function heldResearch(research: Research, hold: Omit<ResearchHold, "at" |
 const LEFT_MAX = 3;
 
 /** What a research still lacks when its run ends: any source at all, the answer to a question, or the report. */
-export type ResearchLeft = "sources" | "questions" | "report";
+export type ResearchLeft = "sources" | "questions" | "report" | "review";
 
 /**
  * What's left to do in a research whose run ended by itself, or null when it's finished or trying again wouldn't help.
@@ -583,7 +585,9 @@ export function researchLeft(
   if (tries === LEFT_MAX) return goodSources(research).length && !reported ? "report" : null;
   if (!goodSources(research).length) return research.wrapUp || reported || !research.plan?.web ? null : "sources";
   if (!research.wrapUp && research.found.some((f) => f.status !== "done")) return "questions";
-  return reported ? null : "report";
+  if (!reported) return "report";
+  // Told while it writes, an AI hands the same report back. As a run of its own the review is what it's there to do.
+  return research.reviewed || research.wrapUp || research.plan?.depth === "quick" ? null : "review";
 }
 
 /** Lets a research on hold start again by itself, or takes that back. */

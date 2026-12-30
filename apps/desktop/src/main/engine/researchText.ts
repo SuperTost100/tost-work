@@ -27,6 +27,7 @@ const PARTS = [
   "The report",
   "Going on",
   "Writing with what's there",
+  "Reading the report back",
   "After the report",
 ] as const;
 type Part = (typeof PARTS)[number];
@@ -177,6 +178,7 @@ export const leftNote = (left: ResearchLeft, research: Research): string => {
     sources: `${LEFT_NOTE} It has no source yet. Search again with broader words, other languages and neighbouring subjects, open the pages and call add_source. If a page won't open, use another: official sites, trade press and price lists often say the same thing. Then write the report.`,
     questions: `${LEFT_NOTE} These questions of the plan have no answer yet: ${open}. Take them one at a time, starting now with the first: search, open the pages the searches list, keep what they say with add_source and close it with update_question before you take the next. Then write the report. Don't end your turn before the report is there.`,
     report: `${LEFT_NOTE} The report isn't there: write it from the sources you have, say in it which questions stayed open, then call report_file.`,
+    review: `${LEFT_NOTE} ${PART["Reading the report back"]}`,
   }[left];
 };
 

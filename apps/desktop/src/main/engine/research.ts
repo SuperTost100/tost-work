@@ -430,7 +430,9 @@ export class ResearchRun {
     // Once: what's left then is the AI's own reckoning, or the same amount in other words.
     const loose = this.checked.has(path) ? [] : looseFigures(this.research, text);
     this.checked.add(path);
-    const reads = phase === "running" && !this.readBack && text.length >= REPORT_MIN;
+    // A deeper report is read back in a run of its own, and what's still missing from it is told there.
+    const last = this.research.reviewed || wrapUp || this.research.plan?.depth === "quick";
+    const reads = phase === "running" && last && !this.readBack && text.length >= REPORT_MIN;
     if (reads) this.readBack = true;
     const notes = [
       ...(reads ? [readBack(this.research, text, await hasTable(path))] : []),

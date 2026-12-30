@@ -12,7 +12,8 @@ import { planInput, ResearchDesk, shownUse } from "./research";
 import { Store } from "./store/store";
 import { UserError } from "./userError";
 
-const PLAN: ResearchPlan = { questions: ["Prices"], web: true, files: false, depth: "normal", format: "word" };
+// Quick, whose report gets no review of its own, so each run after the start is one of the test's.
+const PLAN: ResearchPlan = { questions: ["Prices"], web: true, files: false, depth: "quick", format: "word" };
 const until = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
 
 /** A desk with an engine whose runs are the test's. The fake one gives the models of both AIs. */
@@ -72,7 +73,7 @@ it("waits with the plan, takes the user's changes and starts only when they say 
   const { desk, contexts, get, settled, planned } = setup(script());
   const id = await planned();
   expect(get(id)).toMatchObject({ status: "needs-you", research: { phase: "plan", plan: PLAN } });
-  expect(desk.savePlan(id, { ...PLAN, depth: "quick" }).research?.plan?.depth).toBe("quick");
+  expect(desk.savePlan(id, { ...PLAN, depth: "normal" }).research?.plan?.depth).toBe("normal");
   expect(contexts).toHaveLength(1);
   await desk.start(id, { ...PLAN, questions: ["Prices", "Range"], format: "pdf" });
   await settled(id);
@@ -164,6 +165,24 @@ it("goes on by itself when the AI ends its turn halfway, and keeps its early goo
   ).toEqual(["The report is there."]);
   expect(get(id).research).toMatchObject({ phase: "ended" });
   expect(get(id).research?.retries).toBeUndefined();
+});
+
+it("has a deeper report reviewed in a run of its own, once, and shows only the answer that comes after", async () => {
+  const says = ["A first version.", "Change two of them."];
+  const { desk, contexts, get, settled, planned } = setup(async function* (ctx) {
+    if (ctx.task.research?.phase === "plan") return yield* script()(ctx);
+    yield* [SOURCE, answered(1), REPORT, { type: "message" as const, text: says.shift() ?? "" }];
+    yield { type: "done" };
+  });
+  const id = await planned();
+  await desk.start(id, { ...PLAN, depth: "normal" });
+  await vi.waitFor(() => expect(get(id).status).toBe("done"));
+  await settled(id);
+  expect(contexts.slice(2).map((c) => c.followUp)).toEqual([expect.stringContaining("The report is written")]);
+  expect(get(id).messages.at(-1)?.text).toBe("Change two of them.");
+  expect(get(id).messages.filter((m) => m.from === "agent")).toHaveLength(1);
+  expect(get(id).research).toMatchObject({ phase: "ended" });
+  expect(get(id).research?.reviewed).toBeUndefined();
 });
 
 it("tries three times more when nothing was found, then ends", async () => {
@@ -354,6 +373,7 @@ it("shows the five hours' window, or the week's on a plan without one", () => {
 it("checks a plan that comes from the window", () => {
   expect(planInput({ ...PLAN, web: "yes", files: true, depth: "endless", format: "exe", extra: 1 })).toEqual({
     ...PLAN,
+    depth: "normal",
     web: false,
     files: true,
   });
@@ -431,7 +451,7 @@ it("says what the plan is at, who else is on it and what the user's own research
     minutes: 300,
     week,
     others: 2,
-    takes: { normal: { low: 6, high: 11, own: true } },
+    takes: { quick: { low: 6, high: 11, own: true } },
   });
 });
 
@@ -464,7 +484,7 @@ it("notes what a research took once it ends, and estimates the next one from it"
   await vi.waitFor(() => expect(get(id).research?.took).toEqual(NOTED));
   expect(use).toHaveBeenCalledTimes(2);
   const next = await planned("Trucks");
-  expect((await desk.use(next))?.takes).toEqual({ normal: { low: 9, high: 9, own: true } });
+  expect((await desk.use(next))?.takes).toEqual({ quick: { low: 9, high: 9, own: true } });
 });
 
 it.each([

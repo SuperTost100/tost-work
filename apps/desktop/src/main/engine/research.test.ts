@@ -364,11 +364,16 @@ it("finds the report's numbers that lead nowhere, while the AI can fix them and 
 });
 
 it("has a whole report read back once, before it counts as done", async () => {
-  const { run } = start({ ...running, found: running.found.map((f) => ({ ...f, status: "done" as const })) });
+  const answered = { ...running, found: running.found.map((f) => ({ ...f, status: "done" as const })) };
+  const { run } = start({ ...answered, reviewed: true });
   await run.call(source("https://example.org/a"));
   const path = await docx("Report.docx", `Dearer [1]. ${"What it means for the company. ".repeat(60)}`);
   expect(await run.checkReport(path)).toMatch(/^Read the report once more.*There's no table/s);
   expect(await run.checkReport(path)).toBeNull();
+  // The first version of a deeper one waits for the review, which is a run of its own.
+  const { run: first } = start(answered);
+  await first.call(source("https://example.org/a"));
+  expect(await first.checkReport(path)).toBeNull();
 });
 
 it("gives each phase the part of the method that fits it", () => {

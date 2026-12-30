@@ -735,8 +735,9 @@ export class TaskRunner {
     const left = researchLeft(task);
     if (!left || !task.research) return;
     const { research } = task;
-    this.save({ ...task, research: { ...research, retries: (research.retries ?? 0) + 1 } });
-    this.log("info", `Task ${taskId}: its research goes on, without ${left} so far`);
+    const step = left === "review" ? { reviewed: true } : { retries: (research.retries ?? 0) + 1 };
+    this.save({ ...task, research: { ...research, ...step } });
+    this.log("info", `Task ${taskId}: its research goes on, for its ${left}`);
     this.queued.set(taskId, { prompt: leftNote(left, research), change: null });
   }
 
