@@ -59,3 +59,11 @@ it("never opens an address on the user's own network, not even through a redirec
     expect(await pages.look(url, "Prezzo: 890 euro"), url).toBe("unread");
   expect(fetch.mock.calls.map(([url]) => url)).toEqual(["https://example.org/"]);
 });
+
+it("ends a script and a style where a browser does, also with something after the tag's name", () => {
+  const { shown, data } = pageLetters(
+    "<p>Prezzo</p><script>var a = 1</script\t\n x><p>390 euro</p><style>b{}</style y>fine",
+  );
+  expect(shown).toBe("prezzo390eurofine");
+  expect(data).toBe("vara1");
+});

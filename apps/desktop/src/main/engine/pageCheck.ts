@@ -43,8 +43,10 @@ const codePoint = (n: number): string => (n > 0 && n <= 0x10ffff ? String.fromCo
 /** What a page says, as `letters`: the text it shows, and apart from it the data its scripts would show. */
 export function pageLetters(html: string): { shown: string; data: string } {
   const plain = html.replace(/<!--[\s\S]*?-->/g, " ");
-  const scripts = [...plain.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map((m) => m[1] ?? "").join(" ");
-  const shown = plain.replace(/<(script|style|svg|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ").replace(/<[^>]*>/g, " ");
+  const scripts = [...plain.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map((m) => m[1] ?? "").join(" ");
+  const shown = plain
+    .replace(/<(script|style|svg|template)\b[^>]*>[\s\S]*?<\/\1\b[^>]*>/gi, " ")
+    .replace(/<[^>]*>/g, " ");
   // Text inside a script has its accents and tags written as escapes.
   const data = scripts
     .replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
