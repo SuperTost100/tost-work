@@ -45,6 +45,8 @@ describe("PDF pages", () => {
       await writeFile(join(work, name), "x");
     expect(await namesake(join(work, "Offerta.docx"))).toBe(false);
     expect(await namesake(join(work, "Costi.docx"))).toBe(true);
+    // The second PDF of Offerta.docx is "Offerta (2).pdf".
+    expect(await namesake(join(work, "Offerta (2).docx"))).toBe(true);
   });
 
   it("keeps the doctype first, so the page isn't drawn in quirks mode", () => {

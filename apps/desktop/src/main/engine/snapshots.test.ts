@@ -1247,4 +1247,7 @@ it("leaves to another task the files it was working on when this one began, whoe
     expect(await byRival(mine, [other], path, 10_000, itsOwn.at)).toBe(true);
     expect(await byRival(mine, [other], path, 10_000, itsOwn.usersOwn)).toBe(false);
   }
+  // The other one has run nothing since, so the change is this one's.
+  other.windows.pop();
+  for (const path of [file, temporary]) expect(await byRival(mine, [other], path, 10_000, itsOwn.at)).toBe(false);
 });

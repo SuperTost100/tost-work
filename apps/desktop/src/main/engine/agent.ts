@@ -2075,8 +2075,9 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
 
   /**
    * Makes a PDF next to an Office file in the task's folder, and adds it to the task. It takes the place of the one the
-   * task made of the same file before, so a correction leaves no old copy behind. A PDF of the user's, or of another
-   * Office file with the same name, stays, and the new one gets a free name.
+   * task made of the same file before, so a correction leaves no old copy behind. Only one Tost Work saw the task make,
+   * and that still looks as the task left it: a PDF of the user's, or of another Office file, stays, and the new one
+   * gets a free name.
    */
   async makePdf(taskId: string, path: string): Promise<string> {
     const live = this.mustLive(taskId);
@@ -2090,20 +2091,24 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     if (missing) return missing;
     const folder = dirname(source);
     const name = `${basename(source, extname(source))}.pdf`;
-    // The one this run made of the file, a numbered one too, or the one an earlier run of the task may have made.
-    const before = live.pdfs.get(source);
-    const wanted = before?.path ?? join(folder, name);
-    const again = !before && !(await namesake(source)) && (await this.mayChange(live, wanted));
-    const stamp = before ? before.stamp : again ? await stampOf(wanted) : null;
+    // The one this run made of the file, a numbered one too, or the task's own from an earlier run, as when it goes
+    // over a report.
+    const last = live.pdfs.get(source);
+    const wanted = last?.path ?? join(folder, name);
+    const earlier = !last && live.startOwn.has(wanted) && !(await namesake(source));
+    const stamp = last ? last.stamp : earlier ? live.task.ownSeen?.[wanted] : undefined;
     const free = await freeName(folder, name);
     await this.documents.makePdf(source, free);
     // One the user saved since stays, and one open in another program can't be replaced on Windows: the new one
     // then keeps its free name.
+    const now = stamp ? await stampOf(wanted) : null;
+    if (stamp && now && !sameStamp(stamp, now)) this.leaveToUser(live, wanted, now);
     const replaced =
       free !== wanted &&
       !!stamp &&
+      !!now &&
+      sameStamp(stamp, now) &&
       !live.signal.aborted &&
-      sameStamp(stamp, (await stampOf(wanted)) ?? undefined) &&
       (await rename(free, wanted).then(
         () => true,
         () => false,
@@ -2114,6 +2119,13 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
     live.own.add(target);
     live.channel.push({ type: "file", change: { path: target, kind: replaced ? "update" : "add", role: "made" } });
     return `Made ${target}${replaced ? ", in place of the one you had made" : ""}. Tell the user where it is.`;
+  }
+
+  /** A file of the task's that the user changed is theirs from then on, as if it had been there when the run started. */
+  private leaveToUser(live: Live, path: string, stamp: FileStamp): void {
+    live.made.delete(path);
+    live.own.delete(path);
+    live.before?.set(pathKey(path), { path, stamp });
   }
 
   async review(taskId: string, review: Review): Promise<void> {

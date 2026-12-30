@@ -24,6 +24,7 @@ import {
   outside,
 } from "./agent";
 import type { RunContext } from "./engine";
+import { stampOf } from "./listing";
 
 /** A hook check that passes, for engines whose Codex runs aren't about the hook. */
 const PASSES = { codexHook: async () => {} };
@@ -1322,6 +1323,44 @@ describe("AgentEngine with the document tools", () => {
     expect(await readFile(join(work, "Offerta.pdf"), "utf8")).toBe("the user's");
     expect(replies[1]).toContain("in place of the one you had made");
     expect(changes).toContainEqual(["Report.pdf", "update"]);
+  });
+
+  it("replaces a PDF from an earlier run only when it's the task's and still as the task left it", async () => {
+    const work = await realpath(await mkdtemp(join(tmpdir(), "tw-pdf-runs-")));
+    const at = (name: string) => join(work, name);
+    for (const name of ["Report.docx", "Saved.docx", "Added.docx", "Costs (2).docx", "Costs.docx"])
+      await writeFile(at(name), "x");
+    // "Costs (2).pdf" is the numbered one of Costs.docx, so it isn't the PDF of "Costs (2).docx".
+    const pdfs = ["Report.pdf", "Saved.pdf", "Costs (2).pdf"].map(at);
+    for (const path of pdfs) await writeFile(path, "first");
+    const seen = Object.fromEntries(await Promise.all(pdfs.map(async (path) => [path, await stampOf(path)])));
+    const { funnel } = fakeFunnel(async () => {
+      await writeFile(at("Saved.pdf"), "the user's changes");
+      await writeFile(at("Added.pdf"), "the user's, new since the run started");
+      for (const name of ["Report.docx", "Saved.docx", "Added.docx", "Costs (2).docx"])
+        await engine.makePdf("t1", at(name));
+      return { text: "" };
+    });
+    const engine = new AgentEngine(funnel, () => "it", {
+      ...PASSES,
+      documents: { ...documents, makePdf: (_source, target) => writeFile(target, "second", { flag: "wx" }) },
+    });
+    engine.attachTools({ open: () => ({ url: "http://127.0.0.1:1/mcp", token: "tok" }), close: () => {} });
+    const own: string[] = [];
+    const again = task({ workdir: work, own: pdfs, ownSeen: seen });
+    const signal = new AbortController().signal;
+    for await (const e of engine.run({ task: again, project: null, workdir: work, followUp: null, signal }))
+      if (e.type === "own") own.push(...e.paths.map((path) => basename(path)));
+    const text = (name: string) => readFile(at(name), "utf8");
+    expect(await text("Report.pdf")).toBe("second");
+    expect(await text("Saved.pdf")).toBe("the user's changes");
+    expect(await text("Saved (2).pdf")).toBe("second");
+    expect(await text("Added.pdf")).toBe("the user's, new since the run started");
+    expect(await text("Added (2).pdf")).toBe("second");
+    expect(await text("Costs (2).pdf")).toBe("first");
+    // The one the user changed is theirs in the next run too.
+    expect(own).toContain("Saved (2).pdf");
+    expect(own).not.toContain("Saved.pdf");
   });
 
   it("gives a task only the skills on in its project, for Codex and Claude alike, and names the guides off there", async () => {
