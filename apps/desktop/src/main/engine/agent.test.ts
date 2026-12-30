@@ -3,10 +3,11 @@ import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ApprovalRequest, FunnelEvent, RunRequest } from "cli-funnel";
+import JSZip from "jszip";
 import { describe, expect, it, vi } from "vitest";
 import type { Decision, EngineEvent, Level, Project, Skill, Task } from "../../shared/model";
 import { applyEvent } from "../../shared/reduce";
-import { newResearch, planFrom, type Research, startedResearch } from "../../shared/research";
+import { applyResearch, newResearch, planFrom, type Research, startedResearch } from "../../shared/research";
 import type { SandboxReadiness } from "../../shared/sandbox";
 import { SkillFolder } from "../skills";
 import { CliTooOld, SandboxNotReady, UserError } from "../userError";
@@ -3948,6 +3949,36 @@ describe("a deep research", () => {
       const after = of(ended);
       await after.run(task({ workdir: dir, research: ended }), null, dir);
       expect(after.seen.some((e) => e.type === "approval")).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
+
+  it("writes the list of sources into the report it made, and never into a Word file of the user's", async () => {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), "tw-research-")));
+    const word = async (name: string) => {
+      const zip = new JSZip();
+      const xml = "<w:document><w:body><w:p><w:r><w:t>Costs 900 [1].</w:t></w:r></w:p></w:body></w:document>";
+      zip.file("word/document.xml", xml);
+      await writeFile(join(dir, name), await zip.generateAsync({ type: "nodebuffer" }));
+    };
+    const text = async (name: string) =>
+      (await JSZip.loadAsync(await readFile(join(dir, name)))).file("word/document.xml")?.async("string");
+    try {
+      await word("Offer.docx");
+      const research = applyResearch(
+        { ...running, phase: "ended" },
+        { kind: "source", source: { url: "https://example.org/a", title: "List", quote: "Costs 900" } },
+        "2026-12-23T15:00:00.000Z",
+      );
+      const { engine, run } = setup(async () => {
+        await word("Report.docx");
+        for (const path of ["Offer.docx", "Report.docx"]) await engine.reportFile("t1", { path, kind: "update" });
+        return { text: "" };
+      });
+      await run(task({ workdir: dir, research }), null, dir);
+      expect(await text("Report.docx")).toContain("https://example.org/a");
+      expect(await text("Offer.docx")).not.toContain("https://example.org/a");
     } finally {
       await rm(dir, { recursive: true });
     }

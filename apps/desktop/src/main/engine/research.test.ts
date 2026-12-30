@@ -61,7 +61,10 @@ const read = (run: ResearchRun, url: string) => {
 const docx = async (name: string, text: string) => {
   const zip = new JSZip();
   // Word cuts a number across runs when only part of it is formatted.
-  zip.file("word/document.xml", `<w:p><w:r><w:t>${text.replaceAll("[", "[</w:t></w:r><w:r><w:t>")}</w:t></w:r></w:p>`);
+  zip.file(
+    "word/document.xml",
+    `<w:body><w:p><w:r><w:t>${text.replaceAll("[", "[</w:t></w:r><w:r><w:t>")}</w:t></w:r></w:p></w:body>`,
+  );
   const path = join(folder, name);
   await writeFile(path, await zip.generateAsync({ type: "nodebuffer" }));
   return path;
@@ -346,6 +349,12 @@ it("finds the report's numbers that lead nowhere, while the AI can fix them and 
   expect(await run.checkReport(path)).toBeNull();
   await run.checkAtEnd();
   expect(pushed.at(-1)).toEqual({ kind: "unresolved", numbers: [] });
+  // The AI was asked to go over this one and never reported it again: its list is there all the same.
+  const left = await docx("Left.docx", "Dearer [1]. Range falls [7].");
+  expect(await run.checkReport(left)).toContain("cites 7");
+  expect(await wordText(left)).not.toContain("example.org");
+  await run.checkAtEnd();
+  expect(await wordText(left)).toContain("https://example.org/a");
   // Something else it made isn't a report to check.
   expect(await run.checkReport(join(folder, "costs.csv"))).toBeNull();
 });

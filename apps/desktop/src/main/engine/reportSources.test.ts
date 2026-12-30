@@ -108,6 +108,22 @@ it("adds a heading when there's none, and leaves alone a report that needs no li
   expect(
     await withSources(await docx(p("Uno [1].") + p("[1] Listino, https://example.org/a")), research, "it"),
   ).toBeNull();
+  expect(
+    await withSources(await docx(p("Uno [1].") + p("1. Listino, https://example.org/a")), research, "it"),
+  ).toBeNull();
+});
+
+it("doesn't take a step that names a site for a list, nor any short last line for its heading", async () => {
+  const text = async (body: string) =>
+    (await read((await withSources(await docx(body), research, "it")) as Buffer)).text;
+  const steps = p("Costa 1.250 euro [1].") + p("1. Registrati su https://portale.example.net/imprese");
+  expect(await text(steps)).toContain("imprese\nFonti\n[1]Listino");
+  expect(await text(p("Costa 1.250 euro [1].") + p("70%"))).toContain("70%\nFonti\n[1]Listino");
+  // Under another name, or as plain text, the heading it has is enough.
+  expect(await text(p("Costa 1.250 euro [1].") + p("Bibliografia"))).toMatch(
+    /Bibliografia\n\[1\]Listino[\s\S]*letto il/,
+  );
+  expect(await text(p("Coûte 1.250 euro [1].") + p("Origine", "Heading1"))).toContain("Origine\n[1]Listino");
 });
 
 it("keeps a table's rows whole and gives its columns room for their words, once", async () => {

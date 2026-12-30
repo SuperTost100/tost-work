@@ -50,6 +50,20 @@ const PARAGRAPH = /<w:p[ >](?:(?!<\/w:p>)[\s\S])*<\/w:p>/g;
 const wordsOf = (part: string): string =>
   [...part.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join("");
 
+/** A paragraph in a heading's style, as Word's English and Italian call them. */
+const HEADED = /<w:pStyle w:val="(?:Heading|Titolo) ?\d"/;
+/** What a list of sources is called, when its heading is only a line of text. */
+const LIST_NAME_IT = /^(?:\d+[.)]?\s*)?(?:fonti|bibliografia|riferimenti)\b.{0,30}$/i;
+const LIST_NAME = /^(?:\d+[.)]?\s*)?(?:fonti|bibliografia|riferimenti|sources|references|bibliography)\b.{0,30}$/i;
+
+/** Whether a paragraph is an entry of a list the AI wrote. A numbered step that names a site isn't one. */
+function listsSource(text: string, listed: Source[]): boolean {
+  const [, open, n] = /^(\[?)(\d{1,3})[\]).].*https?:\/\//.exec(text) ?? [];
+  if (!n) return false;
+  const url = listed.find((s) => s.n === Number(n))?.url;
+  return !!open || (!!url && siteOf(url) !== "" && text.includes(siteOf(url)));
+}
+
 /** The document without the list an earlier call wrote. The links in the text stay: they lead to the new list too. */
 const without = (doc: string): string => doc.replace(PARAGRAPH, (p) => (p.includes(`w:name="${MARK}`) ? "" : p));
 
@@ -157,10 +171,11 @@ export async function withSources(file: Uint8Array, research: Research, language
   const listed = goodSources(research)
     .filter((s) => cited.has(s.n))
     .sort((a, b) => a.n - b.n);
-  if (!listed.length || paragraphs.some((p) => /^\[?\d{1,3}[\]).].*https?:\/\//.test(p))) return null;
-  const last = paragraphs.findLast(Boolean) ?? "";
-  const headed = last.length <= 60 && !/[.!?:;\]]$/.test(last);
-  const words = WORDS[headed ? (/\bfonti\b/i.test(last) ? "it" : "en") : language];
+  if (!listed.length || paragraphs.some((p) => listsSource(p, listed))) return null;
+  const last = [...doc.matchAll(PARAGRAPH)].findLast((p) => wordsOf(p[0]).trim())?.[0] ?? "";
+  const title = wordsOf(last).trim();
+  const headed = HEADED.test(last) || LIST_NAME.test(title);
+  const words = WORDS[headed ? (LIST_NAME_IT.test(title) ? "it" : "en") : language];
   // The last heading's own style, so the list's looks like the others.
   const style = [...doc.matchAll(/<w:pStyle w:val="(Heading1|Titolo1|Heading 1)"\/>/g)].at(-1)?.[1];
   const heading = headed

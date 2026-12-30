@@ -3163,14 +3163,10 @@ const it: Record<MessageKey, string> = {
   "research.depth.normal": "Normale",
   "research.depth.thorough": "A fondo",
   "research.depth.max": "Fino a {n} fonti.",
-  "research.use.range":
-    "Sul tuo piano {ai}, una ricerca a questa profondità usa di solito circa il {part} del limite di {hours} ore.",
-  "research.use.rangeWeek":
-    "Sul tuo piano {ai}, una ricerca a questa profondità usa di solito circa il {part} del limite settimanale.",
-  "research.use.own":
-    "Le tue ultime ricerche a questa profondità hanno usato circa il {part} del limite di {hours} ore.",
-  "research.use.ownWeek":
-    "Le tue ultime ricerche a questa profondità hanno usato circa il {part} del limite settimanale.",
+  "research.use.range": "Consumo abituale sul tuo piano {ai} a questa profondità: {part} del limite di {hours} ore.",
+  "research.use.rangeWeek": "Consumo abituale sul tuo piano {ai} a questa profondità: {part} del limite settimanale.",
+  "research.use.own": "Consumo delle tue ultime ricerche a questa profondità: {part} del limite di {hours} ore.",
+  "research.use.ownWeek": "Consumo delle tue ultime ricerche a questa profondità: {part} del limite settimanale.",
   "research.use.all": "Include tutto quello che fai con {ai}, anche in altre app.",
   "research.use.others.one": "Un'altra attività sta usando questo piano adesso.",
   "research.use.others": "Altre {n} attività stanno usando questo piano adesso.",

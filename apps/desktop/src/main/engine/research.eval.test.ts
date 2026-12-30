@@ -227,11 +227,15 @@ async function measure({ id: name, language, brief, ...asked }: Case, depth: Dep
     if (!task) throw new Error("The task is gone");
     return task;
   };
-  // Plays the user until the run is over: the first option of every question.
+  // Plays the user until the run is over: the first option of every question, and yes to every card.
+  const allowed: string[] = [];
   const settle = async () => {
     for (let answered = ""; ; await new Promise((r) => setTimeout(r, 500))) {
-      const { question } = got();
-      if (question && question.id !== answered) {
+      const { question, approval } = got();
+      if (approval) {
+        allowed.push(`${approval.action} ${approval.paths.map((p) => basename(p)).join(", ")}`);
+        await runner.decide(id, "allow");
+      } else if (question && question.id !== answered) {
         answered = question.id;
         runner.answer(
           id,
@@ -298,6 +302,7 @@ async function measure({ id: name, language, brief, ...asked }: Case, depth: Dep
       answer: task.messages.at(-1)?.text,
       review: task.review,
       later,
+      allowed,
       log: lines,
     };
     const folder = join(out, label);

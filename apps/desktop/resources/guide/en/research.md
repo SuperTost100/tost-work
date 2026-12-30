@@ -43,7 +43,7 @@ Tost Work appends the numbered source list at the end of the report itself, with
 - **Excerpt not found on the page** flags sources whose excerpt was not found word for word on the page, either because the page changed or the AI reworded it.
 - **Not verified as opened** marks sources that Tost Work has no record of the AI opening. Check those pages directly.
 - **Citation numbers without a matching source** lists numbers in the report that point to no source in this research or to a discarded one.
-- **Discarded** lists pages that contained instructions aimed at the AI. The AI ignores them, and clicking one shows what it contained.
+- **Discarded** lists pages where the AI reported instructions aimed at it. The AI is told not to follow them and not to use those pages as sources, and clicking one shows what it contained.
 
 Under a finished report, **Use the report for** offers ready-made follow-ups: **An update** (available once the report is a day old), **Excel with the figures**, and **Slides**. Clicking one places a draft request in the message box for you to edit and send, and nothing is sent on its own.
 

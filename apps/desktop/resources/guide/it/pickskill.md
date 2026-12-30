@@ -12,7 +12,7 @@ Di solito non devi scegliere nulla: l'AI legge il campo **Quando usarla** di ogn
 
    Il suo titolo entra nel testo come etichetta, nel punto in cui si trovava il cursore. Continua a scrivere e aggiungi quante skill vuoi in qualsiasi punto del messaggio. Per toglierne una, cancellala come un carattere qualsiasi.
 
-Le skill inserite nel testo valgono solo per quell'attività. Se due skill scelte si contraddicono, prevale l'ultima scelta e l'AI lo segnala. Se nel testo non ce ne sono, l'AI sceglie da sola.
+Le skill inserite nel testo valgono solo per quell'attività. Se due skill scelte si contraddicono, prevale quella che compare per ultima nel testo, e all'AI viene chiesto di segnalarlo. Se nel testo non ce ne sono, l'AI sceglie da sola.
 
 [Apri Nuova attività](app:home)
 

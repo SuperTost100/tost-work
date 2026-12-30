@@ -503,7 +503,12 @@ export function lacking(
 function withPassage(passages: Passage[], passage: Passage): Passage[] {
   if (!passage.quote) return passages;
   const same = passages.findIndex((p) => !p.quote || p.quote === passage.quote);
-  if (same >= 0) return passages.map((p, i) => (i === same ? { ...p, ...passage } : p));
+  if (same >= 0) {
+    // A second look that couldn't read the page takes nothing away from the first one that could.
+    const before = passages[same]?.quote ? passages[same]?.check : undefined;
+    const check = passage.check === "unread" && before ? { check: before } : {};
+    return passages.map((p, i) => (i === same ? { ...p, ...passage, ...check } : p));
+  }
   const wrong = passages.findIndex(
     (p) => p.check === "missing" && (p.question ?? passage.question) === passage.question,
   );

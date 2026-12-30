@@ -40,19 +40,65 @@ const decoded = (html: string): string =>
 
 const codePoint = (n: number): string => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : " ");
 
-/** What a page says, as `letters`: the text it shows, and apart from it the data its scripts would show. */
+/** The text without its tags. */
+function tagless(text: string): string {
+  const parts: string[] = [];
+  for (let at = 0; ; ) {
+    const open = text.indexOf("<", at);
+    const close = open < 0 ? -1 : text.indexOf(">", open);
+    if (close < 0) return [...parts, text.slice(at)].join(" ");
+    parts.push(text.slice(at, open));
+    at = close + 1;
+  }
+}
+
+/** The elements whose content a page doesn't show as text. */
+const HIDDEN = /^<(script|style|svg|template)\b/i;
+
+/**
+ * What a page says, as `letters`: the text it shows, and apart from it the data its scripts would show. It goes through
+ * the page once: anyone can write a page, and a pattern that starts over at each tag left open would hold up the app.
+ */
 export function pageLetters(html: string): { shown: string; data: string } {
-  const plain = html.replace(/<!--[\s\S]*?-->/g, " ");
-  const scripts = [...plain.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map((m) => m[1] ?? "").join(" ");
-  const shown = plain
-    .replace(/<(script|style|svg|template)\b[^>]*>[\s\S]*?<\/\1\b[^>]*>/gi, " ")
-    .replace(/<[^>]*>/g, " ");
+  const shown: string[] = [];
+  const scripts: string[] = [];
+  /** The elements known to have no end tag from here on, so their end isn't looked for again. */
+  const endless = new Set<string>();
+  for (let at = 0; at < html.length; ) {
+    const open = html.indexOf("<", at);
+    shown.push(html.slice(at, open < 0 ? undefined : open));
+    if (open < 0) break;
+    if (html.startsWith("<!--", open)) {
+      const end = html.indexOf("-->", open + 4);
+      if (end < 0) break;
+      at = end + 3;
+      continue;
+    }
+    const close = html.indexOf(">", open);
+    if (close < 0) break;
+    at = close + 1;
+    const name = HIDDEN.exec(html.slice(open, open + 10))?.[1]?.toLowerCase();
+    if (!name || endless.has(name)) continue;
+    const ends = new RegExp(`</${name}\\b`, "gi");
+    ends.lastIndex = at;
+    const end = ends.exec(html)?.index;
+    // As in a browser, a script or a style left open takes the rest of the page.
+    if (end === undefined && (name === "script" || name === "style")) break;
+    if (end === undefined) {
+      endless.add(name);
+      continue;
+    }
+    if (name === "script") scripts.push(html.slice(at, end));
+    const after = html.indexOf(">", end);
+    if (after < 0) break;
+    at = after + 1;
+  }
   // Text inside a script has its accents and tags written as escapes.
   const data = scripts
+    .join(" ")
     .replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
-    .replace(/\\[nrt]/g, " ")
-    .replace(/<[^>]*>/g, " ");
-  return { shown: letters(decoded(shown)), data: letters(decoded(data)) };
+    .replace(/\\[nrt]/g, " ");
+  return { shown: letters(decoded(shown.join(" "))), data: letters(decoded(tagless(data))) };
 }
 
 /** The pieces of a passage between the marks that say words were left out. */

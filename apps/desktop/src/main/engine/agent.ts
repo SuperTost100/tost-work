@@ -1380,6 +1380,12 @@ export class AgentEngine implements Engine, AnswersOnce, ToolHandler {
             (change) => channel.push({ type: "research", change }),
             this.pages && new PageCheck(this.pages, signal),
             this.language(),
+            undefined,
+            async (path) => {
+              const live = this.live.get(task.id);
+              if (!live || (await this.mayChange(live, path))) return !!live;
+              return live.before ? false : null;
+            },
           )
         : null;
     const session = tools.open(task.id, sections, !!research);

@@ -43,7 +43,7 @@ Tost Work aggiunge l'elenco numerato delle fonti in fondo al report stesso, con 
 - **Estratto non trovato nella pagina** evidenzia le fonti il cui estratto non corrisponde parola per parola alla pagina, perché la pagina è cambiata o l'AI lo ha riformulato.
 - **Apertura non verificata** segnala le fonti che a Tost Work non risultano aperte dall'AI: aprile nel browser per controllarle.
 - **Numeri di citazione senza fonte corrispondente** elenca i numeri nel report che rimandano a una fonte inesistente o scartata in questa ricerca.
-- **Scartate** raccoglie le pagine che contenevano istruzioni rivolte all'AI. L'AI le ignora, e cliccandone una vedi cosa conteneva.
+- **Scartate** raccoglie le pagine in cui l'AI ha segnalato istruzioni rivolte a sé. L'AI ha l'istruzione di non seguirle e di non usare quelle pagine come fonti, e cliccandone una vedi cosa conteneva.
 
 Sotto un report finito, **Usa il report per** propone richieste pronte: **Un aggiornamento** (disponibile dopo un giorno dal report), **Un foglio Excel** e **Una presentazione**. Cliccandone una, il testo entra nella casella così puoi modificarlo prima di inviarlo, senza che nulla parta da solo.
 

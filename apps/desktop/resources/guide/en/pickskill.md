@@ -12,7 +12,7 @@ Most of the time you do not need to select a skill: the AI reads the **When to u
 
    Its title goes into the text as a chip where your cursor was. Keep writing, and add as many skills as you need anywhere in the message. To remove one, delete it like any other character.
 
-The skills in the text apply only to that task. If two chosen skills disagree, the one chosen last wins and the AI says so. If the text has none, the AI chooses by itself.
+The skills in the text apply only to that task. If two chosen skills disagree, the one that comes last in the text wins, and the AI is asked to say so. If the text has none, the AI chooses by itself.
 
 [Open New task](app:home)
 

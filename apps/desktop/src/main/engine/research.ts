@@ -160,6 +160,9 @@ const hasTable = async (path: string): Promise<boolean> =>
  * One run of a deep research (#124): what it may do, what it opened and what it found. It keeps its own copy of the
  * task's research by the same function that changes the task's, so a tool can answer at once with a source's number.
  */
+const WRITE_SOURCES =
+  "Tost Work couldn't write the list of sources into that file. Write it yourself at the end: number, title, site, the date you read it and the whole address as a link, one source for each paragraph.";
+
 export class ResearchRun {
   /** What each running web call opens: addresses, and Codex's names for pages in its last results. */
   private calls = new Map<string, { urls: string[]; refs: string[]; search?: true }>();
@@ -187,6 +190,8 @@ export class ResearchRun {
     /** The app's language, for a list of sources whose heading the AI left out. */
     private language: "it" | "en" = "en",
     private now: () => string = () => new Date().toISOString(),
+    /** Whether a file is the task's own. Null when there's no telling. Any other file stays as it is. */
+    private owns: (path: string) => Promise<boolean | null> = async () => true,
   ) {}
 
   /** The run only prepares the plan. */
@@ -444,20 +449,29 @@ export class ResearchRun {
   async addSources(path: string): Promise<string | null> {
     if (this.planning || extname(path).toLowerCase() !== ".docx") return null;
     try {
+      const own = await this.owns(path);
+      if (own === false) return null;
+      if (own === null) return WRITE_SOURCES;
       const file = await withSources(await readFile(path), this.research, this.language);
       if (file) await writeFile(path, file);
       return null;
     } catch {
       // Open in Word on Windows, or a file this can't read: the report still needs its sources.
-      return "Tost Work couldn't write the list of sources into that file. Write it yourself at the end: number, title, site, the date you read it and the whole address as a link, one source for each paragraph.";
+      return WRITE_SOURCES;
     }
   }
 
-  /** At the run's end, the numbers still wrong in what it wrote go on the task, for the user to see. */
+  /**
+   * At the run's end, the numbers still wrong in what it wrote go on the task, for the user to see. A report the AI
+   * was asked to go over, and didn't report again, gets its list of sources here.
+   */
   async checkAtEnd(): Promise<void> {
     if (!this.reports.size) return;
     const wrong = new Set<number>();
-    for (const path of this.reports) for (const n of await this.unresolvedIn(path)) wrong.add(n);
+    for (const path of this.reports) {
+      for (const n of await this.unresolvedIn(path)) wrong.add(n);
+      await this.addSources(path);
+    }
     this.change({ kind: "unresolved", numbers: [...wrong].sort((a, b) => a - b) });
   }
 }
