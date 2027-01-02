@@ -280,6 +280,25 @@ it("gives up the plan, and the box is an ordinary one again", async () => {
   expect((await api.tasks.get(id))?.research?.phase).toBe("cancelled");
 });
 
+it("says its name beside the globe in the boxes that start a task, on Home and in a project", async () => {
+  const api = createMemoryApi({ name: "Giulia", setupDone: true });
+  await api.projects.create({ name: "Alpi", folder: "/home/giulia/Alpi" });
+  render(<Root api={api} />);
+  const shownAsNamed = async () => {
+    const button = await screen.findByRole("button", { name: "Deep research" });
+    expect(button.textContent).toBe("Deep research");
+    await act(async () => void fireEvent.click(button));
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(button.textContent).toBe("Deep research");
+    await act(async () => void fireEvent.click(button));
+  };
+  await shownAsNamed();
+  await click("Projects");
+  await click(/^Alpi/);
+  await screen.findByRole("heading", { name: "Alpi" });
+  await shownAsNamed();
+});
+
 it("offers a research beside + in a task, not while the AI works, and shows it pressed while its plan waits", async () => {
   const api = createMemoryApi({ name: "Giulia", setupDone: true });
   const { id } = await api.tasks.start({ projectId: null, brief: "Say hello" });
@@ -292,6 +311,8 @@ it("offers a research beside + in a task, not while the AI works, and shows it p
   await screen.findByRole("button", { name: "Send" });
   const button = () => screen.queryByRole<HTMLButtonElement>("button", { name: "Deep research" });
   expect(button()?.disabled).toBe(true);
+  // Inside a task there's the globe alone.
+  expect(button()?.textContent).toBe("");
   await emit(api, id, { type: "done" });
   expect(button()?.disabled).toBe(false);
   const followUp = vi.spyOn(api.tasks, "followUp");

@@ -85,6 +85,8 @@ export interface BoxResearch {
   on: boolean;
   onToggle: () => void;
   disabled?: boolean;
+  /** The button shows its name beside the globe, as in the boxes that start a new task (#482). */
+  named?: boolean;
 }
 
 /** For a box without attachments, one list for every drawing. */
@@ -253,7 +255,7 @@ export function Composer({
           />
         </div>
       )}
-      <div className="in">
+      <div className={research?.named ? "in named" : "in"}>
         <button
           type="button"
           className="iconbtn"
@@ -267,7 +269,7 @@ export function Composer({
         {research && (
           <button
             type="button"
-            className="iconbtn toggle"
+            className={research.named ? "iconbtn toggle named" : "iconbtn toggle"}
             title={t(researching ? "research.off" : "research.name")}
             aria-label={t("research.name")}
             aria-pressed={research.on}
@@ -275,6 +277,7 @@ export function Composer({
             onClick={toggleResearch}
           >
             <Icon name="world-2" />
+            {research.named && t("research.name")}
           </button>
         )}
         <span className="atts">
@@ -296,23 +299,26 @@ export function Composer({
             );
           })}
         </span>
-        {onSaveLater && (
-          <button type="button" className="tbtn later" disabled={!canSend || laterDisabled} onClick={onSaveLater}>
-            {laterLabel ?? t("composer.later")}
+        {/* One piece, so in a narrow box they go to a second row together. */}
+        <span className="sends">
+          {onSaveLater && (
+            <button type="button" className="tbtn later" disabled={!canSend || laterDisabled} onClick={onSaveLater}>
+              {laterLabel ?? t("composer.later")}
+            </button>
+          )}
+          {beforeSend}
+          <button
+            type="button"
+            className="send"
+            // The box no longer says it in its own text, so the button does: a message waits until the AI stops.
+            title={sendOff ? label : withShortcut(researching ? t("research.prepare") : sendLabel, "Enter")}
+            aria-label={researching ? t("research.prepare") : sendLabel}
+            disabled={!canSend}
+            onClick={onSubmit}
+          >
+            <Icon name="arrow-up" />
           </button>
-        )}
-        {beforeSend}
-        <button
-          type="button"
-          className="send"
-          // The box no longer says it in its own text, so the button does: a message waits until the AI stops.
-          title={sendOff ? label : withShortcut(researching ? t("research.prepare") : sendLabel, "Enter")}
-          aria-label={researching ? t("research.prepare") : sendLabel}
-          disabled={!canSend}
-          onClick={onSubmit}
-        >
-          <Icon name="arrow-up" />
-        </button>
+        </span>
       </div>
       {tooLong && (
         <p className="toolong" role="alert">
