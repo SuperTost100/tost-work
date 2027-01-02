@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="it" data-theme="light" data-d1="a" data-d2="a" data-d3="a" data-d4="a" data-d5="b" data-d6="a" data-d7="a" data-d8="a">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tost Work 0.4 · round 2: the window, the panel, the board</title>
+<!--
+  Round 2 of the 0.4 mockups: the top of the window on Windows and Linux (#280), the panel of the tray icon (#293) and
+  the board (#271), each as scenes that can be clicked, with five choices for Tost.
+  The look comes from ../v04-design-system/system.css, which this page links and never copies. The data-d attributes
+  above pick the answers of round 1 (1A 2A 3A 4A 5B 6A 7A 8A) for as long as that file still holds the options.
+  round2.css and round2.js are only this page. strings.js holds the Italian and the English.
+  Plain files, no build and no network: serve the mockups folder, so the link to the design system resolves.
+  Icons: MingCute (Apache 2.0, ../v04-design-system/assets/mingcute-LICENSE.txt).
+-->
+<link rel="icon" href="data:,">
+<script>
+  try {
+    const r = document.documentElement, s = localStorage;
+    r.dataset.theme = s.getItem("ds-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    r.lang = s.getItem("ds-lang") || ((navigator.language || "it").startsWith("it") ? "it" : "en");
+  } catch {}
+</script>
+<link rel="stylesheet" href="../v04-design-system/system.css">
+<link rel="stylesheet" href="round2.css">
+</head>
+<body class="ds">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<symbol id="i-add" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M5 12h14m-7 7V5"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="m15.879 15.879l4.242 4.242M18 10.5a7.5 7.5 0 1 1-15 0a7.5 7.5 0 0 1 15 0Z"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M20 11v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h8m7 0L10 14"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 5a1 1 0 0 1 1-1h5.52a1 1 0 0 1 .78.375l1.4 1.75a1 1 0 0 0 .78.375H20a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-magic-2" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6.044 6.05l2.122 2.122M10.994 11l9.192 9.192M15.944 6.05l-2.122 2.122m-5.656 5.656L6.044 15.95M17.994 11h-3m-8 0h-3m7 7v-3m0-8V4"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><path fill="currentColor" d="M17 4a1 1 0 1 0-2 0zm-2 2a1 1 0 1 0 2 0zM9 4a1 1 0 0 0-2 0zM7 6a1 1 0 0 0 2 0zM5 6v1h14V5H5zm15 1h-1v12h2V7zm-1 13v-1H5v2h14zM4 19h1V7H3v12zm0-8v1h16v-2H4zm12-7h-1v2h2V4zM8 4H7v2h2V4zM5 20v-1H3a2 2 0 0 0 2 2zm15-1h-1v2a2 2 0 0 0 2-2zM19 6v1h2a2 2 0 0 0-2-2zM5 6V5a2 2 0 0 0-2 2h2z"/></symbol>
+<symbol id="i-task" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 4H6a1 1 0 0 0-1 1v15a1 1 0 0 0 1 1h9a4 4 0 0 0 4-4V5a1 1 0 0 0-1-1h-2M8 4v1a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4M8 4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1m-7.54 8.914l2.121 2.122l4.95-4.95"/></symbol>
+<symbol id="i-layout-leftbar-close" viewBox="0 0 24 24"><path fill="currentColor" d="M14.793 14.828a1 1 0 1 0 1.414-1.414l-.707.707zM13.379 12l-.707-.707a1 1 0 0 0 0 1.414zm2.828-1.414a1 1 0 0 0-1.414-1.414l.707.707zM5 4v1h14V3H5zm15 1h-1v14h2V5zm-1 15v-1H5v2h14zM4 19h1V5H3v14zm11.5-4.879l.707-.707l-2.121-2.121l-.707.707l-.707.707l2.12 2.121zM13.379 12l.707.707l2.121-2.121l-.707-.707l-.707-.707l-2.121 2.12zM9 4H8v16h2V4zM5 20v-1H3a2 2 0 0 0 2 2zm15-1h-1v2a2 2 0 0 0 2-2zM19 4v1h2a2 2 0 0 0-2-2zM5 4V3a2 2 0 0 0-2 2h2z"/></symbol>
+<symbol id="i-settings-3" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2" d="M17.947 5.545a.51.51 0 0 0-.171-.447a9 9 0 0 0-2.684-1.551a.51.51 0 0 0-.473.075c-.761.548-1.658.88-2.619.88c-.96 0-1.858-.332-2.62-.88a.51.51 0 0 0-.473-.075a9 9 0 0 0-2.683 1.552a.51.51 0 0 0-.171.446c.093.933-.068 1.875-.548 2.706c-.48.832-1.215 1.443-2.07 1.828a.51.51 0 0 0-.302.373a9 9 0 0 0 0 3.098a.51.51 0 0 0 .301.373c.856.386 1.59.997 2.07 1.828s.642 1.773.549 2.706a.51.51 0 0 0 .171.447a9 9 0 0 0 2.683 1.552c.16.058.336.024.474-.075c.761-.549 1.659-.88 2.619-.88s1.858.331 2.62.88a.51.51 0 0 0 .473.075a9 9 0 0 0 2.683-1.552a.51.51 0 0 0 .171-.447c-.093-.933.068-1.875.548-2.706s1.215-1.442 2.07-1.828a.51.51 0 0 0 .302-.373a9 9 0 0 0 0-3.098a.51.51 0 0 0-.301-.373c-.856-.385-1.59-.996-2.07-1.828c-.48-.83-.642-1.773-.549-2.706Z"/><path fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 1 1-6 0a3 3 0 0 1 6 0Z"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 9.343L12 15L6.343 9.343"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m3.514 11.83l5.657 5.656L20.485 6.172"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.343 6.343L15 12l-5.657 5.657"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M6.661 4.88a.47.47 0 0 1 .656-.378c1.032.441 3.375 1.502 6.354 3.222s5.071 3.22 5.97 3.893a.468.468 0 0 1 0 .755c-.889.667-2.954 2.148-5.97 3.89c-3.019 1.742-5.334 2.79-6.356 3.226a.468.468 0 0 1-.653-.378c-.135-1.11-.389-3.662-.389-7.116c0-3.452.254-6.003.388-7.115Z"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M5 6a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-more-1" viewBox="0 0 24 24"><path fill="currentColor" d="M12.5 12a.5.5 0 1 1-1 0a.5.5 0 0 1 1 0m6 0a.5.5 0 1 1-1 0a.5.5 0 0 1 1 0m-12 0a.5.5 0 1 1-1 0a.5.5 0 0 1 1 0"/><path fill="none" stroke="currentColor" stroke-width="2" d="M12.5 12a.5.5 0 1 1-1 0a.5.5 0 0 1 1 0Zm6 0a.5.5 0 1 1-1 0a.5.5 0 0 1 1 0Zm-12 0a.5.5 0 1 1-1 0a.5.5 0 0 1 1 0Z"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="m5.636 5.637l12.728 12.728m-12.728 0L18.364 5.637"/></symbol>
+<symbol id="i-time" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 7v5l3 3m6-3a9 9 0 1 1-18 0a9 9 0 0 1 18 0"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 7v5l3 3m5-3.03l-1.607-.42a.1.1 0 0 0-.1.162l2.251 2.588c.052.06.15.038.17-.04q.148-.567.22-1.144A9.003 9.003 0 0 0 4.205 7.5A9 9 0 0 0 18.08 18.639"/></symbol>
+<symbol id="i-list-check" viewBox="0 0 24 24"><path fill="currentColor" d="M5 5a.5.5 0 1 1-1 0a.5.5 0 0 1 1 0m0 7a.5.5 0 1 1-1 0a.5.5 0 0 1 1 0m0 7a.5.5 0 1 1-1 0a.5.5 0 0 1 1 0"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M9 5h11M9 12h11M9 19h11M5 5a.5.5 0 1 1-1 0a.5.5 0 0 1 1 0Zm0 7a.5.5 0 1 1-1 0a.5.5 0 0 1 1 0Zm0 7a.5.5 0 1 1-1 0a.5.5 0 0 1 1 0Z"/></symbol>
+<symbol id="i-layout" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 9h16M10 9v11m-5 0h14a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1Z"/></symbol>
+<symbol id="i-refresh-2" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.811 8.264A9 9 0 0 1 14.33 3.307a9 9 0 0 1 6.672 8.622c0 .08-.088.126-.154.082l-2.678-1.804c-.091-.062-.03-.205.078-.181L20 10.41m.189 5.327c-1.789 3.932-6.208 6.112-10.519 4.956a9 9 0 0 1-6.672-8.622c0-.08.088-.126.154-.082l2.678 1.805c.091.061.03.204-.078.18L4 13.59"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M12 4V3m5.657 3.343l.707-.707M20 12h1m-3.343 5.657l.707.707M12 20v1m-5.657-3.343l-.707.707M4 12H3m3.343-5.657l-.707-.707M17 12a5 5 0 1 1-10 0a5 5 0 0 1 10 0Z"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path fill="currentColor" d="m13.38 4.121l-.91.412a1 1 0 0 1 1.082-1.397zM14 7h1zm-9.879 6.38l-.985.171a1 1 0 0 1 1.397-1.082zM20 12h1zm-6.62-7.879l.912-.412A8 8 0 0 1 15 7h-2c0-.88-.19-1.715-.53-2.467zM14 7h1a8 8 0 0 1-8 8v-2a6 6 0 0 0 6-6zm-7 7v1a8 8 0 0 1-3.29-.709l.411-.911l.412-.911A6 6 0 0 0 7 13zm-2.879-.62l.985-.171A7 7 0 0 0 12 19v2c-4.443 0-8.128-3.218-8.864-7.449zM12 20v-1a7 7 0 0 0 7-7h2a9 9 0 0 1-9 9zm8-8h-1a7 7 0 0 0-5.79-6.894l.17-.985l.172-.985C17.782 3.872 21 7.558 21 12z"/></symbol>
+<symbol id="i-external-link" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h6m9 2V4h-5m-5 10l9.5-9.5"/></symbol>
+<symbol id="i-eye-2" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M21 12c0 1.5-4.03 6-9 6s-9-4.5-9-6s4.03-6 9-6s9 4.5 9 6Z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M14 12a2 2 0 1 1-4 0a2 2 0 0 1 4 0Z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M13 3v5.5a.5.5 0 0 0 .5.5H19m-5.414-6H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.414a1 1 0 0 0-.293-.707l-4.414-4.414A1 1 0 0 0 13.586 3Z"/></symbol>
+<symbol id="i-arrow-right" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h15m-5.657-5.657L19 12l-5.657 5.657"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M4 8h9m5 0h2M4 16h2m5 0h9M13 8a2.5 2.5 0 1 0 5 0a2.5 2.5 0 0 0-5 0ZM6 16a2.5 2.5 0 1 0 5 0a2.5 2.5 0 0 0-5 0Z"/></symbol>
+</svg>
+
+<header class="pg-top" id="top">
+  <a class="pg-brand" href="#top"><i data-logo="24"></i>Tost Work <span data-t="pg.sub"></span></a>
+  <nav class="pg-nav" data-t-attr="aria-label:pg.nav">
+    <a class="btn quiet sm" href="#finestra" data-t="pg.nav.win"></a>
+    <a class="btn quiet sm" href="#pannello" data-t="pg.nav.tray"></a>
+    <a class="btn quiet sm" href="#bacheca" data-t="pg.nav.board"></a>
+    <a class="btn quiet sm" href="#scelte" data-t="pg.nav.rec"></a>
+  </nav>
+  <div class="pg-switches">
+    <div class="seg" role="group" data-t-attr="aria-label:pg.theme" id="sw-theme">
+      <button type="button" data-v="light" data-t-attr="aria-label:ui.light"><i data-i="sun"></i><span data-t="ui.light"></span></button>
+      <button type="button" data-v="dark" data-t-attr="aria-label:ui.dark"><i data-i="moon"></i><span data-t="ui.dark"></span></button>
+    </div>
+    <div class="seg" role="group" data-t-attr="aria-label:pg.lang" id="sw-lang">
+      <button type="button" data-v="it" lang="it" aria-label="Italiano"><span class="long">Italiano</span><span class="short">IT</span></button>
+      <button type="button" data-v="en" lang="en" aria-label="English"><span class="long">English</span><span class="short">EN</span></button>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="pg-hero">
+  <h1 class="t-display"><span data-t="pg.h1"></span><span class="two" data-t="pg.h1b"></span></h1>
+  <p class="pg-lede" data-t="pg.lede"></p>
+  <div class="pg-block">
+    <h3 class="t-heading" data-t="pg.toc"></h3>
+    <div class="pg-recap" data-recap></div>
+  </div>
+</section>
+
+<!-- ============================== 1. The top of the window ============================== -->
+<section class="pg-sec" id="finestra">
+  <header>
+    <h2 class="t-title" data-t="w.title"></h2>
+    <p data-t="w.lede"></p>
+  </header>
+
+  <div class="pg-block">
+    <h3 class="t-heading" data-t="w.cmp"></h3>
+    <p data-t="w.cmp.p"></p>
+    <div class="pg-stackwins" id="win-compare"></div>
+  </div>
+
+  <div class="pg-block pg-choice" id="c1">
+    <h3 class="t-heading"><span class="cn">1</span><span data-t="c1.q"></span><span class="st dec" data-t="st.dec"></span></h3>
+    <p data-t="c1.p"></p>
+    <div class="pg-opts" data-choice="1" data-opts="ab" data-rec="a"></div>
+    <p class="pg-why" data-t="c1.why"></p>
+  </div>
+
+  <div class="pg-block">
+    <h3 class="t-heading" data-t="w.states"></h3>
+    <p data-t="w.states.p"></p>
+    <div class="pg-bar">
+      <div class="seg" role="group" id="win-os" data-t-attr="aria-label:w.os">
+        <button type="button" data-v="win">Windows</button>
+        <button type="button" data-v="linux">Linux</button>
+      </div>
+      <div class="seg scrolly" role="group" id="win-state" data-t-attr="aria-label:w.state">
+        <button type="button" data-v="wide" data-t="w.s.wide"></button>
+        <button type="button" data-v="narrow" data-t="w.s.narrow"></button>
+        <button type="button" data-v="rail" data-t="w.s.rail"></button>
+        <button type="button" data-v="max" data-t="w.s.max"></button>
+        <button type="button" data-v="inactive" data-t="w.s.inactive"></button>
+        <button type="button" data-v="snap" data-t="w.s.snap"></button>
+      </div>
+      <label class="opt"><button type="button" class="switch" role="switch" aria-checked="false" id="win-drag" data-t-attr="aria-label:w.drag"></button><span data-t="w.drag"></span></label>
+    </div>
+    <div id="win-states"></div>
+    <p class="pg-cap" id="win-cap" aria-live="polite"></p>
+    <p class="pg-cap pg-legend" id="win-legend" hidden><i class="lg-drag"></i><i class="lg-click"></i><span data-t="w.drag.legend"></span></p>
+  </div>
+
+  <div class="pg-block">
+    <h3 class="t-heading" data-t="w.linux"></h3>
+    <p id="win-linux-p"></p>
+    <div class="pg-stackwins" id="win-linux"></div>
+  </div>
+
+  <div class="pg-block">
+    <h3 class="t-heading" data-t="pg.settled"></h3>
+    <ul class="pg-changes">
+      <li data-t="w.d.1"></li><li data-t="w.d.2"></li><li data-t="w.d.3"></li><li data-t="w.d.4"></li>
+      <li data-t="w.d.5"></li><li data-t="w.d.6"></li><li data-t="w.d.7"></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============================== 2. The panel of the tray icon ============================== -->
+<section class="pg-sec" id="pannello">
+  <header>
+    <h2 class="t-title" data-t="t.title"></h2>
+    <p data-t="t.lede"></p>
+  </header>
+
+  <div class="pg-block pg-choice" id="c2">
+    <h3 class="t-heading"><span class="cn">2</span><span data-t="c2.q"></span><span class="st dec" data-t="st.dec"></span></h3>
+    <p data-t="c2.p"></p>
+    <div class="pg-opts" data-choice="2" data-opts="abc" data-rec="b"></div>
+    <p class="pg-why" data-t="c2.why"></p>
+    <div class="pg-bar">
+      <div class="seg scrolly" role="group" id="tray-state" data-t-attr="aria-label:t.state">
+        <button type="button" data-v="empty" data-t="t.s.empty"></button>
+        <button type="button" data-v="one" data-t="t.s.one"></button>
+        <button type="button" data-v="many" data-t="t.s.many"></button>
+        <button type="button" data-v="update" data-t="t.s.update"></button>
+      </div>
+    </div>
+    <div class="stage tray-stage" id="tray-scene"></div>
+    <p class="pg-cap" id="tray-cap" aria-live="polite"></p>
+  </div>
+
+  <div class="pg-block">
+    <h3 class="t-heading" data-t="t.where"></h3>
+    <p data-t="t.where.p"></p>
+    <div class="pg-grid" id="tray-where"></div>
+  </div>
+
+  <div class="pg-block">
+    <h3 class="t-heading" data-t="t.fall"></h3>
+    <div class="pg-grid wide" id="tray-fall"></div>
+  </div>
+
+  <div class="pg-block">
+    <h3 class="t-heading" data-t="pg.settled"></h3>
+    <ul class="pg-changes">
+      <li data-t="t.d.1"></li><li data-t="t.d.2"></li><li data-t="t.d.3"></li><li data-t="t.d.4"></li>
+      <li data-t="t.d.5"></li><li data-t="t.d.6"></li><li data-t="t.d.7"></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============================== 3. The board ============================== -->
+<section class="pg-sec" id="bacheca">
+  <header>
+    <h2 class="t-title" data-t="b.title"></h2>
+    <p data-t="b.lede"></p>
+  </header>
+
+  <div class="pg-block pg-choice" id="c3">
+    <h3 class="t-heading"><span class="cn">3</span><span data-t="c3.q"></span><span class="st dec" data-t="st.dec"></span></h3>
+    <p data-t="c3.p"></p>
+    <div class="pg-opts" data-choice="3" data-opts="abc" data-rec="a"></div>
+    <p class="pg-why" data-t="c3.why"></p>
+    <div class="pg-bar">
+      <div class="seg" role="group" id="board-content" data-t-attr="aria-label:b.content">
+        <button type="button" data-v="few" data-t="b.s.few"></button>
+        <button type="button" data-v="many" data-t="b.s.many"></button>
+        <button type="button" data-v="empty" data-t="b.s.empty"></button>
+      </div>
+      <div class="seg" role="group" id="board-width" data-t-attr="aria-label:b.width">
+        <button type="button" data-v="1440">1440</button>
+        <button type="button" data-v="960">960</button>
+      </div>
+      <div class="seg" role="group" id="board-view" data-t-attr="aria-label:ui.display">
+        <button type="button" data-v="columns" data-t="ui.columns"></button>
+        <button type="button" data-v="list" data-t="ui.list"></button>
+      </div>
+    </div>
+    <div id="board-scene"></div>
+    <p class="pg-cap" data-t="b.hint"></p>
+  </div>
+
+  <div class="pg-block pg-choice" id="c4">
+    <h3 class="t-heading"><span class="cn">4</span><span data-t="c4.q"></span><span class="st dec" data-t="st.dec"></span></h3>
+    <p data-t="c4.p"></p>
+    <div class="pg-opts" data-choice="4" data-opts="ab" data-rec="a"></div>
+    <p class="pg-why" data-t="c4.why"></p>
+    <div class="pg-demo" id="answer-demo"></div>
+  </div>
+
+  <div class="pg-block pg-choice" id="c5">
+    <h3 class="t-heading"><span class="cn">5</span><span data-t="c5.q"></span><span class="st dec" data-t="st.dec"></span></h3>
+    <p data-t="c5.p"></p>
+    <div class="pg-opts" data-choice="5" data-opts="ab" data-rec="a"></div>
+    <p class="pg-why" data-t="c5.why"></p>
+    <div class="pg-demo" id="counts-demo"></div>
+  </div>
+
+  <div class="pg-block">
+    <h3 class="t-heading" data-t="pg.settled"></h3>
+    <ul class="pg-changes">
+      <li data-t="b.d.1"></li><li data-t="b.d.2"></li><li data-t="b.d.3"></li>
+      <li data-t="b.d.4"></li><li data-t="b.d.5"></li><li data-t="b.d.6"></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============================== The choices ============================== -->
+<section class="pg-sec" id="scelte">
+  <header>
+    <h2 class="t-title" data-t="r.title"></h2>
+    <p data-t="r.lede"></p>
+  </header>
+  <div class="pg-recap" data-recap></div>
+  <div class="pg-answer">
+    <span class="t-label" data-t="r.answer"></span>
+    <output id="answer" aria-live="polite"></output>
+    <button type="button" class="btn sm" id="reset" data-t="r.reset"></button>
+  </div>
+  <p class="pg-foot" data-t="pg.foot"></p>
+</section>
+</main>
+
+<script src="strings.js"></script>
+<script src="round2.js"></script>
+</body>
+</html>
