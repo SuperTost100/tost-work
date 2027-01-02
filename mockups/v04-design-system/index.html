@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="it" data-theme="light" data-d1="a" data-d2="a" data-d3="a" data-d4="a" data-d5="a" data-d6="a" data-d7="a" data-d8="a">
+<html lang="it" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tost Work 0.4 · design system, round 1</title>
 <!--
   Issue #303, round 1. A reference page for the design system in docs/design-system: the foundations, every component
-  with its states, the eight open decisions with their options, and two screens redrawn next to today's app.
+  with its states, the eight decisions taken, and two screens redrawn next to today's app.
   system.css is the proposal. page.css and page.js are only this page. strings.js holds the Italian and the English.
   Plain files, no build and no network: open index.html from disk or serve the folder.
   Fonts: Schibsted Grotesk and IBM Plex Mono (OFL, assets/fonts). Icons: MingCute (Apache 2.0, assets/mingcute-LICENSE.txt).
@@ -19,7 +19,6 @@
     const t = s.getItem("ds-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     r.dataset.theme = t;
     r.lang = s.getItem("ds-lang") || ((navigator.language || "it").startsWith("it") ? "it" : "en");
-    for (let i = 1; i <= 8; i++) { const v = s.getItem("ds-d" + i); if (v) r.dataset["d" + i] = v; }
   } catch {}
 </script>
 <link rel="stylesheet" href="system.css">
@@ -87,7 +86,6 @@
     <a class="btn quiet sm" href="#direzione" data-t="pg.nav.dir"></a>
     <a class="btn quiet sm" href="#fondamenta" data-t="pg.nav.found"></a>
     <a class="btn quiet sm" href="#componenti" data-t="pg.nav.comp"></a>
-    <a class="btn quiet sm" href="#decisioni" data-t="pg.nav.dec"></a>
   </nav>
   <div class="pg-switches">
     <div class="seg" role="group" data-t-attr="aria-label:pg.theme" id="sw-theme">
@@ -186,7 +184,6 @@
                   </button>
                 </div>
               </div>
-              <div class="hero-deco"><i data-sprig="a"></i></div>
             </div>
           </div>
         </div>
@@ -407,14 +404,10 @@
   <div class="pg-block" id="d1">
     <h3 class="t-heading"><span data-t="d1.q"></span><span class="st dec"><span data-t="st.dec"></span> 1</span></h3>
     <p data-t="d1.p"></p>
-    <div class="pg-opts" data-decision="1">
+    <div class="pg-opts">
       <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d1" value="a"><span class="letter">A</span><span><b data-t="d1.a"></b><small data-t="d1.a.d"></small></span><span class="tag rec" data-t="pg.rec"></span></label>
-        <div class="demo" data-d1="a"><i data-tpl="size-demo"></i></div>
-      </div>
-      <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d1" value="b"><span class="letter">B</span><span><b data-t="d1.b"></b><small data-t="d1.b.d"></small></span></label>
-        <div class="demo" data-d1="b"><i data-tpl="size-demo"></i></div>
+        <div class="pg-opt-head"><span class="letter">A</span><span class="txt"><b data-t="d1.a"></b><small data-t="d1.a.d"></small></span><span class="tag" data-t="pg.taken"></span></div>
+        <div class="demo"><i data-tpl="size-demo"></i></div>
       </div>
     </div>
     <p class="pg-why" data-t="d1.why"></p>
@@ -423,14 +416,10 @@
   <div class="pg-block" id="d2">
     <h3 class="t-heading"><span data-t="d2.q"></span><span class="st dec"><span data-t="st.dec"></span> 2</span></h3>
     <p data-t="d2.p"></p>
-    <div class="pg-opts" data-decision="2">
+    <div class="pg-opts">
       <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d2" value="a"><span class="letter">A</span><span><b data-t="d2.a"></b><small data-t="d2.a.d"></small></span><span class="tag rec" data-t="pg.rec"></span></label>
-        <div class="demo" data-d2="a"><i data-tpl="radius-demo"></i></div>
-      </div>
-      <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d2" value="b"><span class="letter">B</span><span><b data-t="d2.b"></b><small data-t="d2.b.d"></small></span></label>
-        <div class="demo" data-d2="b"><i data-tpl="radius-demo"></i></div>
+        <div class="pg-opt-head"><span class="letter">A</span><span class="txt"><b data-t="d2.a"></b><small data-t="d2.a.d"></small></span><span class="tag" data-t="pg.taken"></span></div>
+        <div class="demo"><i data-tpl="radius-demo"></i></div>
       </div>
     </div>
     <p class="pg-why" data-t="d2.why"></p>
@@ -679,18 +668,10 @@
   <div class="pg-block" id="d3">
     <h3 class="t-heading"><span data-t="d3.q"></span><span class="st dec"><span data-t="st.dec"></span> 3</span></h3>
     <p data-t="d3.p"></p>
-    <div class="pg-opts" data-decision="3">
+    <div class="pg-opts">
       <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d3" value="a"><span class="letter">A</span><span><b data-t="d3.a"></b><small data-t="d3.a.d"></small></span><span class="tag rec" data-t="pg.rec"></span></label>
-        <div class="demo" data-d3="a"><i data-tpl="need-demo"></i></div>
-      </div>
-      <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d3" value="b"><span class="letter">B</span><span><b data-t="d3.b"></b><small data-t="d3.b.d"></small></span></label>
-        <div class="demo" data-d3="b"><i data-tpl="need-demo"></i></div>
-      </div>
-      <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d3" value="c"><span class="letter">C</span><span><b data-t="d3.c"></b><small data-t="d3.c.d"></small></span></label>
-        <div class="demo" data-d3="c"><i data-tpl="need-demo"></i></div>
+        <div class="pg-opt-head"><span class="letter">A</span><span class="txt"><b data-t="d3.a"></b><small data-t="d3.a.d"></small></span><span class="tag" data-t="pg.taken"></span></div>
+        <div class="demo"><i data-tpl="need-demo"></i></div>
       </div>
     </div>
     <p class="pg-why" data-t="d3.why"></p>
@@ -718,9 +699,9 @@
   <div class="pg-block" id="d4">
     <h3 class="t-heading"><span data-t="d4.q"></span><span class="st dec"><span data-t="st.dec"></span> 4</span></h3>
     <p data-t="d4.p"></p>
-    <div class="pg-opts" data-decision="4">
+    <div class="pg-opts">
       <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d4" value="a"><span class="letter">A</span><span><b data-t="d4.a"></b><small data-t="d4.a.d"></small></span><span class="tag rec" data-t="pg.rec"></span></label>
+        <div class="pg-opt-head"><span class="letter">A</span><span class="txt"><b data-t="d4.a"></b><small data-t="d4.a.d"></small></span><span class="tag" data-t="pg.taken"></span></div>
         <div class="demo on-side">
           <div class="menu" role="menu" style="width:240px" data-t-attr="aria-label:k.menu">
             <div class="menu-item" role="menuitem" tabindex="-1"><i data-i="pencil"></i><span data-t="ui.rename"></span><span class="keys">F2</span></div>
@@ -732,10 +713,6 @@
             <div class="menu-item danger" role="menuitem" tabindex="-1"><i data-i="delete-2"></i><span data-t="ui.delete"></span></div>
           </div>
         </div>
-      </div>
-      <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d4" value="b"><span class="letter">B</span><span><b data-t="d4.b"></b><small data-t="d4.b.d"></small></span></label>
-        <div class="demo on-side"><p class="pg-note" style="margin:0" data-t="d4.b.note"></p></div>
       </div>
     </div>
     <p class="pg-why" data-t="d4.why"></p>
@@ -861,14 +838,10 @@
   <div class="pg-block" id="d5">
     <h3 class="t-heading"><span data-t="d5.q"></span><span class="st dec"><span data-t="st.dec"></span> 5</span></h3>
     <p data-t="d5.p"></p>
-    <div class="pg-opts" data-decision="5">
+    <div class="pg-opts">
       <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d5" value="a"><span class="letter">A</span><span><b data-t="d5.a"></b><small data-t="d5.a.d"></small></span><span class="tag rec" data-t="pg.rec"></span></label>
-        <div class="demo" data-d5="a"><i data-tpl="file-demo"></i></div>
-      </div>
-      <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d5" value="b"><span class="letter">B</span><span><b data-t="d5.b"></b><small data-t="d5.b.d"></small></span></label>
-        <div class="demo" data-d5="b"><i data-tpl="file-demo"></i></div>
+        <div class="pg-opt-head"><span class="letter">B</span><span class="txt"><b data-t="d5.b"></b><small data-t="d5.b.d"></small></span><span class="tag" data-t="pg.taken"></span></div>
+        <div class="demo"><i data-tpl="file-demo"></i></div>
       </div>
     </div>
     <p class="pg-why" data-t="d5.why"></p>
@@ -905,18 +878,10 @@
   <div class="pg-block" id="d6">
     <h3 class="t-heading"><span data-t="d6.q"></span><span class="st dec"><span data-t="st.dec"></span> 6</span></h3>
     <p data-t="d6.p"></p>
-    <div class="pg-opts" data-decision="6">
+    <div class="pg-opts">
       <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d6" value="a"><span class="letter">A</span><span><b data-t="d6.a"></b><small data-t="d6.a.d"></small></span><span class="tag rec" data-t="pg.rec"></span></label>
-        <div class="demo" data-d6="a"><span class="working"><i data-wk></i><span data-t="ui.working"></span><span class="step" data-t="c.step"></span></span></div>
-      </div>
-      <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d6" value="b"><span class="letter">B</span><span><b data-t="d6.b"></b><small data-t="d6.b.d"></small></span></label>
-        <div class="demo" data-d6="b"><span class="working"><i data-wk></i><span data-t="ui.working"></span><span class="step" data-t="c.step"></span></span></div>
-      </div>
-      <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d6" value="c"><span class="letter">C</span><span><b data-t="d6.c"></b><small data-t="d6.c.d"></small></span></label>
-        <div class="demo" data-d6="c"><span class="working"><i data-wk></i><span data-t="ui.working"></span><span class="step" data-t="c.step"></span></span></div>
+        <div class="pg-opt-head"><span class="letter">A</span><span class="txt"><b data-t="d6.a"></b><small data-t="d6.a.d"></small></span><span class="tag" data-t="pg.taken"></span></div>
+        <div class="demo"><span class="working"><i data-wk></i><span data-t="ui.working"></span><span class="step" data-t="c.step"></span></span></div>
       </div>
     </div>
     <p class="pg-why" data-t="d6.why"></p>
@@ -934,18 +899,10 @@
       </div>
       <p class="pg-note" data-t="d7.draw"></p>
     </div>
-    <div class="pg-opts" data-decision="7">
+    <div class="pg-opts">
       <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d7" value="a"><span class="letter">A</span><span><b data-t="d7.a"></b><small data-t="d7.a.d"></small></span><span class="tag rec" data-t="pg.rec"></span></label>
+        <div class="pg-opt-head"><span class="letter">A</span><span class="txt"><b data-t="d7.a"></b><small data-t="d7.a.d"></small></span><span class="tag" data-t="pg.taken"></span></div>
         <div class="demo pg-empty-demo"><div class="empty"><b data-t="ui.skillsEmpty"></b><p data-t="ui.skillsEmptyBody"></p><button type="button" class="btn primary"><i data-i="add"></i><span data-t="ui.newSkill"></span></button></div><i data-sprig="c"></i></div>
-      </div>
-      <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d7" value="b"><span class="letter">B</span><span><b data-t="d7.b"></b><small data-t="d7.b.d"></small></span></label>
-        <div class="demo pg-empty-demo"><div class="t-title" data-t="ui.projects"></div><div style="margin-top:16px;max-width:70%"><div class="lrow"><span class="ttl">Studio Bianchi</span></div><div class="lrow"><span class="ttl">Ferrari &amp; Figli</span></div><div class="lrow"><span class="ttl">Agriturismo La Collina</span></div></div><i data-sprig="a"></i></div>
-      </div>
-      <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d7" value="c"><span class="letter">C</span><span><b data-t="d7.c"></b><small data-t="d7.c.d"></small></span></label>
-        <div class="demo pg-empty-demo"><div class="empty"><b data-t="ui.skillsEmpty"></b><p data-t="ui.skillsEmptyBody"></p><button type="button" class="btn primary"><i data-i="add"></i><span data-t="ui.newSkill"></span></button></div></div>
       </div>
     </div>
     <p class="pg-why" data-t="d7.why"></p>
@@ -953,14 +910,10 @@
   <div class="pg-block" id="d8">
     <h3 class="t-heading"><span data-t="d8.q"></span><span class="st dec"><span data-t="st.dec"></span> 8</span></h3>
     <p data-t="d8.p"></p>
-    <div class="pg-opts" data-decision="8">
+    <div class="pg-opts">
       <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d8" value="a"><span class="letter">A</span><span><b data-t="d8.a"></b><small data-t="d8.a.d"></small></span><span class="tag rec" data-t="pg.rec"></span></label>
-        <div class="demo" data-d8="a" style="padding:0"><i data-tpl="panel-demo"></i></div>
-      </div>
-      <div class="pg-opt">
-        <label><input class="sr" type="radio" name="d8" value="b"><span class="letter">B</span><span><b data-t="d8.b"></b><small data-t="d8.b.d"></small></span></label>
-        <div class="demo" data-d8="b" style="padding:0"><i data-tpl="panel-demo"></i></div>
+        <div class="pg-opt-head"><span class="letter">A</span><span class="txt"><b data-t="d8.a"></b><small data-t="d8.a.d"></small></span><span class="tag" data-t="pg.taken"></span></div>
+        <div class="demo" style="padding:0"><i data-tpl="panel-demo"></i></div>
       </div>
     </div>
     <p class="pg-why" data-t="d8.why"></p>
@@ -1008,22 +961,9 @@
     </div>
   </div>
 
-</section>
-
-<!-- ============================== Decisions ============================== -->
-<section class="pg-sec" id="decisioni">
-  <header>
-    <h2 class="t-title" data-t="r.title"></h2>
-    <p data-t="r.lede"></p>
-  </header>
-  <div class="pg-recap" id="recap"></div>
-  <div class="pg-answer">
-    <span class="t-label" data-t="r.answer"></span>
-    <output id="answer" aria-live="polite"></output>
-    <button type="button" class="btn sm" id="reset" data-t="r.reset"></button>
-  </div>
   <p class="pg-foot" data-t="pg.foot"></p>
 </section>
+
 </main>
 
 <script src="strings.js"></script>

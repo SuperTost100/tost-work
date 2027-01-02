@@ -2,7 +2,7 @@
 
 Tost Work is a desktop app for using ChatGPT or Claude on your own documents. It looks like paper on a desk: warm surfaces, ink for text and for the main action, taupe for the second line of a headline, and no accent colour. The approved look stays, and most of what is proposed here reduces the number of variants.
 
-`as today` means the app already follows the rule and `proposed` means the rule changes something. Values come from `mockups/v04-design-system/system.css`. The [README](README.md) explains the marks and lists the eight open decisions.
+`as today` means the app already follows the rule and `proposed` means the rule changes something. Values come from `mockups/v04-design-system/system.css`. The [README](README.md) explains the marks and lists Tost's eight decisions of 2 January 2027.
 
 ## Principles
 
@@ -24,7 +24,7 @@ These patterns are banned (`as today`, from the approved look): coloured rules o
 
 ## Colour
 
-Colour marks a state and doesn't decorate. Amber means "needs you", green means "done", and red means an error or an action that deletes.
+Colour marks a state and doesn't decorate. Amber means "needs you", green means "done", and red means an error or an action that deletes. The one exception is the [file marks](components.md#file-mark), which have a colour for each kind (decision 5B, 2 January 2027).
 
 ### Surfaces and lines
 
@@ -63,8 +63,10 @@ Colour marks a state and doesn't decorate. Amber means "needs you", green means 
 | `--bubble`, `--on-bubble` | `#24211d`, `#f3efe8` | `#3b3732`, `#f3efe8` | dark floating surfaces and their text | `--bubble` `as today`, `--on-bubble` `proposed` as a token (today a literal, `apps/desktop/src/renderer/src/styles/app.css:2821`) |
 | `--del`, `--ins-bg` | `#9b2c1f`, `rgba(79, 114, 50, 0.14)` | `#f0998d`, `rgba(157, 187, 124, 0.22)` | removed and added text | tokens `proposed`, same values as today's literals (`apps/desktop/src/renderer/src/styles/app.css:3552`, `apps/desktop/src/renderer/src/styles/app.css:3556`) |
 | `--sprig-1`, `--sprig-2` | `#b3a28b`, `#cfc3ad` | `#8c7d68`, `#665a48` | leaves | light `as today`, dark `proposed` (today the light drawing at 0.5 opacity, `apps/desktop/src/renderer/src/styles/app.css:1020`) |
+| `--fk-docx`, `--fk-xlsx` | `#4d5f7a`, `#55692f` | `#9fb1cc`, `#a9be7e` | file mark of a document (slate) and of a spreadsheet (olive) | `proposed` |
+| `--fk-pptx`, `--fk-pdf` | `#a0522d`, `#9b2c1f` | `#e0a07c`, `#f0998d` | file mark of a presentation (clay) and of a PDF (brick) | `proposed` |
 
-Two more tokens have no fixed use yet. `--need-tint` (`#f5e8d0` light, `#3d3224` dark) serves only option 3B, and `--need-soft` (`#f2ebe1` light, `#3d3224` dark) is defined but no component uses it. Today's `--desk` is never read and goes away (`proposed`, `apps/desktop/src/renderer/src/styles/app.css:17`).
+One more token has no fixed use yet: `--need-soft` (`#f2ebe1` light, `#3d3224` dark) is defined but no component uses it. Today's `--desk` is never read and goes away (`proposed`, `apps/desktop/src/renderer/src/styles/app.css:17`).
 
 ### Contrast
 
@@ -88,6 +90,10 @@ These ratios follow WCAG 2 and are measured on the proposed tokens. In light, te
 | `--on-btn` on `--danger` | 5.60 | 7.20 | 4.5 | |
 | `--taupe` on `--canvas` | 3.12 | 7.01 | 3 | large text only, and 2.91 on the light sidebar |
 | `--field-line` on `--paper` | 3.32 | 3.14 | 3 | today 1.30 in light and 3.40 in dark |
+| `--fk-docx` on `--paper` | 6.49 | 6.29 | 3 | file mark |
+| `--fk-xlsx` on `--paper` | 6.09 | 6.76 | 3 | file mark |
+| `--fk-pptx` on `--paper` | 5.62 | 6.20 | 3 | file mark |
+| `--fk-pdf` on `--paper` | 7.57 | 6.30 | 3 | file mark |
 | `--paper` on `--canvas` | 1.06 | 1.19 | none | today 1.09 in dark |
 | Focus ring, weakest surface | 15.00 | 11.43 | 3 | panel in light, paper in dark |
 
@@ -141,30 +147,30 @@ These are the usual distances (`proposed`, today each screen sets its own).
 
 ## Corner radii
 
-Decision 2 is open. Option A, the recommendation, is in the table, and option B is the squarer set from tost.one. An element inside another one has the smaller radius.
+Corners are soft (decision 2A, 2 January 2027). An element inside another one has the smaller radius.
 
-| Token | Option A | Option B | Use | Mark |
-| --- | --- | --- | --- | --- |
-| `--r-xs` | 4 px | 3 px | tags, keys, checkboxes | `proposed` (today 4 px for tags and keys, 5 px for the drawn checkbox) |
-| `--r-sm` | 6 px | 4 px | small buttons, chips, icon buttons, segments, tabs, tooltips | `proposed` (today 5 to 8 px) |
-| `--r-md` | 8 px | 6 px | buttons, fields, rows, menu items | `proposed` as a token, and 8 px is today's value for most of them |
-| `--r-lg` | 12 px | 10 px | cards, notices, menus, toasts | `proposed` (today 8 to 14 px) |
-| `--r-xl` | 16 px | 10 px | dialogs, composer | `proposed` as a token, same value as today |
+| Token | Radius | Use | Mark |
+| --- | --- | --- | --- |
+| `--r-xs` | 4 px | tags, keys, checkboxes | `proposed` (today 4 px for tags and keys, 5 px for the drawn checkbox) |
+| `--r-sm` | 6 px | small buttons, chips, icon buttons, segments, tabs, tooltips | `proposed` (today 5 to 8 px) |
+| `--r-md` | 8 px | buttons, fields, rows, menu items | `proposed` as a token, and 8 px is today's value for most of them |
+| `--r-lg` | 12 px | cards, notices, menus, toasts | `proposed` (today 8 to 14 px) |
+| `--r-xl` | 16 px | dialogs, composer | `proposed` as a token, same value as today |
 
-Circles (send, avatar, dot, radio button) and the switch are round in both options (`as today`).
+Circles (send, avatar, dot, radio button) and the switch are round (`as today`).
 
 ## Control sizes
 
-Decision 1 is open. Option A, the recommendation, is the compact set, and option B is the roomy one.
+Controls are compact (decision 1A, 2 January 2027).
 
-| Token | Option A | Option B | Use | Mark |
-| --- | --- | --- | --- | --- |
-| `--h-sm` | 28 px | 28 px | small button, icon button, chip, picker | `proposed` (today 26, 28 and 30 px) |
-| `--h-md` | 32 px | 36 px | button, field, send | `proposed` (today buttons are 32 and fields 36 px) |
-| `--h-lg` | 40 px | 44 px | the one large action of a flow | `proposed` (today there is no large size) |
-| `--row` | 32 px | 36 px | navigation row, menu item | `proposed` (today 30, 32, 34 and 36 px) |
-| `--bar` | 44 px | 48 px | top bar | `as today` with A |
-| `--ctl-text` | 14 px | 15 px | text in a button or a field | `as today` for buttons with A, `proposed` for fields (today 15 px) |
+| Token | Size | Use | Mark |
+| --- | --- | --- | --- |
+| `--h-sm` | 28 px | small button, icon button, chip, picker | `proposed` (today 26, 28 and 30 px) |
+| `--h-md` | 32 px | button, field, send | `proposed` (today buttons are 32 and fields 36 px) |
+| `--h-lg` | 40 px | the one large action of a flow | `proposed` (today there is no large size) |
+| `--row` | 32 px | navigation row, menu item | `proposed` (today 30, 32, 34 and 36 px) |
+| `--bar` | 44 px | top bar | `as today` |
+| `--ctl-text` | 14 px | text in a button or a field | `as today` for buttons, `proposed` for fields (today 15 px) |
 
 - A control can be pressed on an area of at least 24 × 24 px, even when its drawing is smaller (`proposed`). Today a chip's remove button is 18 px and the switch is 22 px tall (`apps/desktop/src/renderer/src/styles/app.css:1167`, `apps/desktop/src/renderer/src/styles/app.css:4896`).
 - The sidebar is 248 px wide and the content column 720 px (`as today`). A side panel is 320 px wide (`proposed`, today a range of widths, `apps/desktop/src/renderer/src/styles/app.css:1621`).
@@ -225,15 +231,15 @@ With reduced motion nothing moves, spins or loops, and only the changes of colou
 
 ## Working mark
 
-The mark next to the words "working" is the moment people look at the longest. Decision 6 is open. With option A a stem draws itself, three leaves open, the sprig rests, and it starts again after 4.8 seconds (`proposed`). With reduced motion it is a still sprig. Option B keeps today's three pulsing dots (`apps/desktop/src/renderer/src/styles/app.css:1474`) and option C is a thin line that fills.
+The mark next to the words "working" is the moment people look at the longest. It is a growing sprig (decision 6A, 2 January 2027): a stem draws itself, three leaves open, the sprig rests, and it starts again after 4.8 seconds (`proposed`). With reduced motion it is a still sprig. Today it is three pulsing dots (`apps/desktop/src/renderer/src/styles/app.css:1474`).
 
-The mark is 22 px (`proposed`). It has to be tried at that size on a real screen before it is built, and if it can't be read there the fallback is C.
+The mark is 22 px (`proposed`). It has to be tried at that size on a real screen before it is built, and if it can't be read there the fallback is a thin line that fills (6C).
 
 ## Decoration
 
-The only decoration is the sprig from tost.one. Decision 7 is open.
+The only decoration is the sprig from tost.one, and it appears only where there is nothing to work on (decision 7A, 2 January 2027).
 
-- With option A a sprig appears only where there is nothing to work on: empty states, first setup, About, the Guide's home, the installers and the empty tray panel (`proposed`). Option B adds the list screens and Home, and option C keeps it to the installers and About. Today it is in setup, About and the Guide's home (`apps/desktop/src/renderer/src/screens/Setup.tsx:380`, `apps/desktop/src/renderer/src/screens/About.tsx:248`, `apps/desktop/src/renderer/src/screens/Guide.tsx:349`).
+- Those places are empty states, first setup, About, the Guide's home, the installers and the empty tray panel (`proposed`). Today the sprig is in setup, About and the Guide's home (`apps/desktop/src/renderer/src/screens/Setup.tsx:380`, `apps/desktop/src/renderer/src/screens/About.tsx:248`, `apps/desktop/src/renderer/src/screens/Guide.tsx:349`).
 - There are three drawings, a sprig, a branch and a sprout, whose leaves have a midrib and different sizes (`proposed`). Two neighbouring screens don't show the same one. Today two drawings with three leaves are repeated.
 - A sprig takes no clicks and is hidden from screen readers (`as today`).
 

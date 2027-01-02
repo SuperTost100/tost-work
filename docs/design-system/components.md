@@ -1,13 +1,13 @@
 # Tost Work design system: components
 
-Each section says what the component is for, what the screen gives it, and how it looks in every state. `as today` and `proposed` are explained in the [README](README.md), and the shared states (hover, pressed, focus, disabled, busy) are in [Foundations](foundations.md#states). Class names are those of `mockups/v04-design-system/system.css`. Sizes that depend on an open decision show option A first.
+Each section says what the component is for, what the screen gives it, and how it looks in every state. `as today` and `proposed` are explained in the [README](README.md), and the shared states (hover, pressed, focus, disabled, busy) are in [Foundations](foundations.md#states). Class names are those of `mockups/v04-design-system/system.css`.
 
 ## Button
 
 A text button for an action. **Consumer provides** a label that starts with a verb, a variant, a size, and an optional icon before the label.
 
 - Variants: `primary` (ink), default (paper with a border), `quiet` (text only), `danger` (red text) and `danger fill` (red). At rest they look as they do now (`as today`, `apps/desktop/src/renderer/src/styles/app.css:913`, `apps/desktop/src/renderer/src/styles/app.css:878`, `apps/desktop/src/renderer/src/styles/app.css:5414`, `apps/desktop/src/renderer/src/styles/app.css:895`, `apps/desktop/src/renderer/src/styles/app.css:903`). `quiet` also replaces `.tbtn`, a second borderless button that is 30 px tall (`proposed`, `apps/desktop/src/renderer/src/styles/app.css:864`).
-- Sizes: small 28 px with 13 px text, medium 32 px with 14 px text, large 40 px with 15 px text, and 10, 12 and 16 px of side padding (`proposed`, decision 1, where option B is 28, 36 and 44). Today text buttons are 26, 28, 30 and 32 px tall with six side paddings (`apps/desktop/src/renderer/src/styles/app.css:4184`, `apps/desktop/src/renderer/src/styles/app.css:2552`, `apps/desktop/src/renderer/src/styles/app.css:1586`, `apps/desktop/src/renderer/src/styles/app.css:878`).
+- Sizes: small 28 px with 13 px text, medium 32 px with 14 px text, large 40 px with 15 px text, and 10, 12 and 16 px of side padding (`proposed`, decision 1A). Today text buttons are 26, 28, 30 and 32 px tall with six side paddings (`apps/desktop/src/renderer/src/styles/app.css:4184`, `apps/desktop/src/renderer/src/styles/app.css:2552`, `apps/desktop/src/renderer/src/styles/app.css:1586`, `apps/desktop/src/renderer/src/styles/app.css:878`).
 - Hover darkens the border of a default button (`as today`, `apps/desktop/src/renderer/src/styles/app.css:891`). A `primary` one takes `--btn-hover`, `danger` takes `--danger-soft` and a red border, and `danger fill` takes `--danger-hover` (`proposed`, today 0.88 opacity and a colour mix).
 - Pressed, focus and disabled follow the shared rules (`proposed`). Today a disabled button is at 0.4, and at 0.5 in Settings (`apps/desktop/src/renderer/src/styles/app.css:5332`, `apps/desktop/src/renderer/src/styles/app.css:7218`).
 - A busy button stays solid, shows a spinner and sets `aria-busy` (`proposed`, today 0.75 opacity, `apps/desktop/src/renderer/src/styles/app.css:5350`).
@@ -18,7 +18,7 @@ A text button for an action. **Consumer provides** a label that starts with a ve
 A square button with an icon and no text. **Consumer provides** the icon, a label for the accessible name and the tooltip, a size, and `aria-pressed` when it is a toggle.
 
 - Sizes: 24, 28 (default) and 32 px, with a 16 px icon, or 20 px in the large one (`proposed`). Today the stylesheet sets eight heights between 18 and 36 px (`apps/desktop/src/renderer/src/styles/app.css:1167`, `apps/desktop/src/renderer/src/styles/app.css:6999`), and the Settings button stretches to 38 px on screen (`apps/desktop/src/renderer/src/styles/app.css:621`).
-- Corners are 6 px, and 8 px in the large size (`proposed`, decision 2, today 5, 6, 7 and 8 px).
+- Corners are 6 px, and 8 px in the large size (`proposed`, decision 2A, today 5, 6, 7 and 8 px).
 - At rest the icon is `--t2`. Hover adds `--hover` and turns it ink (`as today`, `apps/desktop/src/renderer/src/styles/app.css:237`).
 - Pressed and on take `--sel` (`proposed`). Today an active one is raised paper in the top bar and taupe as a toggle (`apps/desktop/src/renderer/src/styles/app.css:2482`, `apps/desktop/src/renderer/src/styles/app.css:1857`).
 - Disabled is 0.5 opacity (`proposed`, today 0.35, `apps/desktop/src/renderer/src/styles/app.css:1852`).
@@ -27,7 +27,7 @@ A square button with an icon and no text. **Consumer provides** the icon, a labe
 
 The round button that starts a task or sends a message. **Consumer provides** the label and whether there is something to send.
 
-- It is a 32 px circle in `--btn` with a 16 px arrow (`as today` with 1A, `apps/desktop/src/renderer/src/styles/app.css:1283`, and 36 px with 1B).
+- It is a 32 px circle in `--btn` with a 16 px arrow (`as today`, `apps/desktop/src/renderer/src/styles/app.css:1283`).
 - Hover takes `--btn-hover` and pressed takes `--btn-active` (`proposed`, today neither exists).
 - Disabled is a `--line` circle with a `--t3` arrow, at 4.60 in light and 4.10 in dark (`proposed`). Today it is the ink circle at 0.35 opacity, which still looks active (`apps/desktop/src/renderer/src/styles/app.css:5304`).
 
@@ -43,7 +43,7 @@ Text that opens something. **Consumer provides** the text and the destination.
 
 A label, a control, and a line for a hint or an error. **Consumer provides** the label, the value, and a hint or an error message.
 
-- The control is as tall as a medium button, 32 px, with 14 px text, 10 px of side padding and 8 px corners (`proposed`, decisions 1 and 2). Today it is 36 px with 15 px text, so it sticks out next to a 32 px button (`apps/desktop/src/renderer/src/styles/app.css:5861`, `apps/desktop/src/renderer/src/components/KeyRow.tsx:105`).
+- The control is as tall as a medium button, 32 px, with 14 px text, 10 px of side padding and 8 px corners (`proposed`, decisions 1A and 2A). Today it is 36 px with 15 px text, so it sticks out next to a 32 px button (`apps/desktop/src/renderer/src/styles/app.css:5861`, `apps/desktop/src/renderer/src/components/KeyRow.tsx:105`).
 - The label is 13 px at 500 in `--t2`, and the hint is 13 px in `--t3` (`proposed`, today the label is `--t3`, `apps/desktop/src/renderer/src/styles/app.css:5836`).
 - At rest the edge is `--field-line`, and on hover `--t2` (`proposed`, today `--line` in light and no hover).
 - Focus is a 2 px ink ring on the edge, after a click too (`proposed`, today 1 px, `apps/desktop/src/renderer/src/styles/app.css:5877`).
@@ -119,7 +119,7 @@ The state of a task, in one or two words. **Consumer provides** the word in lowe
 
 Small marks for what waits for the user. **Consumer provides** the accessible name, and the number for a count.
 
-- A filled 8 px amber dot means "needs you" and an amber ring means "to check" (`proposed`, decision 3, options A and B). Today, and with option C, a hand means the first and a dot the second (`apps/desktop/src/renderer/src/components/TaskTag.tsx:71`, `apps/desktop/src/renderer/src/components/TaskTag.tsx:86`).
+- A filled 8 px amber dot means "needs you" and an amber ring means "to check" (`proposed`, decision 3A, 2 January 2027). Today a hand means the first and a dot the second (`apps/desktop/src/renderer/src/components/TaskTag.tsx:71`, `apps/desktop/src/renderer/src/components/TaskTag.tsx:86`).
 - A count is 18 px tall, `--paper` on `--need`, in mono 11 px (`proposed`, today 12 px at 600 in the interface font, `apps/desktop/src/renderer/src/styles/app.css:6830`).
 
 ## Chip
@@ -140,7 +140,7 @@ A key of the keyboard in the Guide and in the list of shortcuts. **Consumer prov
 
 A list of actions or choices opened by a button, by ⋯, by a picker or by a right-click. **Consumer provides** the items, their icons and shortcuts, separators, and the current choice for a picker.
 
-- Decision 4 is open. With option A the app draws every menu on every system (`proposed`), and with option B macOS keeps its own right-click menu. Today every right-click opens a system menu (`apps/desktop/src/main/ipc.ts:489`, `apps/desktop/src/main/index.ts:233`), and the buttons open the app's.
+- The app draws every menu on every system, macOS included (decision 4A, 2 January 2027, `proposed`). Today every right-click opens a system menu (`apps/desktop/src/main/ipc.ts:489`, `apps/desktop/src/main/index.ts:233`), and the buttons open the app's.
 - The menu is paper with 12 px corners, 4 px of padding and `--shadow-menu` (`as today` except the padding, which is 5 px today, `apps/desktop/src/renderer/src/styles/app.css:5358`).
 - An item is 32 px tall with 8 px corners, a `--t2` icon, and the shortcut on the right in mono `--t2` (`as today` for the height, `apps/desktop/src/renderer/src/styles/app.css:5368`, `proposed` for the shortcut). With `--t3`, the shortcut on dark paper drops to 4.38 on hover and 3.92 on focus.
 - Hover takes `--hover` (`as today`, `apps/desktop/src/renderer/src/styles/app.css:5379`). Pressed takes `--sel`, and the item reached with the keyboard takes `--sel` and a ring inside (`proposed`, today it looks like hover).
@@ -198,8 +198,7 @@ A box for one thing that can be opened, such as a card on the board. **Consumer 
 
 A task that needs the user, on Home, on the board and in the tray panel. **Consumer provides** the tag, the project, the title, the question, and the buttons if it can be answered there.
 
-- Decision 3 is open. With option A it lies on paper with a `--line` border, `--shadow-paper`, 12 × 16 px of padding and an ink tag (`proposed`).
-- With option B it takes the amber tint `--need-tint` and has no border. With option C it stays as it is today, a `--panel` box (`apps/desktop/src/renderer/src/styles/app.css:1428`, `apps/desktop/src/renderer/src/screens/Home.tsx:101`).
+- It lies on paper with a `--line` border, `--shadow-paper`, 12 × 16 px of padding and an ink tag (decision 3A, 2 January 2027, `proposed`). Today it is a `--panel` box (`apps/desktop/src/renderer/src/styles/app.css:1428`, `apps/desktop/src/renderer/src/screens/Home.tsx:101`).
 - On hover its border turns `--t3` (`proposed`). The title is 15 px at 600 and the question 14 px in `--t2`.
 
 ## Rows
@@ -212,7 +211,7 @@ A line in a list. **Consumer provides** the text, an optional icon, and one elem
 | List `.lrow` | at least 48 px, 15 px title, 13 px note, hairline between rows | `--sel` | several heights and paddings (`apps/desktop/src/renderer/src/styles/app.css:1532`, `apps/desktop/src/renderer/src/styles/app.css:2410`, `apps/desktop/src/renderer/src/styles/app.css:4465`) |
 | Setting `.srow` | 12 px above and below, 14 px label at 500, 13 px note, hairline under it | none | 13 px and a 15 px label (`apps/desktop/src/renderer/src/styles/app.css:4865`, `apps/desktop/src/renderer/src/styles/app.css:4878`) |
 
-- The sizes are `proposed`, and the row height depends on decision 1 (36 px with B).
+- The sizes are `proposed`, and the row height is the one of decision 1A.
 - Hover takes `--hover` and turns the text ink, and in a list the hairlines next to the row disappear (`proposed`, today some rows have no hover, `apps/desktop/src/renderer/src/styles/app.css:318`, `apps/desktop/src/renderer/src/styles/app.css:2799`, and one underlines its title, `apps/desktop/src/renderer/src/styles/app.css:1541`).
 - Pressed takes `--sel`, and the focus ring sits inside the row (`proposed` for pressed, `as today` for the ring in the sidebar, `apps/desktop/src/renderer/src/styles/app.css:5288`).
 - A navigation row that is off is `--t3` and has no hover (`as today`, `apps/desktop/src/renderer/src/styles/app.css:4965`).
@@ -243,7 +242,7 @@ The mark of Tost Work. **Consumer provides** the size: 20, 24, 28 or 44 px.
 A small page that shows a file's kind. **Consumer provides** the kind (document, spreadsheet, presentation or PDF) and the size.
 
 - It is 32 × 40 px in lists and 48 × 60 px where there is room, as a paper page with a 1 px ring (`proposed`, #230). Today it is 30 × 38, and 34 × 42 on the board (`apps/desktop/src/renderer/src/styles/app.css:2107`, `apps/desktop/src/renderer/src/styles/app.css:2425`).
-- Decision 5 is open. With option A the kind shows only in the drawing, in `--t3` (`proposed`, today a spreadsheet has a grid and every other file has lines). Option B adds a 4 px band and a colour: slate, olive, clay and brick (`#4d5f7a`, `#55692f`, `#a0522d`, `#9b2c1f` in light, `#9fb1cc`, `#a9be7e`, `#e0a07c`, `#f0998d` in dark).
+- The kind shows in the drawing and in a colour, on a 4 px band and on the drawing itself (decision 5B, 2 January 2027, `proposed`). Documents are slate, spreadsheets olive, presentations clay and PDFs brick, with the light and dark values of the [`--fk-*` tokens](foundations.md#colour). Today every mark has one colour, a spreadsheet has a grid and every other file has lines.
 - The file's name always stands next to it (`as today`).
 
 ## Sheet
@@ -257,8 +256,7 @@ The document the user is working on. **Consumer provides** the page or the table
 
 What belongs to the thing in the middle: a task's files and settings, a preview, a detail on the board. **Consumer provides** groups with a label and their rows.
 
-- Decision 8 is open. With option A it is a flat column 320 px wide, as tall as the window, with a `--line-2` hairline on its left and 20 px of padding (`proposed`).
-- With option B it stays a paper card with 16 px corners and a margin, as today (`apps/desktop/src/renderer/src/styles/app.css:1991`). Today its width is 30% of the task, between 200 and 292 px (`apps/desktop/src/renderer/src/styles/app.css:1621`), while the board's panel is already a flat column (`apps/desktop/src/renderer/src/styles/app.css:2768`).
+- It is a flat column 320 px wide, as tall as the window, with a `--line-2` hairline on its left and 20 px of padding (decision 8A, 2 January 2027, `proposed`). Today it is a paper card with a margin (`apps/desktop/src/renderer/src/styles/app.css:1991`) that takes 30% of the task, between 200 and 292 px (`apps/desktop/src/renderer/src/styles/app.css:1621`), while the board's panel is already a flat column (`apps/desktop/src/renderer/src/styles/app.css:2768`).
 - Its rows are at least 44 px tall, and their actions are small bordered buttons (`proposed`, today plain text that looks like a note, `apps/desktop/src/renderer/src/styles/app.css:2198`).
 
 ## Sidebar
@@ -267,13 +265,13 @@ The app's navigation. **Consumer provides** the sections, the recent tasks, and 
 
 - It is 248 px wide on `--side` with a `--line-2` hairline on the right (`as today`, `apps/desktop/src/renderer/src/styles/app.css:194`). It holds the logo and name, the search, the sections, the recent tasks and the user.
 - Every row is a navigation row, so recent tasks are 32 px like the sections (`proposed`, today 30 px, `apps/desktop/src/renderer/src/styles/app.css:372`). The user's row is 40 px (`proposed`, today 38 px).
-- A recent task shows its state as a mark on the right (`as today`), and the mark itself is decision 3.
+- A recent task shows its state as a mark on the right (`as today`), and the mark is the dot or ring of [Dot and count](#dot-and-count) (decision 3A).
 
 ## Top bar and breadcrumb
 
 Where you are, and the actions of the whole screen. **Consumer provides** the path, the state tag and the actions.
 
-- It is 44 px tall (`as today`, `apps/desktop/src/renderer/src/styles/app.css:716`, and 48 px with 1B).
+- It is 44 px tall (`as today`, `apps/desktop/src/renderer/src/styles/app.css:716`).
 - The path is 14 px: parents are quiet links, and the current page is ink at 500 and is cut when it doesn't fit (`as today`, `apps/desktop/src/renderer/src/styles/app.css:724`).
 - On the task screen the state tag and ⋯ sit on the right of this bar (`proposed`).
 
@@ -296,7 +294,7 @@ The small window of the menu bar or tray icon. **Consumer provides** the tasks t
 
 What a list shows before it has anything. **Consumer provides** a title, one line, and the button that creates the first item.
 
-- On an empty screen it is a 15 px title at 600, a line in `--t2` and a button, aligned left and at most 46 characters wide (`proposed`). Decision 7 says whether a sprig stands next to it.
+- On an empty screen it is a 15 px title at 600, a line in `--t2` and a button, aligned left and at most 46 characters wide (`proposed`). A sprig stands next to it (decision 7A).
 - Inside a screen that has other content it is one 13 px line in `--t3`, without a box (`proposed`).
 - Today there are six looks, two of them with a dashed box (`apps/desktop/src/renderer/src/styles/app.css:2079`, `apps/desktop/src/renderer/src/styles/app.css:4587`, `apps/desktop/src/renderer/src/styles/app.css:2491`, `apps/desktop/src/renderer/src/styles/app.css:2673`, `apps/desktop/src/renderer/src/styles/app.css:334`, `apps/desktop/src/renderer/src/styles/app.css:8177`).
 
@@ -307,7 +305,7 @@ Four ways to show that something is going on. **Consumer provides** the words ne
 | Part | Use | Look | Today |
 | --- | --- | --- | --- |
 | Spinner | a short wait inside a control | 16 px, one turn in 1.2 s | 14 px, 1.6 s (`apps/desktop/src/renderer/src/styles/app.css:541`) |
-| Working mark | the AI is working | 22 px, next to 14 px text and a 13 px step in `--t3`, decision 6 | three dots (`apps/desktop/src/renderer/src/styles/app.css:1474`, `apps/desktop/src/renderer/src/styles/app.css:1512`) |
+| Working mark | the AI is working | 22 px, next to 14 px text and a 13 px step in `--t3`, a growing sprig (decision 6A) | three dots (`apps/desktop/src/renderer/src/styles/app.css:1474`, `apps/desktop/src/renderer/src/styles/app.css:1512`) |
 | Skeleton | content that is coming | 10 px bars in `--sel` in the shape of the content | 11 px bars (`apps/desktop/src/renderer/src/styles/app.css:4217`) |
 | Meter | a part of a whole | 4 px, ink on `--line` | 4, 6 and 8 px (`apps/desktop/src/renderer/src/styles/app.css:7221`, `apps/desktop/src/renderer/src/styles/app.css:7199`, `apps/desktop/src/renderer/src/styles/research.css:165`) |
 

@@ -2,8 +2,7 @@
   Tost Work design system, round 1 (issue #303). This file is the proposal: the tokens and the components as they
   should be. Nothing in the app reads it yet. docs/design-system says which values are as today and which are proposed.
   Forced states for the reference page use .is-hover, .is-active and .is-focus next to the real pseudo-classes.
-  The [data-d1] … [data-d8] blocks hold the options of the eight open decisions; the values on :root are the
-  recommended ones (option A each time).
+  The values on :root include Tost's eight decisions of 2 January 2027 (docs/design-system/README.md#decisions).
 */
 @font-face {
   font-family: "Schibsted Grotesk";
@@ -45,7 +44,6 @@
   --text-sel: rgba(156, 139, 115, 0.32);
   --need: #9a5b0b;
   --need-soft: #f2ebe1;
-  --need-tint: #f5e8d0; /* only option 3B uses it */
   --done: #456c32; /* proposed: 5.1:1 on panel. Today #4f7a3a, 4.2:1 */
   --danger: #b23a2b;
   --danger-hover: #9c3225;
@@ -84,7 +82,7 @@
   --s-48: 48px;
   --s-64: 64px;
 
-  /* decision 1, option A: control heights */
+  /* decision 1A: compact control heights */
   --h-sm: 28px;
   --h-md: 32px;
   --h-lg: 40px;
@@ -92,45 +90,28 @@
   --bar: 44px;
   --ctl-text: 14px;
 
-  /* decision 2, option A: corners */
+  /* decision 2A: soft corners */
   --r-xs: 4px;
   --r-sm: 6px;
   --r-md: 8px;
   --r-lg: 12px;
   --r-xl: 16px;
 
-  /* decision 3, option A: a task that needs you lies on paper */
+  /* decision 3A: a task that needs you lies on paper */
   --need-card-bg: var(--paper);
   --need-card-line: var(--line);
   --need-card-shadow: var(--shadow-paper);
-  --need-mark: block; /* the amber dot in lists */
-  --need-hand: none; /* today's hand icon */
-  --need-tag-bg: var(--ink);
-  --need-tag-ink: var(--canvas);
-  --need-tag-pad: 0 6px;
 
-  /* decision 5, option A: file marks in the palette only */
-  --fk-docx: var(--t3);
-  --fk-xlsx: var(--t3);
-  --fk-pptx: var(--t3);
-  --fk-pdf: var(--t3);
-  --fk-band: 0px;
+  /* decision 5B: file marks have the drawing and a colour for each kind */
+  --fk-docx: #4d5f7a;
+  --fk-xlsx: #55692f;
+  --fk-pptx: #a0522d;
+  --fk-pdf: #9b2c1f;
 
-  /* decision 6, option A: the working mark is a sprig that grows */
+  /* decision 6A: the working mark is a sprig that grows. 6C, the line, is the fallback if the sprig
+     can't be read at 22px: swap these two to inline-block and none. */
   --wk-sprig: inline-block;
-  --wk-dots: none;
   --wk-line: none;
-
-  /* decision 7, option A: decoration only where there is nothing to work on */
-  --deco-home: none;
-
-  /* decision 8, option A: side panels are flat columns */
-  --sp-bg: transparent;
-  --sp-line: var(--line-2);
-  --sp-border: 0 solid transparent;
-  --sp-radius: 0px;
-  --sp-margin: 0px;
-  --sp-pad: 4px 20px 20px;
 
   /* motion */
   --dur-1: 120ms;
@@ -166,7 +147,6 @@
   --text-sel: rgba(185, 168, 143, 0.34);
   --need: #e3a452;
   --need-soft: #3d3224;
-  --need-tint: #3d3224;
   --done: #9cbf7f;
   --danger: #ec8a7a;
   --danger-hover: #f2a092;
@@ -178,32 +158,16 @@
   --ins-bg: rgba(157, 187, 124, 0.22);
   --sprig-1: #8c7d68;
   --sprig-2: #665a48;
+  --fk-docx: #9fb1cc;
+  --fk-xlsx: #a9be7e;
+  --fk-pptx: #e0a07c;
+  --fk-pdf: #f0998d;
   --shadow-raised: 0 0 0 1px rgba(255, 250, 240, 0.06), 0 1px 3px rgba(0, 0, 0, 0.45);
   /* In dark a shadow hardly shows, so the paper level carries a 1px edge as well. */
   --shadow-paper: 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 22px rgba(0, 0, 0, 0.35);
   --shadow-menu: 0 0 0 1px var(--line), 0 12px 32px rgba(0, 0, 0, 0.5);
   --shadow-dialog: 0 0 0 1px var(--line), 0 24px 70px rgba(0, 0, 0, 0.55);
 }
-
-/* The options. Each block sets variables only, so the nearest wrapper wins and two options can sit side by side. */
-[data-d1="a"] { --h-sm: 28px; --h-md: 32px; --h-lg: 40px; --row: 32px; --bar: 44px; --ctl-text: 14px; }
-[data-d1="b"] { --h-sm: 28px; --h-md: 36px; --h-lg: 44px; --row: 36px; --bar: 48px; --ctl-text: 15px; }
-[data-d2="a"] { --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px; }
-[data-d2="b"] { --r-xs: 3px; --r-sm: 4px; --r-md: 6px; --r-lg: 10px; --r-xl: 10px; }
-[data-d3="a"] { --need-card-bg: var(--paper); --need-card-line: var(--line); --need-card-shadow: var(--shadow-paper); --need-mark: block; --need-hand: none; --need-tag-bg: var(--ink); --need-tag-ink: var(--canvas); --need-tag-pad: 0 6px; }
-[data-d3="b"] { --need-card-bg: var(--need-tint); --need-card-line: transparent; --need-card-shadow: none; --need-mark: block; --need-hand: none; --need-tag-bg: var(--ink); --need-tag-ink: var(--canvas); --need-tag-pad: 0 6px; }
-[data-d3="c"] { --need-card-bg: var(--panel); --need-card-line: transparent; --need-card-shadow: none; --need-mark: none; --need-hand: block; --need-tag-bg: transparent; --need-tag-ink: var(--need); --need-tag-pad: 0; }
-[data-d5="a"] { --fk-docx: var(--t3); --fk-xlsx: var(--t3); --fk-pptx: var(--t3); --fk-pdf: var(--t3); --fk-band: 0px; }
-[data-d5="b"] { --fk-docx: #4d5f7a; --fk-xlsx: #55692f; --fk-pptx: #a0522d; --fk-pdf: #9b2c1f; --fk-band: 4px; }
-:root[data-theme="dark"] [data-d5="b"],
-:root[data-theme="dark"][data-d5="b"] { --fk-docx: #9fb1cc; --fk-xlsx: #a9be7e; --fk-pptx: #e0a07c; --fk-pdf: #f0998d; }
-[data-d6="a"] { --wk-sprig: inline-block; --wk-dots: none; --wk-line: none; }
-[data-d6="b"] { --wk-sprig: none; --wk-dots: inline-flex; --wk-line: none; }
-[data-d6="c"] { --wk-sprig: none; --wk-dots: none; --wk-line: inline-block; }
-[data-d7="a"], [data-d7="c"] { --deco-home: none; }
-[data-d7="b"] { --deco-home: block; }
-[data-d8="a"] { --sp-bg: transparent; --sp-line: var(--line-2); --sp-border: 0 solid transparent; --sp-radius: 0px; --sp-margin: 0px; --sp-pad: 4px 20px 20px; }
-[data-d8="b"] { --sp-bg: var(--paper); --sp-line: transparent; --sp-border: 1px solid var(--line); --sp-radius: var(--r-xl); --sp-margin: 0 16px 16px 0; --sp-pad: 4px 16px 16px; }
 
 /* ===== 2. Base ===== */
 .ds,
@@ -917,11 +881,6 @@
   background: var(--ink);
   color: var(--canvas);
 }
-.ds .needcard .tag.act {
-  padding: var(--need-tag-pad);
-  background: var(--need-tag-bg);
-  color: var(--need-tag-ink);
-}
 .ds .tag.err {
   color: var(--danger);
 }
@@ -1192,7 +1151,7 @@ dialog.dialog:modal {
   background: var(--paper);
   text-align: left;
 }
-/* A task that needs you. Its look is decision 3. */
+/* A task that needs you lies on paper. */
 .ds .needcard {
   display: grid;
   gap: 6px;
@@ -1230,14 +1189,6 @@ dialog.dialog:modal {
   gap: 8px;
   margin-top: 6px;
 }
-.ds .hand {
-  display: var(--need-hand);
-  color: var(--need);
-}
-.ds .needmark {
-  display: var(--need-mark);
-}
-
 /* ===== 15. Rows ===== */
 .ds .row {
   display: flex;
@@ -1440,7 +1391,7 @@ dialog.dialog:modal {
   content: "";
   position: absolute;
   inset: 0 0 auto 0;
-  height: var(--fk-band);
+  height: 4px;
   background: currentColor;
 }
 .ds .fmark svg {
@@ -1493,36 +1444,7 @@ dialog.dialog:modal {
   height: 22px;
   flex: none;
 }
-.ds .wk-dots {
-  display: var(--wk-dots);
-  gap: 3px;
-  align-items: center;
-  width: 22px;
-  justify-content: center;
-}
-.ds .wk-dots i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--ink);
-  animation: ds-pulse 1.2s ease-in-out infinite;
-}
-.ds .wk-dots i:nth-child(2) {
-  animation-delay: 0.2s;
-}
-.ds .wk-dots i:nth-child(3) {
-  animation-delay: 0.4s;
-}
-@keyframes ds-pulse {
-  0%,
-  80%,
-  100% {
-    opacity: 0.25;
-  }
-  40% {
-    opacity: 1;
-  }
-}
+/* The fallback for the working mark (6C), hidden while --wk-line is none. */
 .ds .wk-line {
   display: var(--wk-line);
   position: relative;
@@ -1770,16 +1692,9 @@ dialog.dialog:modal {
 .ds .sidepanel {
   flex: none;
   width: var(--panel-w);
-  margin: var(--sp-margin);
-  padding: var(--sp-pad);
-  border: var(--sp-border);
-  border-left: 1px solid var(--sp-line);
-  border-radius: var(--sp-radius);
-  background: var(--sp-bg);
+  padding: 4px 20px 20px;
+  border-left: 1px solid var(--line-2);
   overflow: hidden;
-}
-[data-d8="b"] .sidepanel {
-  border-left: var(--sp-border);
 }
 .ds .sidepanel h4 {
   margin: 16px 0 4px;
@@ -1795,10 +1710,6 @@ dialog.dialog:modal {
 }
 .ds .sidepanel .prow + .prow {
   border-top: 1px solid var(--line-2);
-}
-:root[data-theme="dark"] [data-d8="b"] .sidepanel .prow + .prow,
-:root[data-theme="dark"][data-d8="b"] .sidepanel .prow + .prow {
-  border-top-color: var(--line);
 }
 .ds .sidepanel .prow > .ic {
   color: var(--t2);
@@ -1908,9 +1819,6 @@ dialog.dialog:modal {
   }
   .ds .grow-sprig .leaf {
     scale: 1;
-  }
-  .ds .wk-dots i {
-    opacity: 0.6;
   }
   .ds .wk-line::after {
     scale: 0.6 1;

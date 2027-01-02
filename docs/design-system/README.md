@@ -1,6 +1,6 @@
 # Tost Work design system
 
-This folder describes how Tost Work looks and behaves: the colours, the type, the sizes and every shared component. This first version is round 1 of issue [#303](https://github.com/SuperTost100/tost-work/issues/303). It records what the app uses today and what is proposed, it decides nothing, and no app code has changed.
+This folder describes how Tost Work looks and behaves: the colours, the type, the sizes and every shared component. This first version is round 1 of issue [#303](https://github.com/SuperTost100/tost-work/issues/303). It records what the app uses today, what is proposed and [Tost's eight decisions](#decisions) of 2 January 2027. No app code has changed.
 
 - [Foundations](foundations.md) covers principles, colour, type, spacing, sizes, states, motion, icons and the logo.
 - [Components](components.md) has one section per component, with its variants, sizes and states.
@@ -15,7 +15,7 @@ Every rule is written as it should be, followed by one of two marks.
 | `as today` | The app already does this, so a new screen can rely on it. |
 | `proposed` | The rule changes something. The text says what the app does today. |
 
-A rule that depends on an open decision describes option A, which is the recommendation, and names the other options and the decision number next to it. Until Tost answers, those rules are not settled. "Today" always means commit `c80e2526`.
+A `proposed` rule that comes from one of the [decisions](#decisions) is settled, and it stays `proposed` until the app does it. "Today" always means commit `c80e2526`.
 
 ## Where things live
 
@@ -24,26 +24,26 @@ A rule that depends on an open decision describes option A, which is the recomme
 | Today's tokens | `:root` in `apps/desktop/src/renderer/src/styles/app.css`, with the dark values in the two blocks below it |
 | Today's component styles | `apps/desktop/src/renderer/src/styles/app.css` and `apps/desktop/src/renderer/src/styles/research.css` |
 | Proposed tokens and components | [`mockups/v04-design-system/system.css`](../../mockups/v04-design-system/system.css), which the app doesn't read |
-| Clickable reference page | [`mockups/v04-design-system/index.html`](../../mockups/v04-design-system/index.html), in light and dark, Italian and English, with a switch for each decision |
+| Clickable reference page | [`mockups/v04-design-system/index.html`](../../mockups/v04-design-system/index.html), in light and dark, Italian and English, with each decision as it was taken |
 | Approved look | [`mockups/design-spec.md`](../../mockups/design-spec.md) |
 | Icons and fonts in the app | `apps/desktop/src/renderer/src/assets/icons/` and `apps/desktop/src/renderer/src/assets/fonts/` |
 
 If these documents and `system.css` disagree about a proposed value, `system.css` is right and the document needs a fix.
 
-## Open decisions
+## Decisions
 
-All eight are waiting for Tost, and the recommendation is option A each time.
+Tost answered all eight on 2 January 2027. Seven answers are the recommended option, and the file marks (5) are the exception.
 
-| No. | Question | Options | Why A is recommended | Issues it serves |
+| No. | Question | Answer (2 January 2027) | What it means | Issues |
 | --- | --- | --- | --- | --- |
-| 1 | How tall are the controls? | **A** compact: 28, 32 and 40 px<br>**B** roomy: 28, 36 and 44 px | 32 px is already the most used height, so fewer screens change. | #303 |
-| 2 | How round are the corners? | **A** soft: 4, 6, 8, 12 and 16 px<br>**B** squarer: 3, 4, 6 and 10 px, as on tost.one | 8 px is already the radius of most buttons, while B changes almost every control. | #303 |
-| 3 | How do you recognise a task that waits for you? | **A** it lies on paper, with an ink tag<br>**B** an amber tint<br>**C** as today | Paper is already how the app shows the things you work on, and amber stays a small mark. | #271, #293 |
-| 4 | Who draws the menus? | **A** the app, on every system<br>**B** the app on Windows and Linux, the system on macOS | There is one menu to build and test. The cost is a menu that isn't native on macOS. | #293, #294 |
-| 5 | Do file marks get a colour per kind? | **A** the drawing only<br>**B** drawing and colour | The app stays nearly monochrome and the file name already carries the extension. | #230 |
-| 6 | Which mark shows that the AI is working? | **A** a sprig that grows<br>**B** three dots, as today<br>**C** a line that draws | It takes up the brand's sprig. It has to be tried at 22 px, its real size, on a real screen first, and C is the fallback. | #46, #302 |
-| 7 | Where do the sprigs appear? | **A** only where there is nothing to work on<br>**B** on list screens too<br>**C** installers and About only | A drawing next to a full list distracts, and an empty screen with nothing on it looks like an error. | #169, #223, #279 |
-| 8 | How are side panels built? | **A** a flat column<br>**B** a card, as today | It takes one box off the screen and leaves paper to the document. | #229, #271 |
+| 1 | How tall are the controls? | **1A**, compact: 28, 32 and 40 px | 32 px is already the most used height, so fewer screens change. | #303 |
+| 2 | How round are the corners? | **2A**, soft: 4, 6, 8, 12 and 16 px | 8 px is already the radius of most buttons. | #303 |
+| 3 | How do you recognise a task that waits for you? | **3A**, it lies on paper with an ink tag, and lists use an amber dot | Paper is already how the app shows the things you work on, and amber stays a small mark. | #271, #293 |
+| 4 | Who draws the menus? | **4A**, the app, on every system | There is one menu to build and test. The cost is a menu that isn't native on macOS. | #293, #294 |
+| 5 | Do file marks get a colour per kind? | **5B**, the drawing and a colour for each kind | A kind is quicker to spot in a long list. It adds four colours that have no other use. | #230 |
+| 6 | Which mark shows that the AI is working? | **6A**, a sprig that grows | It takes up the brand's sprig. If it can't be read at 22 px on a real screen, the fallback is the line that draws (6C). | #46, #302 |
+| 7 | Where do the sprigs appear? | **7A**, only where there is nothing to work on | A drawing next to a full list distracts, and an empty screen with nothing on it looks like an error. | #169, #223, #279 |
+| 8 | How are side panels built? | **8A**, a flat column | It takes one box off the screen and leaves paper to the document. | #229, #271 |
 
 ## Proposals that reverse an earlier choice
 

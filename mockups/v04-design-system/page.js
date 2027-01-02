@@ -1,4 +1,4 @@
-// This page's behaviour only: the switches, the eight decisions, the drawings and the demos that can be tried.
+// This page's behaviour only: the switches, the drawings and the demos that can be tried.
 // None of it is part of the proposal. The proposal is system.css.
 (() => {
   const root = document.documentElement;
@@ -30,7 +30,7 @@
     `<button type="button" class="row" data-k="${k}"><i data-i="${icon}"></i><span class="truncate" data-t="${key}"></span></button>`;
   const recent = (key, mark, k = "") =>
     `<button type="button" class="row dim" data-k="${k}"><span class="truncate" data-t="${key}"></span><span class="end">${mark}</span></button>`;
-  const NEEDS = `<span class="dot needmark"></span><i data-i="hand" class="hand"></i>`;
+  const NEEDS = `<span class="dot"></span>`;
   const CHECK = `<span class="dot ring"></span>`;
 
   const TPL = {
@@ -141,7 +141,7 @@
       `<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`,
     );
 
-  // The working mark, in the three forms of decision 6. CSS shows one of them.
+  // The working mark: the sprig of decision 6A, and the line that is its fallback. CSS shows one of them.
   const working = () =>
     svg(
       "wk-sprig grow-sprig",
@@ -150,7 +150,7 @@
        <path class="leaf l1" d="M11.8 16C8 16 5.5 13.5 5 10C9 10 11.5 12 11.8 16Z" fill="var(--taupe)"/>
        <path class="leaf l2" d="M12 12C15.5 12 18.5 9.5 19 6C15 6 12.3 8 12 12Z" fill="var(--sprig-1)"/>
        <path class="leaf l3" d="M12.2 8C9.5 8 7.5 6 7.2 3C10.2 3 12 5 12.2 8Z" fill="var(--taupe)"/>`,
-    ) + `<span class="wk-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="wk-line" aria-hidden="true"></span>`;
+    ) + `<span class="wk-line" aria-hidden="true"></span>`;
 
   // A leaf is two curves from its base to its tip, with a midrib. deg: -90 points up.
   const f1 = (n) => Math.round(n * 10) / 10;
@@ -270,46 +270,16 @@
         else el.setAttribute(attr, text);
       }
     }
-    recap();
+    // The corner samples say the radius they are drawn with.
+    for (const el of $$("[data-rv]")) {
+      const px = getComputedStyle(el).getPropertyValue(el.dataset.rv).trim();
+      el.textContent = `${el.dataset.rv.slice(4)} ${px.replace("px", "")}`;
+    }
   };
 
   const press = (group, value) => {
     for (const b of $$("button", group)) b.setAttribute("aria-pressed", String(b.dataset.v === value));
   };
-
-  // ---------------------------------------------------------------- the eight decisions
-  const N = [1, 2, 3, 4, 5, 6, 7, 8];
-  const chosen = (n) => root.dataset[`d${n}`] || "a";
-  function recap() {
-    const dict = window.STR[root.lang] || window.STR.it;
-    $("#recap").innerHTML = N.map((n) => {
-      const v = chosen(n);
-      return `<div><span class="n">${n}</span><span class="q">${dict[`d${n}.q`]}<small>${dict[`d${n}.${v}`]}</small></span><span class="tag ${v === "a" ? "act" : ""}">${n}${v.toUpperCase()}</span></div>`;
-    }).join("");
-    $("#answer").textContent = N.map((n) => `${n}${chosen(n).toUpperCase()}`).join(" ");
-    for (const n of N) {
-      const r = $(`input[name="d${n}"][value="${chosen(n)}"]`);
-      if (r) r.checked = true;
-    }
-    for (const el of $$("[data-rv]")) {
-      const px = getComputedStyle(el).getPropertyValue(el.dataset.rv).trim();
-      el.textContent = `${el.dataset.rv.slice(4)} ${px.replace("px", "")}`;
-    }
-  }
-  document.addEventListener("change", (e) => {
-    const m = /^d([1-8])$/.exec(e.target.name || "");
-    if (!m) return;
-    root.dataset[`d${m[1]}`] = e.target.value;
-    store.set(`ds-d${m[1]}`, e.target.value);
-    recap();
-  });
-  $("#reset").addEventListener("click", () => {
-    for (const n of N) {
-      root.dataset[`d${n}`] = "a";
-      store.set(`ds-d${n}`, "a");
-    }
-    recap();
-  });
 
   // ---------------------------------------------------------------- theme and language switches
   $("#sw-theme").addEventListener("click", (e) => {

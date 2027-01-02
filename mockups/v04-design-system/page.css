@@ -181,8 +181,8 @@ main {
   color: var(--ink);
 }
 .st.dec {
-  background: var(--need);
-  color: var(--paper);
+  background: var(--ink);
+  color: var(--canvas);
 }
 .pg-demo {
   margin-top: 14px;
@@ -263,11 +263,10 @@ main {
   margin-top: 14px;
   align-items: stretch;
 }
-/* Each option shares its two rows with its neighbours, so a longer heading doesn't push one demo below the others. */
+/* A decision taken: what was chosen, then how it looks. */
 .pg-opt {
-  display: grid;
-  grid-row: span 2;
-  grid-template-rows: subgrid;
+  display: flex;
+  flex-direction: column;
   margin-bottom: 12px;
   min-width: 0;
   border: 1px solid var(--line);
@@ -275,20 +274,13 @@ main {
   background: var(--canvas);
   overflow: hidden;
 }
-.pg-opt:has(input:checked) {
-  border-color: var(--ink);
-  box-shadow: 0 0 0 1px var(--ink);
-}
-.pg-opt > label {
+.pg-opt-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 10px;
   padding: 12px 14px;
-  cursor: pointer;
   border-bottom: 1px solid var(--line-2);
-}
-.pg-opt > label:hover {
-  background: var(--hover);
 }
 .pg-opt .letter {
   display: grid;
@@ -297,27 +289,27 @@ main {
   width: 24px;
   height: 24px;
   border-radius: var(--r-sm);
-  background: var(--panel);
-  font: 500 13px / 1 var(--mono);
-}
-.pg-opt:has(input:checked) .letter {
   background: var(--ink);
   color: var(--canvas);
+  font: 500 13px / 1 var(--mono);
 }
-.pg-opt label b {
+.pg-opt-head > .txt {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.pg-opt-head b {
   display: block;
   font-size: 14px;
   font-weight: 600;
   line-height: 24px;
 }
-.pg-opt label small {
+.pg-opt-head small {
   display: block;
   font-size: 13px;
   line-height: 1.45;
   color: var(--t2);
 }
-.pg-opt label .rec {
-  margin-left: auto;
+.pg-opt-head > .tag {
   margin-top: 2px;
 }
 .pg-opt .demo {
@@ -564,13 +556,6 @@ main {
   display: grid;
   gap: 12px;
 }
-.hero-deco {
-  display: var(--deco-home);
-  position: absolute;
-  right: 40px;
-  bottom: 0;
-  width: 120px;
-}
 .hero-task {
   flex: 1;
   min-height: 0;
@@ -710,46 +695,6 @@ main {
 .pg-empty-demo .empty p {
   max-width: 32ch;
 }
-.pg-recap {
-  display: grid;
-  gap: 0;
-}
-.pg-recap > div {
-  display: grid;
-  grid-template-columns: 28px 1fr auto;
-  gap: 12px;
-  align-items: baseline;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line-2);
-}
-.pg-recap .n {
-  font: 500 13px / 1 var(--mono);
-  color: var(--t3);
-}
-.pg-recap .q {
-  font-size: 15px;
-  font-weight: 600;
-}
-.pg-recap .q small {
-  display: block;
-  margin-top: 2px;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--t2);
-}
-.pg-answer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-top: 16px;
-}
-.pg-answer output {
-  font: 500 15px / 1 var(--mono);
-  padding: 8px 12px;
-  border-radius: var(--r-md);
-  background: var(--panel);
-}
 .pg-foot {
   margin-top: 64px;
   padding-top: 16px;
@@ -784,13 +729,6 @@ main {
   }
   .pg-brand span {
     display: none;
-  }
-  .pg-recap > div {
-    grid-template-columns: 24px 1fr;
-  }
-  .pg-recap > div > .tag {
-    grid-column: 2;
-    justify-self: start;
   }
 }
 
@@ -866,10 +804,6 @@ main {
 }
 .pg-grid > .pg-demo {
   margin-top: 0;
-}
-/* The boxed panel of option 8B keeps its margin at the top too, where the real screen has the top bar. */
-.pg-panel-demo .sidepanel {
-  margin-block: calc(var(--sp-radius) * 0.875);
 }
 /* The window in a panel demo fills its option, so the flat column's line reaches the bottom edge. */
 .pg-opt .demo:has(> .pg-panel-demo) {
