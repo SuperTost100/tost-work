@@ -1,0 +1,1962 @@
+/*
+  Tost Work design system, round 1 (issue #303). This file is the proposal: the tokens and the components as they
+  should be. Nothing in the app reads it yet. docs/design-system says which values are as today and which are proposed.
+  Forced states for the reference page use .is-hover, .is-active and .is-focus next to the real pseudo-classes.
+  The [data-d1] … [data-d8] blocks hold the options of the eight open decisions; the values on :root are the
+  recommended ones (option A each time).
+*/
+@font-face {
+  font-family: "Schibsted Grotesk";
+  src: url("assets/fonts/schibsted-grotesk.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("assets/fonts/ibm-plex-mono-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+
+/* ===== 1. Tokens ===== */
+:root {
+  color-scheme: light;
+  /* surfaces */
+  --canvas: #faf8f4;
+  --side: #f3f0ea;
+  --panel: #efebe3;
+  --paper: #ffffff;
+  /* lines */
+  --line: #e6e1d8;
+  --line-2: #eeeae3;
+  --field-line: #958c7e; /* proposed: 3.3:1 on paper. Today it is --line, 1.3:1 */
+  /* text */
+  --ink: #1b1712;
+  --t2: #57504a;
+  --t3: #6b6255;
+  --taupe: #9c8b73;
+  /* actions and states */
+  --btn: #1b1712;
+  --btn-hover: #38332d;
+  --btn-active: #4a443d;
+  --on-btn: #faf8f4;
+  --hover: rgba(27, 23, 18, 0.045);
+  --sel: rgba(27, 23, 18, 0.07);
+  --text-sel: rgba(156, 139, 115, 0.32);
+  --need: #9a5b0b;
+  --need-soft: #f2ebe1;
+  --need-tint: #f5e8d0; /* only option 3B uses it */
+  --done: #456c32; /* proposed: 5.1:1 on panel. Today #4f7a3a, 4.2:1 */
+  --danger: #b23a2b;
+  --danger-hover: #9c3225;
+  --danger-soft: #f4e9e4;
+  --on-taupe: #1b1712;
+  --bubble: #24211d;
+  --on-bubble: #f3efe8;
+  --scrim: rgba(250, 248, 244, 0.72);
+  --del: #9b2c1f;
+  --ins-bg: rgba(79, 114, 50, 0.14);
+  /* decoration */
+  --sprig-1: #b3a28b;
+  --sprig-2: #cfc3ad;
+  /* elevation: a flat level and four shadows, where the app has eighteen */
+  --shadow-raised: 0 0 0 1px rgba(27, 23, 18, 0.05), 0 1px 3px rgba(27, 23, 18, 0.12);
+  --shadow-paper: 0 1px 2px rgba(27, 23, 18, 0.06), 0 6px 18px rgba(27, 23, 18, 0.07);
+  --shadow-menu: 0 0 0 1px var(--line), 0 12px 32px rgba(27, 23, 18, 0.14);
+  --shadow-dialog: 0 0 0 1px var(--line), 0 24px 70px rgba(27, 23, 18, 0.18);
+
+  /* type */
+  --sans: "Schibsted Grotesk", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* spacing: 2 4 6 8 10 12 16 20 24 32 40 48 64 */
+  --s-2: 2px;
+  --s-4: 4px;
+  --s-6: 6px;
+  --s-8: 8px;
+  --s-10: 10px;
+  --s-12: 12px;
+  --s-16: 16px;
+  --s-20: 20px;
+  --s-24: 24px;
+  --s-32: 32px;
+  --s-40: 40px;
+  --s-48: 48px;
+  --s-64: 64px;
+
+  /* decision 1, option A: control heights */
+  --h-sm: 28px;
+  --h-md: 32px;
+  --h-lg: 40px;
+  --row: 32px;
+  --bar: 44px;
+  --ctl-text: 14px;
+
+  /* decision 2, option A: corners */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-xl: 16px;
+
+  /* decision 3, option A: a task that needs you lies on paper */
+  --need-card-bg: var(--paper);
+  --need-card-line: var(--line);
+  --need-card-shadow: var(--shadow-paper);
+  --need-mark: block; /* the amber dot in lists */
+  --need-hand: none; /* today's hand icon */
+  --need-tag-bg: var(--ink);
+  --need-tag-ink: var(--canvas);
+  --need-tag-pad: 0 6px;
+
+  /* decision 5, option A: file marks in the palette only */
+  --fk-docx: var(--t3);
+  --fk-xlsx: var(--t3);
+  --fk-pptx: var(--t3);
+  --fk-pdf: var(--t3);
+  --fk-band: 0px;
+
+  /* decision 6, option A: the working mark is a sprig that grows */
+  --wk-sprig: inline-block;
+  --wk-dots: none;
+  --wk-line: none;
+
+  /* decision 7, option A: decoration only where there is nothing to work on */
+  --deco-home: none;
+
+  /* decision 8, option A: side panels are flat columns */
+  --sp-bg: transparent;
+  --sp-line: var(--line-2);
+  --sp-border: 0 solid transparent;
+  --sp-radius: 0px;
+  --sp-margin: 0px;
+  --sp-pad: 4px 20px 20px;
+
+  /* motion */
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 260ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* sizes */
+  --side-w: 248px;
+  --rail-w: 56px;
+  --col-w: 720px;
+  --panel-w: 320px;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #22201d;
+  --side: #1b1917;
+  --panel: #2c2925;
+  --paper: #302d28; /* proposed: 1.19 against the canvas. Today #2a2723, 1.09, and 1.03 against the panel */
+  --line: #3f3a34; /* proposed, so a line still shows on the lighter paper. Today #36322d */
+  --line-2: #2f2b27;
+  --field-line: #807869;
+  --ink: #eeeae3;
+  --t2: #b7afa4;
+  --t3: #a39b90; /* proposed: 4.7:1 on a selected row. Today #9d958a, 4.4:1 */
+  --taupe: #b9a88f;
+  --btn: #eeeae3;
+  --btn-hover: #d9d4cb;
+  --btn-active: #c7c1b7;
+  --on-btn: #1b1712;
+  --hover: rgba(255, 250, 240, 0.045);
+  --sel: rgba(255, 250, 240, 0.08);
+  --text-sel: rgba(185, 168, 143, 0.34);
+  --need: #e3a452;
+  --need-soft: #3d3224;
+  --need-tint: #3d3224;
+  --done: #9cbf7f;
+  --danger: #ec8a7a;
+  --danger-hover: #f2a092;
+  --danger-soft: #3e2f2a;
+  --bubble: #3b3732;
+  --on-bubble: #f3efe8;
+  --scrim: rgba(20, 18, 16, 0.7);
+  --del: #f0998d;
+  --ins-bg: rgba(157, 187, 124, 0.22);
+  --sprig-1: #8c7d68;
+  --sprig-2: #665a48;
+  --shadow-raised: 0 0 0 1px rgba(255, 250, 240, 0.06), 0 1px 3px rgba(0, 0, 0, 0.45);
+  /* In dark a shadow hardly shows, so the paper level carries a 1px edge as well. */
+  --shadow-paper: 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 22px rgba(0, 0, 0, 0.35);
+  --shadow-menu: 0 0 0 1px var(--line), 0 12px 32px rgba(0, 0, 0, 0.5);
+  --shadow-dialog: 0 0 0 1px var(--line), 0 24px 70px rgba(0, 0, 0, 0.55);
+}
+
+/* The options. Each block sets variables only, so the nearest wrapper wins and two options can sit side by side. */
+[data-d1="a"] { --h-sm: 28px; --h-md: 32px; --h-lg: 40px; --row: 32px; --bar: 44px; --ctl-text: 14px; }
+[data-d1="b"] { --h-sm: 28px; --h-md: 36px; --h-lg: 44px; --row: 36px; --bar: 48px; --ctl-text: 15px; }
+[data-d2="a"] { --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px; }
+[data-d2="b"] { --r-xs: 3px; --r-sm: 4px; --r-md: 6px; --r-lg: 10px; --r-xl: 10px; }
+[data-d3="a"] { --need-card-bg: var(--paper); --need-card-line: var(--line); --need-card-shadow: var(--shadow-paper); --need-mark: block; --need-hand: none; --need-tag-bg: var(--ink); --need-tag-ink: var(--canvas); --need-tag-pad: 0 6px; }
+[data-d3="b"] { --need-card-bg: var(--need-tint); --need-card-line: transparent; --need-card-shadow: none; --need-mark: block; --need-hand: none; --need-tag-bg: var(--ink); --need-tag-ink: var(--canvas); --need-tag-pad: 0 6px; }
+[data-d3="c"] { --need-card-bg: var(--panel); --need-card-line: transparent; --need-card-shadow: none; --need-mark: none; --need-hand: block; --need-tag-bg: transparent; --need-tag-ink: var(--need); --need-tag-pad: 0; }
+[data-d5="a"] { --fk-docx: var(--t3); --fk-xlsx: var(--t3); --fk-pptx: var(--t3); --fk-pdf: var(--t3); --fk-band: 0px; }
+[data-d5="b"] { --fk-docx: #4d5f7a; --fk-xlsx: #55692f; --fk-pptx: #a0522d; --fk-pdf: #9b2c1f; --fk-band: 4px; }
+:root[data-theme="dark"] [data-d5="b"],
+:root[data-theme="dark"][data-d5="b"] { --fk-docx: #9fb1cc; --fk-xlsx: #a9be7e; --fk-pptx: #e0a07c; --fk-pdf: #f0998d; }
+[data-d6="a"] { --wk-sprig: inline-block; --wk-dots: none; --wk-line: none; }
+[data-d6="b"] { --wk-sprig: none; --wk-dots: inline-flex; --wk-line: none; }
+[data-d6="c"] { --wk-sprig: none; --wk-dots: none; --wk-line: inline-block; }
+[data-d7="a"], [data-d7="c"] { --deco-home: none; }
+[data-d7="b"] { --deco-home: block; }
+[data-d8="a"] { --sp-bg: transparent; --sp-line: var(--line-2); --sp-border: 0 solid transparent; --sp-radius: 0px; --sp-margin: 0px; --sp-pad: 4px 20px 20px; }
+[data-d8="b"] { --sp-bg: var(--paper); --sp-line: transparent; --sp-border: 1px solid var(--line); --sp-radius: var(--r-xl); --sp-margin: 0 16px 16px 0; --sp-pad: 4px 16px 16px; }
+
+/* ===== 2. Base ===== */
+.ds,
+.ds *,
+.ds *::before,
+.ds *::after {
+  box-sizing: border-box;
+}
+.ds {
+  font: 400 14px / 1.5 var(--sans);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+.ds button,
+.ds input,
+.ds textarea,
+.ds select {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
+.ds button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.ds a {
+  color: inherit;
+}
+/* :where keeps the reset at the weight of one class, so any component class can set its own margin. */
+.ds :where(p, h1, h2, h3, h4, ul, ol, dl, dd) {
+  margin: 0;
+  padding: 0;
+}
+.ds :where(ul, ol) {
+  list-style: none;
+}
+.ds ::selection {
+  background: var(--text-sel);
+}
+.ds ::placeholder {
+  color: var(--t3);
+  opacity: 1;
+}
+.ds .grow {
+  flex: 1;
+  min-width: 0;
+}
+.ds .truncate {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ds .truncate + br {
+  display: none;
+}
+.ds .num {
+  font-variant-numeric: tabular-nums;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* One focus ring: 2px ink, 2px away. Inside a row or a field it sits on the edge. */
+.ds :focus-visible,
+.ds .is-focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.ds :focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* ===== 3. Type roles ===== */
+.t-display {
+  font: 800 30px / 1.1 var(--sans);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.t-display .two {
+  color: var(--taupe);
+  display: block;
+}
+.t-title {
+  font: 800 26px / 1.15 var(--sans);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.t-heading {
+  font: 700 18px / 1.3 var(--sans);
+  letter-spacing: -0.01em;
+}
+.t-sub {
+  font: 600 15px / 1.4 var(--sans);
+}
+.t-reading {
+  font: 400 15px / 1.6 var(--sans);
+}
+.t-body {
+  font: 400 14px / 1.5 var(--sans);
+}
+.t-meta {
+  font: 400 13px / 1.4 var(--sans);
+  color: var(--t3);
+}
+.t-label {
+  font: 500 13px / 1.4 var(--sans);
+  color: var(--t3);
+}
+.t-tag {
+  font: 500 11px / 1 var(--mono);
+}
+.t-code {
+  font: 500 13px / 1.5 var(--mono);
+}
+
+/* ===== 4. Icon ===== */
+.ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: inline-block;
+  vertical-align: middle;
+}
+.ic.lg {
+  width: 20px;
+  height: 20px;
+}
+.ic.xs {
+  width: 12px;
+  height: 12px;
+}
+
+/* ===== 5. Button ===== */
+.ds .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--h-md);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--ctl-text);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+.ds .btn:hover:not(:disabled),
+.ds .btn.is-hover {
+  border-color: var(--t3);
+}
+.ds .btn:active:not(:disabled),
+.ds .btn.is-active {
+  background: var(--panel);
+  border-color: var(--t3);
+}
+.ds .btn.primary {
+  background: var(--btn);
+  border-color: var(--btn);
+  color: var(--on-btn);
+}
+.ds .btn.primary:hover:not(:disabled),
+.ds .btn.primary.is-hover {
+  background: var(--btn-hover);
+  border-color: var(--btn-hover);
+}
+.ds .btn.primary:active:not(:disabled),
+.ds .btn.primary.is-active {
+  background: var(--btn-active);
+  border-color: var(--btn-active);
+}
+.ds .btn.quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--t2);
+  padding: 0 10px;
+}
+.ds .btn.quiet:hover:not(:disabled),
+.ds .btn.quiet.is-hover {
+  background: var(--hover);
+  border-color: transparent;
+  color: var(--ink);
+}
+.ds .btn.quiet:active:not(:disabled),
+.ds .btn.quiet.is-active {
+  background: var(--sel);
+  color: var(--ink);
+}
+.ds .btn.danger {
+  color: var(--danger);
+}
+.ds .btn.danger:hover:not(:disabled),
+.ds .btn.danger.is-hover {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
+.ds .btn.danger.fill {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--on-btn);
+}
+.ds .btn.danger.fill:hover:not(:disabled),
+.ds .btn.danger.fill.is-hover {
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
+}
+.ds .btn.sm {
+  height: var(--h-sm);
+  padding: 0 10px;
+  font-size: 13px;
+  border-radius: var(--r-sm);
+}
+.ds .btn.lg {
+  height: var(--h-lg);
+  padding: 0 16px;
+  font-size: 15px;
+}
+.ds .btn:disabled,
+.ds .btn.is-disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ds .btn.busy {
+  cursor: progress;
+}
+.ds .btn.block {
+  width: 100%;
+}
+
+/* ===== 6. Icon button ===== */
+.ds .iconbtn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--h-sm);
+  height: var(--h-sm);
+  border-radius: var(--r-sm);
+  color: var(--t2);
+  transition:
+    background-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+.ds .iconbtn:hover:not(:disabled),
+.ds .iconbtn.is-hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.ds .iconbtn:active:not(:disabled),
+.ds .iconbtn.is-active,
+.ds .iconbtn.on,
+.ds .iconbtn[aria-pressed="true"] {
+  background: var(--sel);
+  color: var(--ink);
+}
+.ds .iconbtn.sm {
+  width: 24px;
+  height: 24px;
+}
+.ds .iconbtn.lg {
+  width: var(--h-md);
+  height: var(--h-md);
+  border-radius: var(--r-md);
+}
+.ds .iconbtn:disabled,
+.ds .iconbtn.is-disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ds .send {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--h-md);
+  height: var(--h-md);
+  border-radius: 50%;
+  background: var(--btn);
+  color: var(--on-btn);
+  transition: background-color var(--dur-1) var(--ease);
+}
+.ds .send:hover:not(:disabled),
+.ds .send.is-hover {
+  background: var(--btn-hover);
+}
+.ds .send:active:not(:disabled),
+.ds .send.is-active {
+  background: var(--btn-active);
+}
+.ds .send:disabled,
+.ds .send.is-disabled {
+  background: var(--line);
+  color: var(--t3);
+  cursor: default;
+}
+
+/* ===== 7. Link ===== */
+.ds .link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--taupe);
+  text-underline-offset: 3px;
+  border-radius: var(--r-xs);
+}
+.ds .link:hover,
+.ds .link.is-hover {
+  text-decoration-color: currentColor;
+}
+.ds .link.quiet {
+  color: var(--t2);
+  text-decoration: none;
+}
+.ds .link.quiet:hover,
+.ds .link.quiet.is-hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* ===== 8. Field ===== */
+.ds .fld {
+  display: grid;
+  gap: 6px;
+}
+.ds .fld > label,
+.ds .fld > .lbl {
+  font: 500 13px / 1.4 var(--sans);
+  color: var(--t2);
+}
+.ds .fld > .hint {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--t3);
+}
+.ds .fld > .err {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--danger);
+}
+.ds .fld > .err .ic {
+  margin-top: 1px;
+}
+.ds .field {
+  display: block;
+  width: 100%;
+  height: var(--h-md);
+  padding: 0 10px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-md);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--ctl-text);
+  transition: border-color var(--dur-1) var(--ease);
+}
+.ds .field:hover:not(:disabled, :focus),
+.ds .field.is-hover {
+  border-color: var(--t2);
+}
+.ds .field:focus,
+.ds .field:focus-visible,
+.ds .field.is-focus {
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+  border-color: var(--ink);
+}
+.ds .field[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.ds .field[aria-invalid="true"]:focus {
+  outline-color: var(--danger);
+}
+.ds .field:disabled,
+.ds .field.is-disabled {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--t3);
+  cursor: default;
+}
+.ds .field.area {
+  height: auto;
+  min-height: calc(3lh + 18px);
+  padding: 8px 10px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.ds .select {
+  position: relative;
+  display: block;
+}
+.ds .select > select {
+  appearance: none;
+  padding-right: 32px;
+  cursor: pointer;
+}
+.ds .select > .ic {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--t3);
+  pointer-events: none;
+}
+.ds .field.inline {
+  height: var(--h-sm);
+  padding: 0 6px;
+  border-radius: var(--r-sm);
+  width: auto;
+}
+.ds .search {
+  position: relative;
+  display: block;
+}
+.ds .search > .ic {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--t3);
+  pointer-events: none;
+}
+.ds .search > .field {
+  padding-left: 34px;
+}
+/* In the sidebar the search is named by its icon and its word, so its edge can stay as quiet as today's. */
+.ds .search.quiet > .field {
+  border-color: var(--line);
+}
+.ds .search.quiet > .field:hover {
+  border-color: var(--field-line);
+}
+
+/* ===== 9. Composer ===== */
+.ds .composer {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: var(--paper);
+  box-shadow: var(--shadow-paper);
+  transition: border-color var(--dur-1) var(--ease);
+}
+:root[data-theme="dark"] .ds .composer {
+  border-color: var(--field-line);
+  box-shadow: none;
+}
+/* As today: typing in the composer changes nothing, and the ring shows only when the keyboard brought the focus there. */
+:root[data-keys] .ds .composer:has(textarea:focus-visible),
+.ds .composer.is-focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.ds .composer textarea {
+  display: block;
+  width: 100%;
+  min-height: 76px;
+  padding: 12px 16px 6px;
+  border: 0;
+  background: none;
+  font: 400 15px / 1.55 var(--sans);
+  resize: none;
+  outline: none;
+}
+.ds .composer .in {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px 10px;
+}
+.ds .composer.drop {
+  outline: 2px dashed var(--t3);
+  outline-offset: 3px;
+}
+.ds .under {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 6px 0;
+}
+.ds .pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--h-sm);
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t2);
+}
+.ds .pick:hover,
+.ds .pick.is-hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+/* ===== 10. Segmented and tabs ===== */
+.ds .seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r-md);
+  background: var(--panel);
+}
+/* In dark, paper on panel is 1.06. The track takes the sidebar's colour, so the chosen segment stands out at 1.28. */
+:root[data-theme="dark"] .ds .seg {
+  background: var(--side);
+}
+.ds .seg > button,
+.ds .tabs > button {
+  height: calc(var(--h-md) - 4px);
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  color: var(--t2);
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+.ds .seg > button:hover,
+.ds .tabs > button:hover,
+.ds .seg > button.is-hover,
+.ds .tabs > button.is-hover {
+  color: var(--ink);
+}
+.ds .seg > button[aria-pressed="true"],
+.ds .seg > button[aria-selected="true"],
+.ds .tabs > button[aria-selected="true"] {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: var(--shadow-raised);
+}
+.ds .seg > button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ds .seg > button:focus-visible,
+.ds .tabs > button:focus-visible {
+  outline-offset: -2px;
+}
+.ds .tabs {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ds .seg .n {
+  font: 500 11px / 1 var(--mono);
+  color: var(--t3);
+  margin-left: 4px;
+}
+
+/* ===== 11. Choice card, switch, checkbox, radio ===== */
+.ds .choice {
+  display: block;
+  padding: 12px 16px;
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow var(--dur-1) var(--ease);
+}
+.ds .choice b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ds .choice span {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--t2);
+}
+.ds .choice:hover,
+.ds .choice.is-hover {
+  box-shadow: 0 0 0 1px var(--t3);
+}
+.ds .choice.on,
+.ds .choice[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.ds .choice.off {
+  cursor: default;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.ds .choice.off b,
+.ds .choice.off span {
+  color: var(--t3);
+}
+.ds .switch {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 24px; /* the track is 22 high; the button is 24, the smallest allowed hit area */
+  border-radius: 12px;
+}
+.ds .switch::before {
+  content: "";
+  position: absolute;
+  inset: 1px 0;
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 1px var(--field-line);
+  transition: background-color var(--dur-1) var(--ease);
+}
+.ds .switch::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--t3);
+  transition:
+    translate var(--dur-2) var(--ease),
+    background-color var(--dur-1) var(--ease);
+}
+.ds .switch[aria-checked="true"]::before {
+  background: var(--btn);
+  box-shadow: none;
+}
+.ds .switch[aria-checked="true"]::after {
+  translate: 16px 0;
+  background: var(--on-btn);
+}
+.ds .switch:disabled,
+.ds .switch.is-disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ds .check,
+.ds .radio {
+  appearance: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1.5px solid var(--t3);
+  border-radius: var(--r-xs);
+  background: var(--paper) center / 12px no-repeat;
+  cursor: pointer;
+  position: relative;
+}
+.ds .radio {
+  border-radius: 50%;
+}
+.ds .check:checked,
+.ds .check.is-checked {
+  background-color: var(--btn);
+  border-color: var(--btn);
+}
+.ds .check:checked::after,
+.ds .check.is-checked::after {
+  content: "";
+  position: absolute;
+  left: 4.5px;
+  top: 1.5px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--on-btn);
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+.ds .radio:checked {
+  border-color: var(--btn);
+  border-width: 5px;
+}
+.ds .check:disabled,
+.ds .radio:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ds .opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  cursor: pointer;
+}
+
+/* ===== 12. Tag, dot, count, chip, kbd ===== */
+.ds .tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-xs);
+  background: var(--panel);
+  color: var(--t2);
+  font: 500 11px / 1 var(--mono);
+  white-space: nowrap;
+}
+.ds .tag.act {
+  background: var(--ink);
+  color: var(--canvas);
+}
+.ds .needcard .tag.act {
+  padding: var(--need-tag-pad);
+  background: var(--need-tag-bg);
+  color: var(--need-tag-ink);
+}
+.ds .tag.err {
+  color: var(--danger);
+}
+.ds .tag.on-panel {
+  background: var(--paper);
+}
+.ds .dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--need);
+}
+.ds .dot.ring {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--need);
+}
+.ds .count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--need);
+  color: var(--paper);
+  font: 500 11px / 1 var(--mono);
+}
+.ds .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--h-sm);
+  padding: 0 4px 0 8px;
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  font-size: 13px;
+  max-width: 100%;
+}
+.ds .chip.plain {
+  padding-right: 8px;
+}
+.ds .chip.line {
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.ds .chip > .ic {
+  color: var(--t2);
+}
+.ds .chip .iconbtn.sm {
+  width: 24px;
+  height: 24px;
+  margin: 0 -2px 0 -2px;
+}
+.ds kbd,
+.ds .kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--r-xs);
+  background: var(--panel);
+  color: var(--t2);
+  font: 500 11px / 1 var(--mono);
+}
+
+/* ===== 13. Menu, popover, tooltip ===== */
+.ds .menu,
+.menu.ds {
+  min-width: 200px;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  box-shadow: var(--shadow-menu);
+  color: var(--ink);
+}
+.ds .menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: var(--row);
+  padding: 0 8px;
+  border-radius: var(--r-md);
+  font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
+  outline: none;
+  cursor: default;
+}
+.ds .menu-item > .ic {
+  color: var(--t2);
+}
+.ds .menu-item .keys {
+  margin-left: auto;
+  padding-left: 16px;
+  font: 500 11px / 1 var(--mono);
+  /* --t2 and not --t3: on a hovered or focused item in dark, --t3 drops to 4.4 and 3.9. */
+  color: var(--t2);
+}
+.ds .menu-item:hover:not([aria-disabled="true"]),
+.ds .menu-item.is-hover {
+  background: var(--hover);
+}
+.ds .menu-item:focus-visible {
+  background: var(--sel);
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.ds .menu-item:active:not([aria-disabled="true"]),
+.ds .menu-item.is-active {
+  background: var(--sel);
+}
+.ds .menu-item[aria-checked="true"] > .tick {
+  margin-left: auto;
+}
+.ds .menu-item[aria-disabled="true"] {
+  opacity: 0.5;
+}
+.ds .menu-item.danger,
+.ds .menu-item.danger > .ic {
+  color: var(--danger);
+}
+.ds .menu-item.danger:hover,
+.ds .menu-item.danger:focus-visible,
+.ds .menu-item.danger.is-hover {
+  background: var(--danger-soft);
+}
+.ds .menu-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--line-2);
+}
+:root[data-theme="dark"] .ds .menu-sep {
+  background: var(--line);
+}
+.ds .menu-label {
+  padding: 6px 8px 2px;
+  font: 500 13px / 1.4 var(--sans);
+  color: var(--t3);
+}
+.ds .pop {
+  width: 300px;
+  padding: 12px 16px;
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  box-shadow: var(--shadow-menu);
+  font-size: 14px;
+}
+.ds .tip {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: var(--r-sm);
+  background: var(--bubble);
+  color: var(--on-bubble);
+  font: 500 13px / 1.3 var(--sans);
+  white-space: nowrap;
+}
+
+/* ===== 14. Dialog, toast, notice, card ===== */
+.ds .dialog,
+dialog.dialog {
+  width: min(520px, 100% - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xl);
+  background: var(--canvas);
+  box-shadow: var(--shadow-dialog);
+  color: var(--ink);
+}
+.ds .dialog.sm,
+dialog.dialog.sm {
+  width: min(440px, 100% - 32px);
+}
+dialog.dialog::backdrop {
+  background: var(--scrim);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+dialog.dialog:modal {
+  overscroll-behavior: contain;
+}
+.ds .dialog-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 20px 0;
+}
+.ds .dialog-head h1,
+.ds .dialog-head h3 {
+  flex: 1;
+  font: 700 18px / 1.3 var(--sans);
+  letter-spacing: -0.01em;
+}
+.ds .dialog-head .iconbtn {
+  margin: -4px -6px 0 0;
+}
+.ds .dialog-body {
+  display: grid;
+  gap: 16px;
+  padding: 8px 20px 20px;
+  color: var(--t2);
+  line-height: 1.5;
+}
+.ds .dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 20px 20px;
+}
+.ds .toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 8px 8px 8px 12px;
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  box-shadow: var(--shadow-menu);
+  font-size: 14px;
+}
+.ds .toast > .ic {
+  color: var(--t2);
+}
+.ds .notice {
+  display: flex;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--t2);
+}
+.ds .notice b {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+}
+.ds .notice > .ic {
+  margin-top: 3px;
+  color: var(--t2);
+}
+.ds .notice.need > .ic {
+  color: var(--need);
+}
+.ds .notice.danger > .ic {
+  color: var(--danger);
+}
+.ds .notice.sm {
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  font-size: 13px;
+}
+.ds .notice .acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ds .card {
+  display: block;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  text-align: left;
+}
+/* A task that needs you. Its look is decision 3. */
+.ds .needcard {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--need-card-line);
+  border-radius: var(--r-lg);
+  background: var(--need-card-bg);
+  box-shadow: var(--need-card-shadow);
+  text-align: left;
+  transition: border-color var(--dur-1) var(--ease);
+}
+.ds button.needcard:hover,
+.ds .needcard.is-hover {
+  border-color: var(--t3);
+}
+.ds .needcard .top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ds .needcard .top .t-meta {
+  margin-left: auto;
+}
+.ds .needcard b {
+  font: 600 15px / 1.4 var(--sans);
+}
+.ds .needcard p {
+  font-size: 14px;
+  color: var(--t2);
+}
+.ds .needcard .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.ds .hand {
+  display: var(--need-hand);
+  color: var(--need);
+}
+.ds .needmark {
+  display: var(--need-mark);
+}
+
+/* ===== 15. Rows ===== */
+.ds .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: var(--row);
+  padding: 0 8px;
+  border-radius: var(--r-md);
+  font-size: 14px;
+  text-align: left;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color var(--dur-1) var(--ease);
+}
+.ds .row > .ic {
+  color: var(--t2);
+}
+.ds .row.dim {
+  color: var(--t2);
+}
+.ds .row:hover,
+.ds .row.is-hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.ds .row:active,
+.ds .row.is-active {
+  background: var(--sel);
+}
+.ds .row.on,
+.ds .row[aria-current="page"] {
+  background: var(--paper);
+  box-shadow: var(--shadow-raised);
+  font-weight: 500;
+  color: var(--ink);
+}
+.ds .row.on > .ic {
+  color: var(--ink);
+}
+.ds .row:focus-visible {
+  outline-offset: -2px;
+}
+.ds .row.sel {
+  background: var(--sel);
+}
+.ds .row.off {
+  color: var(--t3);
+  cursor: default;
+  background: none;
+}
+.ds .row .end {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--t3);
+}
+/* A line in a list of content: a task in a project, a job, a file. */
+.ds .lrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px;
+  border-radius: var(--r-md);
+  text-align: left;
+  position: relative;
+}
+.ds .lrow + .lrow::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 0;
+  height: 1px;
+  background: var(--line-2);
+}
+.ds .lrow:hover,
+.ds .lrow.is-hover {
+  background: var(--hover);
+}
+.ds .lrow:hover::before,
+.ds .lrow:hover + .lrow::before,
+.ds .lrow.is-hover::before,
+.ds .lrow.is-hover + .lrow::before {
+  opacity: 0;
+}
+.ds .lrow.sel {
+  background: var(--sel);
+}
+.ds .lrow:focus-visible {
+  outline-offset: -2px;
+}
+.ds .lrow .ttl {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.ds .lrow .sub {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--t3);
+}
+.ds .lrow > .ic {
+  color: var(--t2);
+}
+/* A setting: label and explanation on the left, one control on the right. */
+.ds .srow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-2);
+}
+.ds .srow .k {
+  font-size: 14px;
+  font-weight: 500;
+}
+.ds .srow .d {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--t3);
+}
+.ds .srow > .ic {
+  color: var(--t2);
+}
+
+/* ===== 16. Table ===== */
+.ds .tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.ds .tbl th {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  font: 500 13px / 1.4 var(--sans);
+  color: var(--t3);
+  text-align: left;
+}
+.ds .tbl td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line-2);
+}
+.ds .tbl .r {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ds .tbl tr.tot td {
+  font-weight: 600;
+  border-bottom: 0;
+}
+
+/* ===== 17. Avatar, logo, file mark, sheet ===== */
+.ds .avatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--sprig-2);
+  color: var(--on-taupe);
+  overflow: hidden;
+}
+.ds .avatar.sm {
+  width: 24px;
+  height: 24px;
+}
+.ds .avatar.lg {
+  width: 64px;
+  height: 64px;
+}
+.ds .avatar svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ds .avatar.initial {
+  display: inline-grid;
+  place-items: center;
+  background: var(--taupe);
+  font: 600 13px / 1 var(--sans);
+}
+.ds .logo {
+  flex: none;
+  display: block;
+}
+.ds .fmark {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 40px;
+  border-radius: 3px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(27, 23, 18, 0.05);
+  overflow: hidden;
+  color: var(--t3);
+}
+.ds .fmark::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: var(--fk-band);
+  background: currentColor;
+}
+.ds .fmark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ds .fmark.docx { color: var(--fk-docx); }
+.ds .fmark.xlsx { color: var(--fk-xlsx); }
+.ds .fmark.pptx { color: var(--fk-pptx); }
+.ds .fmark.pdf { color: var(--fk-pdf); }
+.ds .fmark.lg {
+  width: 48px;
+  height: 60px;
+  border-radius: 4px;
+}
+.ds .sheet {
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+  background: var(--paper);
+  box-shadow: var(--shadow-paper);
+  overflow: hidden;
+}
+
+/* ===== 18. Progress ===== */
+.ds .spinner {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  animation: ds-spin 1.2s linear infinite;
+}
+@keyframes ds-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+.ds .working {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.ds .working .step {
+  color: var(--t3);
+  font-size: 13px;
+}
+.ds .wk-sprig {
+  display: var(--wk-sprig);
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.ds .wk-dots {
+  display: var(--wk-dots);
+  gap: 3px;
+  align-items: center;
+  width: 22px;
+  justify-content: center;
+}
+.ds .wk-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--ink);
+  animation: ds-pulse 1.2s ease-in-out infinite;
+}
+.ds .wk-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.ds .wk-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes ds-pulse {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+.ds .wk-line {
+  display: var(--wk-line);
+  position: relative;
+  width: 22px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--line);
+  overflow: hidden;
+}
+.ds .wk-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  transform-origin: left;
+  animation: ds-draw 2.4s var(--ease) infinite;
+}
+@keyframes ds-draw {
+  0% {
+    scale: 0 1;
+    opacity: 1;
+  }
+  70% {
+    scale: 1 1;
+    opacity: 1;
+  }
+  100% {
+    scale: 1 1;
+    opacity: 0;
+  }
+}
+/* The growing sprig: the stem draws, three leaves open one after the other, it rests, then starts again. */
+.ds .grow-sprig .stem {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: ds-stem 4.8s var(--ease) infinite;
+}
+.ds .grow-sprig .leaf {
+  transform-box: fill-box;
+  scale: 0;
+  animation: ds-leaf 4.8s var(--ease) infinite;
+}
+.ds .grow-sprig .l1 {
+  transform-origin: 100% 100%;
+  animation-delay: 0.5s;
+}
+.ds .grow-sprig .l2 {
+  transform-origin: 0% 100%;
+  animation-delay: 0.9s;
+}
+.ds .grow-sprig .l3 {
+  transform-origin: 100% 100%;
+  animation-delay: 1.3s;
+}
+@keyframes ds-stem {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 1;
+  }
+  30%,
+  86% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes ds-leaf {
+  0% {
+    scale: 0;
+    opacity: 1;
+  }
+  16%,
+  76% {
+    scale: 1;
+    opacity: 1;
+  }
+  90%,
+  100% {
+    scale: 1;
+    opacity: 0;
+  }
+}
+.ds .skel {
+  display: grid;
+  gap: 10px;
+}
+.ds .skel i {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--sel);
+  animation: ds-skel 1.4s ease-in-out infinite alternate;
+}
+@keyframes ds-skel {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.ds .meter {
+  display: block;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+.ds .meter > i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--ink);
+  transition: width var(--dur-3) var(--ease);
+}
+
+/* ===== 19. Empty state and decoration ===== */
+.ds .empty {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  max-width: 46ch;
+}
+.ds .empty b {
+  font: 600 15px / 1.4 var(--sans);
+}
+.ds .empty p {
+  color: var(--t2);
+}
+.ds .empty .btn {
+  margin-top: 8px;
+}
+.ds .empty-inline {
+  font-size: 13px;
+  color: var(--t3);
+}
+.ds .sprig {
+  display: block;
+  pointer-events: none;
+}
+.ds .sprig .st {
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+  fill: none;
+}
+.ds .sprig .rib {
+  stroke: var(--ink);
+  stroke-width: 1;
+  stroke-linecap: round;
+  fill: none;
+  opacity: 0.35;
+}
+.ds .sprig .a {
+  fill: var(--sprig-1);
+}
+.ds .sprig .b {
+  fill: var(--sprig-2);
+}
+
+/* ===== 20. Shell: window, sidebar, top bar, side panel ===== */
+.ds .win {
+  display: flex;
+  background: var(--canvas);
+  color: var(--ink);
+  overflow: hidden;
+}
+.ds .side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: var(--side-w);
+  padding: 0 10px 10px;
+  background: var(--side);
+  border-right: 1px solid var(--line-2);
+}
+.ds .side .chrome {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--bar);
+  padding: 0 0 0 6px;
+}
+.ds .brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 800 16px / 1 var(--sans);
+  letter-spacing: -0.02em;
+}
+.ds .side nav {
+  display: grid;
+  gap: 2px;
+  margin-top: 8px;
+}
+.ds .side h4 {
+  margin: 20px 0 4px;
+  padding: 0 8px;
+  font: 500 13px / 1.4 var(--sans);
+  color: var(--t3);
+}
+.ds .side .me {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-2);
+}
+.ds .side .me .row {
+  height: 40px;
+}
+.ds .main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ds .topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--bar);
+  padding: 0 12px 0 20px;
+}
+.ds .crumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+}
+.ds .crumb .sep {
+  color: var(--t3);
+}
+.ds .crumb b {
+  font-weight: 500;
+}
+.ds .sidepanel {
+  flex: none;
+  width: var(--panel-w);
+  margin: var(--sp-margin);
+  padding: var(--sp-pad);
+  border: var(--sp-border);
+  border-left: 1px solid var(--sp-line);
+  border-radius: var(--sp-radius);
+  background: var(--sp-bg);
+  overflow: hidden;
+}
+[data-d8="b"] .sidepanel {
+  border-left: var(--sp-border);
+}
+.ds .sidepanel h4 {
+  margin: 16px 0 4px;
+  font: 500 13px / 1.4 var(--sans);
+  color: var(--t3);
+}
+.ds .sidepanel .prow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 0;
+}
+.ds .sidepanel .prow + .prow {
+  border-top: 1px solid var(--line-2);
+}
+:root[data-theme="dark"] [data-d8="b"] .sidepanel .prow + .prow,
+:root[data-theme="dark"][data-d8="b"] .sidepanel .prow + .prow {
+  border-top-color: var(--line);
+}
+.ds .sidepanel .prow > .ic {
+  color: var(--t2);
+}
+.ds .sidepanel .k {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.ds .sidepanel .d {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--t3);
+}
+/* The window buttons on Windows and Linux, in the top bar (issue #280). */
+.ds .wincontrols {
+  display: flex;
+  align-self: stretch;
+  margin: 0 -12px 0 8px;
+}
+.ds .wincontrols button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  color: var(--t2);
+  transition: background-color var(--dur-1) var(--ease);
+}
+.ds .wincontrols button:hover,
+.ds .wincontrols button.is-hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.ds .wincontrols button.close:hover,
+.ds .wincontrols button.close.is-hover {
+  background: #c42b1c; /* the system's own red for Close on Windows */
+  color: #ffffff;
+}
+.ds .wincontrols button:focus-visible {
+  outline-offset: -2px;
+}
+.ds .wincontrols svg {
+  width: 10px;
+  height: 10px;
+}
+
+/* ===== 21. Motion: one transition per kind of element (issue #302) ===== */
+.ds .m-menu {
+  transform-origin: top left;
+  transition:
+    opacity var(--dur-2) var(--ease),
+    scale var(--dur-2) var(--ease);
+}
+.ds .m-menu.m-out {
+  opacity: 0;
+  scale: 0.97;
+  transition-duration: var(--dur-1);
+  pointer-events: none;
+}
+.ds .m-dialog {
+  transition:
+    opacity var(--dur-3) var(--ease),
+    translate var(--dur-3) var(--ease),
+    scale var(--dur-3) var(--ease);
+}
+.ds .m-dialog.m-out {
+  opacity: 0;
+  translate: 0 8px;
+  scale: 0.98;
+  transition-duration: var(--dur-2);
+  pointer-events: none;
+}
+.ds .m-toast {
+  transition:
+    opacity var(--dur-2) var(--ease),
+    translate var(--dur-2) var(--ease);
+}
+.ds .m-toast.m-out {
+  opacity: 0;
+  translate: 0 12px;
+  transition-duration: var(--dur-1);
+}
+.ds .m-panel {
+  transition:
+    translate var(--dur-3) var(--ease),
+    opacity var(--dur-3) var(--ease);
+}
+.ds .m-panel.m-out {
+  translate: 24px 0;
+  opacity: 0;
+  transition-duration: var(--dur-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Nothing moves across the screen and nothing loops. What is left is the change of colour and the fade. */
+  .ds *,
+  .ds *::before,
+  .ds *::after {
+    animation: none !important;
+  }
+  .ds .m-menu.m-out,
+  .ds .m-dialog.m-out,
+  .ds .m-toast.m-out,
+  .ds .m-panel.m-out {
+    translate: none;
+    scale: none;
+  }
+  .ds .grow-sprig .stem {
+    stroke-dashoffset: 0;
+  }
+  .ds .grow-sprig .leaf {
+    scale: 1;
+  }
+  .ds .wk-dots i {
+    opacity: 0.6;
+  }
+  .ds .wk-line::after {
+    scale: 0.6 1;
+  }
+}
+/* In a narrow composer the file name gives way first, so the buttons stay in reach. */
+.ds .composer .in > .chip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.ds .composer .in > .btn,
+.ds .composer .in > .send,
+.ds .composer .in > .iconbtn {
+  flex: none;
+}
+
+/* As today: with Increase contrast on, the lightest text and the dividers get darker. */
+@media (prefers-contrast: more) {
+  :root {
+    --t3: var(--t2);
+    --line: #8f877b;
+    --line-2: #8f877b;
+  }
+  :root[data-theme="dark"] {
+    --t3: var(--t2);
+    --line: #807869;
+    --line-2: #807869;
+  }
+}
+/* In forced colours, backgrounds and shadows are gone, so what they told apart gets an edge in the text colour. */
+@media (forced-colors: active) {
+  .ds .btn,
+  .ds .menu,
+  .ds .dialog,
+  .ds .toast,
+  .ds .needcard,
+  .ds .seg > button[aria-pressed="true"],
+  .ds .tabs > button[aria-selected="true"],
+  .ds .row.on,
+  .ds .lrow.sel,
+  .ds .tag {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  .ds :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
