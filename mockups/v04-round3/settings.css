@@ -1,0 +1,759 @@
+/*
+  Settings: the layout of its scenes. Every control comes from ../v04-design-system/system.css. This file holds what
+  that file lacks: the Settings menu and the page next to it, the three drawings of the file preview, and the figures
+  of the page around the scenes (what is wrong today, the structure, the table).
+*/
+
+/* ===== The Settings menu: in place of the sidebar (5A), in a second column (5B) or in the dialog (5C) ===== */
+.ds .st-back {
+  margin-top: 2px;
+  color: var(--t2);
+}
+.ds .st-navh {
+  margin: 14px 0 0;
+  padding: 0 8px;
+  font: 700 18px / 1.3 var(--sans);
+  letter-spacing: -0.01em;
+}
+.ds .st-nav {
+  display: grid;
+  gap: 2px;
+}
+.ds .st-navh + .st-nav {
+  margin-top: 10px;
+}
+.ds .st-navfoot {
+  display: grid;
+  gap: 2px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-2);
+}
+.ds .st-nav .truncate,
+.ds .st-navfoot .truncate {
+  min-width: 0;
+}
+.ds .st-col {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 232px;
+  padding: 4px 10px 10px;
+  border-right: 1px solid var(--line-2);
+}
+
+/* ===== The page ===== */
+.ds .st-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.ds .st-scrollbox {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+.ds .st-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  container: st-page / inline-size;
+}
+.ds .st-page {
+  max-width: var(--col-w);
+  margin: 0 auto;
+  padding: 4px 40px 64px;
+}
+.ds .st-lede {
+  margin-top: 8px;
+  max-width: 62ch;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--t2);
+  text-wrap: pretty;
+}
+.ds .st-g {
+  margin-top: 36px;
+}
+.ds .st-page > h1 + .st-g {
+  margin-top: 12px;
+}
+.ds .st-gh {
+  display: flex;
+  align-items: center;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font: 600 15px / 1.4 var(--sans);
+}
+.ds .st-page > h1 + .st-g > .st-gh {
+  margin-top: 28px;
+}
+
+/* A setting's row: the label and its line on the left, one control on the right, which drops below when it is wider
+   than the room left. */
+.ds .st-rows .srow {
+  flex-wrap: wrap;
+  row-gap: 10px;
+  padding: 14px 0;
+}
+.ds .st-rows .srow:last-child {
+  border-bottom: 0;
+}
+.ds .st-rows .srow > .grow {
+  flex: 1 1 160px;
+}
+.ds .st-rows .k,
+.ds .st-rows .d {
+  display: block;
+}
+/* A line that starts with a mark: the state of an account, a version that waits for a restart. */
+.ds .st-rows .d.st-state {
+  display: flex;
+}
+.ds .st-lede + .st-rows {
+  margin-top: 14px;
+  border-top: 1px solid var(--line-2);
+}
+.ds .st-rows .d {
+  margin-top: 2px;
+  max-width: 58ch;
+  text-wrap: pretty;
+}
+.ds .st-rows .srow > .seg {
+  flex: none;
+  max-width: 100%;
+}
+.ds .st-off .k,
+.ds .st-off .d {
+  color: var(--t3);
+}
+.ds .st-off .st-mark,
+.ds .st-off > .ic {
+  opacity: 0.5;
+}
+.ds .st-rows .meter {
+  margin-top: 10px;
+  max-width: 320px;
+}
+.ds .st-sel {
+  flex: none;
+  width: 200px;
+}
+.ds .st-lock {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  color: var(--t3);
+}
+.ds .st-fine {
+  margin-top: 10px;
+  max-width: 66ch;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--t3);
+  text-wrap: pretty;
+}
+/* A note under the rows is parted from them by the same hairline that parts the rows. */
+.ds .st-rows:has(+ .st-fine) {
+  border-bottom: 1px solid var(--line-2);
+}
+.ds .st-rows + .st-fine {
+  margin-top: 12px;
+}
+.ds .st-note {
+  margin-top: 4px;
+}
+.ds .st-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+/* The mark in front of a kind of notification: the one the app shows for that state. */
+.ds .st-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-md);
+}
+.ds .st-mark.need {
+  background: var(--need-soft);
+  color: var(--need);
+}
+.ds .st-mark.fail {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.ds .st-mark.done {
+  background: color-mix(in srgb, var(--done) 14%, transparent);
+  color: var(--done);
+}
+/* What the scene says a button would do in the app. */
+.ds .st-tip {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 3;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding-right: 14px;
+}
+
+/* ===== Su di te and Account AI ===== */
+.ds .st-form {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+  max-width: 560px;
+}
+.ds .st-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.ds .st-saved,
+.ds .st-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--t2);
+}
+.ds .st-saved > .ic,
+.ds .st-state > .ic {
+  color: var(--done);
+}
+.ds .st-state .link {
+  margin-left: 6px;
+}
+.ds .st-key {
+  flex: 0 1 340px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.ds .st-key .field {
+  flex: 1;
+  min-width: 0;
+}
+.ds .st-key .btn {
+  flex: none;
+}
+
+/* ===== The cards: the four levels and the three file previews, each a real radio button ===== */
+.ds .st-levels,
+.ds .st-prev {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+.ds .st-levels {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ds .st-prev {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ds .st-page .choice {
+  position: relative;
+}
+.ds .st-page .choice:has(input:checked) {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.ds .st-page .choice:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.ds .st-page .choice label {
+  display: block;
+  cursor: pointer;
+}
+/* The whole card picks its option. */
+.ds .st-page .choice label::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.ds .st-page .choice p {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--t2);
+  text-wrap: pretty;
+}
+.ds .st-prev .choice {
+  padding: 8px 8px 12px;
+}
+.ds .st-prev .choice label {
+  margin-top: 10px;
+}
+.ds .st-prev .choice label,
+.ds .st-prev .choice p {
+  padding: 0 6px;
+}
+/* The drawing of a task: the lines of the answer above, and below them what the setting shows of the files. The less
+   the files take, the more of the answer is left. */
+.ds .st-pv {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 176px;
+  padding: 12px;
+  border-radius: var(--r-md);
+  background: var(--panel);
+  overflow: hidden;
+}
+/* In dark, paper on panel is 1.06, so the drawing takes the sidebar's colour, as the segmented control does. */
+:root[data-theme="dark"] .ds .st-pv {
+  background: var(--side);
+}
+.ds .st-pv .ans {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: 7px;
+  align-content: start;
+  overflow: hidden;
+}
+.ds .st-pv .ans i {
+  height: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--t3) 34%, transparent);
+}
+.ds .st-pv .ans i:nth-child(3n) {
+  width: 68%;
+}
+.ds .st-pv .ans i:nth-child(3n + 2) {
+  width: 92%;
+}
+.ds .st-pv .files {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.ds .st-pv .frow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px 0 6px;
+  border-radius: var(--r-sm);
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
+  font-size: 11px;
+  line-height: 1;
+}
+.ds .st-pv .frow b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ds .st-pv .frow em {
+  flex: none;
+  font-style: normal;
+  color: var(--t3);
+}
+.ds .st-pv .frow .fmark {
+  margin: 0;
+  zoom: 0.4;
+}
+.ds .st-pv .frow > .ic {
+  width: 13px;
+  height: 13px;
+  color: var(--t2);
+}
+.ds .st-pv .sheet {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  height: 96px;
+  margin: 2px 0 0;
+  padding: 12px 14px;
+  border-radius: 3px;
+  background: var(--paper);
+  box-shadow: var(--shadow-paper);
+  overflow: hidden;
+}
+.ds .st-pv .sheet i {
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--t3) 26%, transparent);
+}
+.ds .st-pv .sheet i.h {
+  width: 52%;
+  height: 7px;
+  margin-bottom: 3px;
+  background: color-mix(in srgb, var(--fk-docx) 70%, transparent);
+}
+.ds .st-pv .sheet i.s {
+  width: 74%;
+}
+
+/* A page narrower than 520 px (the second column at 960 px): the cards stack, and a preview's drawing moves to the
+   left of its name. */
+@container st-page (max-width: 520px) {
+  .ds .st-page {
+    padding-inline: 32px;
+  }
+  .ds .st-levels,
+  .ds .st-prev {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ds .st-prev .choice {
+    display: grid;
+    grid-template-columns: 172px minmax(0, 1fr);
+    column-gap: 8px;
+    align-content: center;
+    padding: 8px;
+  }
+  .ds .st-prev .st-pv {
+    grid-row: 1 / span 2;
+    height: 156px;
+  }
+  .ds .st-prev .sheet {
+    height: 72px;
+  }
+  .ds .st-prev .choice label {
+    align-self: end;
+    margin-top: 0;
+  }
+  .ds .st-prev .choice p {
+    align-self: start;
+  }
+  .ds .st-kind > .seg {
+    margin-left: 48px;
+  }
+}
+
+/* ===== Informazioni ===== */
+.ds .st-about {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 20px 0 12px;
+}
+.ds .st-about b {
+  display: block;
+  font: 800 18px / 1.2 var(--sans);
+  letter-spacing: -0.02em;
+}
+.ds .st-about span {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--t3);
+}
+.ds .st-state.ready {
+  margin-top: 2px;
+}
+/* The rows' text lines up with the settings above, and their hover reaches 8 px past it. */
+.ds .st-rows:has(+ .st-links) {
+  border-bottom: 1px solid var(--line-2);
+}
+.ds .st-links {
+  display: grid;
+  margin: 8px -8px 0;
+}
+.ds .st-links .lrow {
+  min-height: 44px;
+}
+.ds .st-links .ttl {
+  display: block;
+  font-size: 14px;
+}
+.ds .st-links .sub {
+  display: block;
+}
+.ds .st-links .lrow > .ic {
+  color: var(--t3);
+}
+
+/* ===== 5C: the dialog over the app ===== */
+.ds .st-dialog {
+  display: flex;
+  width: 880px;
+  max-width: 100%;
+  height: 620px;
+  max-height: 100%;
+  overflow: hidden;
+}
+.ds .st-dialog .st-col {
+  width: 240px;
+  padding: 18px 10px 10px;
+  background: var(--side);
+}
+.ds .st-dmain {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.ds .st-x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+}
+.ds .st-dialog .st-page {
+  padding-top: 28px;
+}
+.ds .st-home {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  padding: 24px;
+}
+.ds .st-home .box {
+  width: 560px;
+  height: 104px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: var(--paper);
+  color: var(--t3);
+}
+
+/* ===== Under a window: how its width is shared ===== */
+.st-rule {
+  display: flex;
+  margin-top: 10px;
+  font: 500 12px / 1.5 var(--mono);
+  color: var(--t3);
+}
+.st-rule > span {
+  position: relative;
+  min-width: 0;
+  padding-top: 12px;
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
+}
+.st-rule > span::before {
+  content: "";
+  position: absolute;
+  inset: 0 3px auto;
+  height: 6px;
+  border: 1px solid currentColor;
+  border-top: 0;
+}
+.st-rule b {
+  font-weight: 600;
+}
+.st-rule .page {
+  color: var(--ink);
+}
+
+/* ===== What is wrong today: the drawing and its list ===== */
+.st-wrong {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  margin-top: 16px;
+}
+.st-fig {
+  margin: 0;
+  min-width: 0;
+}
+.st-fig .stage {
+  margin-top: 0;
+}
+.st-todaywrap {
+  position: relative;
+}
+.st-pin {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--need);
+  color: var(--paper);
+  font: 600 12px / 1 var(--mono);
+  letter-spacing: 0;
+}
+/* In the drawing, which is shown smaller than life, a mark is bigger and has a ring, so it stands out of the window. */
+.st-fig .st-pin {
+  width: 30px;
+  height: 30px;
+  margin-left: 10px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--need) 26%, transparent);
+  font-size: 16px;
+}
+.st-fig .st-pin.at-me {
+  position: absolute;
+  left: 104px;
+  top: calc(var(--h) - 45px);
+}
+/* Today a kind of notification has no mark and no second line, so its three buttons fit next to its name. */
+.ds .st-todaywrap .st-kind > .grow {
+  flex-basis: 90px;
+}
+.st-fig .st-rule {
+  font-size: 15px;
+}
+.st-fig .st-rule > span {
+  padding-top: 16px;
+  padding-bottom: 6px;
+}
+.st-fig .st-rule .st-pin {
+  vertical-align: middle;
+}
+.ds ol.st-probs {
+  display: grid;
+  gap: 14px;
+  max-width: 62ch;
+}
+.st-probs li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--t2);
+  text-wrap: pretty;
+}
+.st-probs b {
+  font-weight: 600;
+  color: var(--ink);
+}
+@media (max-width: 1100px) {
+  .st-wrong {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ===== The whole structure: today's menu and the new one ===== */
+.ds .st-sub {
+  margin-top: 32px;
+  font: 600 15px / 1.4 var(--sans);
+}
+.st-maps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 16px;
+  align-items: start;
+  max-width: 1240px;
+  margin-top: 12px;
+}
+.st-map {
+  min-width: 0;
+  padding: 14px 16px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  container-type: inline-size;
+}
+.st-map.new {
+  border-color: transparent;
+  background: var(--paper);
+  box-shadow: var(--shadow-paper);
+}
+.st-map header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding-bottom: 10px;
+}
+.ds .st-map h4 {
+  font: 600 15px / 1.4 var(--sans);
+}
+.st-map header span {
+  font: 500 11px / 1.4 var(--mono);
+  color: var(--t3);
+}
+.ds .st-map ul {
+  border-top: 1px solid var(--line);
+}
+.ds .st-map ul + ul {
+  margin-top: 8px;
+}
+.ds .st-map h5 {
+  margin: 14px 0 6px;
+  font: 500 13px / 1.4 var(--sans);
+  color: var(--t3);
+}
+.st-map li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 168px) minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.st-map li + li {
+  border-top: 1px solid var(--line-2);
+}
+.st-map li > .ic {
+  color: var(--t2);
+}
+.st-map li b {
+  font-size: 14px;
+  font-weight: 500;
+}
+.st-map li small {
+  font-size: 13px;
+  color: var(--t2);
+}
+.st-map li .tag {
+  justify-self: end;
+}
+@container (max-width: 520px) {
+  .st-map li {
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+  }
+  .st-map li small {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+}
+
+/* ===== Where each of today's settings goes ===== */
+.ds .st-tbl td {
+  color: var(--t2);
+}
+.ds .st-tbl td b {
+  font-weight: 600;
+  color: var(--ink);
+}
+/* Only while the table has columns: on a phone round3.css stacks each row. */
+@media (min-width: 721px) {
+  .ds .st-tbl td:first-child {
+    width: 44%;
+  }
+  .ds .st-tbl td:last-child {
+    white-space: nowrap;
+  }
+}
+.ds .st-tbl .none {
+  color: var(--t3);
+}
+.ds .st-tbl .tag.quiet {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--t3);
+}

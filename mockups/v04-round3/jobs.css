@@ -1,0 +1,823 @@
+/*
+  Scheduled jobs: the layout of the list and of the editor. The look of every control comes from
+  ../v04-design-system/system.css. Classes start with jb- so they can't meet the Settings part's.
+*/
+
+/* ===== The list ===== */
+.jb-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 32px 40px;
+  container: jobs / inline-size;
+}
+.jb-col {
+  max-width: 1000px;
+  margin-inline: auto;
+}
+.jb-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.jb-page h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin: 20px 0 2px;
+  padding-left: 8px;
+  font: 500 13px / 1.4 var(--sans);
+  color: var(--t3);
+}
+.jb-page h2.need {
+  margin: 0 0 8px;
+  padding-left: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+.jb-band {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 28px;
+}
+.jb-thead,
+.jb-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 176px 256px 40px;
+  column-gap: 16px;
+  align-items: start;
+}
+.jb-thead {
+  padding: 0 8px 8px;
+  border-bottom: 1px solid var(--line);
+  font: 500 13px / 1.4 var(--sans);
+  color: var(--t3);
+}
+.jb-thead > :last-child {
+  text-align: right;
+}
+.jb-row {
+  position: relative;
+  padding: 10px 8px;
+  border-radius: var(--r-md);
+}
+.jb-row + .jb-row {
+  box-shadow: 0 -1px 0 var(--line-2);
+}
+.jb-row > .switch {
+  justify-self: end;
+  margin-top: 2px;
+}
+.jb-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin: -4px;
+  padding: 4px;
+  border-radius: var(--r-sm);
+  text-align: left;
+}
+.jb-main:hover .ttl {
+  text-decoration: underline;
+  text-decoration-color: var(--taupe);
+  text-underline-offset: 3px;
+}
+.jb-main .ttl {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.jb-main .sub {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--t3);
+}
+.jb-next,
+.jb-last {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 1px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.jb-row .t3 {
+  font-size: 13px;
+  color: var(--t3);
+}
+.jb-skip {
+  margin: 2px 0 0 -10px;
+}
+.jb-st {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 22px;
+  text-align: left;
+}
+.jb-st .wk-sprig {
+  width: 18px;
+  height: 18px;
+  margin: -2px -2px -2px 0;
+}
+.jb-why {
+  line-height: 1.35;
+}
+/* A file made: its mark at half size, and its name. */
+.ds .jb-fm {
+  zoom: 0.5;
+}
+.jb-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin-top: 2px;
+  padding: 2px 6px 2px 2px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  color: var(--t2);
+}
+.jb-file .truncate {
+  min-width: 0;
+}
+.jb-file:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.jb-row.off .ttl,
+.jb-row.off .sub {
+  color: var(--t3);
+}
+/* A job that waits for you: the same row on paper, with its tag above and what it asks below (decision 3A). */
+.ds .jb-row.wait {
+  row-gap: 6px;
+  padding: 12px 16px;
+  border: 1px solid var(--need-card-line);
+  border-radius: var(--r-lg);
+  background: var(--need-card-bg);
+  box-shadow: var(--need-card-shadow);
+}
+.jb-col .jb-row.wait {
+  margin-inline: -9px;
+}
+.jb-flag,
+.jb-ask,
+.jb-note {
+  grid-column: 1 / -1;
+}
+.jb-flag {
+  display: flex;
+}
+.jb-ask {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-2);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--t2);
+}
+.jb-ask p {
+  max-width: 68ch;
+}
+.jb-ask .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.jb-menuwrap {
+  position: relative;
+  display: inline-flex;
+}
+.ds .jb-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 8;
+  width: max-content;
+  min-width: 240px;
+}
+.jb-folder .jb-menu {
+  left: auto;
+  right: 0;
+}
+.jb-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-2);
+  font-size: 13px;
+  color: var(--t2);
+}
+.jb-note .ic {
+  color: var(--done);
+}
+.jb-empty {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 36px;
+  padding: 96px 24px 0;
+}
+.jb-empty .sprig {
+  flex: none;
+  width: 104px;
+}
+.jb-guide {
+  margin-top: 6px;
+  font-size: 13px;
+}
+@container jobs (max-width: 760px) {
+  .jb-thead {
+    grid-template-columns: minmax(0, 1fr) 40px;
+  }
+  .jb-thead > :nth-child(2),
+  .jb-thead > :nth-child(3) {
+    display: none;
+  }
+  .jb-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px;
+    row-gap: 8px;
+  }
+  .jb-row > .jb-main {
+    grid-column: 1 / 3;
+  }
+  .jb-row > .switch {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .jb-row.wait > .jb-main,
+  .jb-row.wait > .switch {
+    grid-row: 2;
+  }
+  .jb-next {
+    grid-column: 1;
+  }
+  .jb-last {
+    grid-column: 2 / 4;
+  }
+}
+/* The three moments of the waiting job: each in a small frame of its own. */
+.jb-waitgrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+.jb-mini {
+  padding: 16px;
+  border-radius: var(--r-lg);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  min-height: 352px;
+  container: jobs / inline-size;
+}
+
+/* ===== The editor: what every shape shares ===== */
+.jb-fields {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.jb-fields > .hint,
+.jb-sec .hint {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--t3);
+}
+.jb-half {
+  max-width: 400px;
+}
+.ds .field.area.jb-tall {
+  min-height: calc(6lh + 18px);
+}
+.ds .field.area.jb-short {
+  min-height: calc(2lh + 18px);
+}
+.ds .fld > .lbl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.jb-n {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--panel);
+  font: 500 11px / 1 var(--mono);
+  font-style: normal;
+  color: var(--t2);
+}
+.jb-optional {
+  font-weight: 400;
+  color: var(--t3);
+}
+.jb-starts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: -6px;
+}
+.ds .jb-starts .chip {
+  cursor: pointer;
+}
+.ds .jb-starts .chip:hover {
+  background: var(--sel);
+}
+.jb-writing {
+  min-height: 40px;
+}
+.ds .jb-seg {
+  justify-self: start;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.ds .jb-seg .n {
+  font-family: var(--sans);
+}
+.ds .jb-days > button {
+  min-width: 44px;
+  text-transform: lowercase;
+}
+.jb-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.jb-inline .field {
+  width: 132px;
+}
+.jb-radios {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+.jb-radio {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
+  cursor: pointer;
+}
+.jb-radio:hover {
+  box-shadow: 0 0 0 1px var(--t3);
+}
+.jb-radio:has(:checked) {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.jb-radio .radio {
+  margin-top: 2px;
+}
+.jb-radio b {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+}
+.jb-radio small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--t3);
+}
+.jb-nexts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 13px;
+}
+.jb-nexts .jb-t {
+  padding: 3px 8px;
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  color: var(--t2);
+}
+.jb-open {
+  display: flex;
+  gap: 6px;
+}
+.jb-open .ic {
+  flex: none;
+  margin-top: 2px;
+}
+.jb-kinds {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+}
+.jb-kind {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px 6px 10px;
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+  cursor: pointer;
+}
+.jb-kind:hover {
+  box-shadow: 0 0 0 1px var(--t3);
+}
+.jb-kind:has(:checked) {
+  box-shadow: 0 0 0 2px var(--ink);
+  font-weight: 500;
+}
+.jb-kind:has(:focus-visible),
+.jb-radio:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.ds .jb-kind .jb-fm {
+  zoom: 0.8;
+}
+.jb-kind > span:last-child {
+  display: flex;
+  align-items: center;
+  min-height: 2lh;
+}
+.ds .jb-folder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: auto;
+  min-height: var(--h-lg);
+  padding: 5px 5px 5px 10px;
+  max-width: 520px;
+}
+.jb-folder > .ic {
+  flex: none;
+  color: var(--t2);
+}
+.jb-example {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--r-lg);
+  background: var(--panel);
+}
+.jb-exfile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ds .jb-exfile .jb-fm {
+  zoom: 0.8;
+}
+.jb-exfile > span:last-child {
+  min-width: 0;
+}
+.jb-exfile b {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.jb-exfile small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--t3);
+}
+.jb-waitnote .acts {
+  flex-wrap: wrap;
+}
+
+/* What the job will do: the lines, the trial and the last button. */
+.ds .jb-check h4:first-child {
+  margin-top: 12px;
+}
+.jb-sums {
+  display: grid;
+  margin: 0 -8px;
+}
+.ds .sidepanel .jb-sum,
+.ds .jb-sum {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border-radius: var(--r-md);
+  text-align: left;
+}
+.ds .sidepanel .jb-sum + .jb-sum,
+.ds .jb-sum + .jb-sum {
+  border-top: 0;
+  box-shadow: 0 -1px 0 var(--line-2);
+}
+.jb-sum:hover {
+  background: var(--hover);
+}
+.jb-sum > .ic {
+  flex: none;
+  margin-top: 2px;
+  color: var(--t2);
+}
+.jb-sum > .ic:last-child {
+  color: var(--t3);
+}
+.jb-sum .d,
+.jb-sum .k,
+.jb-sum small {
+  display: block;
+}
+.jb-sum .d {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--t3);
+}
+.jb-sum .k {
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.jb-sum small {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--t3);
+}
+.jb-sum small.jb-warn {
+  color: var(--need);
+}
+.jb-check > .hint {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--t3);
+}
+.jb-trial {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
+  font-size: 14px;
+}
+.jb-trial .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.jb-trial > .btn {
+  justify-self: start;
+}
+.jb-check > .notice {
+  margin-top: 12px;
+}
+.jb-check .notice .link {
+  display: block;
+  margin-top: 2px;
+  text-align: left;
+}
+.jb-saved {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--t2);
+}
+.jb-saved .ic {
+  flex: none;
+  color: var(--done);
+}
+.jb-end {
+  display: grid;
+  margin-top: 16px;
+}
+
+/* ===== 1A. One page ===== */
+.jb-ed {
+  flex: 1;
+  min-height: 0;
+  container: editor / inline-size;
+}
+.jb-lay {
+  display: flex;
+  height: 100%;
+}
+.jb-form {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 4px 40px 48px;
+}
+.jb-formcol {
+  max-width: 640px;
+  margin-inline: auto;
+}
+.jb-lay .jb-sec {
+  padding: 24px 0 28px;
+}
+.jb-lay .jb-sec + .jb-sec {
+  border-top: 1px solid var(--line-2);
+}
+.jb-sec > h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  font: 700 18px / 1.3 var(--sans);
+  letter-spacing: -0.01em;
+}
+.jb-num {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  font: 500 13px / 1 var(--mono);
+  letter-spacing: 0;
+  color: var(--t2);
+}
+.ds .jb-lay > .jb-check {
+  overflow-y: auto;
+  padding-bottom: 24px;
+}
+.jb-formcol > .notice {
+  margin-top: 16px;
+}
+@container editor (max-width: 1040px) {
+  .jb-lay {
+    display: block;
+    overflow-y: auto;
+  }
+  .jb-form {
+    overflow: visible;
+    padding: 4px 32px 0;
+  }
+  .ds .jb-lay > .jb-check {
+    width: auto;
+    max-width: 704px;
+    margin: 0 auto;
+    padding: 20px 32px 40px;
+    border-left: 0;
+    border-top: 1px solid var(--line-2);
+    overflow: visible;
+  }
+  .jb-lay .jb-end {
+    justify-content: end;
+  }
+}
+
+/* ===== 1B. One step at a time ===== */
+.jb-ed.steps {
+  overflow-y: auto;
+  padding: 16px 32px 40px;
+}
+.jb-stepcol {
+  display: grid;
+  gap: 20px;
+  max-width: 600px;
+  margin-inline: auto;
+}
+.jb-prog {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.jb-dots {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+}
+.jb-dot {
+  flex: 1;
+  height: 24px;
+  position: relative;
+  border-radius: var(--r-xs);
+}
+.jb-dot::before {
+  content: "";
+  position: absolute;
+  inset: 10px 0;
+  border-radius: 2px;
+  background: var(--line);
+}
+.jb-dot.done::before {
+  background: var(--taupe);
+}
+.jb-dot.on::before {
+  background: var(--ink);
+}
+.jb-stepfoot {
+  display: flex;
+  gap: 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line-2);
+}
+.jb-check.nohead > h4:first-child {
+  display: none;
+}
+.jb-check.inline h4 {
+  margin: 16px 0 6px;
+  font: 500 13px / 1.4 var(--sans);
+  color: var(--t3);
+}
+.jb-check.inline .jb-trial > .btn.block,
+.jb-check.inline > .btn.block {
+  width: auto;
+  justify-self: start;
+}
+
+/* ===== 1C. Today's dialog ===== */
+.ds .jb-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(860px, 100%);
+  max-height: 100%;
+}
+.jb-dialog .dialog-head {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line-2);
+}
+.jb-dbody {
+  display: flex;
+  min-height: 0;
+  height: 520px;
+}
+.jb-steplist {
+  flex: none;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  width: 220px;
+  margin: 0;
+  padding: 12px;
+  border-right: 1px solid var(--line-2);
+  list-style: none;
+}
+.jb-stepbtn {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+  text-align: left;
+}
+.jb-stepbtn:hover {
+  background: var(--hover);
+}
+.jb-stepbtn.on {
+  background: var(--paper);
+  box-shadow: var(--shadow-raised);
+}
+.jb-stepbtn b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.jb-stepbtn b .ic {
+  color: var(--t2);
+}
+.jb-stepbtn > span {
+  padding-left: 24px;
+  font-size: 13px;
+  color: var(--t3);
+}
+.jb-errdot {
+  background: var(--danger) !important;
+}
+.jb-dform {
+  flex: 1;
+  min-width: 0;
+  padding: 20px 24px;
+  overflow-y: auto;
+}
+.ds .jb-dfoot {
+  padding-top: 16px;
+  border-top: 1px solid var(--line-2);
+}
+
+/* The section of a choice, alone. */
+.jb-demo {
+  max-width: 640px;
+}
+#lavori .pg-demo {
+  container: editor / inline-size;
+}
+#lavori .pg-demo {
+  max-width: 720px;
+}
