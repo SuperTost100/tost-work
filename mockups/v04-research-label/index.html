@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tost Work 0.4 · mockup, a label for deep research</title>
+<!--
+  Three ways to say what the deep research button is (#482). The boxes are the app's own markup, drawn by the copy of
+  the app's stylesheet in ../v03-round-4. Only the rules marked "new" are the proposal.
+-->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../v03-round-4/styles/app.css">
+<style>
+  html, body { height: auto; }
+  body { overflow: auto; background: var(--canvas); }
+  .mk { max-width: 760px; margin: 0 auto; padding: 24px 16px 72px; }
+  .mk h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
+  .mk > p, .mk section > p { color: var(--t2); font-size: 14px; margin: 6px 0 12px; }
+  .mk-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 8px; font-size: 13px; }
+  .mk-bar button { height: 30px; padding: 0 11px; border-radius: 7px; border: 1px solid var(--line); }
+  .mk-bar button.on { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+  .mk section { margin-top: 38px; }
+  .mk h2 { font-size: 17px; font-weight: 700; }
+  .mk h3 { font-size: 12.5px; font-weight: 500; color: var(--t3); margin: 16px 0 6px; }
+  .mk .composer textarea { display: block; width: 100%; min-height: 72px; padding: 14px 16px 4px; resize: none; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+  .mk .in-task textarea { min-height: 44px; }
+  .mk .narrow { max-width: 400px; }
+  .in > .iconbtn, .in > .tbtn { flex: none; }
+  .in .atts { min-width: 0; }
+
+  /* As in 0.3: in a narrow box the files sit on a row of their own, above the buttons. */
+  .mk .narrow .in { flex-wrap: wrap; }
+  .mk .narrow .atts:not(:empty) { order: -1; flex: 0 0 100%; }
+  .mk .narrow .later, .mk .narrow .send { margin-left: auto; }
+  .mk .narrow .later + .send { margin-left: 0; }
+
+  /* The app is never as narrow as a phone: there the page leaves out "Save for later" and gives files their own row. */
+  @media (max-width: 480px) {
+    .mk .later { display: none; }
+    .mk .in { flex-wrap: wrap; }
+    .mk .atts:not(:empty) { order: -1; flex: 0 0 100%; }
+    .mk .send { margin-left: auto !important; }
+    .mk .under .fake { white-space: nowrap; padding: 0 4px; }
+  }
+
+  /* new · the button: on or off it's the same size and the same click area, and only its colours change. */
+  .research-lbl { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--t2); white-space: nowrap; flex: none; }
+  .research-lbl .ic { width: 16px; height: 16px; flex: none; }
+  .research-lbl:hover { background: var(--hover); color: var(--ink); }
+  .research-lbl[aria-pressed="true"] { background: var(--taupe); color: var(--on-btn); }
+  .research-ic[aria-pressed="true"] { background: var(--taupe); color: var(--on-btn); }
+  .iconbtn:focus-visible, .research-lbl:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .research-lbl:disabled, .iconbtn:disabled { opacity: 0.35; }
+  /* new · C: the row under the box, where the project and the model already are. */
+  .under { display: flex; align-items: center; gap: 4px; padding: 6px 4px 0; font-size: 13px; }
+  .under .fake { padding: 0 8px; font-weight: 500; }
+  .under .fake:last-child { margin-left: auto; }
+</style>
+</head>
+<body>
+<main class="mk">
+  <h1>A label for deep research</h1>
+  <p>Press the button to turn it on, and again to turn it off. In all three it keeps its size and its place.</p>
+  <div class="mk-bar">
+    <button type="button" data-lang="it">Italiano</button>
+    <button type="button" data-lang="en">English</button>
+    <button type="button" data-mode="light">Light</button>
+    <button type="button" data-mode="dark">Dark</button>
+  </div>
+  <section>
+    <h2>A · The name is always there (recommended)</h2>
+    <p>The same button everywhere, so nobody has to guess. In a narrow box the files move to their own row, as they already do in 0.3, and the name stays.</p>
+    <h3>New task</h3><div data-box="A"></div>
+    <h3>In a task, with a file attached</h3><div data-box="A" data-task></div>
+    <h3>The narrowest box, with a file attached</h3><div class="narrow" data-box="A" data-file></div>
+  </section>
+  <section>
+    <h2>B · The name on New task, the icon inside a task</h2>
+    <p>More room in a task, but the button looks different in two places.</p>
+    <h3>New task</h3><div data-box="A"></div>
+    <h3>In a task, with a file attached</h3><div data-box="B" data-task></div>
+    <h3>The narrowest box, with a file attached</h3><div class="narrow" data-box="A" data-file></div>
+  </section>
+  <section>
+    <h2>C · Under the box, with the project and the model</h2>
+    <p>The box stays clean, and deep research reads as a setting of the message. It's further from where you write, and a task's box has no such row today.</p>
+    <h3>New task</h3><div data-box="C"></div>
+    <h3>In a task, with a file attached</h3><div data-box="C" data-task></div>
+    <h3>The narrowest box, with a file attached</h3><div class="narrow" data-box="C" data-file></div>
+  </section>
+</main>
+<script>
+  // The app's own words (apps/desktop/src/shared/i18n.ts): the button needs no new ones.
+  const WORDS = {
+    en: { name: "Deep research", off: "Turn off deep research", ask: "What do you want to research?", hint: "Type / for skills and actions, @ to reference a file", attach: "Attach files", later: "Save for later", send: "Send", prepare: "Prepare research plan", file: "prices-2026.xlsx", level: "Balanced" },
+    it: { name: "Ricerca approfondita", off: "Disattiva ricerca approfondita", ask: "Su cosa vuoi fare ricerca?", hint: "Digita / per skill e azioni, @ per richiamare un file", attach: "Allega file", later: "Salva per dopo", send: "Invia", prepare: "Prepara piano di ricerca", file: "prezzi-2026.xlsx", level: "Equilibrato" },
+  };
+  const at = new URLSearchParams(location.search);
+  let lang = at.get("lang") === "en" ? "en" : "it";
+  document.documentElement.dataset.theme = at.get("theme") === "dark" ? "dark" : "light";
+  const boxes = [...document.querySelectorAll("[data-box]")].map((el) => ({ el, base: el.className, on: false, text: "" }));
+  const ic = (name) => `<span aria-hidden="true" class="ic" style="mask-image: url(../v03-round-4/assets/icons/${name}.svg); -webkit-mask-image: url(../v03-round-4/assets/icons/${name}.svg)"></span>`;
+
+  function draw(box, focus) {
+    const { el, on, base } = box;
+    const w = WORDS[lang];
+    const kind = el.dataset.box;
+    const task = "task" in el.dataset;
+    const title = on ? w.off : w.name;
+    const full = `<button type="button" class="research-lbl" data-do="toggle" aria-pressed="${on}" title="${title}">${ic("world-2")}${w.name}</button>`;
+    const icon = `<button type="button" class="iconbtn research-ic" data-do="toggle" aria-pressed="${on}" title="${title}" aria-label="${w.name}">${ic("world-2")}</button>`;
+    const file = task || "file" in el.dataset ? `<span class="attached">${ic("file")}<span class="truncate">${w.file}</span><button type="button" class="x" aria-hidden="true" tabindex="-1">${ic("close")}</button></span>` : "";
+    const hint = on ? w.ask : w.hint;
+    el.className = `${base}${task ? " in-task" : ""}`;
+    el.innerHTML = `<div class="composer"><textarea aria-label="${hint}" placeholder="${hint}"></textarea><div class="in"><button type="button" class="iconbtn" title="${w.attach}" aria-label="${w.attach}">${ic("add")}</button>${kind === "A" ? full : kind === "B" ? icon : ""}<span class="atts">${file}</span>${task ? "" : `<button type="button" class="tbtn later" disabled>${w.later}</button>`}<button type="button" class="send" disabled aria-label="${on ? w.prepare : w.send}">${ic("arrow-up")}</button></div></div>${kind === "C" ? `<div class="under">${task ? "" : `<span class="fake">Studio Bianchi</span>`}${full}${task ? "" : `<span class="fake">${w.level}</span>`}</div>` : ""}`;
+    const area = el.querySelector("textarea");
+    area.value = box.text;
+    area.oninput = () => { box.text = area.value; };
+    if (focus) area.focus();
+  }
+  const drawAll = () => {
+    for (const box of boxes) draw(box);
+    for (const b of document.querySelectorAll("[data-lang]")) b.classList.toggle("on", b.dataset.lang === lang);
+    for (const b of document.querySelectorAll("[data-mode]")) b.classList.toggle("on", b.dataset.mode === document.documentElement.dataset.theme);
+  };
+  document.addEventListener("click", (event) => {
+    const pressed = event.target.closest("button");
+    if (pressed?.dataset.lang) { lang = pressed.dataset.lang; return drawAll(); }
+    if (pressed?.dataset.mode) { document.documentElement.dataset.theme = pressed.dataset.mode; return drawAll(); }
+    const box = boxes.find(({ el }) => pressed && el.contains(pressed));
+    if (!box || pressed.dataset.do !== "toggle") return;
+    box.on = !box.on;
+    draw(box, true);
+  });
+  drawAll();
+</script>
+</body>
+</html>
