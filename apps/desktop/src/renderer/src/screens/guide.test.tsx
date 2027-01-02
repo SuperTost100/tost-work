@@ -86,6 +86,8 @@ describe("the guide's page", () => {
     await title("Your first task");
     const [box] = screen.getAllByRole("img", { name: /New task box/ });
     expect(box?.querySelector("[inert]")).not.toBeNull();
+    // The button for deep research carries its name, as on New task.
+    expect(box?.querySelector("[aria-pressed]")?.textContent).toBe("Deep research");
     await waitFor(() => expect(box?.textContent).toContain("Write a proposal for Ferraris Trasporti"));
   });
 

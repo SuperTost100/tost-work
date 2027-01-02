@@ -1137,6 +1137,11 @@ textarea {
   gap: 6px;
   padding: 6px 10px 10px;
 }
+.composer .sends {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .composer .atts {
   flex: 1;
   min-width: 0;
@@ -1860,6 +1865,42 @@ textarea {
 }
 .iconbtn.toggle[aria-pressed="true"]:disabled {
   opacity: 0.6;
+}
+/* In a box that starts a new task the button also says its name (#482). */
+.iconbtn.named {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  flex: none;
+  padding: 0 10px 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.iconbtn.named .ic {
+  width: 16px;
+  height: 16px;
+}
+/* With the name, the row can be wider than the box. Send and Save for later then go under it, at the right. */
+.composer .in.named {
+  flex-wrap: wrap;
+  container-type: inline-size;
+}
+.composer .in.named .sends {
+  margin-left: auto;
+}
+/* Several files, and any file in a narrow box, go on a row of their own above the buttons. Beside the name they
+   would stand one under the other. */
+.composer .in.named .atts:has(.attached + .attached) {
+  order: -1;
+  flex-basis: 100%;
+}
+@container (max-width: 600px) {
+  .composer .in.named .atts:not(:empty) {
+    order: -1;
+    flex-basis: 100%;
+  }
 }
 .asking .q .qnav .iconbtn:disabled {
   opacity: 0.35;
@@ -3172,19 +3213,6 @@ label.opt input {
     grid-template-columns: minmax(0, 1fr);
     gap: 28px;
     padding-inline: 28px;
-  }
-}
-/* Beside the side column the box gets too narrow for its chips and its buttons in one row, so the chips go above. */
-@container (700px < width <= 880px) {
-  .proj .composer .in {
-    flex-wrap: wrap;
-  }
-  .proj .composer .atts:not(:empty) {
-    order: -1;
-    flex-basis: 100%;
-  }
-  .proj .composer .atts:not(:empty) + * {
-    margin-left: auto;
   }
 }
 .proj h1 {

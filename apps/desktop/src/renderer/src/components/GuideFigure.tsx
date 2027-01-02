@@ -90,6 +90,7 @@ function Box({ api }: { api: TostWorkApi }) {
         sendLabel={t("composer.start")}
         attach={attach}
         onSaveLater={nothing}
+        research={{ on: false, onToggle: nothing, named: true }}
       />
       <div className="under">
         <ProjectPicker projects={[PROJECT]} value={PROJECT.id} onChange={nothing} onNewProject={nothing} />

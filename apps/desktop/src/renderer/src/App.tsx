@@ -547,7 +547,7 @@ function AppScreens({ userName = "Giulia", api = window.tostWork, settings, onSe
     return here ? `${yours} · ${t("project.skillsOnlyHere", { n: String(here) })}` : yours;
   };
   const toggleResearch = () => setNewResearch((on) => !on);
-  const boxResearch: BoxResearch = { on: newResearch, onToggle: toggleResearch };
+  const boxResearch: BoxResearch = { on: newResearch, onToggle: toggleResearch, named: true };
 
   // What "/" and "@" list in the task boxes (#228).
   const skillOffers: SkillOffers = (projectId) =>
